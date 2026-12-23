@@ -738,7 +738,8 @@ export function create(ctx, only) {
         for (let j = 0; j < n; j++) if (j != i) { const b = j * 4, x = A[k] - A[b], y = A[k + 1] - A[b + 1], z = A[k + 2] - A[b + 2], d2 = x * x + y * y + z * z, r = .11 * (sc + A[b + 3]); if (d2 < r * r) { const e = .45 * (1 - Math.sqrt(d2) / r) / (Math.sqrt(d2) + .01); m.push(i, x * e, y * e, z * e); } }
         m.avoidWorld(i, cam, .3, .8 + .1 * sc); m.u[i] = m.goal[i] = vel[i]; m.step(i, dt);
         fp[i] = (fp[i] + dt * TAU * (1.9 - .9 * go) / Math.sqrt(sc)) % TAU; const Lm = SQUID.L * sc;
-        for (let e = 0; e < 4; e++) { herd.A[k + e] = A[k + e]; herd.Q[k + e] = m.Q[k + e]; } herd.A[k + 3] = Lm; herd.C[k] = c * (.25 + .75 * go); herd.C[k + 1] = fp[i]; herd.C[k + 2] = a; herd.X[k] = A[k]; herd.X[k + 1] = A[k + 1]; herd.X[k + 2] = A[k + 2]; herd.X[k + 3] = Lm * 1.7;
+        for (let e = 0; e < 4; e++) { herd.A[k + e] = A[k + e]; herd.Q[k + e] = m.Q[k + e]; } herd.A[k + 3] = Lm;
+        if (ctx.shy) { const X = A[k] - cam[0], Y = A[k + 1] - cam[1], Z = A[k + 2] - cam[2], d = Math.sqrt(X * X + Y * Y + Z * Z) + 1e-4; if (d < 1.1) { const g = (.62 + .48 * (d / 1.1) * (d / 1.1)) / d - 1; herd.A[k] += X * g; herd.A[k + 1] += Y * g; herd.A[k + 2] += Z * g; } } // the group parts round the viewer herd.C[k] = c * (.25 + .75 * go); herd.C[k + 1] = fp[i]; herd.C[k + 2] = a; herd.X[k] = herd.A[k]; herd.X[k + 1] = herd.A[k + 1]; herd.X[k + 2] = herd.A[k + 2]; herd.X[k + 3] = Lm * 1.7;
         const b4 = id[i] * 4; BP[b4] = A[k]; BP[b4 + 1] = A[k + 1]; BP[b4 + 2] = A[k + 2];
       }
       focus[0] = A[0]; focus[1] = A[1]; focus[2] = A[2]; herd.commit(cam);

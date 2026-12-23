@@ -620,7 +620,7 @@ void main(){vec4 b=B[gl_InstanceID];float x=float(gl_VertexID&1)*2.-1.,y=float(g
   q=vec3(x,y,0.);q.z=dot(P.xz-wL.xz/wL.y*P.y,vec2(.8,.6))*.55+uTime*.006;
   c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.135*smoothstep(.6,2.4,length(cross(wL,m-e))));gl_Position=proj(P);}`;
 const F_BEAM = /*glsl*/`in vec3 q;in vec3 c;
-void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*x*smoothstep(0.,.55,q.y)*smoothstep(1.,.72,q.y)*clamp(k*2.2-1.,.10,2.4)),0);}`;
+void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*x*smoothstep(0.,.55,q.y)*smoothstep(.84,.46,q.y)*clamp(k*2.2-1.,.10,2.4)),0);}`;
 
 export function create(ctx) {
   const R = rng(ctx.seed * 6151 + 11), objects = [], jobs = [], focus = new Float32Array([anemones[0], anemones[1], anemones[2]]), rr = ctx.rr; ctx.ground = ground; canReady = false;
