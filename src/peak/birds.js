@@ -25,7 +25,7 @@ import { loft, fin, ball, tube, merge, normals, n as num, smooth } from '../ocea
 import { ground as siteGround, CHORTEN, POLE } from './site.js';
 import { POST, POLE2, EDGE } from './camp.js';
 
-const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sat = (x) => cl(x, 0, 1), ss = smooth;
+const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
 // ids of the parts
 const BODY = 0, EYE = 2, BILL = 3, SKIN = 4, SEC = 5, PRI = 6, TAIL = 7, LEG = 8, COV = 9, BEARD = 10;
 
@@ -47,7 +47,7 @@ function feather({ at, a, len, w, rows = 8, id, g = 0, out = .36, notch = 0, sli
 const own = (part) => { part.r = []; for (let v = 0; v < part.p.length; v += 3) part.r.push(part.p[v], part.p[v + 1], part.p[v + 2], 0); return part; };
 function flip(a) { const m = { p: a.p.slice(), q: a.q, i: a.i.slice(), r: a.r.slice() }; for (let v = 0; v < m.p.length; v += 3) m.p[v] = -m.p[v]; for (let v = 0; v < m.r.length; v += 4) m.r[v] = -m.r[v]; for (let k = 0; k < m.i.length; k += 3) { const s = m.i[k]; m.i[k] = m.i[k + 1]; m.i[k + 1] = s; } return m; }
 function finish(parts) { let n = 0; for (const a of parts) n += a.p.length / 3; const R = new Float32Array(n * 4); let k = 0; for (const a of parts) { R.set((a.r || own(a).r), k); k += a.r.length; } const g = merge(parts); g.setAttribute('rt', new BufferAttribute(R, 4)); return g; }
-const mix = (a, b, t) => a + (b - a) * t;
+const mix = (a, b, t) => a + (b - a) * t, hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
 
 // a wing from a table: x = [body, wrist, end of the hand], le(x) = leading edge z, arm = depth of the covered part, sec / pri = lists of feathers
 function wing(s, k, parts) {
@@ -258,8 +258,9 @@ function sample(tr, t, o) { // smooth in between
   for (let k = 0; k < COL; k++) o[k] = X[a + k] * w0 + X[b + k] * w1 + X[c + k] * w2 + X[d + k] * w3;
 }
 // quaternion of a bird that looks along f with its back along u, nose raised by a
-function pose(Q, k, fx, fy, fz, ux, uy, uz, a) {
-  const c = Math.cos(a), s = Math.sin(a), zx = fx * c + ux * s, zy = fy * c + uy * s, zz = fz * c + uz * s, yx = ux * c - fx * s, yy = uy * c - fy * s, yz = uz * c - fz * s, xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx, t = xx + yy + zz;
+const U = new Float64Array(7); // nose, back, pitch: handed over in a typed register, for a call that is not inlined boxes its doubles
+function pose(Q, k) {
+  const fx = U[0], fy = U[1], fz = U[2], ux = U[3], uy = U[4], uz = U[5], c = Math.cos(U[6]), s = Math.sin(U[6]), zx = fx * c + ux * s, zy = fy * c + uy * s, zz = fz * c + uz * s, yx = ux * c - fx * s, yy = uy * c - fy * s, yz = uz * c - fz * s, xx = yy * zz - yz * zy, xy = yz * zx - yx * zz, xz = yx * zy - yy * zx, t = xx + yy + zz;
   let x, y, z, w; if (t > 0) { const q = Math.sqrt(t + 1) * 2; w = q / 4; x = (yz - zy) / q; y = (zx - xz) / q; z = (xy - yx) / q; } else if (xx > yy && xx > zz) { const q = Math.sqrt(1 + xx - yy - zz) * 2; w = (yz - zy) / q; x = q / 4; y = (yx + xy) / q; z = (zx + xz) / q; } else if (yy > zz) { const q = Math.sqrt(1 + yy - xx - zz) * 2; w = (zx - xz) / q; x = (yx + xy) / q; y = q / 4; z = (zy + yz) / q; } else { const q = Math.sqrt(1 + zz - xx - yy) * 2; w = (xy - yx) / q; x = (zx + xz) / q; y = (zy + yz) / q; z = q / 4; }
   Q[k] = x; Q[k + 1] = y; Q[k + 2] = z; Q[k + 3] = w;
 }
@@ -274,19 +275,19 @@ export function create(ctx) {
   const W = ctx.water, floor = (x, z) => (ctx.ground || siteGround)(x, z), rnd = ctx.rnd, range = ctx.range, wd = W.windDir, WIND = 5.5, objects = [], jobs = [], focus = new Float32Array(3);
   // ---- vultures
   const mv = (cast) => ctx.mat({ vs: V_BIRD, fs: F_VULT, swarm: true, side: 'both', defs: D_V, cast }), vul = ctx.swarm({ n: 2, radius: 1.5, dist: [38], mat: [mv(true), mv()] }), gv = [], tr = [null, null], off = [0, 0], S = new Float32Array(COL), head = new Float32Array(6), last = new Float32Array(2);
-  let P; const calm = () => { for (const p of P) normals(p); }; jobs.push(() => { P = vulture(1); }, calm, () => { wing(V.wing, 1, P); }, calm, () => { gv.push(finish(P)); }, () => { P = vulture(.34); wing(V.wing, .34, P); gv.push(finish(P)); vul.setGeo(gv); P = null; }, () => { tr[0] = track(TRACK, 12.4, wd[0] * WIND, wd[1] * WIND, siteGround); let b = 1e9, k = 0; for (let i = 0; i < tr[0].T; i++) { const X = tr[0].X, j = i * COL, d = Math.hypot(X[j], X[j + 1], X[j + 2]); if (d < b) { b = d; k = i; } } off[0] = k / HZ - PASS; }, () => { tr[1] = track(FAR, 14.5, wd[0] * WIND, wd[1] * WIND, null); });
+  let P; const calm = () => { for (const p of P) normals(p); }; jobs.push(() => { P = vulture(1); }, calm, () => { wing(V.wing, 1, P); }, calm, () => { gv.push(finish(P)); }, () => { P = vulture(.34); wing(V.wing, .34, P); gv.push(finish(P)); vul.setGeo(gv); P = null; }, () => { tr[0] = track(TRACK, 12.4, wd[0] * WIND, wd[1] * WIND, siteGround); let b = 1e9, k = 0; for (let i = 0; i < tr[0].T; i++) { const X = tr[0].X, j = i * COL, d = hyp3(X[j], X[j + 1], X[j + 2]); if (d < b) { b = d; k = i; } } off[0] = k / HZ - PASS; }, () => { tr[1] = track(FAR, 14.5, wd[0] * WIND, wd[1] * WIND, null); });
   objects.push(...vul.objects);
   function soar(i, t, dt, cam) {
-    sample(tr[i], t + off[i], S); const A = vul.A, C = vul.C, D = vul.D, k = i * 4; let fx = S[3], fy = S[4], fz = S[5]; const l = 1 / Math.hypot(fx, fy, fz); fx *= l; fy *= l; fz *= l;
+    sample(tr[i], t + off[i], S); const A = vul.A, C = vul.C, D = vul.D, k = i * 4; let fx = S[3], fy = S[4], fz = S[5]; const l = 1 / hyp3(fx, fy, fz); fx *= l; fy *= l; fz *= l;
     // tiny corrections: gusts tip the bird, the tail answers a little later
     const w = t + i * 31, gust = .035 * Math.sin(w * 1.93) + .025 * Math.sin(w * 3.31 + 1) + .012 * Math.sin(w * 6.1), roll = S[6] + gust, rate = cl((roll - last[i]) / Math.max(dt, .001), -1.5, 1.5); last[i] = roll;
-    const c = Math.hypot(fx, fz), rx = fz / c, rz = -fx / c, ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, cr = Math.cos(roll), sr = Math.sin(roll), yx = ux * cr + rx * sr, yy = uy * cr, yz = uz * cr + rz * sr, xx = rx * cr - ux * sr, xy = -uy * sr, xz = rz * cr - uz * sr;
-    A[k] = S[0]; A[k + 1] = S[1] + .05 * Math.sin(w * 1.4); A[k + 2] = S[2]; A[k + 3] = 1; pose(vul.Q, k, fx, fy, fz, yx, yy, yz, .05 + .06 * (S[7] - 1));
+    const c = hyp2(fx, fz), rx = fz / c, rz = -fx / c, ux = fy * rz, uy = fz * rx - fx * rz, uz = -fy * rx, cr = Math.cos(roll), sr = Math.sin(roll), yx = ux * cr + rx * sr, yy = uy * cr, yz = uz * cr + rz * sr, xx = rx * cr - ux * sr, xy = -uy * sr, xz = rz * cr - uz * sr;
+    A[k] = S[0]; A[k + 1] = S[1] + .05 * Math.sin(w * 1.4); A[k + 2] = S[2]; A[k + 3] = 1; U[0] = fx; U[1] = fy; U[2] = fz; U[3] = yx; U[4] = yy; U[5] = yz; U[6] = .05 + .06 * (S[7] - 1); pose(vul.Q, k);
     // now and then two slow deep strokes
     const e = w % 23 - 6, b = e > 0 && e < 1.5 ? Math.sin(e / 1.5 * Math.PI) : 0; C[k] = e * 1.333 * TAU + 1.6; C[k + 1] = .85 * Math.sqrt(b); C[k + 2] = .13 + .08 * Math.sin(w * .37) + .05 * Math.sin(w * .91); C[k + 3] = S[7] + .16 * Math.sin(w * 2.3) + .1 * Math.sin(w * 3.7);
     // the head keeps level and watches the viewer, or else the slope below
-    const vx = cam[0] - A[k], vy = cam[1] - A[k + 1], vz = cam[2] - A[k + 2], lx = vx * xx + vy * xy + vz * xz, ly = vx * yx + vy * yy + vz * yz, lz = vx * fx + vy * fy + vz * fz, d = Math.hypot(vx, vy, vz), yaw = Math.atan2(lx, lz), see = i == 0 && d < 34 && Math.abs(yaw) < 2.2, j = i * 3, q = 1 - Math.exp(-dt * 4.5);
-    const step = Math.sin(Math.floor(w / 1.7) * 12.9) * .6, ty = see ? cl(yaw, -1.35, 1.35) : step, tp = see ? cl(Math.atan2(ly, Math.hypot(lx, lz)), -.8, .6) : -.28;
+    const vx = cam[0] - A[k], vy = cam[1] - A[k + 1], vz = cam[2] - A[k + 2], lx = vx * xx + vy * xy + vz * xz, ly = vx * yx + vy * yy + vz * yz, lz = vx * fx + vy * fy + vz * fz, d = hyp3(vx, vy, vz), yaw = Math.atan2(lx, lz), see = i == 0 && d < 34 && Math.abs(yaw) < 2.2, j = i * 3, q = 1 - Math.exp(-dt * 4.5);
+    const step = Math.sin(Math.floor(w / 1.7) * 12.9) * .6, ty = see ? cl(yaw, -1.35, 1.35) : step, tp = see ? cl(Math.atan2(ly, hyp2(lx, lz)), -.8, .6) : -.28;
     head[j] += (ty - head[j]) * q; head[j + 1] += (tp - head[j + 1]) * q; head[j + 2] += (cl(-roll * .75, -.8, .8) * Math.cos(head[j]) - head[j + 2]) * q;
     D[k] = head[j]; D[k + 1] = head[j + 1]; D[k + 2] = head[j + 2]; D[k + 3] += (cl(rate * .5 + gust * 3, -.6, .6) - D[k + 3]) * q;
   }
@@ -305,6 +306,9 @@ export function create(ctx) {
   }
   for (let s = 0; s < 3; s++) { slot[s] = s; if (s < 2) { const k = s * 4, a = 2 + s * 2; st[s] = SIT; tm[s] = s ? 58 : 27; A[k] = SPOT[s * 2]; A[k + 2] = SPOT[s * 2 + 1]; C[k + 2] = 1; C[k + 3] = 0; D[k + 3] = 1; v[s * 3] = Math.sin(a); v[s * 3 + 2] = Math.cos(a); goal[s * 2] = A[k]; goal[s * 2 + 1] = A[k + 2]; } }
   const lift = (x, y, z) => { const d = z - 12 - Math.max(0, -x - 5) * 1.35; return 2.7 * Math.exp(-d * d / 260) * Math.max(0, 1 - Math.max(0, y) / 26); }; // updraft over the edge, m/s (estimate)
+  // the same three for the flock, free of garbage: the plan of the ground on a grid of 1 m, the wind of each bird looked up now and then
+  const E = new Float64Array(3), GR = new Float32Array(96 * 96), wnd = new Float32Array(N).fill(WIND); for (let r = 0; r < 96; r += 24) jobs.push(() => { for (let j = r; j < r + 24; j++) for (let i = 0; i < 96; i++) GR[j * 96 + i] = floor(i - 48, j - 24); });
+  const under = () => { const x = cl(E[0] + 48, 0, 94.99), z = cl(E[2] + 24, 0, 94.99), i = x | 0, j = z | 0, a = x - i, b = z - j, k = j * 96 + i; E[1] = (GR[k] * (1 - a) + GR[k + 1] * a) * (1 - b) + (GR[k + 96] * (1 - a) + GR[k + 97] * a) * b; };
   let caps = 4, mid = 9;
   function sorted(i) { // the seven nearest, however far they are
     const k = i * 4, x = A[k], y = A[k + 1], z = A[k + 2], b = i * NEAR7; let c = 0;
@@ -313,39 +317,44 @@ export function create(ctx) {
   const VC = 9.6, STALL = 5.6; // speed of best glide and of the stall at n = 1, m/s (from the wing loading, estimates)
   let turnNo = 0;
   function fly(i, t, dt, cam) {
-    const k = i * 4, j = i * 3, x = A[k], y = A[k + 1], z = A[k + 2]; let vx = v[j], vy = v[j + 1], vz = v[j + 2]; const s = Math.hypot(vx, vy, vz) || 1, wv = W.wind(x, z, t), wx = wd[0] * wv, wz = wd[1] * wv, wy = lift(x, y, z), hx = vx / s, hy = vy / s, hz = vz / s;
+    const k = i * 4, j = i * 3, x = A[k], y = A[k + 1], z = A[k + 2]; let vx = v[j], vy = v[j + 1], vz = v[j + 2]; const s = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1, wv = wnd[i], wx = wd[0] * wv, wz = wd[1] * wv, wl = z - 12 - Math.max(0, -x - 5) * 1.35, wy = 2.7 * Math.exp(-wl * wl / 260) * Math.max(0, 1 - Math.max(0, y) / 26), hx = vx / s, hy = vy / s, hz = vz / s;
     // the flock's place wanders in and out over the edge
-    const down = st[i] == FLY && slot[i] >= 0 && tm[i] <= 0, cx = down ? SPOT[slot[i] * 2] : 3 + 9 * Math.sin(t * .11), cy = down ? 1.5 : 5 + 2.4 * Math.sin(t * .17 + 1), cz = down ? SPOT[slot[i] * 2 + 1] + 4 : 16 + 5 * Math.sin(t * .083 + 2); let dx = cx - x, dy = cy - y, dz = cz - z, d = Math.hypot(dx, dz) + .1, turn = (i & 1 ? 1 : -1) * (i % 5 ? 1 : -1), c0 = Math.hypot(hx, hz) + .01, lat = (dx * hz - dz * hx) / (d * c0), ahead = dx * hx + dz * hz > 0;
+    const down = st[i] == FLY && slot[i] >= 0 && tm[i] <= 0, cx = down ? SPOT[slot[i] * 2] : 3 + 9 * Math.sin(t * .11), cy = down ? 1.5 : 5 + 2.4 * Math.sin(t * .17 + 1), cz = down ? SPOT[slot[i] * 2 + 1] + 4 : 16 + 5 * Math.sin(t * .083 + 2); let dx = cx - x, dy = cy - y, dz = cz - z, d = Math.sqrt(dx * dx + dz * dz) + .1, turn = (i & 1 ? 1 : -1) * (i % 5 ? 1 : -1), c0 = Math.sqrt(hx * hx + hz * hz) + .01, lat = (dx * hz - dz * hx) / (d * c0), ahead = dx * hx + dz * hz > 0;
     // home is behind: turn hard to the nearer side; ahead: aim a little past it, so that all circle round it
     const pull = Math.min(12, Math.max(0, d - 2) * .85) * (ahead ? cl(lat * 1.4, -1, 1) : Math.abs(lat) < .25 ? turn : Math.sign(lat)) + 2.2 * turn; let ax = hz / c0 * pull, az = -hx / c0 * pull, ay = cl(dy * 1.3 - (vy + wy) * 1.5, -6, 13), n = 0, mx = 0, my = 0, mz = 0, px = 0, py = 0, pz = 0;
-    if ((i + turnNo) % 4 == 0) sorted(i);
-    for (let e = i * NEAR7, q = e + NEAR7; e < q; e++) { const o = near[e]; if (o == i || st[o] == SIT) continue; const p = o * 4, u = o * 3, ex = A[p] - x + (v[u] - vx) * .25, ey = A[p + 1] - y + (v[u + 1] - vy) * .25, ez = A[p + 2] - z + (v[u + 2] - vz) * .25, r = Math.hypot(ex, ey, ez) + 1e-3; n++; mx += v[u]; my += v[u + 1]; mz += v[u + 2]; px += ex; py += ey; pz += ez; if (r < 1.5) { const g = 16 * (1 - r / 1.5) / r; ax -= ex * g; ay -= ey * g; az -= ez * g; } }
+    if ((i + turnNo) % 4 == 0) { sorted(i); wnd[i] += (W.wind(x, z, t) - wnd[i]) * .3; } E[0] = x; E[2] = z; under(); const g0y = E[1];
+    for (let e = i * NEAR7, q = e + NEAR7; e < q; e++) { const o = near[e]; if (o == i || st[o] == SIT) continue; const p = o * 4, u = o * 3, ex = A[p] - x + (v[u] - vx) * .25, ey = A[p + 1] - y + (v[u + 1] - vy) * .25, ez = A[p + 2] - z + (v[u + 2] - vz) * .25, r = Math.sqrt(ex * ex + ey * ey + ez * ez) + 1e-3; n++; mx += v[u]; my += v[u + 1]; mz += v[u + 2]; px += ex; py += ey; pz += ez; if (r < 1.5) { const g = 16 * (1 - r / 1.5) / r; ax -= ex * g; ay -= ey * g; az -= ez * g; } }
     if (n) { ax += (mx / n - vx) * .55 + cl(px / n * .5, -3, 3); ay += (my / n - vy) * .4 + cl(py / n * .5, -2, 2); az += (mz / n - vz) * .55 + cl(pz / n * .5, -3, 3); }
     const sw = t * .9 + sd[i]; ax += 2 * Math.sin(sw) * hz; az -= 2 * Math.sin(sw) * hx; ay += 1.2 * Math.sin(sw * 1.3 + 2);
     // play: a dive on half closed wings, a hard pull out of it, sometimes a roll. It spreads through the flock in waves
-    const h = y - floor(x, z), wave = Math.sin(t * .37 + x * .05); mt[i] -= dt; let L = 1, fold = cl((s - 9.5) / 11, 0, .42);
+    const h = y - g0y, wave = Math.sin(t * .37 + x * .05); mt[i] -= dt; let L = 1, fold = cl((s - 9.5) / 11, 0, .42);
     if (mt[i] <= 0) { if (mood[i] == 0) { const r = rnd(); if (h > 5 && vy > -4 && dy < 4 && d < 26 && wave > -.2 && !down) { mood[i] = r < .72 ? 1 : 3; mt[i] = r < .72 ? .7 + rnd() * .8 : .75; } else mt[i] = 1; } else if (mood[i] == 1) { mood[i] = 2; mt[i] = .55; } else { mood[i] = 0; mt[i] = 1.5 + rnd() * 8; } }
     if (mood[i] == 1) { if (h + (vy + wy) * .9 < 3) mt[i] = 0; L = .18; fold = .74; ay -= 5; } else if (mood[i] == 2) { ay += 13; fold = .12; }
     // keep clear of the ground, the viewer, the flags and the vulture
-    const gx = x + (vx + wx) * 1.1, gz = z + (vz + wz) * 1.1, g1 = floor(gx, gz), h2 = Math.min(h, y + (vy + wy) * .8 - g1); if (h2 < 2.6 && st[i] == FLY) { const f = Math.min(4, 2.6 - h2) * 5; ay += Math.min(16, f * 1.6); ax -= cl((floor(gx + 1, gz) - g1) * f, -14, 14); az -= cl((floor(gx, gz + 1) - g1) * f, -14, 14); if (mood[i] == 1) mt[i] = 0; L = 1; }
+    const gx = x + (vx + wx) * 1.1, gz = z + (vz + wz) * 1.1, g1 = (E[0] = gx, E[2] = gz, under(), E[1]), h2 = Math.min(h, y + (vy + wy) * .8 - g1); if (h2 < 2.6 && st[i] == FLY) { const f = Math.min(4, 2.6 - h2) * 5; ay += Math.min(16, f * 1.6); E[0] = gx + 1; under(); ax -= cl((E[1] - g1) * f, -14, 14); E[0] = gx; E[2] = gz + 1; under(); az -= cl((E[1] - g1) * f, -14, 14); if (mood[i] == 1) mt[i] = 0; L = 1; }
     for (let q = -1; q < 8; q++) {
       const fx = x + (vx + wx) * .45, fy = y + (vy + wy) * .45, fz = z + (vz + wz) * .45, r0 = q < 0 ? 5.2 : 2.3; let ex = fx - cam[0], ey = fy - cam[1], ez = fz - cam[2];
       if (q >= 0) { const o = q * 6, sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((fx - wires[o]) * sx + (fy - wires[o + 1]) * sy + (fz - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); ex = fx - wires[o] - sx * f; ey = fy - wires[o + 1] - sy * f; ez = fz - wires[o + 2] - sz * f; }
-      const r = Math.hypot(ex, ey, ez) + .01; if (r < r0) { const g = (q < 0 ? 50 : 34) * (1 - r / r0) / r; ax += ex * g; ay += ey * g + 3 * (1 - r / r0); az += ez * g; }
+      const r = Math.sqrt(ex * ex + ey * ey + ez * ez) + .01; if (r < r0) { const g = (q < 0 ? 50 : 34) * (1 - r / r0) / r; ax += ex * g; ay += ey * g + 3 * (1 - r / r0); az += ez * g; }
     }
-    { const B = vul.A, ex = x - B[0] + vx * .3, ey = y - B[1], ez = z - B[2] + vz * .3, r = Math.hypot(ex, ey, ez) + .01; if (r < 4) { const g = 26 * (1 - r / 4) / r; ax += ex * g; ay += ey * g; az += ez * g; } }
+    { const B = vul.A, ex = x - B[0] + vx * .3, ey = y - B[1], ez = z - B[2] + vz * .3, r = Math.sqrt(ex * ex + ey * ey + ez * ez) + .01; if (r < 4) { const g = 26 * (1 - r / 4) / r; ax += ex * g; ay += ey * g; az += ez * g; } }
     if (st[i] == UP) { ay += 7; fold *= Math.max(0, 1 - tm[i]); }
+    F[0] = ax; F[1] = ay; F[2] = az; F[3] = L; F[4] = fold; F[5] = wx; F[6] = wy; F[7] = wz; F[8] = g0y; F[9] = dt; F[10] = t; air(i);
+  }
+  const F = new Float64Array(11);
+  function air(i) {
+    const k = i * 4, j = i * 3, x = A[k], y = A[k + 1], z = A[k + 2], L = F[3], wx = F[5], wy = F[6], wz = F[7], g0y = F[8], dt = F[9], t = F[10]; let ax = F[0], ay = F[1], az = F[2], fold = F[4], vx = v[j], vy = v[j + 1], vz = v[j + 2]; const s = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1, hx = vx / s, hy = vy / s, hz = vz / s;
     // what the air can give: lift across the path (stall and strength set the limit), thrust from the wings along it
-    ay = cl(ay, -8, 20); const q = Math.min(1, 17 / (Math.hypot(ax, az) + .01)); ax *= q; ay += G; az *= q; const al = ax * hx + ay * hy + az * hz; let ux = ax - hx * al, uy = ay - hy * al, uz = az - hz * al, um = Math.hypot(ux, uy, uz) + 1e-4; ux /= um; uy /= um; uz /= um;
+    ay = cl(ay, -8, 20); const q = Math.min(1, 17 / (Math.sqrt(ax * ax + az * az) + .01)); ax *= q; ay += G; az *= q; const al = ax * hx + ay * hy + az * hz; let ux = ax - hx * al, uy = ay - hy * al, uz = az - hz * al, um = Math.sqrt(ux * ux + uy * uy + uz * uz) + 1e-4; ux /= um; uy /= um; uz /= um;
     let ox = up[j], oy = up[j + 1], oz = up[j + 2], rx = oy * hz - oz * hy, ry = oz * hx - ox * hz, rz = ox * hy - oy * hx; // right = back x nose
     let an = mood[i] == 3 ? (i & 1 ? 8.4 : -8.4) * dt : Math.atan2(ux * rx + uy * ry + uz * rz, ux * ox + uy * oy + uz * oz) * (1 - Math.exp(-dt * 6)); an = cl(an, -8.4 * dt, 8.4 * dt); const ca = Math.cos(an), sa = Math.sin(an); ox = ox * ca + rx * sa; oy = oy * ca + ry * sa; oz = oz * ca + rz * sa;
     const lf = Math.min(cl((ux * ox + uy * oy + uz * oz) * um, 0, 34) * L * (mood[i] == 3 ? .4 : 1), G * (s / STALL) * (s / STALL) * (1 - .6 * fold)), nl = lf / G, drag = G / 15 * ((s / VC) * (s / VC) * (1 - .45 * fold) + nl * nl * (VC / s) * (VC / s)), want = (st[i] == UP ? 9 : 10 + Math.sin(sd[i] * 7) * .8), T = cl((want - s) * 1.6 + drag + G * hy * .8 + (al - G * hy) * .12, 0, 5.2) * (mood[i] == 1 || mood[i] == 3 ? 0 : 1);
     let amp = C[k + 1]; const goalA = T > 1.1 ? .45 + .55 * T / 5.2 : 0; amp += (goalA - amp) * (1 - Math.exp(-dt * (goalA > amp ? 9 : 5))); const th = T * Math.min(1, amp * 1.4);
     vx += (ox * lf + hx * (th - drag)) * dt; vy += (oy * lf + hy * (th - drag) - G) * dt; vz += (oz * lf + hz * (th - drag)) * dt;
-    { const f = Math.hypot(vx, vy, vz); if (f > 20) { const g = 1 - Math.min(.5, (f - 20) * .25 * dt); vx *= g; vy *= g; vz *= g; } } // legs and tail out as air brakes: no dive runs away
-    v[j] = vx; v[j + 1] = vy; v[j + 2] = vz; const dw = ox * vx + oy * vy + oz * vz, s2 = vx * vx + vy * vy + vz * vz + 1e-6; ox -= vx * dw / s2; oy -= vy * dw / s2; oz -= vz * dw / s2; const ol = 1 / Math.hypot(ox, oy, oz); up[j] = ox *= ol; up[j + 1] = oy *= ol; up[j + 2] = oz *= ol;
-    A[k] = x + (vx + wx) * dt; A[k + 1] = Math.max(y + (vy + wy) * dt, floor(x, z) + .3); A[k + 2] = z + (vz + wz) * dt; const s1 = Math.sqrt(s2), e = 1 - Math.exp(-dt * 7);
-    pose(Q, k, vx / s1, vy / s1, vz / s1, ox, oy, oz, cl(.05 + .11 * nl * (VC / s1) * (VC / s1), .02, .5) - .03 - (st[i] == UP ? .55 * ss(.7, 1, tm[i]) : 0)); // the body comes up only as it leaves the ground
+    { const f = Math.sqrt(vx * vx + vy * vy + vz * vz); if (f > 20) { const g = 1 - Math.min(.5, (f - 20) * .25 * dt); vx *= g; vy *= g; vz *= g; } } // legs and tail out as air brakes: no dive runs away
+    v[j] = vx; v[j + 1] = vy; v[j + 2] = vz; const dw = ox * vx + oy * vy + oz * vz, s2 = vx * vx + vy * vy + vz * vz + 1e-6; ox -= vx * dw / s2; oy -= vy * dw / s2; oz -= vz * dw / s2; const ol = 1 / Math.sqrt(ox * ox + oy * oy + oz * oz); up[j] = ox *= ol; up[j + 1] = oy *= ol; up[j + 2] = oz *= ol;
+    A[k] = x + (vx + wx) * dt; A[k + 1] = Math.max(y + (vy + wy) * dt, g0y + .3); A[k + 2] = z + (vz + wz) * dt; const s1 = Math.sqrt(s2), e = 1 - Math.exp(-dt * 7);
+    U[0] = vx / s1; U[1] = vy / s1; U[2] = vz / s1; U[3] = ox; U[4] = oy; U[5] = oz; U[6] = cl(.05 + .11 * nl * (VC / s1) * (VC / s1), .02, .5) - .03 - (st[i] == UP ? .55 * ss(.7, 1, tm[i]) : 0); pose(Q, k); // the body comes up only as it leaves the ground
     C[k] = (C[k] + TAU * 6.3 * (.72 + .28 * amp) * dt) % TAU; C[k + 1] = amp; C[k + 2] += (fold - C[k + 2]) * e; C[k + 3] += (nl - C[k + 3]) * e;
     const bank = Math.atan2(-ry * ca, Math.max(oy, .15)); D[k] += (.35 * Math.sin(Math.floor(t * .8 + sd[i]) * 7.7) - D[k]) * e; D[k + 1] += (-.12 - D[k + 1]) * e; D[k + 2] += (cl(-bank * .6, -.8, .8) - D[k + 2]) * e; D[k + 3] += (0 - D[k + 3]) * e * .5;
     if (st[i] == UP && (tm[i] -= dt) <= 0) { st[i] = FLY; tm[i] = 6 + rnd() * 22; }
@@ -356,51 +365,51 @@ export function create(ctx) {
   const tmp = new Float32Array(9);
   const path = (i, s) => { const b = slot[i] * 18; for (let q = 0; q < 3; q++) quint(pl[b + q], pl[b + 3 + q], 0, pl[b + 6 + q], pl[b + 9 + q], pl[b + 12], s, tmp, q); };
   function aim(i) {
-    const k = i * 4, j = i * 3, s = slot[i], b = s * 18, x = SPOT[s * 2] + .5 * Math.sin(tl[s] * 9), z = SPOT[s * 2 + 1] + .4 * Math.cos(tl[s] * 7), y = snow(x, z) + LEGH * A[k + 3], dx = x - A[k], dy = y - A[k + 1], dz = z - A[k + 2], d = Math.hypot(dx, dy, dz), w = W.wind(A[k], A[k + 2], W.age), vx = v[j] + wd[0] * w, vy = v[j + 1] + lift(A[k], A[k + 1], A[k + 2]), vz = v[j + 2] + wd[1] * w, s0 = Math.hypot(vx, vy, vz);
+    const k = i * 4, j = i * 3, s = slot[i], b = s * 18, x = SPOT[s * 2] + .5 * Math.sin(tl[s] * 9), z = SPOT[s * 2 + 1] + .4 * Math.cos(tl[s] * 7), y = snow(x, z) + LEGH * A[k + 3], dx = x - A[k], dy = y - A[k + 1], dz = z - A[k + 2], d = hyp3(dx, dy, dz), w = W.wind(A[k], A[k + 2], W.age), vx = v[j] + wd[0] * w, vy = v[j + 1] + lift(A[k], A[k + 1], A[k + 2]), vz = v[j + 2] + wd[1] * w, s0 = hyp3(vx, vy, vz);
     if (d < 7 || d > 24 || dy > -.4 || (vx * dx + vy * dy + vz * dz) < d * s0 * .45 || mood[i]) return;
-    const T = 1.75 * d / s0, l = Math.hypot(dx, dz); pl[b] = A[k]; pl[b + 1] = A[k + 1]; pl[b + 2] = A[k + 2]; pl[b + 3] = vx; pl[b + 4] = vy; pl[b + 5] = vz; pl[b + 6] = x; pl[b + 7] = y; pl[b + 8] = z; pl[b + 9] = dx / l * .5; pl[b + 10] = -.25; pl[b + 11] = dz / l * .5; pl[b + 12] = T;
-    for (let q = 1; q < 12; q++) { path(i, q / 12); if (tmp[1] < floor(tmp[0], tmp[2]) + .09 + .8 * (1 - q / 12)) return; for (let o = 0; o < 48; o += 6) { const sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((tmp[0] - wires[o]) * sx + (tmp[1] - wires[o + 1]) * sy + (tmp[2] - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); if (Math.hypot(tmp[0] - wires[o] - sx * f, tmp[1] - wires[o + 1] - sy * f, tmp[2] - wires[o + 2] - sz * f) < .9) return; } }
+    const T = 1.75 * d / s0, l = hyp2(dx, dz); pl[b] = A[k]; pl[b + 1] = A[k + 1]; pl[b + 2] = A[k + 2]; pl[b + 3] = vx; pl[b + 4] = vy; pl[b + 5] = vz; pl[b + 6] = x; pl[b + 7] = y; pl[b + 8] = z; pl[b + 9] = dx / l * .5; pl[b + 10] = -.25; pl[b + 11] = dz / l * .5; pl[b + 12] = T;
+    for (let q = 1; q < 12; q++) { path(i, q / 12); if (tmp[1] < floor(tmp[0], tmp[2]) + .09 + .8 * (1 - q / 12)) return; for (let o = 0; o < 48; o += 6) { const sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((tmp[0] - wires[o]) * sx + (tmp[1] - wires[o + 1]) * sy + (tmp[2] - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); if (hyp3(tmp[0] - wires[o] - sx * f, tmp[1] - wires[o + 1] - sy * f, tmp[2] - wires[o + 2] - sz * f) < .9) return; } }
     st[i] = LAND; tl[s] = 0; tt[s] = T;
   }
   function land(i, t, dt) {
     const k = i * 4, j = i * 3, s = slot[i]; tl[s] += dt; const u = Math.min(1, tl[s] / tt[s]); path(i, u); A[k] = tmp[0]; A[k + 1] = tmp[1]; A[k + 2] = tmp[2]; const w = W.wind(A[k], A[k + 2], t) * (1 - u * .8);
-    let vx = tmp[3] - wd[0] * w, vy = tmp[4], vz = tmp[5] - wd[1] * w; const sp = Math.hypot(vx, vy, vz) + .01, m = ss(.75, 1, u); // the path through the air, and at the end simply forward
-    let fx = mix(vx / sp, pl[s * 18 + 9] * 2, m), fy = mix(vy / sp, 0, ss(.5, .95, u)), fz = mix(vz / sp, pl[s * 18 + 11] * 2, m), l = 1 / Math.hypot(fx, fy, fz); fx *= l; fy *= l; fz *= l;
-    let ux = tmp[6] * (1 - m), uy = Math.max(3, tmp[7] + G), uz = tmp[8] * (1 - m); const al = ux * fx + uy * fy + uz * fz, e = 1 - Math.exp(-dt * 7), e2 = 1 - Math.exp(-dt * 11); ux -= fx * al; uy -= fy * al; uz -= fz * al; l = 1 / Math.hypot(ux, uy, uz); ux *= l; uy *= l; uz *= l;
-    up[j] += (ux - up[j]) * e2; up[j + 1] += (uy - up[j + 1]) * e2; up[j + 2] += (uz - up[j + 2]) * e2; const q = up[j] * fx + up[j + 1] * fy + up[j + 2] * fz; ux = up[j] - fx * q; uy = up[j + 1] - fy * q; uz = up[j + 2] - fz * q; l = 1 / Math.hypot(ux, uy, uz);
-    pose(Q, k, fx, fy, fz, ux * l, uy * l, uz * l, .1 + .75 * ss(.45, .85, u) * (1 - ss(.92, 1, u) * .75)); v[j] = vx; v[j + 1] = vy; v[j + 2] = vz;
+    let vx = tmp[3] - wd[0] * w, vy = tmp[4], vz = tmp[5] - wd[1] * w; const sp = hyp3(vx, vy, vz) + .01, m = ss(.75, 1, u); // the path through the air, and at the end simply forward
+    let fx = mix(vx / sp, pl[s * 18 + 9] * 2, m), fy = mix(vy / sp, 0, ss(.5, .95, u)), fz = mix(vz / sp, pl[s * 18 + 11] * 2, m), l = 1 / hyp3(fx, fy, fz); fx *= l; fy *= l; fz *= l;
+    let ux = tmp[6] * (1 - m), uy = Math.max(3, tmp[7] + G), uz = tmp[8] * (1 - m); const al = ux * fx + uy * fy + uz * fz, e = 1 - Math.exp(-dt * 7), e2 = 1 - Math.exp(-dt * 11); ux -= fx * al; uy -= fy * al; uz -= fz * al; l = 1 / hyp3(ux, uy, uz); ux *= l; uy *= l; uz *= l;
+    up[j] += (ux - up[j]) * e2; up[j + 1] += (uy - up[j + 1]) * e2; up[j + 2] += (uz - up[j + 2]) * e2; const q = up[j] * fx + up[j + 1] * fy + up[j + 2] * fz; ux = up[j] - fx * q; uy = up[j + 1] - fy * q; uz = up[j + 2] - fz * q; l = 1 / hyp3(ux, uy, uz);
+    U[0] = fx; U[1] = fy; U[2] = fz; U[3] = ux * l; U[4] = uy * l; U[5] = uz * l; U[6] = .1 + .75 * ss(.45, .85, u) * (1 - ss(.92, 1, u) * .75); pose(Q, k); v[j] = vx; v[j + 1] = vy; v[j + 2] = vz;
     C[k] = (C[k] + TAU * 6.6 * dt) % TAU; C[k + 1] += ((u > .55 ? .8 : 0) - C[k + 1]) * e; C[k + 2] += ((u > .55 ? 0 : .3) - C[k + 2]) * e; C[k + 3] += (1.3 - C[k + 3]) * e; D[k + 3] += (ss(.55, .8, u) - D[k + 3]) * e2; D[k] *= 1 - e; D[k + 1] += (-.5 * ss(.5, .8, u) - D[k + 1]) * e; D[k + 2] *= 1 - e;
     if (u >= 1) { st[i] = SIT; tm[i] = 14 + rnd() * 26; v[j] = fx; v[j + 1] = 0; v[j + 2] = fz; goal[s * 2] = A[k]; goal[s * 2 + 1] = A[k + 2]; tl[s] = 1; hop[s] = 0; }
   }
   // on the ground: a few steps, a hop, a peck, a look round; the head follows the vulture when it comes by
   function sit(i, t, dt) {
-    const k = i * 4, j = i * 3, s = slot[i], e = 1 - Math.exp(-dt * 9), e2 = 1 - Math.exp(-dt * 5); tm[i] -= dt; tl[s] -= dt; let dx = goal[s * 2] - A[k], dz = goal[s * 2 + 1] - A[k + 2]; const d = Math.hypot(dx, dz);
+    const k = i * 4, j = i * 3, s = slot[i], e = 1 - Math.exp(-dt * 9), e2 = 1 - Math.exp(-dt * 5); tm[i] -= dt; tl[s] -= dt; let dx = goal[s * 2] - A[k], dz = goal[s * 2 + 1] - A[k + 2]; const d = hyp2(dx, dz);
     if (tl[s] <= 0 && d < .05) { tl[s] = 1.2 + rnd() * 3; if (rnd() < .7) { const a = rnd() * TAU, r = .15 + rnd() * .45; goal[s * 2] = SPOT[s * 2] + Math.cos(a) * r; goal[s * 2 + 1] = SPOT[s * 2 + 1] + Math.sin(a) * r; hd[s] = rnd(); } }
     const go = d > .04 ? 1 : 0; let yaw = Math.atan2(v[j], v[j + 2]), to = go ? Math.atan2(dx, dz) - yaw : 0; to -= Math.round(to / TAU) * TAU; yaw += cl(to, -4 * dt, 4 * dt); v[j] = Math.sin(yaw); v[j + 2] = Math.cos(yaw);
     let y = 0, sp = 0; if (go && Math.abs(to) < .5) sp = Math.min(hd[s] > .45 ? 1.1 : .34, d * 6);
     if (hd[s] > .45 && (sp > 0 || hop[s] > 0)) { hop[s] += dt / .27; const p = hop[s]; if (p >= 1.25) hop[s] = 0; if (p < 1) y = .30 * p * (1 - p); else sp = 0; } else hop[s] = 0; // hops of about a quarter of a second
     A[k] += v[j] * sp * dt; A[k + 2] += v[j + 2] * sp * dt; A[k + 1] = snow(A[k], A[k + 2]) + LEGH * A[k + 3] + y;
     const walk = sp > 0 && y == 0 && hd[s] <= .45 ? 1 : 0; C[k] = (C[k] + dt * 17) % TAU; C[k + 1] += (walk - C[k + 1]) * e; C[k + 2] += ((y > .01 ? .93 : 1) - C[k + 2]) * e2; C[k + 3] += (0 - C[k + 3]) * e;
-    const w = t * .9 + i * 3.3, peck = !go && w % 5 > 3.4 ? Math.max(0, Math.sin(w * 9)) : 0, lx = vul.A[0] - A[k], ly = vul.A[1] - A[k + 1], lz = vul.A[2] - A[k + 2], see = Math.hypot(lx, ly, lz) < 17; let ty = Math.sin(Math.floor(w * 1.4) * 5.1) * 1.1, tp = .12 * Math.sin(Math.floor(w * 1.4) * 3.7); if (see) { ty = Math.atan2(lx, lz) - yaw; ty = cl(ty - Math.round(ty / TAU) * TAU, -1.5, 1.5); tp = cl(Math.atan2(ly, Math.hypot(lx, lz)), -.2, 1); } else if (go) ty = tp = 0; else if (peck > 0) { ty = .2; tp = -1.15 * peck; }
+    const w = t * .9 + i * 3.3, peck = !go && w % 5 > 3.4 ? Math.max(0, Math.sin(w * 9)) : 0, lx = vul.A[0] - A[k], ly = vul.A[1] - A[k + 1], lz = vul.A[2] - A[k + 2], see = hyp3(lx, ly, lz) < 17; let ty = Math.sin(Math.floor(w * 1.4) * 5.1) * 1.1, tp = .12 * Math.sin(Math.floor(w * 1.4) * 3.7); if (see) { ty = Math.atan2(lx, lz) - yaw; ty = cl(ty - Math.round(ty / TAU) * TAU, -1.5, 1.5); tp = cl(Math.atan2(ly, hyp2(lx, lz)), -.2, 1); } else if (go) ty = tp = 0; else if (peck > 0) { ty = .2; tp = -1.15 * peck; }
     const pit = .15 - .30 * peck; tp -= .10; D[k] += (ty - D[k]) * e * 1.3; D[k + 1] += (tp - D[k + 1]) * e; D[k + 2] *= 1 - e; D[k + 3] += (1 - D[k + 3]) * e;
-    up[j] = 0; up[j + 1] = 1; up[j + 2] = 0; hp[s] += (pit - hp[s]) * e; pose(Q, k, v[j], 0, v[j + 2], 0, 1, 0, hp[s]);
-    const near = Math.hypot(lx, ly, lz); if (near < 7.5) tm[i] = 0; // up and away when the great bird comes close
+    up[j] = 0; up[j + 1] = 1; up[j + 2] = 0; hp[s] += (pit - hp[s]) * e; U[0] = v[j]; U[1] = 0; U[2] = v[j + 2]; U[3] = 0; U[4] = 1; U[5] = 0; U[6] = hp[s]; pose(Q, k);
+    const near = hyp3(lx, ly, lz); if (near < 7.5) tm[i] = 0; // up and away when the great bird comes close
     if (tm[i] <= 0 && (!see || near < 7.5)) { st[i] = UP; tm[i] = 1; v[j] = v[j] * 4.5 - wd[0] * 1; v[j + 1] = 3.4; v[j + 2] = v[j + 2] * 4.5 - wd[1] * 1; C[k + 1] = 1; C[k] = 5.5; C[k + 2] = .5; mood[i] = 0; mt[i] = 3; }
   }
   const hp = new Float32Array(3).fill(.3);
 
   // ---- geese
-  const GN = 24, gs = ctx.swarm({ n: GN, radius: 1.2, order: ORD.MIX, mat: ctx.mat({ vs: V_GOOSE, fs: 'in vec4 c;void main(){o=c;}', swarm: true, side: 'both', blend: 'mix', defs: D_G }) }), skein = new Float32Array(4), g0 = new Float32Array(3), g1 = new Float32Array(3); jobs.push(() => gs.setGeo([goose()])); objects.push(...gs.objects);
+  const GN = 24, gs = ctx.swarm({ n: GN, radius: 1.2, order: ORD.MIX, mat: ctx.mat({ vs: V_GOOSE, fs: 'in vec4 c;void main(){o=c;}', swarm: true, side: 'both', blend: 'mix', defs: D_G }) }), skein = new Float32Array(4), g0 = new Float64Array(4), g1 = new Float64Array(4); jobs.push(() => gs.setGeo([goose()])); objects.push(...gs.objects);
   const GA = 72 * Math.PI / 180, gx = Math.sin(GA), gz = Math.cos(GA), GV = 18.5, gwx = gx * GV, gwz = gz * GV, AT = 57, GD = 128, GP = 176, HZG = 4.5; // way over the ground, airspeed, the moment and distance in front of the peak, seconds until the next skein
-  const lead = (t, o) => { const g = (GV + wd[0] * WIND * gx + wd[1] * WIND * gz) * t, w = 5 * Math.sin(t * .21) + 1.6 * Math.sin(t * .53 + 1); o[0] = -.191 * GD + gx * g + gz * w; o[1] = 39 + 3.2 * Math.sin(t * .17) + 1.1 * Math.sin(t * .47) + t * .10; o[2] = .982 * GD + gz * g - gx * w; };
+  const lead = (o) => { const t = o[3], g = (GV + wd[0] * WIND * gx + wd[1] * WIND * gz) * t, w = 5 * Math.sin(t * .21) + 1.6 * Math.sin(t * .53 + 1); o[0] = -.191 * GD + gx * g + gz * w; o[1] = 39 + 3.2 * Math.sin(t * .17) + 1.1 * Math.sin(t * .47) + t * .10; o[2] = .982 * GD + gz * g - gx * w; };
   function geese(age, cam) {
     const t = age < GP - 20 ? age - AT : (age - AT) % GP, on = t > -27 && t < 52; skein[3] = on ? 1 : 0; for (let i = 0; i < GN; i++) gs.A[i * 4 + 3] = on ? 1.1 : 0; if (!on) return;
     const B = gs.A, Cg = gs.C, Dg = gs.D; skein[0] = skein[1] = skein[2] = 0;
     for (let i = 0; i < GN; i++) {
-      const k = i * 4, arm = i && i % 5 != 4 && i & 1 ? 1 : i ? -1 : 0, r = rank[i], back = r * 2.0 + .35 * Math.sin(age * .23 + i * 2.1), side = arm * (r * 1.52 + .22 * Math.sin(age * .31 + i * 1.7)), d = back / 13; lead(t - d, g0); lead(t - d + .25, g1);
-      let vx = (g1[0] - g0[0]) * 4 - wd[0] * WIND, vy = (g1[1] - g0[1]) * 4, vz = (g1[2] - g0[2]) * 4 - wd[1] * WIND; const l = 1 / Math.hypot(vx, vy, vz); vx *= l; vy *= l; vz *= l; const c = Math.hypot(vx, vz);
+      const k = i * 4, arm = i && i % 5 != 4 && i & 1 ? 1 : i ? -1 : 0, r = rank[i], back = r * 2.0 + .35 * Math.sin(age * .23 + i * 2.1), side = arm * (r * 1.52 + .22 * Math.sin(age * .31 + i * 1.7)), d = back / 13; g0[3] = t - d; g1[3] = t - d + .25; lead(g0); lead(g1);
+      let vx = (g1[0] - g0[0]) * 4 - wd[0] * WIND, vy = (g1[1] - g0[1]) * 4, vz = (g1[2] - g0[2]) * 4 - wd[1] * WIND; const l = 1 / hyp3(vx, vy, vz); vx *= l; vy *= l; vz *= l; const c = hyp2(vx, vz);
       B[k] = g0[0] + side * vz / c; B[k + 1] = g0[1] + .25 * Math.sin(age * .4 + i * 2.7) + .05 * r; B[k + 2] = g0[2] - side * vx / c; const b = .05 * Math.sin(age * .5 + i);
-      pose(gs.Q, k, vx, vy, vz, vz / c * Math.sin(b) - vx * vy * Math.cos(b), c * Math.cos(b), -vx / c * Math.sin(b) - vz * vy * Math.cos(b), .03);
+      U[0] = vx; U[1] = vy; U[2] = vz; U[3] = vz / c * Math.sin(b) - vx * vy * Math.cos(b); U[4] = c * Math.cos(b); U[5] = -vx / c * Math.sin(b) - vz * vy * Math.cos(b); U[6] = .03; pose(gs.Q, k);
       // each wing tip follows the wave in the air left by the bird ahead: wavelength = airspeed / beats per second
       Cg[k] = (age * HZG - back / (GV / HZG) + 40) * TAU % TAU; Cg[k + 1] = .8 + .15 * Math.sin(age * .7 + i * 1.3); Cg[k + 2] = .04; Cg[k + 3] = 1; Dg[k] = Dg[k + 1] = Dg[k + 2] = 0; Dg[k + 3] = ss(-27, -20, t) * ss(52, 42, t);
       skein[0] += B[k] / GN; skein[1] += B[k + 1] / GN; skein[2] += B[k + 2] / GN;
