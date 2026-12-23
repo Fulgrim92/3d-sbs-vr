@@ -182,9 +182,9 @@ void main(){
     gc+=sea*sh*T*vec3(1.06,1.,.88)*SUN*F2*(a2/(dd*dd)*.62+a3/(d3*d3)*.17*sl)*.0796/max(nv+.08,.1)*max(ndl,0.)*1.5;
     gc+=sea*F*vec3(.12,.22,.42)*smoothstep(-.15,.4,ndl)*.7;
     // clouds: relief from the density gradient towards the sun
-    vec3 Tc=air(ndl,.025);Tc=mix(Tc*vec3(1.20,1.09,1.02),vec3(1.,.60,.36)*Tc.r,smoothstep(.22,.0,ndl)*.55);
+    vec3 Tc=air(ndl,.025);Tc=mix(Tc*vec3(1.00,1.05,1.01),vec3(1.,.60,.36)*Tc.r,smoothstep(.22,.0,ndl)*.55);
     float night=smoothstep(.04,-.12,ndl);
-    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*(.45+.40*sat(lit))+vec3(.0045,.0065,.0110)*night*lit;
+    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*(.34+.42*sat(lit))+vec3(.0045,.0065,.0110)*night*lit;
     float cd=cl.r;
     // towns: warm streets round white hearts; close by they break up into single quarters
     float cy=B.a*mix(1.,sat(.25+(d2.x+d1.z*.6)*3.6)*1.7,near);
@@ -199,7 +199,7 @@ void main(){
   }else{
     // the edge of the air from the side: a white seam of dense air, sheets of haze, blue thinning into black, and over the night the green and red airglow
     float hc=sqrt(h.y)-6.;float nt=smoothstep(.12,-.25,lg),dy=smoothstep(-.16,.1,lg),cs=step(0.,h.z)*smoothstep(12.,3.,length(k)-6.);
-    col*=1.+cs*(.16*sin(hc*550.+1.)*exp(-hc*43.)+.08*sin(hc*1260.)*exp(-hc*66.));
+    col*=1.+cs*(.06*sin(hc*550.+1.)*exp(-hc*43.)+.03*sin(hc*1260.)*exp(-hc*66.));
     vec3 a=(hc-vec3(.080,.103,.046))/vec3(.0050,.014,.0024);a=exp(-a*a);
     col+=(vec3(.20,.72,.26)*a.x*.085*(nt*.85+.07)+vec3(.55,.15,.10)*a.y*.018*(nt*.8+.2)+vec3(.35,.70,1.)*a.z*.07*dy*(1.2-dy)*T0(lg))*cs;
   }
