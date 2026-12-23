@@ -1,8 +1,9 @@
 // The mountains and the ground of "Roof of the World": one land from the viewer's boots to 62 km away.
 //
-// FAR LAND. The viewer stays within half a metre of the origin, so the mesh is a fan of columns round him (closer together towards the great
-// peak). In every column the rows sit where the picture needs them: even steps of seen angle, one row on every skyline and one where the land
-// behind it comes into sight again. The same (column, row) grid carries two textures, so a texel is about one pixel anywhere:
+// The viewer walks some sixteen metres (../ocean/path.js), so the ground is laid out for the whole way, not for one place.
+// FAR LAND, from about 2.3 km. From there the way is short enough to be a point: the mesh is a fan of columns round the origin (closer together
+// towards the great peak). In every column the rows sit where the picture needs them: even steps of seen angle, one row on every skyline and one
+// where the land behind it comes into sight again. The same (column, row) grid carries two textures, so a texel is about one pixel anywhere:
 //   T1 = normal xz, open sky, and the angle in degrees at which the land towards the sunrise hides the sun ((v * 26) - 6). The sun always comes
 //        from SUN_AZ, so a mountain's shadow at any height of the sun is one comparison, and first light creeps down the faces by itself.
 //   T2 = snow cover, and the tone of the rock (or, under snow, how blue the ice is).
@@ -10,13 +11,18 @@
 // walls that fall away by the distance from its nearest point, fine flutings and ribs that run down the fall line, gullies, beds of hard rock,
 // hanging glaciers with ice cliffs (ICE), and between the giants plain ridged noise whose slopes smooth out what lies on them.
 // The mesh asks the same function for its corners and reads the answer back once.
-// NEAR GROUND, to 36 m: site.js ground() plus sastrugi of up to about 8 cm and beds of tilted rock (within about 15 cm near the viewer), with one map
-// (normal, sun angle, rock) that is finest in the middle, two small tiles of detail, ice crystals that flash, and loose stones that cast shadows.
+// MIDDLE LAND, 33 m to 2.6 km: rings that grow outwards, with the same two textures. What lies deep under the clouds (DEEP) is left out.
+//   Where land dips into the sea of clouds both fade into each other: ctx.shore = a small map of the land's height, r8, for clouds.js.
+// CRAGS (CRAG): a torn wall of rock 1700 m ahead that stands out of the clouds, on a fine mesh of its own.
+// NEAR GROUND, to 36 m from the way: long rings round the line x = 0, z = -5.6 .. 10.1. site.js ground() plus sastrugi of up to about 8 cm, beds of
+//   tilted rock (within about 15 cm near the way), and flutes and ledges on the walls. One map (normal, sun angle, rock) that is finest in the
+//   middle; its sun angle is slightly blurred, or thin shadows break into beads. Two small tiles of detail, ice crystals that flash, loose stones.
+// Near and middle pieces are left out by what the eye sees from where it is now, far ones by direction only.
 //
 // Models are the look of Ama Dablam, Machapuchare and Alpamayo; no survey data were used, every height, angle and spacing is an estimate.
 // Sastrugi lie along the wind with their blunt end towards it (as described in snow studies such as Filhol and Sturm 2015, Snow bedforms).
 // Slope-damped noise follows Inigo Quilez' and Giliam de Carpentier's published ideas.
-// ctx.ground stays site.js ground(): things that stand on the snow sink in by a few centimetres rather than float.
+// ctx.ground stays site.js ground(): things that stand on the snow sink in by a few centimetres rather than float. ctx.snow(x, z) = the snow as drawn.
 import { Mesh, Scene, Camera, BufferGeometry, BufferAttribute, RawShaderMaterial, GLSL3, NoBlending, CustomBlending, MaxEquation, OneFactor, WebGLRenderTarget, DataTexture, RGBAFormat, RedFormat, RGFormat, FloatType, HalfFloatType, UnsignedByteType,
   NearestFilter, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping } from 'three';
 import { ORD, rng, fix } from '../ocean/core.js';
@@ -285,7 +291,8 @@ const F_NEAR = /*glsl*/`in vec3 P;flat in float e;uniform sampler2D n1,ts,tr;uni
 void main(){
   vec3 V=eyeP()-P;float d=length(V),w=pix(d);V/=d;
   vec2 z0=vec2(P.x,P.z-${NZ});vec4 m=texture(n1,z0/(${vec(NA)}+${vec(NB)}*abs(z0))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
-  vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r;vec2 u=m.xy*2.-1.,U=dot(u,u)<.52?P.xz:abs(u.x)>abs(u.y)?P.zy:P.xy;r=textureGrad(tr,U*.53,vec2(w*.6,0),vec2(0,w*.6));
+  vec4 a=texture(ts,q*.667),b=vec4(.5),r;if(Q>.5&&d<6.)b=mix(b,textureLod(ts,mat2(.8,.6,-.6,.8)*q*3.1,log2(w*1587./clamp(V.y,.15,1.))),smoothstep(6.,3.5,d)); // grains, close by only
+ vec2 u=m.xy*2.-1.,U=dot(u,u)<.52?P.xz:abs(u.x)>abs(u.y)?P.zy:P.xy;r=textureLod(tr,U*.53,log2(w*307.));
   float sp=smoothstep(.30,.62,dot(u,u)),k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*mix(.22,.55,sp)+(r.x-.5)*.3*sp);
   vec2 f=a.xy+b.xy*.7-.85;vec3 N;N.xz=m.xy*2.-1.;
   // snow detail lies in the wind's axes
@@ -462,7 +469,7 @@ export function create(ctx) {
   for (let k = 0; k < 4; k++) tiles(() => mats.nz, () => HZ, 2, 6, NW, NH, () => { const K = mats.nz.uniforms.K.value; K[0] = .035 * Math.pow(1.13, 14 * k); K[1] = Math.sin(SUN_AZ * RAD); K[2] = Math.cos(SUN_AZ * RAD); K[3] = 1.13; });
   tiles(() => mats.nn, () => N1, 2, 6, NW, NH, () => { mats.nn.uniforms.K.value[0] = edge; u.tM.value = HZ.texture; });
   tiles(() => mats.ts, () => S1, 2, 2, TILE, TILE); tiles(() => mats.tr, () => S2, 2, 2, TILE, TILE);
-  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; HN.dispose(); HZ.dispose(); for (const k in mats) if (!['far', 'near', 'rock', 'mid', 'crag'].includes(k)) mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
+  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; HN.dispose(); HZ.dispose(); D.dispose(); for (const k in mats) if (!['far', 'near', 'rock', 'mid', 'crag'].includes(k)) mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
   return { objects, jobs, dive: 4, setQuality(q) { mats.near.uniforms.Q.value = q >= .5 ? 1 : 0; lite = q < .5 ? 1 : 0; for (let s = 0; s < NS; s++) if (geos[s]) objects[s].geometry = geos[s][lite]; }, update(dt, time, c) {
     // seen in the round view of the headset: a cone of 51 degrees. Looking down, the far land shrinks to a narrow strip at the top
     const l = Math.hypot(c[3], c[5]), az = Math.atan2(c[3], c[5]), w = c[4] < 0 ? (l > .61 ? Math.acos(.61 / l) + .03 : -9) : .98, wn = c[4] < -.6 ? 9 : c[4] < -.25 ? 1.35 : .92;

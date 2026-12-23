@@ -6,6 +6,7 @@
 //   and 1.9 km): height, slope and, because the sun never leaves its place round the compass, how high the billows stand in the way of the
 //   sun. So a pixel knows its shadow from any sun height without a single step of marching. Rings run from far to near: the painter's
 //   order lets the crests be soft.
+//   Where land stands in it the sea thins out along ctx.shore (the height of the land, from terrain.js), so no hard line shows.
 // AIR. Everything is lit by air.js only. Clouds scatter forward: droplets of 5 to 20 micrometres send most light on within a few degrees of its
 //   way, which makes the silver lining (Bohren and Huffman 1983); the droplet phase function here is a two-lobe estimate made by eye.
 // PACE. Clouds run some 15 times faster than life, like the sunrise around them; blowing snow near the viewer runs at its true speed.
