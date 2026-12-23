@@ -221,118 +221,120 @@ function ear(S, side, w, h, up, f, cup, tip, bone, sub = 1) {
 const unit = (v) => { const l = 1 / Math.hypot(...v); return v.map((x) => x * l); };
 function eyeball(S, side) { const [x, y, z, r] = S.eye, f = unit([side * .42, .17, .88]), e = ball({ r, sub: 1, at: [side * x, y, z] }), R = unit([f[2], 0, -f[0]]); for (let v = 0, k = 0; v < e.p.length; v += 3, k += 4) { const a = (e.p[v] - side * x) / r, b = (e.p[v + 1] - y) / r, c = (e.p[v + 2] - z) / r; e.q[k] = a * R[0] + c * R[2]; e.q[k + 1] = b; if (a * f[0] + b * f[1] + c * f[2] < 0) e.q[k] = e.q[k + 1] = 1; } e.id = ID.EYE; e.bone = HEAD; return e; }
 
-// ---- small vector algebra without allocations: results in X, Y, Z; quaternions live in arrays
-let X = 0, Y = 0, Z = 0; const T = new Float32Array(64);
-function rot(q, k, x, y, z) { const a = q[k], b = q[k + 1], c = q[k + 2], w = q[k + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); X = x + w * tx + b * tz - c * ty; Y = y + w * ty + c * tx - a * tz; Z = z + w * tz + a * ty - b * tx; }
-function qyp(o, k, yaw, pitch, roll) { const y = yaw * .5, p = -pitch * .5, a = -roll * .5, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p), ca = Math.cos(a), sa = Math.sin(a), x0 = cy * sp, y0 = sy * cp, z0 = -sy * sp, w0 = cy * cp; o[k] = x0 * ca + y0 * sa; o[k + 1] = y0 * ca - x0 * sa; o[k + 2] = z0 * ca + w0 * sa; o[k + 3] = w0 * ca - z0 * sa; }
+// ---- small vector algebra. Numbers go in and out through typed registers: a call that is not inlined would box every double it is handed, and a plain
+// `let` at the top would do so at every write. O: point in and out, R: yaw, pitch, roll, Q: corners of a leg, T: quaternions
+const O = new Float64Array(3), R = new Float64Array(3), Q = new Float64Array(12), T = new Float32Array(16), TM = new Float64Array(2);
+function rot(q, k) { const x = O[0], y = O[1], z = O[2], a = q[k], b = q[k + 1], c = q[k + 2], w = q[k + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); O[0] = x + w * tx + b * tz - c * ty; O[1] = y + w * ty + c * tx - a * tz; O[2] = z + w * tz + a * ty - b * tx; }
+function qyp(o, k) { const y = R[0] * .5, p = -R[1] * .5, a = -R[2] * .5, cy = Math.cos(y), sy = Math.sin(y), cp = Math.cos(p), sp = Math.sin(p), ca = Math.cos(a), sa = Math.sin(a), x0 = cy * sp, y0 = sy * cp, z0 = -sy * sp, w0 = cy * cp; o[k] = x0 * ca + y0 * sa; o[k + 1] = y0 * ca - x0 * sa; o[k + 2] = z0 * ca + w0 * sa; o[k + 3] = w0 * ca - z0 * sa; }
 function mul(o, k, p, i, q, j) { const a = p[i], b = p[i + 1], c = p[i + 2], d = p[i + 3], e = q[j], f = q[j + 1], g = q[j + 2], h = q[j + 3]; o[k] = d * e + a * h + b * g - c * f; o[k + 1] = d * f - a * g + b * h + c * e; o[k + 2] = d * g + a * f - b * e + c * h; o[k + 3] = d * h - a * e - b * f - c * g; }
-function lerpQ(o, k, p, i, q, j, t) { const s = p[i] * q[j] + p[i + 1] * q[j + 1] + p[i + 2] * q[j + 2] + p[i + 3] * q[j + 3] < 0 ? -t : t, a = p[i] * (1 - t) + q[j] * s, b = p[i + 1] * (1 - t) + q[j + 1] * s, c = p[i + 2] * (1 - t) + q[j + 2] * s, d = p[i + 3] * (1 - t) + q[j + 3] * s, l = 1 / Math.sqrt(a * a + b * b + c * c + d * d); o[k] = a * l; o[k + 1] = b * l; o[k + 2] = c * l; o[k + 3] = d * l; }
-// the shortest turn from direction a to direction b (any lengths)
-function turn(o, k, ax, ay, az, bx, by, bz) { const l = Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)), x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = l + ax * bx + ay * by + az * bz, n = 1 / Math.sqrt(x * x + y * y + z * z + w * w + 1e-12); o[k] = x * n; o[k + 1] = y * n; o[k + 2] = z * n; o[k + 3] = w * n; }
-
+function half(o, k, i, j) { const s = o[i] * o[j] + o[i + 1] * o[j + 1] + o[i + 2] * o[j + 2] + o[i + 3] * o[j + 3] < 0 ? -1 : 1, a = o[i] + o[j] * s, b = o[i + 1] + o[j + 1] * s, c = o[i + 2] + o[j + 2] * s, d = o[i + 3] + o[j + 3] * s, l = 1 / Math.sqrt(a * a + b * b + c * c + d * d); o[k] = a * l; o[k + 1] = b * l; o[k + 2] = c * l; o[k + 3] = d * l; }
 // ---- one four-legged animal. Steer it with x, z (chest), yaw, vg (wanted speed), goX, goZ; pose it with sit, lie, neck, look...
 const LF = 0, RF = 1, LH = 2, RH = 3;
 class Quad {
   constructor(S, H, scale = 1) {
-    this.S = S; this.H = H; this.s = scale; this.D = null; this.x = this.z = this.yaw = this.v = this.vg = 0; this.px = this.pz = 0; this.acc = .5; this.ph = .5; this.go = false; this.goX = this.goZ = 0; this.stopAt = true; this.far = 1e9;
-    this.fx = new Float32Array(4); this.fy = new Float32Array(4); this.fz = new Float32Array(4); this.lx = new Float32Array(4); this.ly = new Float32Array(4); this.lz = new Float32Array(4); this.wx = new Float32Array(4); this.wy = new Float32Array(4); this.wz = new Float32Array(4);
-    this.u = new Float32Array(4).fill(-1); this.du = new Float32Array(4); this.lift = new Float32Array(4); this.base = new Float32Array(4); // u = swing phase, -1 while the foot stands
-    this.off = new Float32Array([S.lag, .5 + S.lag, 0, .5]); this.gA = this.gB = 0; this.sit = this.lie = this.sitG = this.lieG = 0; this.low = 0; this.lowG = 0;
-    this.neck = 0; this.neckG = 0; this.hy = this.hp = this.hvy = this.hvp = 0; this.hyG = 0; this.hpG = 0; this.roll = 0; this.jaw = 0; this.earY = this.earP = 0; this.blink = 0; this.quick = 5; // head: yaw and pitch in the world, on springs
-    this.ty = new Float32Array(8); this.tp = new Float32Array(8); this.curl = .3; this.curlG = .3; this.swish = .1; this.swishG = .1; this.lay = 0; this.hop = -1; this.hopT = .5; this.hopD = 1.5; this.hopH = .3; this.nose = new Float32Array(3); this.head = new Float32Array(3); this.yA = this.yB = 0; this.ovA = this.ovB = this.dA = this.dB = 0; // how far the legs fail to reach, and how much the body gives way for them
-    this.LB = (S.A[2] - S.B[2]) * scale; this.ext = [1, 1, 0, 0];
+    this.S = S; this.H = H; this.s = scale; this.D = null; for (const k of ['fx', 'fy', 'fz', 'lx', 'ly', 'lz', 'wx', 'wy', 'wz', 'u', 'du', 'lift', 'base']) this[k] = new Float32Array(4); // feet: standing at f, lifted at l, now at w; u = swing phase, -1 while the foot stands
+    this.off = new Float32Array([S.lag, .5 + S.lag, 0, .5]); this.ty = new Float32Array(8); this.tp = new Float32Array(8); this.nose = new Float32Array(3); this.head = new Float32Array(3); this.LB = (S.A[2] - S.B[2]) * scale + 1e-9;
+    // every number starts as a fraction, so that all animals keep one hidden class for good
+    for (const k of ['x', 'z', 'yaw', 'v', 'vg', 'px', 'pz', 'acc', 'ph', 'goX', 'goZ', 'far', 'gA', 'gB', 'sit', 'lie', 'sitG', 'lieG', 'low', 'lowG', 'neck', 'neckG', 'hy', 'hp', 'hvy', 'hvp', 'hyG', 'hpG', 'roll', 'jaw', 'earY', 'earP', 'quick', 'curl', 'curlG', 'swish', 'swishG', 'lay', 'hop', 'hopT', 'hopD', 'hopH', 'yA', 'yB', 'ovA', 'ovB', 'dA', 'dB', 'yp', 'el', 'kick', 'wk', 'lieA', 'lowB', 'air', 'f', 'tm', 'next', 'lookX', 'lookY', 'lookZ', 'sd', 'hopRest']) this[k] = .1 + 1e-9;
+    this.go = false; this.stopAt = true; this.walking = false; this.kind = this.home = null; this.mode = this.seen = this.jump = this.row = 0; this.sit = this.lie = this.sitG = this.lieG = this.low = this.lowG = this.neck = this.neckG = this.roll = this.jaw = this.lay = this.hopRest = 0; this.ovA = this.ovB = this.dA = this.dB = 0; this.quick = 5; this.ph = .5; this.curl = this.curlG = .3;
   }
-  place(x, z, yaw) { const S = this.S; this.x = x; this.z = z; this.yaw = this.hy = this.hyG = yaw; this.v = this.vg = 0; this.px = x - Math.sin(yaw) * this.LB; this.pz = z - Math.cos(yaw) * this.LB; this.hop = -1; this.hvy = this.hvp = 0; for (let i = 0; i < 4; i++) { this.neutral(i, 0); this.fx[i] = this.wx[i] = X; this.fz[i] = this.wz[i] = Z; this.fy[i] = this.wy[i] = this.base[i] = this.H(X, Z); this.u[i] = -1; } this.gA = (this.fy[0] + this.fy[1]) / 2; this.gB = (this.fy[2] + this.fy[3]) / 2; this.ty.fill(yaw); }
-  // where a foot wants to stand, `ahead` metres further on
-  neutral(i, ahead) {
-    const S = this.S, s = this.s, fr = i < 2, c = fr ? S.front[5] : S.hind[4], g = fr ? S.A : S.B, yaw = fr ? this.yaw : this.yawP(), sy = Math.sin(yaw), cy = Math.cos(yaw), side = (i & 1 ? 1 : -1) * c[0] * (fr ? mix(S.gauge, .95, this.lie) : mix(S.gauge, 1.45, Math.max(this.sit, this.lie))) * s, f = (c[2] - g[2] + (fr ? .155 * this.lie + .02 * this.sit : .13 * Math.max(this.sit, this.lie) - S.tuck * this.lie)) * s;
-    const bx = fr ? this.x : this.px, bz = fr ? this.z : this.pz, hx = Math.sin(this.yaw), hz = Math.cos(this.yaw); X = bx + cy * side + sy * f + hx * ahead; Z = bz - sy * side + cy * f + hz * ahead;
+  place(x, z, yaw) { this.x = x; this.z = z; this.yaw = this.hy = this.hyG = this.yp = yaw; this.v = this.vg = 0; this.px = x - Math.sin(yaw) * this.LB; this.pz = z - Math.cos(yaw) * this.LB; this.hop = -1; this.hvy = this.hvp = 0; for (let i = 0; i < 4; i++) { O[0] = 0; this.neutral(i); this.fx[i] = this.wx[i] = O[0]; this.fz[i] = this.wz[i] = O[2]; this.H(); this.fy[i] = this.wy[i] = this.base[i] = O[1]; this.u[i] = -1; } this.gA = (this.fy[0] + this.fy[1]) / 2; this.gB = (this.fy[2] + this.fy[3]) / 2; this.ty.fill(yaw); }
+  // where a foot wants to stand, O[0] metres further on
+  neutral(i) {
+    const S = this.S, s = this.s, fr = i < 2, ahead = O[0], c = fr ? S.front[5] : S.hind[4], g = fr ? S.A : S.B, yaw = fr ? this.yaw : this.yp, sy = Math.sin(yaw), cy = Math.cos(yaw), low = Math.max(this.sit, this.lie), side = (i & 1 ? 1 : -1) * c[0] * (fr ? mix(S.gauge, .95, this.lie) : mix(S.gauge, 1.45, low)) * s, f = (c[2] - g[2] + (fr ? .155 * this.lie + .02 * this.sit : .13 * low - S.tuck * this.lie)) * s;
+    O[0] = (fr ? this.x : this.px) + cy * side + sy * f + Math.sin(this.yaw) * ahead; O[2] = (fr ? this.z : this.pz) - sy * side + cy * f + Math.cos(this.yaw) * ahead;
   }
-  yawP() { return Math.atan2(this.x - this.px, this.z - this.pz); }
   still() { return this.v < .02 && this.u[0] < 0 && this.u[1] < 0 && this.u[2] < 0 && this.u[3] < 0; }
-  step(i, dur, lift) { this.u[i] = 0; this.du[i] = 1 / dur; this.lift[i] = lift; this.lx[i] = this.fx[i]; this.ly[i] = this.fy[i]; this.lz[i] = this.fz[i]; }
+  step(i) { this.u[i] = 0; this.lx[i] = this.fx[i]; this.ly[i] = this.fy[i]; this.lz[i] = this.fz[i]; }
   leap(d, h, time) { this.hop = 0; for (let i = 0; i < 4; i++) if (this.u[i] >= 0) { this.u[i] = -1; this.fx[i] = this.wx[i]; this.fy[i] = this.wy[i]; this.fz[i] = this.wz[i]; } this.hopT = time; this.hopD = d; this.hopH = h; }
-  update(dt, t) {
-    const S = this.S, s = this.s, H = this.H; if (dt <= 0) dt = 1e-4;
-    // ---- way and speed
-    let want = this.go ? this.vg : 0; const flat = 1 - Math.max(this.sit, this.lie); if (this.hop < 0) {
+  update(dt, t) { TM[0] = dt > 0 ? dt : 1e-4; TM[1] = t; this.way(); this.body(); this.feet(); this.trunk(); this.headed(); if (this.S === LEO) this.tail(); else this.scut(); for (let i = 0; i < 4; i++) this.leg(i); }
+  way() { // steering and speed
+    const dt = TM[0]; let want = this.go ? this.vg : 0; const flat = 1 - Math.max(this.sit, this.lie); if (this.hop < 0) {
       if (this.go) { const dx = this.goX - this.x, dz = this.goZ - this.z, d = Math.sqrt(dx * dx + dz * dz), e = wrap(Math.atan2(dx, dz) - this.yaw); this.far = d; if (this.stopAt) want = Math.min(want, Math.sqrt(2 * this.acc * .8 * Math.max(d - .03, 0))); want *= Math.max(.3, Math.cos(cl(e, -1.4, 1.4)));
         if (d > .12) { const lim = .25 + 1.0 * this.v, r = cl(e * 2.2, -lim, lim) * Math.min(1, this.v * 5); this.yaw += r * dt; } if (d < .06 && this.stopAt) this.go = false; }
       if (flat < .9) want = 0; this.v += cl(want - this.v, -this.acc * 1.6 * dt, this.acc * dt);
     } else { this.hop += dt / this.hopT; this.v = this.hopD / this.hopT; if (this.hop >= 1) { this.hop = -1; this.v = Math.min(this.v * .35, .6); } }
-    const v = this.v, vs = v / s; this.x += Math.sin(this.yaw) * v * dt; this.z += Math.cos(this.yaw) * v * dt;
+    this.x += Math.sin(this.yaw) * this.v * dt; this.z += Math.cos(this.yaw) * this.v * dt;
     this.sit += cl(this.sitG - this.sit, -dt / 1.3, dt / 1.5); this.lie += cl(this.lieG - this.lie, -dt / 1.2, dt / 1.7); this.low += (this.lowG - this.low) * (1 - Math.exp(-dt * 2.5));
-    const lieA = sm(0, 1, this.lie), lowB = sm(0, 1, Math.max(this.sit, this.lie));
-    // ---- height of the body over its feet
-    const hop = this.hop, air = hop >= 0 ? this.hopH * 4 * sm(0, 1, hop) * (1 - sm(0, 1, hop)) : 0, ph = this.ph * 2 * PI, wk = Math.min(1, vs / .6) * (hop < 0 ? 1 : 0), k = 1 - Math.exp(-dt * (4 + 5 * v)); this.gA += ((this.base[0] + this.base[1]) * .5 - this.gA) * k; this.gB += ((this.base[2] + this.base[3]) * .5 - this.gB) * k;
-    this.dA = Math.min(this.dA + (this.ovA > 0 ? this.ovA * 14 : -this.dA * 1.2) * dt, .3 * s); this.dB = Math.min(this.dB + (this.ovB > 0 ? this.ovB * 14 : -this.dB * 1.2) * dt, .3 * s); this.ovA = this.ovB = 0; const breath = Math.sin(t * (1.9 + (this.s < .8 ? 1 : 0))) * .003, yA = this.yA = this.gA + s * (mix(S.A[1] - .014 * wk - this.low, S.restA, lieA) + breath + .008 * wk * Math.cos(ph * 2 - S.lag * 4 * PI)) + air - this.dA, yB = this.yB = this.gB + s * (mix(S.B[1] - .012 * wk, mix(S.sitB, S.restB, lieA), lowB) + .009 * wk * Math.cos(ph * 2)) + air - this.dB;
-    // ---- the pelvis is towed by the chest
-    { const dy = yA - yB, L = Math.sqrt(Math.max(this.LB * this.LB - dy * dy, this.LB * this.LB * .3)); let dx = this.px - this.x, dz = this.pz - this.z; const l = L / Math.max(Math.sqrt(dx * dx + dz * dz), 1e-6); this.px = this.x + dx * l; this.pz = this.z + dz * l; }
-    const yp = this.yawP();
-    // ---- feet
-    const stride = S.stride[0] * s + S.stride[1] * v, f = Math.max(v / stride, S.fmin * .8 / Math.sqrt(s)), old = this.ph, walking = hop < 0 && (v > .10 || (this.go && v > .02)); if (walking) this.ph += f * dt; if (this.ph > 1) this.ph -= 1;
+    this.lieA = sm(0, 1, this.lie); this.lowB = sm(0, 1, Math.max(this.sit, this.lie));
+  }
+  body() { // height over the feet; the pelvis is towed by the chest
+    const S = this.S, s = this.s, dt = TM[0], v = this.v, hop = this.hop, lieA = this.lieA, lowB = this.lowB, a = hop >= 0 ? sm(0, 1, hop) : 0, air = this.air = this.hopH * 4 * a * (1 - a), ph = this.ph * 2 * PI, wk = this.wk = hop < 0 ? Math.min(1, v / s / .6) : 0, k = 1 - Math.exp(-dt * (4 + 5 * v)); this.gA += ((this.base[0] + this.base[1]) * .5 - this.gA) * k; this.gB += ((this.base[2] + this.base[3]) * .5 - this.gB) * k;
+    this.dA = Math.min(this.dA + (this.ovA > 0 ? this.ovA * 14 : -this.dA * 1.2) * dt, .3 * s); this.dB = Math.min(this.dB + (this.ovB > 0 ? this.ovB * 14 : -this.dB * 1.2) * dt, .3 * s); this.ovA = this.ovB = 0; const breath = Math.sin(TM[1] * (s < .8 ? 2.9 : 1.9)) * .003;
+    const yA = this.yA = this.gA + s * (mix(S.A[1] - .014 * wk - this.low, S.restA, lieA) + breath + .008 * wk * Math.cos(ph * 2 - S.lag * 4 * PI)) + air - this.dA, yB = this.yB = this.gB + s * (mix(S.B[1] - .012 * wk, mix(S.sitB, S.restB, lieA), lowB) + .009 * wk * Math.cos(ph * 2)) + air - this.dB - (hop < 0 ? cl((this.gB - this.gA - .05) * .55, 0, .15) * s : 0); // it crouches behind when it steps down
+    const dy = yA - yB, L = Math.sqrt(Math.max(this.LB * this.LB - dy * dy, this.LB * this.LB * .3)); let dx = this.px - this.x, dz = this.pz - this.z; const l = L / Math.max(Math.sqrt(dx * dx + dz * dz), 1e-6); dx *= l; dz *= l; this.px = this.x + dx; this.pz = this.z + dz; this.yp = Math.atan2(-dx, -dz); this.el = Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)); this.kick = hop >= 0 ? .30 * Math.cos(PI * hop) : 0;
+  }
+  feet() { // who lifts, who stands
+    const S = this.S, s = this.s, dt = TM[0], v = this.v, hop = this.hop, stride = S.stride[0] * s + S.stride[1] * v, f = this.f = Math.max(v / stride, S.fmin * .8 / Math.sqrt(s)), old = this.ph, walking = this.walking = hop < 0 && (v > .10 || (this.go && v > .02)); if (walking) this.ph += f * dt; if (this.ph > 1) this.ph -= 1;
     if (!walking && hop < 0 && v < .02) this.ph = S.duty - .03; // the left hind foot will go first
     for (let i = 0; i < 4; i++) {
-      if (hop >= 0) { // a bound: forefeet leave first and land first
-        const a = i < 2 ? .02 : .20, b = i < 2 ? .84 - .05 * (i & 1) : .97 - .04 * (i & 1); if (hop > a && hop < b && this.u[i] < 0) this.step(i, (b - hop) * this.hopT, .05); }
-      else if (walking && this.u[i] < 0) { let a = old - this.off[i], b = this.ph - this.off[i]; a -= Math.floor(a); b -= Math.floor(b); if (a < S.duty && b >= S.duty) this.step(i, (1 - S.duty) / f, S.lift); }
-      else if (!walking && this.u[i] < 0 && this.u[i ^ 1] < 0 && this.u[i < 2 ? i + 2 : i - 2] < 0) { this.neutral(i, 0); const dx = X - this.fx[i], dz = Z - this.fz[i], lim = (.05 + .02 * (i & 1)) * (1 - .6 * this.lie) * s; if (dx * dx + dz * dz > lim * lim) this.step(i, .42 * Math.sqrt(s), S.lift * .6); } // square up
-      if (this.u[i] >= 0) {
-        this.u[i] += this.du[i] * dt; const u = Math.min(this.u[i], 1), left = (1 - u) / this.du[i]; this.neutral(i, hop >= 0 ? (1 - hop) * this.hopD : walking ? v * (left + .5 * S.duty / f) : v * left);
-        const gy = H(X, Z), e = u * u * u * (u * (u * 6 - 15) + 10), h = this.lift[i] * s * (hop >= 0 ? 1 : 1 + Math.abs(gy - this.ly[i])) * Math.pow(Math.sin(PI * Math.pow(u, .85)), 1.2); this.wx[i] = mix(this.lx[i], X, e); this.wz[i] = mix(this.lz[i], Z, e); this.base[i] = mix(this.ly[i], gy, e); this.wy[i] = this.base[i] + h + air * (i < 2 ? sm(1, .8, u) : 1) * 1.0;
-        if (hop >= 0) { const a = sm(0, .35, u), b = sm(.4, 1, u), ex = X, ez = Z; this.neutral(i, 0); this.wx[i] = mix(mix(this.lx[i], X, a), ex, b); this.wz[i] = mix(mix(this.lz[i], Z, a), ez, b); X = ex; Z = ez; } else { const c = H(this.wx[i], this.wz[i]) + h * .5; if (this.wy[i] < c) this.wy[i] = c; }
-        if (this.u[i] >= 1) { this.u[i] = -1; this.fx[i] = this.wx[i] = X; this.fz[i] = this.wz[i] = Z; this.fy[i] = this.wy[i] = this.base[i] = gy; }
+      if (this.u[i] < 0) {
+        if (hop >= 0) { const a = i < 2 ? .02 : .20, b = i < 2 ? .84 - .05 * (i & 1) : .97 - .04 * (i & 1); if (hop > a && hop < b) { this.step(i); this.du[i] = 1 / ((b - hop) * this.hopT); this.lift[i] = .05; } } // a bound: forefeet leave first and land first
+        else if (walking) { let a = old - this.off[i], b = this.ph - this.off[i]; a -= Math.floor(a); b -= Math.floor(b); if (a < S.duty && b >= S.duty) { this.step(i); this.du[i] = f / (1 - S.duty); this.lift[i] = S.lift; } }
+        else if (this.u[i ^ 1] < 0 && this.u[i < 2 ? i + 2 : i - 2] < 0) { O[0] = 0; this.neutral(i); const dx = O[0] - this.fx[i], dz = O[2] - this.fz[i], lim = (.05 + .02 * (i & 1)) * (1 - .6 * this.lie) * s; if (dx * dx + dz * dz > lim * lim) { this.step(i); this.du[i] = 1 / (.42 * Math.sqrt(s)); this.lift[i] = S.lift * .6; } } // square up
       }
+      if (this.u[i] >= 0) this.swing(i);
     }
-    // ---- trunk
-    const D = this.D, el = Math.atan2(yA - yB, Math.sqrt((this.x - this.px) ** 2 + (this.z - this.pz) ** 2)), sw = Math.sin(ph) * wk, kick = hop >= 0 ? .30 * Math.cos(PI * hop) : 0;
-    const latA = .010 * s * Math.sin(ph - S.lag * 2 * PI) * wk, latB = .012 * s * sw, ca = Math.cos(this.yaw), sa = Math.sin(this.yaw), cb = Math.cos(yp), sb = Math.sin(yp);
-    qyp(D, CH * 8, this.yaw + .035 * Math.sin(ph + .6) * wk, el * (1 - .35 * lowB * (1 - lieA)) + kick - this.low * .9, .045 * Math.sin(ph - S.lag * 2 * PI) * wk); this.pin(CH, S.A[0], S.A[1], S.A[2], this.x + ca * latA, yA, this.z - sa * latA);
-    qyp(D, PEL * 8, yp - .05 * Math.sin(ph) * wk, el * (1 + .30 * lowB * (1 - lieA)) + kick, .055 * sw + this.lay * .30 * lieA); this.pin(PEL, S.B[0], S.B[1], S.B[2], this.px + cb * latB, yB, this.pz - sb * latB);
-    const J = S.ax.joints, M0 = J[1], M1 = J[2]; lerpQ(D, LOIN * 8, D, PEL * 8, D, CH * 8, .5); this.at(PEL, M0); let mx = X, my = Y, mz = Z; this.at(CH, M1); mx = (mx + X) * .5; my = (my + Y) * .5; mz = (mz + Z) * .5; this.pin(LOIN, 0, (M0[1] + M1[1]) * .5, (M0[2] + M1[2]) * .5, mx, my + .02 * lowB * (1 - lieA) * s, mz);
-    // ---- neck and head. The head is held in the world, the neck shares the way there
-    this.neck += (this.neckG - this.neck) * (1 - Math.exp(-dt * 3.6)); const w = this.quick, yl = cl(wrap(this.hyG - this.yaw), -1.75, 1.75), yn = wrap(this.hy - this.yaw); this.hvy += (w * w * (yl - yn) - 2 * w * this.hvy) * dt; this.hvp += (w * w * (this.hpG - this.hp) - 2 * w * this.hvp) * dt; this.hy = this.yaw + cl(yn + this.hvy * dt, -1.8, 1.8); this.hp += this.hvp * dt; const ry = wrap(this.hy - this.yaw), nod = .02 * wk * Math.cos(ph * 2 + 1), np = this.neck + nod;
-    qyp(D, NK1 * 8, this.yaw + ry * .28, el * .5 + np * (np < 0 && S === SHEEP ? .75 : .62) + kick * .5, 0); this.at(CH, J[3]); this.pin(NK1, J[3][0], J[3][1], J[3][2], X, Y, Z); qyp(D, NK2 * 8, this.yaw + ry * .62, np + kick * .2, 0); this.at(NK1, J[4]); this.pin(NK2, J[4][0], J[4][1], J[4][2], X, Y, Z);
-    qyp(D, HEAD * 8, this.hy, this.hp + nod * -.5, this.roll); this.at(NK2, J[5]); this.pin(HEAD, J[5][0], J[5][1], J[5][2], X, Y, Z);
-    qyp(T, 0, 0, -this.jaw, 0); mul(D, JAW * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.jaw); this.pin(JAW, S.jaw[0], S.jaw[1], S.jaw[2], X, Y, Z);
-    for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, b = EARL + i; qyp(T, 0, sd * this.earY * (i ? 1 : .8), this.earP, 0); mul(D, b * 8, D, HEAD * 8, T, 0); const ex = S.ear[0] * sd, ey = S.ear[1] - S.earH, ez = S.ear[2]; this.at3(HEAD, ex, ey, ez); this.pin(b, ex, ey, ez, X, Y, Z); }
-    this.at3(HEAD, 0, S.muz[1], S.muz[2]); this.nose[0] = X; this.nose[1] = Y; this.nose[2] = Z; this.at(HEAD, J[5]); this.head[0] = X; this.head[1] = Y; this.head[2] = Z;
-    // ---- tail: every joint follows the one before with a delay, and rests on the ground where it reaches it
-    this.curl += (this.curlG - this.curl) * (1 - Math.exp(-dt * 1.2)); this.swish += (this.swishG - this.swish) * (1 - Math.exp(-dt * 1.5)); { let jz = S.tail.z, tx, ty, tz; this.at3(PEL, 0, S.tail.y, jz); tx = X; ty = Y; tz = Z; const long = S === LEO, len = S.tail.d * s, down = Math.max(lowB, 0), W = this.swish;
-      for (let i = 0; i < 8; i++) {
-        let yaw, pit; if (long) { const e = 1 - Math.exp(-dt * (9 - i * .55)), up = i ? this.ty[i - 1] : yp; this.ty[i] += wrap(up + (i ? W * (.10 + .055 * i) * Math.sin(t * 1.55 - i * .62) + .11 * Math.sin(ph - i * .55) * wk * .6 + this.lay * down * (i < 1 ? .55 : .36) : .10 * sw) - this.ty[i]) * e; yaw = this.ty[i]; pit = TP[i] + this.curl * TC[i] + W * .5 * Math.max(0, i - 4) * .33 * Math.sin(t * 2.3 - i * .5) + .10 * Math.cos(ph * 2 - i * .5) * wk; }
-        else { yaw = yp; pit = -.9 + this.curl * 1.3 + .25 * W * Math.sin(t * 17); }
-        if (long) { const gy = H(tx - Math.sin(yaw) * len, tz - Math.cos(yaw) * len) + .043 * s, sn = cl((gy - ty) / len, -.98, .9); if (Math.sin(pit) < sn) pit = Math.asin(sn); this.tp[i] += (pit - this.tp[i]) * (1 - Math.exp(-dt * 10)); pit = this.tp[i]; }
-        qyp(D, (TAIL + i) * 8, yaw, -pit, 0); this.pin(TAIL + i, 0, S.tail.y, jz, tx, ty, tz); jz -= S.tail.d; this.at3(TAIL + i, 0, S.tail.y, jz); tx = X; ty = Y; tz = Z; } }
-    for (let i = 0; i < 4; i++) this.leg(i, i < 2 ? this.yaw : yp, i < 2 ? lieA : lowB, el, air);
   }
-  pin(b, jx, jy, jz, x, y, z) { const D = this.D, k = b * 8, s = this.s; rot(D, k, jx, jy, jz); D[k + 4] = x - X * s; D[k + 5] = y - Y * s; D[k + 6] = z - Z * s; D[k + 7] = s; }
-  at3(b, x, y, z) { const D = this.D, k = b * 8, s = this.s; rot(D, k, x, y, z); X = X * s + D[k + 4]; Y = Y * s + D[k + 5]; Z = Z * s + D[k + 6]; }
-  at(b, p) { this.at3(b, p[0], p[1], p[2]); }
+  swing(i) { // a foot on its way
+    const S = this.S, s = this.s, v = this.v, hop = this.hop, air = this.air; this.u[i] += this.du[i] * TM[0]; const u = Math.min(this.u[i], 1), left = (1 - u) / this.du[i]; O[0] = hop >= 0 ? (1 - hop) * this.hopD : this.walking ? v * (left + .5 * S.duty / this.f) : v * left; this.neutral(i); this.H();
+    const ex = O[0], gy = O[1], ez = O[2], e = u * u * u * (u * (u * 6 - 15) + 10), h = this.lift[i] * s * (hop >= 0 ? 1 : 1 + Math.abs(gy - this.ly[i])) * Math.pow(Math.sin(PI * Math.pow(u, .85)), 1.2); let x = mix(this.lx[i], ex, e), z = mix(this.lz[i], ez, e); this.base[i] = mix(this.ly[i], gy, e); let y = this.base[i] + h + (i < 2 ? air * sm(1, .8, u) : air);
+    if (hop >= 0) { const a = sm(0, .35, u), b = sm(.4, 1, u); O[0] = 0; this.neutral(i); x = mix(mix(this.lx[i], O[0], a), ex, b); z = mix(mix(this.lz[i], O[2], a), ez, b); } else { O[0] = x; O[2] = z; this.H(); y = Math.max(y, O[1] + h * .5); }
+    if (this.u[i] >= 1) { this.u[i] = -1; this.fx[i] = x = ex; this.fz[i] = z = ez; this.fy[i] = this.base[i] = y = gy; } this.wx[i] = x; this.wy[i] = y; this.wz[i] = z;
+  }
+  trunk() {
+    const S = this.S, D = this.D, s = this.s, ph = this.ph * 2 * PI, wk = this.wk, el = this.el, kick = this.kick, lieA = this.lieA, lowB = this.lowB, yp = this.yp, pA = ph - S.lag * 2 * PI, latA = .010 * s * Math.sin(pA) * wk, latB = .012 * s * Math.sin(ph) * wk;
+    R[0] = this.yaw + .035 * Math.sin(ph + .6) * wk; R[1] = el * (1 - .35 * lowB * (1 - lieA)) + kick - this.low * .9; R[2] = .045 * Math.sin(pA) * wk; qyp(D, CH * 8); O[0] = this.x + Math.cos(this.yaw) * latA; O[1] = this.yA; O[2] = this.z - Math.sin(this.yaw) * latA; this.pin(CH, S.A, 1);
+    R[0] = yp - .05 * Math.sin(ph) * wk; R[1] = el * (1 + .30 * lowB * (1 - lieA)) + kick; R[2] = .055 * Math.sin(ph) * wk + this.lay * .30 * lieA; qyp(D, PEL * 8); O[0] = this.px + Math.cos(yp) * latB; O[1] = this.yB; O[2] = this.pz - Math.sin(yp) * latB; this.pin(PEL, S.B, 1);
+    half(D, LOIN * 8, PEL * 8, CH * 8); this.at(PEL, S.ax.joints[1], 1); const x = O[0], y = O[1], z = O[2]; this.at(CH, S.ax.joints[2], 1); O[0] = (O[0] + x) * .5; O[1] = (O[1] + y) * .5 + .02 * lowB * (1 - lieA) * s; O[2] = (O[2] + z) * .5; this.pin(LOIN, S.loin, 1);
+  }
+  headed() { // the head is held in the world, the neck shares the way there
+    const S = this.S, D = this.D, J = S.ax.joints, dt = TM[0]; this.neck += (this.neckG - this.neck) * (1 - Math.exp(-dt * 3.6)); const w = this.quick, yl = cl(wrap(this.hyG - this.yaw), -1.75, 1.75), yn = wrap(this.hy - this.yaw); this.hvy += (w * w * (yl - yn) - 2 * w * this.hvy) * dt; this.hvp += (w * w * (this.hpG - this.hp) - 2 * w * this.hvp) * dt; const ry = cl(yn + this.hvy * dt, -1.8, 1.8); this.hy = this.yaw + ry; this.hp += this.hvp * dt; const nod = .02 * this.wk * Math.cos(this.ph * 4 * PI + 1), np = this.neck + nod;
+    R[0] = this.yaw + ry * .28; R[1] = this.el * .5 + np * (np < 0 && S === SHEEP ? .75 : .62) + this.kick * .5; R[2] = 0; qyp(D, NK1 * 8); this.at(CH, J[3], 1); this.pin(NK1, J[3], 1); R[0] = this.yaw + ry * .62; R[1] = np + this.kick * .2; qyp(D, NK2 * 8); this.at(NK1, J[4], 1); this.pin(NK2, J[4], 1);
+    R[0] = this.hy; R[1] = this.hp - nod * .5; R[2] = this.roll; qyp(D, HEAD * 8); this.at(NK2, J[5], 1); this.pin(HEAD, J[5], 1);
+    R[0] = R[2] = 0; R[1] = -this.jaw; qyp(T, 0); mul(D, JAW * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.jaw, 1); this.pin(JAW, S.jaw, 1);
+    for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, b = EARL + i; R[0] = sd * this.earY * (i ? 1 : .8); R[1] = this.earP; qyp(T, 0); mul(D, b * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.earJ, sd); this.pin(b, S.earJ, sd); }
+    this.at(HEAD, S.muz, 1); this.nose[0] = O[0]; this.nose[1] = O[1]; this.nose[2] = O[2]; this.at(HEAD, J[5], 1); this.head[0] = O[0]; this.head[1] = O[1]; this.head[2] = O[2];
+  }
+  tail() { // every joint follows the one before with a delay, and rests on the ground where it reaches it
+    const S = this.S, D = this.D, s = this.s, dt = TM[0], t = TM[1], ph = this.ph * 2 * PI, wk = this.wk, down = this.lowB, W = this.swish, len = S.tail.d * s, k0 = 1 - Math.exp(-dt * 10); this.curl += (this.curlG - this.curl) * (1 - Math.exp(-dt * 1.2)); this.swish += (this.swishG - W) * (1 - Math.exp(-dt * 1.5)); this.at(PEL, S.tj[0], 1); let up = this.yp; R[2] = 0;
+    for (let i = 0; i < 8; i++) {
+      const bend = i ? W * (.10 + .055 * i) * Math.sin(t * 1.55 - i * .62) + .066 * Math.sin(ph - i * .55) * wk + this.lay * down * .36 : .10 * Math.sin(ph) * wk; this.ty[i] += wrap(up + bend - this.ty[i]) * (1 - Math.exp(-dt * (9 - i * .55))); up = this.ty[i];
+      let pit = TP[i] + this.curl * TC[i] + W * .165 * Math.max(0, i - 4) * Math.sin(t * 2.3 - i * .5) + .10 * Math.cos(ph * 2 - i * .5) * wk; const x = O[0], y = O[1], z = O[2]; O[0] = x - Math.sin(up) * len; O[2] = z - Math.cos(up) * len; this.H(); const sn = cl((O[1] + .043 * s - y) / len, -.98, .9); if (Math.sin(pit) < sn) pit = Math.asin(sn); this.tp[i] += (pit - this.tp[i]) * k0;
+      R[0] = up; R[1] = -this.tp[i]; qyp(D, (TAIL + i) * 8); O[0] = x; O[1] = y; O[2] = z; this.pin(TAIL + i, S.tj[i], 1); this.at(TAIL + i, S.tj[i + 1], 1); }
+  }
+  scut() { // the sheep's: one short flap
+    const S = this.S, D = this.D, dt = TM[0]; this.curl += (this.curlG - this.curl) * (1 - Math.exp(-dt * 1.2)); this.swish += (this.swishG - this.swish) * (1 - Math.exp(-dt * 1.5)); this.at(PEL, S.tj[0], 1); R[0] = this.yp; R[1] = .9 - this.curl * 1.3 - .25 * this.swish * Math.sin(TM[1] * 17); R[2] = 0; for (let i = 0; i < 8; i++) { qyp(D, (TAIL + i) * 8); this.pin(TAIL + i, S.tj[i], 1); this.at(TAIL + i, S.tj[i + 1], 1); } }
+  // lay bone b so that its joint p comes to lie at O; and where a point p of bone b is now. sd mirrors to the left
+  pin(b, p, sd) { const D = this.D, k = b * 8, s = this.s, x = p[0] * sd, y = p[1], z = p[2], a = D[k], e = D[k + 1], c = D[k + 2], w = D[k + 3], tx = 2 * (e * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - e * x); D[k + 4] = O[0] - (x + w * tx + e * tz - c * ty) * s; D[k + 5] = O[1] - (y + w * ty + c * tx - a * tz) * s; D[k + 6] = O[2] - (z + w * tz + a * ty - e * tx) * s; D[k + 7] = s; }
+  at(b, p, sd) { const D = this.D, k = b * 8, s = this.s, x = p[0] * sd, y = p[1], z = p[2], a = D[k], e = D[k + 1], c = D[k + 2], w = D[k + 3], tx = 2 * (e * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - e * x); O[0] = (x + w * tx + e * tz - c * ty) * s + D[k + 4]; O[1] = (y + w * ty + c * tx - a * tz) * s + D[k + 5]; O[2] = (z + w * tz + a * ty - e * tx) * s + D[k + 6]; }
   // two bones between shoulder (hip) and wrist (hock); the last two follow the foot, which stands where it stands
-  leg(i, yaw, low, el, air) {
-    const S = this.S, D = this.D, s = this.s, fr = i < 2, sd = i & 1 ? 1 : -1, c = fr ? S.front : S.hind, b0 = fr ? FL + (i & 1) * 5 : HL + (i & 1) * 4, hx = Math.sin(yaw), hz = Math.cos(yaw), u = this.u[i], par = fr ? CH : PEL; let o = 0, rx, ry, rz;
-    const j0 = c[0], root = fr ? c[1] : c[0]; this.at3(par, root[0] * sd, root[1], root[2]); rx = X; ry = Y; rz = Z; const Fx = this.wx[i], Fy = this.wy[i], Fz = this.wz[i], fwd = (Fx - rx) * hx + (Fz - rz) * hz, th = cl(Math.atan2(-fwd, Math.max(ry - Fy, .05 * s)), -.95, .95) * (1 - low);
-    const e1 = u >= 0 ? Math.sin(PI * Math.pow(u, .62)) : 0, e2 = u >= 0 ? Math.sin(PI * Math.min(1, u * 1.25)) : 0;
+  leg(i) {
+    const S = this.S, D = this.D, s = this.s, fr = i < 2, sd = i & 1 ? 1 : -1, c = fr ? S.front : S.hind, b0 = fr ? FL + (i & 1) * 5 : HL + (i & 1) * 4, yaw = fr ? this.yaw : this.yp, low = fr ? this.lieA : this.lowB, hx = Math.sin(yaw), hz = Math.cos(yaw), u = this.u[i], par = fr ? CH : PEL, root = fr ? c[1] : c[0]; this.at(par, root, sd);
+    const Fx = this.wx[i], Fy = this.wy[i], Fz = this.wz[i], fwd = (Fx - O[0]) * hx + (Fz - O[2]) * hz, th = cl(Math.atan2(-fwd, Math.max(O[1] - Fy, .05 * s)), -.95, .95) * (1 - low), e1 = u >= 0 ? Math.sin(PI * Math.pow(u, .62)) : 0, e2 = u >= 0 ? Math.sin(PI * Math.min(1, u * 1.25)) : 0; let o = 0; R[2] = 0;
     if (fr) { // shoulder blade: swings with the leg and rides up under load
-      const sg = S.scap * th + .30 * low, up = (S.scapUp * (u < 0 ? Math.cos(th * 1.6) : .2 * (1 - e1)) + .030 * low * (S === LEO ? 1 : 0)) * s; qyp(T, 0, 0, -sg, 0); mul(D, b0 * 8, D, par * 8, T, 0); this.at3(par, j0[0] * sd, j0[1], j0[2]); this.pin(b0, j0[0] * sd, j0[1], j0[2], X, Y + up, Z); this.at3(b0, root[0] * sd, root[1], root[2]); rx = X; ry = Y; rz = Z; o = 1; }
-    const j1 = c[o], j2 = c[o + 1], j3 = c[o + 2], j4 = c[o + 3], j5 = c[o + 4], bA = b0 + o, slope = el * .8 * (u < 0 ? 1 : .4);
-    let al = mix(th * (fr ? .62 : .70) + (fr ? 1.25 * e1 : .55 * e1), fr ? -1.25 : -1.12, low), tp = (fr ? 1.0 : .8) * e2 * (1 - low);
-    qyp(D, (bA + 3) * 8, yaw, slope - tp, 0); rot(D, (bA + 3) * 8, (j4[0] - j5[0]) * sd, j4[1] - j5[1], j4[2] - j5[2]); const mx = Fx + X * s, my = Fy + Y * s, mz = Fz + Z * s;
-    const la = (fr ? S.lf0 : S.lh0) * s, lb = (fr ? S.lf1 : S.lh1) * s, dm = (la + lb) * .992, d0 = Math.abs(la - lb) * 1.02 + .02 * s; let wx, wy, wz, dx, dy, dz, d;
+      const j0 = c[0]; R[0] = 0; R[1] = -S.scap * th - .30 * low; qyp(T, 0); mul(D, b0 * 8, D, par * 8, T, 0); this.at(par, j0, sd); O[1] += (S.scapUp * (u < 0 ? Math.cos(th * 1.6) : .2 * (1 - e1)) + (S === LEO ? .030 * low : 0)) * s; this.pin(b0, j0, sd); this.at(b0, root, sd); o = 1; }
+    const rx = O[0], ry = O[1], rz = O[2], j3 = c[o + 2], j4 = c[o + 3], j5 = c[o + 4], bA = b0 + o, slope = this.el * .8 * (u < 0 ? 1 : .4); Q[0] = rx; Q[1] = ry; Q[2] = rz;
+    let al = mix(th * (fr ? .62 : .70) + (fr ? 1.25 * e1 : .55 * e1), fr ? -1.25 : -1.12, low);
+    R[0] = yaw; R[1] = slope - (fr ? 1.0 : .8) * e2 * (1 - low); qyp(D, (bA + 3) * 8); O[0] = (j4[0] - j5[0]) * sd; O[1] = j4[1] - j5[1]; O[2] = j4[2] - j5[2]; rot(D, (bA + 3) * 8); const mx = Q[9] = Fx + O[0] * s, my = Q[10] = Fy + O[1] * s, mz = Q[11] = Fz + O[2] * s;
+    const la = (fr ? S.lf0 : S.lh0) * s, lb = (fr ? S.lf1 : S.lh1) * s, dm = (la + lb) * .992, d0 = Math.abs(la - lb) * 1.02 + .02 * s; let dx = 0, dy = 0, dz = 0, d = 0;
     for (let n = 0; n < 2; n++) { // a leg that cannot reach lifts its heel first
-      qyp(D, (bA + 2) * 8, yaw, slope * .5 - al, 0); rot(D, (bA + 2) * 8, (j3[0] - j4[0]) * sd, j3[1] - j4[1], j3[2] - j4[2]); wx = mx + X * s; wy = my + Y * s; wz = mz + Z * s; dx = wx - rx; dy = wy - ry; dz = wz - rz; d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d <= dm || low > .5) break; if (!n) al += cl((d - dm) / (.075 * s), 0, .7) * (fwd < 0 ? 1 : -.6); }
-    if (d > dm) { if (u < 0) { const v = d - dm; if (fr) { if (v > this.ovA) this.ovA = v; } else if (v > this.ovB) this.ovB = v; } const q = dm / d; dx *= q; dy *= q; dz *= q; d = dm; } else if (d < d0) { const q = d0 / d; dx *= q; dy *= q; dz *= q; d = d0; } wx = rx + dx; wy = ry + dy; wz = rz + dz;
+      R[1] = slope * .5 - al; qyp(D, (bA + 2) * 8); O[0] = (j3[0] - j4[0]) * sd; O[1] = j3[1] - j4[1]; O[2] = j3[2] - j4[2]; rot(D, (bA + 2) * 8); dx = mx + O[0] * s - rx; dy = my + O[1] * s - ry; dz = mz + O[2] * s - rz; d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d <= dm || low > .5) break; if (!n) al += cl((d - dm) / (.075 * s), 0, .7) * (fwd < 0 ? 1 : -.6); }
+    let nd = d; if (d > dm) { if (u < 0) { if (fr) this.ovA = Math.max(this.ovA, d - dm); else this.ovB = Math.max(this.ovB, d - dm); } nd = dm; } else if (d < d0) nd = d0; dx /= d; dy /= d; dz /= d; d = nd; Q[6] = rx + dx * d; Q[7] = ry + dy * d; Q[8] = rz + dz * d;
     // the knee points forward, the elbow back, both a little outwards
-    const q = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(la * la - q * q, 0)), out = (fr ? S.pole + .25 * low : S.pole + .55 * low + .1 * low * this.lie) * sd, pf = fr ? -1 : 1; let ex = hx * pf + hz * out, ey = fr ? 0 : .15 - .25 * low * this.lie, ez = hz * pf - hx * out; dx /= d; dy /= d; dz /= d; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = h / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); ex = rx + dx * q + ex * n; ey = ry + dy * q + ey * n; ez = rz + dz * q + ez * n;
-    this.aim(bA, par, j1, j2, sd, rx, ry, rz, ex, ey, ez); this.aim(bA + 1, par, j2, j3, sd, ex, ey, ez, wx, wy, wz); this.aim(bA + 2, bA + 2, j3, j4, sd, wx, wy, wz, mx, my, mz); this.pin(bA + 3, j5[0] * sd, j5[1], j5[2], Fx, Fy, Fz);
+    const q = (la * la - lb * lb + d * d) / (2 * d), h = Math.sqrt(Math.max(la * la - q * q, 0)), out = (S.pole + (fr ? .25 * low : .55 * low + .1 * low * this.lie)) * sd, pf = fr ? -1 : 1; let ex = hx * pf + hz * out, ey = fr ? 0 : .15 - .25 * low * this.lie, ez = hz * pf - hx * out; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = h / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); Q[3] = rx + dx * q + ex * n; Q[4] = ry + dy * q + ey * n; Q[5] = rz + dz * q + ez * n;
+    this.aim(bA, par, c[o], c[o + 1], sd, 0); this.aim(bA + 1, par, c[o + 1], j3, sd, 3); this.aim(bA + 2, bA + 2, j3, j4, sd, 6); O[0] = Fx; O[1] = Fy; O[2] = Fz; this.pin(bA + 3, j5, sd);
   }
-  aim(b, ref, p, q, sd, ax, ay, az, bx, by, bz) { const D = this.D; for (let k = 0; k < 4; k++) T[4 + k] = D[ref * 8 + k]; rot(T, 4, (q[0] - p[0]) * sd, q[1] - p[1], q[2] - p[2]); turn(T, 0, X, Y, Z, bx - ax, by - ay, bz - az); mul(D, b * 8, T, 0, T, 4); this.pin(b, p[0] * sd, p[1], p[2], ax, ay, az); }
+  // bone b hangs like bone ref and then takes the shortest turn that brings its far end from p, q to the corners i and i + 3 of Q
+  aim(b, ref, p, q, sd, i) { const D = this.D; for (let k = 0; k < 4; k++) T[4 + k] = D[ref * 8 + k]; O[0] = (q[0] - p[0]) * sd; O[1] = q[1] - p[1]; O[2] = q[2] - p[2]; rot(T, 4);
+    const ax = O[0], ay = O[1], az = O[2], bx = Q[i + 3] - Q[i], by = Q[i + 4] - Q[i + 1], bz = Q[i + 5] - Q[i + 2], l = Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)), x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, w = l + ax * bx + ay * by + az * bz, n = 1 / Math.sqrt(x * x + y * y + z * z + w * w + 1e-12);
+    T[0] = x * n; T[1] = y * n; T[2] = z * n; T[3] = w * n; mul(D, b * 8, T, 0, T, 4); O[0] = Q[i]; O[1] = Q[i + 1]; O[2] = Q[i + 2]; this.pin(b, p, sd); }
   lookAt(x, y, z, bob = 0) { const dx = x - this.head[0], dz = z - this.head[2]; this.hyG = Math.atan2(dx, dz); this.hpG = Math.atan2(y - this.head[1], Math.sqrt(dx * dx + dz * dz)) + this.S.headTilt + bob; }
 }
 const TP = [-.95, -.98, -.80, -.52, -.24, .04, .30, .50], TC = [.10, .06, .02, .05, .15, .35, .65, .90]; // how the tail hangs, and where it curls
 const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); for (const S of [LEO, SHEEP]) { S.lf0 = gap(S.front[1], S.front[2]); S.lf1 = gap(S.front[2], S.front[3]); S.lh0 = gap(S.hind[0], S.hind[1]); S.lh1 = gap(S.hind[1], S.hind[2]); }
 Object.assign(LEO, { tuck: .075, restA: .182, restB: .172, sitB: .165, muz: [0, .556, .690], earH: .018, headTilt: .05 }); Object.assign(SHEEP, { tuck: 0, restA: .26, restB: .25, sitB: .25, muz: [0, .905, .785], earH: 0, headTilt: .30 });
+for (const S of [LEO, SHEEP]) { const [, a, b] = S.ax.joints; S.loin = [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; S.earJ = [S.ear[0], S.ear[1] - S.earH, S.ear[2]]; S.tj = Array.from({ length: 9 }, (_, i) => [0, S.tail.y, S.tail.z - S.tail.d * i]); }
 
 // ---- shaders. WHO: 0 leopard, 1 its fur shells, 2 sheep
 const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;in vec4 bI,bW;
@@ -350,18 +352,27 @@ void main(){
 #if WHO==2
   if(id==3){vec3 b=vec3(position.x<0.?-.026:.026,1.05,.538);M=b+(M-b)*k.x;}
 #elif WHO==1
-  h=(float(gl_InstanceID)+1.)/K.x;float l=part.w*.034*h;M+=N*l+G*l*h*.7;if(id==1||id==2)M=vec3(0);
+  h=(float(gl_InstanceID)+1.)/K.x;float l=id==6?0.:part.w*.034*h;M+=N*l+G*l*h*.7;if(id==1||id==2)M=vec3(0);
 #endif
   vec4 w=bW/dot(bW,vec4(1));pp=nn=gg=vec3(0);bone(bI.x,r,w.x);bone(bI.y,r,w.y);bone(bI.z,r,w.z);bone(bI.w,r,w.w);
-  P=pp;N=nn;G=gg;e=color.r;gl_Position=proj(P);
+  P=pp;N=nn;G=gg;e=color.r;
+#if WHO==1
+  if(id==6){float w=.0007*(1.-.75*abs(part.y)),x=max(w,pix(distance(P,uC.xyz))*.55);e=gl_InstanceID>0?0.:min(w/x,1.)*.62;vec3 V=eyeP()-P;P+=nrm(cross(nn,V))*part.x*x;N=nrm(V);} // a whisker: never thinner than a pixel, but fainter
+#endif
+  gl_Position=proj(P);
 }`;
 const F_SKIN = /*glsl*/`uniform sampler2D tC;
 in vec3 P,N,M,G;in vec4 q;in float e,h;flat in vec4 k,ks;
 void main(){
   vec3 V=normalize(eyeP()-P),n=nrm(N),g=nrm(G);float D=distance(P,uC.xyz);int id=partId(q);
-  vec4 t=texture(tC,q.xy);vec3 a=t.rgb*t.rgb;float gl=0.,fur=1.;gAO=.22+.78*e;gWrap=.36;
-  // single hairs, as long as a pixel is small enough to show them
+  // single hairs, as long as a pixel is small enough to show them; they fray the edges of the painted spots
   vec3 hp=id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.16);vec4 z=noid(hp,14.,D),y=noid(hp,3.3,D);
+#if WHO==2
+  vec4 t=texture(tC,q.xy);
+#else
+  vec4 t=texture(tC,q.xy+(id==0||id==5?(z.rg-.5)*.011+(y.rg-.5)*.006:vec2(0)));
+#endif
+  vec3 a=t.rgb*t.rgb;float gl=0.,fur=1.;gAO=.22+.78*e;gWrap=.36;
 #if WHO==2
   a=mix(a,vec3(.030,.027,.026),t.a*k.y)*ks.rgb;
 #endif
@@ -369,7 +380,10 @@ void main(){
   if(k.w>.02&&id==0&&M.z>.6)a=mix(a,mix(vec3(.10,.022,.020),vec3(.008,.003,.003),smoothstep(.5205,.5225,M.y)),sat(k.w*4.)*smoothstep(.5180,.5195,M.y)*smoothstep(.5275,.5262,M.y)*smoothstep(.612,.630,M.z)); // the open mouth
 #endif
 #if WHO!=2
-  a*=vec3(.76,.77,.79);
+  a*=vec3(.88,.885,.90);
+#endif
+#if WHO==1
+  if(id==6){o=vec4(shade(vec3(.85),P,N,V,0.,.8,vec3(0))*e,e);return;}
 #endif
   if(id==1){float r=q.y; // ear: pale hollow, dark rim; the leopard's back of the ear is black with a grey patch
 #if WHO==2
@@ -381,7 +395,10 @@ void main(){
     float r=length(q.xy),b=smoothstep(-.04,.04,q.y-1.+k.z*2.);a=mix(mix(vec3(.004),mix(vec3(.31,.36,.29),vec3(.17,.215,.185),smoothstep(.35,.8,r)),smoothstep(.42,.48,r)),vec3(.01),smoothstep(.80,.92,r));
     a=mix(a,vec3(.030,.026,.024),b);gl=1.-b;fur=0.;gAO=.8;}
   else if(id==3){a=mix(vec3(.16,.135,.105),vec3(.075,.065,.055),q.x)*(.8+.4*z.r);a*=1.-.22*smoothstep(.55,.95,sin(q.x*70.))*(1.-q.x);gl=.35;fur=0.;gWrap=.1;gAO=.9;}
-  if(fur>0.){a*=1.+(z.r-.5)*.7+(y.b-.5)*.45;n=nrm(n+((z.rgb-.5)*.55+(y.rgb-.5)*(WHO==2?.25:.45)));}
+#if WHO==0
+  if(fur>0.&&D<9.){float x=noid(hp+.4,37.,D).r-.5;a*=1.+x*.9*smoothstep(9.,6.,D);z.g+=x*.5;}
+#endif
+  if(fur>0.){a*=1.+(z.r-.5)*.8+(y.b-.5)*.45;n=nrm(n+((z.rgb-.5)*.55+(y.rgb-.5)*(WHO==2?.25:.45)));}
   n=nrm(n+V*max(0.,.12-dot(n,V)));
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.04),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.);
@@ -407,21 +424,28 @@ const F_ROCK = /*glsl*/`in vec3 P,N;in vec2 e;void main(){float D=distance(P,uC.
   k=mix(k,vec3(.22,.15,.07),smoothstep(.62,.76,b.g*.6+a.b*.5)*.4);n=nrm(n+(b.rgb-.5)*.75+(c.rgb-.5)*.5);
   float s=smoothstep(.62,.80,N.y+(b.r-.5)*.5+(a.g-.5)*.4)*e.x;s=max(s,smoothstep(.30,.10,e.y+(b.r-.5)*.10+(a.r-.5)*.30));gAO=.55+.45*sat(e.y*2.+s);gWrap=.22*s;k=mix(k,vec3(.86,.88,.92),s);n=nrm(mix(n,N,s*.6));o=vec4(shade(k,P,n,V,.12+.15*s,0.,vec3(0)),1);}`;
 
-// ---- the leopard's day, again and again: [what, ...]. go x z speed (stop here?), look at something for some seconds, sit, lie, wait
-const LEDGE = { x: -6.3, z: 2.85, ax: -.414, az: -.910, L: 1.40, W: .88 }; // centre, long axis, half length and half width
+// ---- the leopard's morning: [what, ...]. go x z speed (stop here?), look at something for some seconds, sit, lie, wait. The first part is timed to the
+// viewer's way (ocean/path.js): along the skyline as the sun reaches it, down the slope, behind the chorten, a rest on the rock at the edge while he stands
+// six metres off, then past him and up again. After 'again' it comes back every few minutes and keeps its distance, for he now stands at the edge himself.
+const LEDGE = { x: -2.62, z: 9.32, ax: -.88, az: -.47, s: .80 }; // the rock at the edge: centre, long axis, size
 const lx = (a, c) => LEDGE.x + LEDGE.ax * a - LEDGE.az * c, lz = (a, c) => LEDGE.z + LEDGE.az * a + LEDGE.ax * c; // a along, c towards the viewer
 const DAY = [
-  ['place', -24.6, 12.6, 1.9], ['wait', 16.4], ['show'], ['go', -21.4, 11.3, 1], ['go', -20.5, 9.6, .95], ['go', -19.2, 8.4, 1], ['go', -16.9, 8.1, 1], ['go', -15.1, 7, 1], ['go', -14.1, 5.2, .9, 1], ['tail', .55, .8], ['look', 'eye', 5.5, -.42, .05], ['tail', .3, .25], ['look', 'herd', 1.4, -.15, 0],
-  ['go', -11.4, 4.6, .9], ['go', -8.4, 5.3, .9], ['go', lx(-1.55, -.35), lz(-1.55, -.35), .85], ['go', lx(.42, .02), lz(.42, .02), .75, 1], ['look', 'herd', 1.8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'eye', 6, .15, 0], ['look', 'sun', 3, .2, 0], ['look', 'eye', 2, .1, 0],
-  ['lie', 1], ['look', 'eye', 9, .2, 0], ['yawn'], ['look', 'far', 6, .22, 0], ['look', 'herd', 9, .22, 0], ['look', 'eye', 10, .1, 0], ['look', 'sun', 11, .25, 0], ['doze', 12], ['look', 'eye', 8, .2, 0], ['look', 'herd', 12, .2, 0], ['yawn'], ['look', 'far', 9, .2, 0], ['look', 'eye', 7, .15, 0],
-  ['lie', 0], ['look', 'far', 3, .1, 0], ['sit', 0], ['tail', .35, .3], ['look', 'eye', 2.5, -.2, .02], ['go', lx(2.1, -.15), lz(2.1, -.15), .7], ['go', -8.6, -.4, .85], ['go', -11.6, -1.5, .9], ['go', -15.5, -1.8, .95], ['go', -18.9, -1.3, .9, 1], ['look', 'eye', 6, -.3, .04], ['go', -21.4, -1.5, .95], ['go', -25, -2.4, 1, 1], ['hide'], ['wait', 34]];
+  ['place', -21.9, 13.2, 2.2], ['wait', 15.2], ['show'], ['go', -19.9, 11.0, 1.1], ['go', -18.9, 8.4, 1.0], ['go', -16.4, 7.0, 1.2], ['go', -12.6, 5.6, 1.2], ['go', -8.9, 4.7, 1.15, 1], ['tail', .55, .8], ['look', 'eye', 3.8, -.42, .05], ['tail', .3, .25],
+  ['go', -8.0, 7.4, 1.05], ['go', -6.6, 9.5, 1.05], ['go', lx(1.75, -.72), lz(1.75, -.72), .95], ['go', lx(1.0, -.12), lz(1.0, -.12), .85], ['go', lx(-.22, .02), lz(-.22, .02), .75, 1], ['look', 'sun', .8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'sun', 1.6, .2, 0], ['look', 'eye', 7, .15, 0], ['yawn'], ['look', 'sun', 2.6, .22, 0], ['look', 'eye', 1.6, .1, 0],
+  ['sit', 0], ['tail', .35, .3], ['go', -1.75, 8.75, .55], ['go', -2.35, 7.35, .8], ['go', -2.95, 5.7, .95], ['go', -4.2, 4.3, .95], ['go', -7.0, 3.9, 1.05], ['go', -9.6, 5.4, 1.05], ['go', -12.0, 8.9, 1, 1], ['look', 'eye', 7, -.3, .04], ['go', -15.4, 9.0, 1], ['go', -19.0, 8.0, .95, 1], ['look', 'far', 4, .1, 0], ['look', 'eye', 5, -.2, .03], ['go', -20.6, 10.0, .95], ['go', -22.6, 12.6, 1, 1], ['hide'], ['wait', 34], ['again'],
+  ['place', -21.4, 2.2, 1.6], ['show'], ['go', -19, 3.2, 1], ['go', -15.4, 3.4, 1.1], ['go', -12.2, 3.0, 1], ['go', -10.2, 3.1, .85, 1], ['look', 'herd', 2, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'eye', 6, .15, 0], ['look', 'sun', 3, .2, 0], ['lie', 1], ['look', 'eye', 9, .2, 0], ['yawn'], ['look', 'far', 6, .22, 0], ['look', 'herd', 9, .22, 0], ['look', 'eye', 10, .1, 0], ['look', 'sun', 11, .25, 0], ['doze', 12], ['look', 'eye', 8, .2, 0], ['look', 'herd', 12, .2, 0], ['yawn'], ['look', 'far', 9, .2, 0], ['look', 'eye', 7, .15, 0],
+  ['lie', 0], ['look', 'far', 3, .1, 0], ['sit', 0], ['tail', .35, .3], ['go', -11.4, .4, .9], ['go', -15.5, -1.4, .95], ['go', -18.9, -1.3, .9, 1], ['look', 'eye', 6, -.3, .04], ['go', -21.4, -1.5, .95], ['go', -25, -2.4, 1, 1], ['hide'], ['wait', 34]];
+const AGAIN = DAY.findIndex((s) => s[0] == 'again') + 1;
 
 export function create(ctx) {
   const objects = [], jobs = [], air = ctx.water, rnd = rng(ctx.seed * 31 + 5), range = (a, b) => a + (b - a) * rnd(), base = (x, z) => (ctx.snow || ctx.ground || SITE)(x, z), NS = 6, Lg = LEDGE;
   // ground with the ledge on it: level where the leopard lies, flush with the slope behind it
-  let top = -1.45; const cut = [[-6, 1.40], [31, 1.20], [62, .98], [92, .88], [124, 1.02], [152, 1.24], [184, 1.34], [217, 1.12], [268, .86], [318, 1.12]].map(([a, d]) => [Math.cos(a * PI / 180) / d, Math.sin(a * PI / 180) / d]); // broken along straight joints
-  const edge = (x, z) => { const dx = x - Lg.x, dz = z - Lg.z, a = dx * Lg.ax + dz * Lg.az, c = dx * -Lg.az + dz * Lg.ax; let e = 0; for (let i = 0; i < 10; i++) { const q = cut[i][0] * a + cut[i][1] * c; if (q > e) e = q; } return e; };
-  const slabY = (x, z) => top + .018 * Math.sin(x * 5.1 + z * 2) * Math.sin(z * 4.3 - 1), H = (x, z) => { const g = base(x, z), dx = x - Lg.x, dz = z - Lg.z; if (dx * dx + dz * dz > 5) return g; const e = edge(x, z); return e >= 1.14 ? g : Math.max(g, mix(slabY(x, z), g, sm(.94, 1.14, e))); };
+  let top = -1.45; const cut = [[-6, 1.40], [31, 1.20], [62, .98], [92, .88], [124, 1.02], [152, 1.24], [184, 1.34], [217, 1.12], [268, .86], [318, 1.12]].map(([a, d]) => [Math.cos(a * PI / 180) / d / LEDGE.s, Math.sin(a * PI / 180) / d / LEDGE.s]); // broken along straight joints
+  const cu = new Float32Array(cut.flat()), edge = (x, z) => { const dx = x - Lg.x, dz = z - Lg.z, a = dx * Lg.ax + dz * Lg.az, c = dx * -Lg.az + dz * Lg.ax; let e = 0; for (let i = 0; i < 10; i++) { const q = cut[i][0] * a + cut[i][1] * c; if (q > e) e = q; } return e; };
+  const slabY = (x, z) => top + .018 * Math.sin(x * 5.1 + z * 2) * Math.sin(z * 4.3 - 1);
+  // the snow under feet and tails, read off once on a grid of .125 m: O[0], O[2] in, O[1] out
+  const GX = -26, GZ = -6, GW = 337, GD = 185, gr = new Float32Array(GW * GD), grid = () => { const x = cl((O[0] - GX) * 8, 0, GW - 1.01), z = cl((O[2] - GZ) * 8, 0, GD - 1.01), i = x | 0, j = z | 0, a = x - i, b = z - j, k = j * GW + i; O[1] = (gr[k] * (1 - a) + gr[k + 1] * a) * (1 - b) + (gr[k + GW] * (1 - a) + gr[k + GW + 1] * a) * b; };
+  const slab = () => { grid(); const x = O[0], z = O[2], dx = x - Lg.x, dz = z - Lg.z; if (dx * dx + dz * dz > 5) return; const a = dx * Lg.ax + dz * Lg.az, c = dx * -Lg.az + dz * Lg.ax; let e = 0; for (let i = 0; i < 10; i++) { const q = cu[i * 2] * a + cu[i * 2 + 1] * c; if (q > e) e = q; } if (e < 1.14) { const g = O[1], y = top + .018 * Math.sin(x * 5.1 + z * 2) * Math.sin(z * 4.3 - 1); O[1] = Math.max(g, mix(y, g, sm(.94, 1.14, e))); } };
   // bones of all animals in one small texture
   const D = new Float32Array(TW * ROWS * 4), tB = new DataTexture(D, TW, ROWS, RGBAFormat, FloatType); tB.minFilter = tB.magFilter = NearestFilter; tB.generateMipmaps = false; tB.needsUpdate = true;
   const px = new Uint8Array(AT * AT * 4), tC = new DataTexture(px, AT, AT, RGBAFormat, UnsignedByteType); tC.minFilter = LinearMipmapLinearFilter; tC.magFilter = LinearFilter; tC.wrapS = tC.wrapT = ClampToEdgeWrapping; tC.generateMipmaps = true; tC.anisotropy = 2; tC.needsUpdate = true;
@@ -438,6 +462,9 @@ export function create(ctx) {
   for (let k = 0; k < 4; k++) jobs.push(() => { spots = seedSpots(GL, rnd); if (k == 3) seedSpots.o = null; });
   const pL = parts(), pS = parts(); for (const G of GL) jobs.push(() => addLoft(LEO, pL, G)); for (const G of GS) jobs.push(() => addLoft(SHEEP, pS, G));
   jobs.push(() => { const A = pack(pL, [-1, 1].flatMap((m) => [ear(LEO, m, .027, .025, unit([.42, .90, -.10]), unit([.42, -.08, .90]), .013, .10, m < 0 ? EARL : EARR), eyeball(LEO, m)])); cat.geometry = finish(A); gCat = A; });
+  jobs.unshift(() => { // whiskers: ribbons that only the blended pass draws; the normal is their direction
+    for (const m of [-1, 1]) for (let i = 0; i < 9; i++) { const br = i > 6, r = br ? [.034, .612, .592 - .01 * (i - 7)] : [.034 - .004 * (i % 3), .548 - .0055 * (i >> 1), .664 - .009 * (i % 3)], d = unit(br ? [.45, .9, .25] : [1, .22 - .11 * (i >> 1), -.42 + .14 * (i % 2)]), len = br ? .05 : .085 + .014 * (i * 7 % 3), v0 = pL.P.length / 3;
+      for (let k = 0; k < 5; k++) { const u = k / 4, y = -.35 * len * u * u; for (const s of [-1, 1]) { pL.P.push(m * (r[0] + d[0] * len * u), r[1] + d[1] * len * u + y, r[2] + d[2] * len * u - .25 * len * u * u); pL.N.push(m * d[0], d[1] - .7 * u, d[2] - .5 * u, 0); pL.Q.push(s, u, 6, 0); pL.O.push(1, 0, 0, 0); pL.BI.push(HEAD, 0, 0, 0); pL.BW.push(1, 0, 0, 0); } if (k < 4) { const a = v0 + k * 2; pL.J.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } } });
   jobs.push(() => { hair.geometry = finish(gCat, K[0], 1); gHair = hair.geometry; });
   jobs.push(() => {
     const horn = (m) => { const h = tube({ pts: [[.024, 1.03, .540, .033], [.040, 1.085, .540, .035], [.095, 1.150, .525, .033], [.180, 1.165, .480, .029], [.255, 1.125, .410, .023], [.300, 1.075, .330, .016], [.318, 1.060, .250, .009], [.318, 1.075, .195, .004]].map((p) => [p[0] * m, p[1], p[2], p[3]]), seg: [8, 5] }); h.id = ID.HORN; h.bone = HEAD; return h; };
@@ -446,7 +473,7 @@ export function create(ctx) {
   const paint = (S, G, coat) => { const [rx, ry, rw, rh] = G.l.r, tall = rh > rw * 1.05, o = new Array(7), step = Math.max(3, Math.round(1100 / rw)); for (let r = 0; r < rh; r += step) jobs.push(() => { for (let j = r; j < Math.min(rh, r + step); j++) for (let i = 0; i < rw; i++) { const u = (i + .5 - 1.5) / (rw - 3), v = (j + .5 - 1.5) / (rh - 3); gridAt(G, tall ? v : u, tall ? u : v, o); col[3] = 0; coat(S, spots, o, G.l); const q = ((ry + j) * AT + rx + i) * 4; for (let c = 0; c < 3; c++) px[q + c] = Math.sqrt(cl(col[c], 0, 1)) * 255; px[q + 3] = col[3] * 255; } }); };
   for (const G of GL) paint(LEO, G, coatLeo); for (const G of GS) paint(SHEEP, G, coatSheep); jobs.push(() => { tC.needsUpdate = true; });
   jobs.push(() => { // the ledge, once the ground is known: a top with a worn edge and a broken front that goes down into the snow
-    top = base(lx(-.2, -Lg.W * .8), lz(-.2, -Lg.W * .8)) + .20; const na = 42, prof = [[.0, 0], [.35, 0], [.65, 0], [.87, -.004], [.955, -.024], [.985, -.075], [.99, -.16], [1.04, -.20], [1.055, -.32], [1.05, -.42], [1.13, -.50], [1.24, -1.0]], pt = [], q = [], I = [], c = [];
+    top = Math.max(base(lx(.2, .5), lz(.2, .5)), base(lx(-.4, .3), lz(-.4, .3))) + .19; const na = 42, prof = [[.0, 0], [.35, 0], [.65, 0], [.87, -.004], [.955, -.024], [.985, -.075], [.99, -.16], [1.04, -.20], [1.055, -.32], [1.05, -.42], [1.13, -.50], [1.24, -1.0]], pt = [], q = [], I = [], c = [];
     for (let r = 0; r < prof.length; r++) for (let a = 0; a <= na; a++) { const w = a % na / na * 2 * PI, ca = Math.cos(w), sa = Math.sin(w), R = 1 / edge(lx(ca, sa), lz(ca, sa)), ro = 1 + (r > 3 ? .030 * Math.sin(w * 5 + r * 1.7) + .025 * Math.sin(w * 11 + r * 2.9) + .02 * Math.sin(w * 17 + r) : 0), k = prof[r][0] * R * ro, x = lx(ca * k, sa * k), z = lz(ca * k, sa * k), y = slabY(x, z) + prof[r][1] * (1 + .22 * Math.sin(w * 3 + 2)); pt.push(x, y, z); q.push(0, 0, 0, 0); c.push(sm(.25, .8, prof[r][0]), cl((y - base(x, z)) / .5, 0, 1), 1, 1); }
     for (let r = 0; r + 1 < prof.length; r++) for (let a = 0; a < na; a++) { const i = r * (na + 1) + a, j = i + na + 1; I.push(i, j, i + 1, i + 1, j, j + 1); }
     const n = normals({ p: pt, i: I }); if (n[1] < 0) { for (let k = 0; k < I.length; k += 3) { const t = I[k]; I[k] = I[k + 1]; I[k + 1] = t; } }
@@ -454,14 +481,15 @@ export function create(ctx) {
   });
 
   // ---- animals
-  const leo = new Quad(LEO, H, 1.08), herd = [], A = new Float32Array(NS * 4), focus = new Float32Array(3), cam = new Float32Array(6), row = (r) => D.subarray(r * TW * 4, (r + 1) * TW * 4); leo.D = row(0); leo.acc = .55;
+  const leo = new Quad(LEO, slab, 1.08), herd = [], A = new Float32Array(NS * 4), focus = new Float32Array(3), cam = new Float32Array(6), row = (r) => D.subarray(r * TW * 4, (r + 1) * TW * 4); leo.D = row(0); leo.acc = .55;
   // size, horns, blackness, tint; the lamb comes last and belongs to the ewe before it
   const KIND = [[1.05, 1, 1, 1.0], [.96, .62, .75, 1.06], [.88, .30, .30, 1.12], [.86, .26, .22, 1.05], [.90, .30, .28, 1.0], [.52, .04, .12, 1.2]];
   // places on the rim: as far out as the viewer can still see their feet
   const rim = new Float32Array(33), rimAt = (z) => { const k = cl((z + 5) * 2, 0, 31.99), i = k | 0; return mix(rim[i], rim[i + 1], k - i); };
-  const HOME = [[-1.9, .9], [.4, 1.9], [2.2, .55], [4.2, 1.6], [6.3, .8], [6.9, 1.7]];
-  for (let r = 0; r < 33; r += 11) jobs.push(() => { for (let i = r; i < r + 11; i++) { const z = i / 2 - 5; let x = 6; for (; x < 24; x += .1) { const y = base(x, z) + .06; let seen = Math.abs(base(x + .2, z) - base(x - .2, z)) < .24; for (let k = 5; k < 20 && seen; k++) { const f = k / 20; if (base(x * f, z * f) > y * f) seen = false; } if (!seen) break; } rim[i] = Math.min(x, 13); } if (r > 21) reset(); });
-  for (let i = 0; i < NS; i++) { const q = new Quad(SHEEP, base, KIND[i][0]), d = q.D = row(i + 1); q.kind = KIND[i]; q.mode = 0; q.tm = 0; q.next = 0; q.lookX = q.lookY = q.lookZ = 0; q.seen = 0; q.quick = 9; q.acc = .7; q.row = i + 1; q.sd = rnd() * 100; q.home = HOME[i]; q.jump = 0; q.hopRest = 0; d.set([KIND[i][1], KIND[i][2], 0, rnd(), KIND[i][3], KIND[i][3] * .99, KIND[i][3] * .97, 1], 70 * 4); herd.push(q); }
+  const HOME = [[.3, .9], [2.0, 2.0], [3.7, .7], [5.3, 2.1], [7.1, 1.1], [7.6, 2.0]];
+  for (let r = 0; r < GD; r += 5) jobs.push(() => { for (let j = r; j < r + 5; j++) for (let i = 0; i < GW; i++) gr[j * GW + i] = base(GX + i / 8, GZ + j / 8); });
+  for (let r = 0; r < 33; r += 11) jobs.push(() => { for (let i = r; i < r + 11; i++) { const z = i / 2 - 5; let x = 6; for (; x < 24; x += .1) { const y = base(x, z) + .06; let seen = Math.abs(base(x + .2, z) - base(x - .2, z)) < .24; for (let k = 5; k < 20 && seen; k++) { const f = k / 20; if (base(x * f, z * f) > y * f || base(x * f, 4 + (z - 4) * f) > .1 + (y - .1) * f) seen = false; } if (!seen) break; } rim[i] = Math.min(x, 13); } if (r > 21) reset(); });
+  for (let i = 0; i < NS; i++) { const q = new Quad(SHEEP, grid, KIND[i][0]), d = q.D = row(i + 1); q.kind = KIND[i]; q.mode = 0; q.tm = 0; q.next = 0; q.lookX = q.lookY = q.lookZ = 0; q.seen = 0; q.quick = 9; q.acc = .7; q.row = i + 1; q.sd = rnd() * 100; q.home = HOME[i]; q.jump = 0; q.hopRest = 0; d.set([KIND[i][1], KIND[i][2], 0, rnd(), KIND[i][3], KIND[i][3] * .99, KIND[i][3] * .97, 1], 70 * 4); herd.push(q); }
   leo.D.set([0, 0, 0, 0, 1, 1, 1, 1], 70 * 4);
   let idx = 0, tm = 0, last = -1, shown = false, since = 1e9, tgt = 0, gn = 0, tilt = 0, yawn = -1, doze = 0, flick = 3, blinkT = 2, ready = false, clock = 0;
   const TG = { eye: 0, herd: 1, sun: 2, far: 3, way: 4 };
@@ -473,12 +501,12 @@ export function create(ctx) {
   // ---- the leopard: reads the list above
   function brain(dt, t) {
     const s = DAY[idx], w = s[0]; tm += dt; let done = false; if (shown) since += dt;
-    if (w == 'place') { if (idx || leo.x != s[1]) leo.place(s[1], s[2], s[3]); done = true; } else if (w == 'wait') done = tm > s[1]; else if (w == 'show') { shown = true; since = 0; done = true; } else if (w == 'hide') { shown = false; done = true; }
+    if (w == 'place') { if (idx || leo.x != s[1]) leo.place(s[1], s[2], s[3]); done = true; } else if (w == 'again') done = true; else if (w == 'wait') done = tm > s[1]; else if (w == 'show') { shown = true; since = 0; done = true; } else if (w == 'hide') { shown = false; done = true; }
     else if (w == 'go') { if (tm <= dt) { leo.go = true; leo.goX = s[1]; leo.goZ = s[2]; leo.vg = s[3]; leo.stopAt = !!s[4]; leo.far = 1e9; tgt = 4; gn = -.14; tilt = 0; leo.curlG = .35; leo.swishG = .18; } else done = s[4] ? !leo.go && leo.still() : leo.far < .55 + leo.v * .35; if (s[4] && leo.far < 1.6) gn = -.05; }
     else if (w == 'look') { tgt = TG[s[1]]; gn = s[3]; tilt = s[4]; done = tm > s[2]; } else if (w == 'tail') { leo.curlG = s[1]; leo.swishG = s[2]; done = true; }
     else if (w == 'sit') { leo.sitG = s[1]; done = Math.abs(leo.sit - s[1]) < .01; } else if (w == 'lie') { leo.lieG = s[1]; if (s[1]) { leo.curlG = .15; leo.swishG = .35; } done = Math.abs(leo.lie - s[1]) < .01; }
     else if (w == 'yawn') { if (tm <= dt) yawn = 0; done = tm > 2.6; } else if (w == 'doze') { doze = sm(0, 2, tm) * sm(s[1], s[1] - .8, tm); gn = mix(.2, -.25, doze); done = tm > s[1]; if (done) doze = 0; }
-    if (done) { idx = (idx + 1) % DAY.length; tm = 0; }
+    if (done) { if (++idx == DAY.length) idx = AGAIN; tm = 0; }
     leo.lowG = tilt; leo.neckG = gn; let x, y, z;
     if (tgt == 0) { x = cam[0]; y = cam[1]; z = cam[2]; } else if (tgt == 1) { x = A[8]; y = A[9] + .5; z = A[10]; } else if (tgt == 2) { x = leo.x + air.sun[0] * 50; y = leo.yA + air.sun[1] * 50; z = leo.z + air.sun[2] * 50; } else if (tgt == 3) { x = 30 * Math.sin(t * .11); y = -4; z = 60; }
     if (tgt == 4) { const a = leo.go ? leo.yaw + cl(wrap(Math.atan2(leo.goX - leo.x, leo.goZ - leo.z) - leo.yaw), -.6, .6) * .8 : leo.yaw; leo.hyG = a + .20 * Math.sin(t * .9) * Math.sin(t * .37); leo.hpG = -.12 + .06 * Math.sin(t * .6) + LEO.headTilt; } else leo.lookAt(x, y, z, .02 * Math.sin(t * .8) - doze * .35);
@@ -493,36 +521,36 @@ export function create(ctx) {
     if (q.mode == 2 && q.jump == 1 && since > 5.2 + i * .35 && up && q.still()) { // two or three make for the edge in one or two bounds
       let a = 0, free = false; for (let w = 0; w < 2 && !free; w++) { q.goZ = q.z + (q.z > 3 != w > 0 ? -2.2 : 2.2); q.goX = rimAt(q.goZ) - .5; a = Math.atan2(q.goX - q.x, q.goZ - q.z); free = q.goZ > -3 && q.goZ < 8.5; for (let j = 0; j < NS; j++) if (j != i) { const o = herd[j], ox = (o.x + o.px) * .5 - q.x, oz = (o.z + o.pz) * .5 - q.z, al = cl(ox * Math.sin(a) + oz * Math.cos(a), 0, 2.1), ex = ox - al * Math.sin(a), ez = oz - al * Math.cos(a); if (ex * ex + ez * ez < .42) free = false; } }
       const e = wrap(a - q.yaw); if (!free) q.jump = 5; else if (Math.abs(e) < .5) { q.leap(1.7 * q.s, .30 * q.s, .50 * Math.sqrt(q.s)); q.jump = 2; } else { q.go = true; q.vg = .5; q.stopAt = false; q.jump = 3; } }
-    if (q.jump == 3) { const a = wrap(Math.atan2(q.goX - q.x, q.goZ - q.z) - q.yaw); if (Math.abs(a) < .4) { q.go = false; q.jump = 4; } else if (q.far < .5) { q.go = false; q.jump = 5; } } if (q.jump == 4) { q.leap(1.6 * q.s, .28 * q.s, .50 * Math.sqrt(q.s)); q.jump = 2; } if (q.jump == 2 && q.hop < 0) { q.jump = 5; q.home2 = q.z; }
+    if (q.jump == 3) { const a = wrap(Math.atan2(q.goX - q.x, q.goZ - q.z) - q.yaw); if (Math.abs(a) < .4) { q.go = false; q.jump = 4; } else if (q.far < .5) { q.go = false; q.jump = 5; } } if (q.jump == 4) { q.leap(1.6 * q.s, .28 * q.s, .50 * Math.sqrt(q.s)); q.jump = 2; } if (q.jump == 2 && q.hop < 0) { q.jump = 5; }
     if (q.tm <= 0 && q.hop < 0) { if (q.mode == 0) { q.mode = 1; q.tm = 2.5 + 4 * rnd(); const r = rnd(); if (r < .35) { q.lookX = 0; q.lookY = 0; q.lookZ = 0; } else { q.lookX = 40 * (rnd() - .6); q.lookY = -3; q.lookZ = 40 * (rnd() - .3); } if (shown && r > .55) { q.mode = 2; } } else { q.mode = 0; q.tm = 6 + 10 * rnd(); q.next = 1 + 2 * rnd(); } }
     // a step now and then while grazing; the lamb keeps to its mother
     const m = herd[NS - 2]; let near = 9; if (lamb) { // how close it stands to her side
-      const ax = Math.sin(m.yawP()), az = Math.cos(m.yawP()); for (let e = 0; e < 3; e++) { const x = mix(q.x, q.px, e * .5) - m.px, z = mix(q.z, q.pz, e * .5) - m.pz, a = cl(x * ax + z * az, -.15, m.LB + .35); near = Math.min(near, Math.sqrt((x - ax * a) ** 2 + (z - az * a) ** 2)); } if (near < .40 && q.mode == 2) { q.mode = 1; q.tm = 3; } }
+      const ax = Math.sin(m.yp), az = Math.cos(m.yp); for (let e = 0; e < 3; e++) { const x = mix(q.x, q.px, e * .5) - m.px, z = mix(q.z, q.pz, e * .5) - m.pz, a = cl(x * ax + z * az, -.15, m.LB + .35); near = Math.min(near, Math.sqrt((x - ax * a) ** 2 + (z - az * a) ** 2)); } if (near < .40 && q.mode == 2) { q.mode = 1; q.tm = 3; } }
     if (q.go && !lamb && q.jump != 3) { const hx = Math.sin(q.yaw), hz = Math.cos(q.yaw); for (let j = 0; j < NS; j++) if (j != i) { const o = herd[j], x = (o.x + o.px) * .5 - q.x - hx * .45, z = (o.z + o.pz) * .5 - q.z - hz * .45; if (x * x + z * z < .42) { q.go = false; q.next = 2; } } }
-    if (lamb && q.mode != 2 && q.hop < 0) { const ax = Math.sin(m.yaw), az = Math.cos(m.yaw), side = (q.x - m.px) * az - (q.z - m.pz) * ax < 0 ? -.78 : .78, gx = m.px + az * side + ax * .15, gz = m.pz - ax * side + az * .15, d = Math.hypot(gx - q.x, gz - q.z); if (near < .40) { const e = side < 0 ? -1 : 1; q.go = true; q.stopAt = false; q.goX = q.x + az * e + ax * .8; q.goZ = q.z - ax * e + az * .8; q.vg = .45; } else if (d > (q.go ? .12 : .40)) { q.go = true; q.stopAt = true; q.goX = gx; q.goZ = gz; q.vg = d > 1.5 ? .8 : .42; } else if (d < .12) q.go = false; if (q.go && d > .9 && Math.abs(wrap(Math.atan2(gx - q.x, gz - q.z) - q.yaw)) < .25 && q.hopRest < t) { q.leap(.62, .16, .36); q.hopRest = t + .8 + 2 * rnd(); } }
-    else if (q.mode == 0 && q.next <= 0 && !q.go && q.hop < 0) { q.next = 3 + 5 * rnd(); let a = q.yaw + (rnd() - .5) * 1.5, d = .35 + .5 * rnd(), z0 = q.home[0], x0 = rimAt(z0) - q.home[1]; if (Math.hypot(q.x - x0, q.z - z0) > 1.0) { a = q.yaw + cl(wrap(Math.atan2(x0 - q.x, z0 - q.z) - q.yaw), -1.4, 1.4); d = .8; } const gx = q.x + Math.sin(a) * d, gz = q.z + Math.cos(a) * d; let ok = gx < rimAt(gz) - .3; for (let j = 0; j < NS; j++) if (j != i) { const o = herd[j]; if (Math.hypot((o.x + o.px) * .5 - gx, (o.z + o.pz) * .5 - gz) < 1.05) ok = false; } if (ok) { q.go = true; q.stopAt = true; q.goX = gx; q.goZ = gz; q.vg = .34; } }
+    if (lamb && q.mode != 2 && q.hop < 0) { const ax = Math.sin(m.yaw), az = Math.cos(m.yaw), side = (q.x - m.px) * az - (q.z - m.pz) * ax < 0 ? -.78 : .78, gx = m.px + az * side + ax * .15, gz = m.pz - ax * side + az * .15, d = Math.sqrt((gx - q.x) ** 2 + (gz - q.z) ** 2); if (near < .40) { const e = side < 0 ? -1 : 1; q.go = true; q.stopAt = false; q.goX = q.x + az * e + ax * .8; q.goZ = q.z - ax * e + az * .8; q.vg = .45; } else if (d > (q.go ? .12 : .40)) { q.go = true; q.stopAt = true; q.goX = gx; q.goZ = gz; q.vg = d > 1.5 ? .8 : .42; } else if (d < .12) q.go = false; if (q.go && d > .9 && Math.abs(wrap(Math.atan2(gx - q.x, gz - q.z) - q.yaw)) < .25 && q.hopRest < t) { q.leap(.62, .16, .36); q.hopRest = t + .8 + 2 * rnd(); } }
+    else if (q.mode == 0 && q.next <= 0 && !q.go && q.hop < 0) { q.next = 3 + 5 * rnd(); let a = q.yaw + (rnd() - .5) * 1.5, d = .35 + .5 * rnd(), z0 = q.home[0], x0 = rimAt(z0) - q.home[1]; if ((q.x - x0) ** 2 + (q.z - z0) ** 2 > 1) { a = q.yaw + cl(wrap(Math.atan2(x0 - q.x, z0 - q.z) - q.yaw), -1.4, 1.4); d = .8; } const gx = q.x + Math.sin(a) * d, gz = q.z + Math.cos(a) * d; let ok = gx < rimAt(gz) - .3; for (let j = 0; j < NS; j++) if (j != i) { const o = herd[j]; if (((o.x + o.px) * .5 - gx) ** 2 + ((o.z + o.pz) * .5 - gz) ** 2 < 1.1) ok = false; } if (ok) { q.go = true; q.stopAt = true; q.goX = gx; q.goZ = gz; q.vg = .34; } }
     if (q.go && q.mode == 2 && q.jump != 3) q.go = false;
     if (q.mode == 0) { // the mouth is led down until it reaches the grass
-      const gap = (q.nose[1] - base(q.nose[0], q.nose[2])) / q.s - .035 - (q.go ? .05 : 0); q.neckG = cl(q.neckG - cl(gap, -.2, .2) * (gap < 0 ? 10 : 4) * dt, -2.35, -1.2); q.lowG = cl(q.lowG + (q.neckG < -2.3 ? gap * .5 : -.05) * dt, .03, .11); q.hyG = q.yaw + .25 * Math.sin(t * .5 + q.sd); q.hpG = -1.02 + .05 * Math.sin(t * 7.5 + q.sd) * sm(-.2, .4, Math.sin(t * .9 + q.sd)); q.quick = 6; }
+      O[0] = q.nose[0]; O[2] = q.nose[2]; grid(); const gap = (q.nose[1] - O[1]) / q.s - .035 - (q.go ? .05 : 0); q.neckG = cl(q.neckG - cl(gap, -.2, .2) * (gap < 0 ? 10 : 4) * dt, -2.35, -1.2); q.lowG = cl(q.lowG + (q.neckG < -2.3 ? gap * .5 : -.05) * dt, .03, .11); q.hyG = q.yaw + .25 * Math.sin(t * .5 + q.sd); q.hpG = -1.02 + .05 * Math.sin(t * 7.5 + q.sd) * sm(-.2, .4, Math.sin(t * .9 + q.sd)); q.quick = 6; }
     else { if (q.mode == 2) { q.lookX = leo.head[0]; q.lookY = leo.head[1]; q.lookZ = leo.head[2]; q.neckG = .58; } else q.neckG = .42; q.lookAt(q.lookX, q.lookY, q.lookZ); q.lowG = 0; q.quick = q.mode == 2 ? 11 : 8; }
     q.earY = q.mode == 2 ? -.35 : .25 * Math.sin(t * 1.1 + q.sd) * sm(.6, .9, Math.sin(t * .7 + q.sd * 2)); q.swishG = Math.sin(t * .6 + q.sd * 3) > .8 ? 1 : 0; q.curlG = q.hop >= 0 ? 1 : .1;
   }
 
   // ---- breath and the shade under the bodies
-  const NP = 22, pf = new Float32Array(NP * 4), ps = new Float32Array(NP * 4), pv = new Float32Array(NP * 5), aP = new InstancedBufferAttribute(pf, 4), aS = new InstancedBufferAttribute(ps, 4); aP.setUsage(DynamicDrawUsage); aS.setUsage(DynamicDrawUsage); let pn = 0, pt0 = 0; for (let i = 0; i < NP; i++) { pv[i * 5 + 3] = 9; pv[i * 5 + 4] = 1; ps[i * 4 + 1] = rnd() * 9; ps[i * 4 + 2] = rnd() * 9; }
+  const NP = 22, PV = 6, pf = new Float32Array(NP * 4), ps = new Float32Array(NP * 4), pv = new Float32Array(NP * PV), aP = new InstancedBufferAttribute(pf, 4), aS = new InstancedBufferAttribute(ps, 4); aP.setUsage(DynamicDrawUsage); aS.setUsage(DynamicDrawUsage); let pn = 0, pt0 = 0; for (let i = 0; i < NP; i++) { pv[i * PV + 3] = 9; pv[i * PV + 4] = 1; ps[i * 4 + 1] = rnd() * 9; ps[i * 4 + 2] = rnd() * 9; }
   const qg = new InstancedBufferGeometry(); qg.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]), 3)); qg.setIndex(new BufferAttribute(new Uint16Array([0, 1, 2, 2, 1, 3]), 1)); qg.setAttribute('iP', aP); qg.setAttribute('iS', aS); qg.instanceCount = NP;
   const puffs = ctx.mesh(qg, ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both' }), ORD.MIX + 6);
-  function puff(q, size, power) { const i = pn = (pn + 1) % NP, k = i * 5; pf[i * 4] = q.nose[0]; pf[i * 4 + 1] = q.nose[1]; pf[i * 4 + 2] = q.nose[2]; const cy = Math.cos(q.hp), v = .55 * power; pv[k] = Math.sin(q.hy) * v * cy + (rnd() - .5) * .1; pv[k + 1] = Math.sin(q.hp - .5) * v; pv[k + 2] = Math.cos(q.hy) * v * cy + (rnd() - .5) * .1; pv[k + 3] = 0; pv[k + 4] = size; }
+  function puff(q, size, power) { const i = pn = (pn + 1) % NP, k = i * PV; pf[i * 4] = q.nose[0]; pf[i * 4 + 1] = q.nose[1]; pf[i * 4 + 2] = q.nose[2]; const cy = Math.cos(q.hp), v = .55 * power; pv[k] = Math.sin(q.hy) * v * cy + (rnd() - .5) * .1; pv[k + 1] = Math.sin(q.hp - .75) * v; pv[k + 2] = Math.cos(q.hy) * v * cy + (rnd() - .5) * .1; pv[k + 3] = 0; pv[k + 4] = size; const dx = cam[0] - q.nose[0], dz = cam[2] - q.nose[2]; pv[k + 5] = .50 - .32 * sm(.6, .95, (Math.sin(q.hy) * dx + Math.cos(q.hy) * dz) / (Math.sqrt(dx * dx + dz * dz) + .01)); } // thinner when it breathes at the viewer
   // per animal: a sheet under the trunk that follows the ground, and a spot under each foot, drawn out away from the sun
   const NG = 4, bt = (NG + 1) * (NG + 1), bn = bt + 16, bp = new Float32Array((NS + 1) * bn * 3), bq = new Int16Array((NS + 1) * bn * 4), bi = [], bg = new BufferGeometry(), aB = new BufferAttribute(bp, 3), bl = new Float32Array((NS + 1) * 3).fill(1e9); aB.setUsage(DynamicDrawUsage);
   for (let r = 0; r <= NS; r++) { for (let j = 0; j <= NG; j++) for (let i = 0; i <= NG; i++) { const v = r * bn + j * (NG + 1) + i; bq[v * 4] = (i / NG * 2 - 1) * 32767; bq[v * 4 + 1] = (j / NG * 2 - 1) * 32767; bq[v * 4 + 3] = .45 * 32767; if (i < NG && j < NG) bi.push(v, v + 1, v + NG + 1, v + NG + 1, v + 1, v + NG + 2); }
     for (let f = 0; f < 4; f++) for (let c = 0; c < 4; c++) { const v = r * bn + bt + f * 4 + c; bq[v * 4] = c & 1 ? 32767 : -32767; bq[v * 4 + 1] = c & 2 ? 32767 : -32767; bq[v * 4 + 3] = .8 * 32767; if (!c) bi.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } }
   bg.setAttribute('position', aB); bg.setAttribute('part', new BufferAttribute(bq, 4, true)); bg.setIndex(new BufferAttribute(new Uint16Array(bi), 1)); const blobs = ctx.mesh(bg, ctx.mat({ vs: V_BLOB, fs: F_BLOB, blend: 'mix', side: 'both' }), ORD.MIX - 2); objects.push(puffs, blobs);
   function blob(r, q) {
-    const cx = (q.x + q.px) * .5, cz = (q.z + q.pz) * .5, k = r * 3, y = q.yawP(), s = Math.sin(y), c = Math.cos(y), el = (q.gA - q.gB) / q.LB, w = q.S === LEO ? .085 : .060 * q.s, sx = -air.sun[0], sz = -air.sun[2];
+    const cx = (q.x + q.px) * .5, cz = (q.z + q.pz) * .5, k = r * 3, y = q.yp, s = Math.sin(y), c = Math.cos(y), el = (q.gA - q.gB) / q.LB, w = q.S === LEO ? .085 : .060 * q.s, sx = -air.sun[0], sz = -air.sun[2];
     for (let i = 0, v = (r * bn + bt) * 3; i < 4; i++) { const g = Math.max(0, 1 - (q.wy[i] - q.base[i]) * 14), a = w * g, b = w * 2.1 * g, x0 = q.wx[i] + sx * w * .9, z0 = q.wz[i] + sz * w * .9; for (let n = 0; n < 4; n++, v += 3) { const e = n & 1 ? a : -a, f = n & 2 ? b : -b, x = sz * e + sx * f, z = -sx * e + sz * f; bp[v] = x0 + x; bp[v + 1] = q.base[i] + .012 + el * ((x0 + x - q.wx[i]) * s + (z0 + z - q.wz[i]) * c); bp[v + 2] = z0 + z; } }
     if (Math.abs(bl[k] - cx) + Math.abs(bl[k + 1] - cz) + Math.abs(bl[k + 2] - q.yaw) < .012) return; bl[k] = cx; bl[k + 1] = cz; bl[k + 2] = q.yaw; const L = q.LB * 1.15 + .12, W = q.LB * .62;
-    for (let j = 0, v = r * bn * 3; j <= NG; j++) for (let i = 0; i <= NG; i++, v += 3) { const a = (i / NG * 2 - 1) * W, b = (j / NG * 2 - 1) * L, x = cx + c * a + s * b, z = cz - s * a + c * b; bp[v] = x; bp[v + 1] = q.H(x, z) + .015; bp[v + 2] = z; } }
+    for (let j = 0, v = r * bn * 3; j <= NG; j++) for (let i = 0; i <= NG; i++, v += 3) { const a = (i / NG * 2 - 1) * W, b = (j / NG * 2 - 1) * L, x = cx + c * a + s * b, z = cz - s * a + c * b; O[0] = bp[v] = x; O[2] = bp[v + 2] = z; q.H(); bp[v + 1] = O[1] + .015; } }
 
   let q1 = ctx.quality ?? 1, hold = 0, dts = 0, beat = false; const out = { objects, jobs, dive: 4, focus, herd: A, leo, sheep: herd, ledge: Lg,
     setQuality(q) { q1 = q; K[0] = q > .7 ? 3 : 2; if (gHair) gHair.instanceCount = K[0]; },
@@ -532,7 +560,7 @@ export function create(ctx) {
       flock.visible = any; cat.visible = shown && inView(c, focus[0], focus[1], focus[2], 1.1); hair.visible = cat.visible && q1 > .3; tB.needsUpdate = aB.needsUpdate = true;
       // breath: out of the nose for a second, about twenty times a minute
       pt0 -= dt; if (pt0 <= 0) { pt0 = .17; const f = (clock * .36) % 1; if (shown && f < .36) puff(leo, .30, 1); const j = (clock * 6 | 0) % NS, q = herd[j]; if (q.mode && ((clock * .4 + j * .37) % 1) < .4) puff(q, .20 * q.s, .7); }
-      const wx = air.windDir ? air.windDir[0] : 0, wz = air.windDir ? air.windDir[1] : 0; let on = false; for (let i = 0; i < NP; i++) { const k = i * 5, j = i * 4, a = pv[k + 3] += dt; if (a > 1.6) { ps[j] = 0; pf[j + 3] = 0; continue; } on = true; const e = Math.exp(-dt * 3), g = (1 - Math.exp(-a * 2.5)) * 1.6; pv[k] = wx * g + (pv[k] - wx * g) * e; pv[k + 1] = .16 + (pv[k + 1] - .16) * e; pv[k + 2] = wz * g + (pv[k + 2] - wz * g) * e; pf[j] += pv[k] * dt; pf[j + 1] += pv[k + 1] * dt; pf[j + 2] += pv[k + 2] * dt; pf[j + 3] = pv[k + 4] * (.16 + a * .75); ps[j] = .62 * sm(0, .12, a) * (1 - a / 1.6) * (1 - a / 1.6); ps[j + 3] = i * .13 + a * .12; }
+      const wx = air.windDir ? air.windDir[0] : 0, wz = air.windDir ? air.windDir[1] : 0; let on = false; for (let i = 0; i < NP; i++) { const k = i * PV, j = i * 4, a = pv[k + 3] += dt; if (a > 1.6) { ps[j] = 0; pf[j + 3] = 0; continue; } on = true; const e = Math.exp(-dt * 3), g = (1 - Math.exp(-a * 2.5)) * 1.6; pv[k] = wx * g + (pv[k] - wx * g) * e; pv[k + 1] = .16 + (pv[k + 1] - .16) * e; pv[k + 2] = wz * g + (pv[k + 2] - wz * g) * e; pf[j] += pv[k] * dt; pf[j + 1] += pv[k + 1] * dt; pf[j + 2] += pv[k + 2] * dt; pf[j + 3] = pv[k + 4] * (.10 + a * .85); ps[j] = pv[k + 5] * sm(.05, .35, a) * (1 - a / 1.6) * (1 - a / 1.6); ps[j + 3] = i * .13 + a * .12; }
       puffs.visible = on; aP.needsUpdate = aS.needsUpdate = true;
     } }; return out;
 }
