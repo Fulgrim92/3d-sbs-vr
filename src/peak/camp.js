@@ -333,9 +333,11 @@ void main(){
   // creases that run down from the stitches
   float cr=cos(u.x*44.+sin(u.x*9.+t.w*20.)*2.)*exp(-u.y*5.)+.5*sin((u.x*.8+u.y)*31.+t.w*30.)*(w.r-.2);n=nrm(n+cross(n,vec3(0,1,0))*cr*.16*(1.-smoothstep(.01,.05,px)));
   gShadow=0.;gSun=shadow(P+L_SUN*.16);gRim=.25;gAO=.9;
-  // cotton scatters forward: looking up at a flag with the sun behind it, it glows like a lamp shade
-  float th=max(-dot(n,L_SUN),0.)*(.25+1.6*pow(max(dot(-V,L_SUN),0.),3.))*gSun*(1.-.55*sat(k));
-  o=vec4(shade(c,P,n,V,0.,.5,c*sqrt(c)*sunAt(P)*th*.38),a);
+  // the weave: threads over and under, light pricks through between them
+  float wv=smoothstep(.0035,.0012,px),q=(sin(u.x*880.)*sin(u.y*880.))*wv*.5+(f.r-.5)*.35*sat(1.-px*40.);c*=1.+.35*q;
+  // cotton scatters forward: with the sun behind it a flag glows like a lamp shade, deeper in colour than by reflected light; double cloth and slanting cloth let less through
+  float th=max(-dot(n,L_SUN),0.)*(.34+1.9*pow(max(dot(-V,L_SUN),0.),3.))*gSun*(1.-.62*sat(k))*(1.-.6*hem)*(1.-.45*max(smoothstep(.022,.014,min(u.x,1.-u.x)),smoothstep(.70,.0,abs(dot(n,V)))))*(1.+.9*q);
+  o=vec4(shade(c,P,n,V,0.,.42,c*mix(sqrt(c),c*1.7,.6)*sunAt(P)*th*.33),a);
 }`;
 const V_FLAME = /*glsl*/`uniform vec4 LP;out vec2 u;out vec3 Q;void main(){vec3 e=LP.xyz-uC.xyz;float d=length(e);u=position.xy;Q=uC.xyz+e*(1.-.36/d)+(uR.xyz*u.x+vec3(0,1,0)*u.y)*.34;gl_Position=proj(Q);}`;
 const F_FLAME = /*glsl*/`uniform vec4 LP;in vec2 u;in vec3 Q;void main(){vec2 p=u*.34;float r=length(p)*3.,h=p.y+.014,w=.0085*sqrt(max(1.-h/.045,0.))*smoothstep(-.004,.012,h)+.0012,f=smoothstep(w*1.5+.003,w*.3,abs(p.x+.003*sin(uTime*9.+h*90.)))*smoothstep(-.006,.003,h)*smoothstep(.05,.032,h);
@@ -447,7 +449,7 @@ export function create(ctx) {
   const EV = { chorten: [0, 0, 0], lamp: [0, 0, 0], flags: [0, 0, 0], axe: [0, 0, 0], mani: [0, 0, 0], cushion: [0, 0, 0], wool: [0, 0, 0] }, focus = new Float32Array(3), A = swarm.A, Q = swarm.Q, C = swarm.C, X = SB2.array;
   function update(dt, time, cam) {
     dt = Math.min(dt, .05); const day = air.day;
-    LP[3] = .034 * (1 - .72 * day) * (.86 + .09 * Math.sin(time * 11.3) * Math.sin(time * 3.1) + .08 * Math.sin(time * 7.7 + 2 * Math.sin(time * 1.9))); // a flame in a draught
+    LP[3] = .056 * (1 - .83 * day) * (.86 + .09 * Math.sin(time * 11.3) * Math.sin(time * 3.1) + .08 * Math.sin(time * 7.7 + 2 * Math.sin(time * 1.9))); // a flame in a draught
     for (let k = 0; k < NS; k++) { const a = k * 4, i = k * 6, l = ph[i + 4]; if (!l) continue; // swing of the line: a damped pendulum of the depth of its sag
       const u1 = air.wind(mix(SA[a], SB[a], .3), mix(SA[a + 2], SB[a + 2], .3), time), u2 = air.wind(mix(SA[a], SB[a], .7), mix(SA[a + 2], SB[a + 2], .7), time), n = (u1 + u2) * .5 * (.35 + .65 * ph[i + 5]), w2 = 9.8 / (.8 * sag[k]), w = Math.sqrt(w2);
       ph[i + 1] += (w2 * (Math.atan(.030 * n * n) - ph[i]) - .5 * w * ph[i + 1]) * dt; ph[i] += ph[i + 1] * dt; ph[i + 3] += (w2 * 4 * ((u1 - u2) * .035 - ph[i + 2]) - .5 * w * ph[i + 3]) * dt; ph[i + 2] += ph[i + 3] * dt;
