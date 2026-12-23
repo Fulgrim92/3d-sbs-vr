@@ -33,7 +33,7 @@ uniform highp sampler2DShadow tSh;
 #define L_SUN W[0].xyz
 #define N_DAY W[0].w
 #define CLOUD_Y W[8].w
-float gAO=1.,gSun=1.,gRim=1.,gWrap=0.,gShadow=1.,gLift=1.,gMir=0.,gCau=1.,gVeil=1.;
+float gAO=1.,gSun=1.,gRim=1.,gWrap=0.,gShadow=1.,gLift=1.,gMir=0.,gCau=1.,gVeil=1.,gLit=1.;
 // the sky is looked up by height and by angle round from the sun
 vec3 skyLut(vec3 d,float lo){float h=max(length(d.xz),1e-4),c=dot(d.xz,W[1].xy)/h,e=atan(max(d.y/h,lo));
   return textureLod(tS,vec3(acos(clamp(c,-1.,1.))*.3183099*(39./40.)+.0125,sqrt(clamp((e+.0349)/1.6057,0.,1.))*(35./36.)+.01389,W[1].z),0.).rgb*W[1].w;}
@@ -64,7 +64,7 @@ float shadow(vec3 P){
 float shadow(vec3 P){return 1.;}
 #endif
 vec3 shade(vec3 a,vec3 P,vec3 N,vec3 V,float gl,float tr,vec3 em){
-  float nl=dot(N,L_SUN),s=gSun;if(gShadow>0.&&s>0.)s*=shadow(P+N*(.02+.05*(1.-sat(nl)))*gLift);
+  float nl=dot(N,L_SUN),s=gSun;if(gShadow>0.&&s>0.)s*=shadow(P+N*(.02+.05*(1.-sat(nl)))*gLift);gLit=s;
   vec3 S=sunAt(P)*s;float d=max((nl+gWrap)/(1.+gWrap),0.),b=tr*max(-nl*.8+.2,0.);
   vec3 c=a*(S*(d+b)+ambient(N)*gAO)*.3183;
   // light that went through a thin thing keeps more of its colour

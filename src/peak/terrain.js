@@ -176,7 +176,6 @@ float mount(vec2 p,float px){
   float az=atan(p.x,p.y),tp=mix(-430.,R*tan(.0175*(2.9+1.2*sin(az*3.+2.)+.7*sin(az*7.)))*(1.-.0*R)*mix(1.,.06,sm(.75,.95,az)*(1.-sm(1.5,1.72,az))),sm(9000.,19000.,R)),g=ranges(p,px);
   g=-1500.+(tp+1500.)*g*1.12;
   float u=sat((h-g)/160.*.5+.5);h=mix(g,h,u)+160.*u*(1.-u)*.6;h-=300.*sm(260.,600.,R)*sm(2600.,1700.,R)*sm(-.1,.35,p.y/R); // ahead the ground lies deep under the clouds
- 
   if(R<240.){vec2 n=near(p,px);gNear=n.y;h=mix(n.x,h,sm(45.,240.,R));}return h;}
 vec2 polar(vec2 p){return vec2(atan(p.x,p.y)/TAU,log(length(p)/${RM}.)/${LR.toFixed(6)});}
 float mh(vec2 p,float lod){vec2 h=textureLod(tM,polar(p),lod).rg;return h.x+h.y;} // coarse and fine part, so that half floats are exact enough
@@ -260,7 +259,7 @@ const F_NN = NEARH + /*glsl*/`
 vec3 at(ivec2 i){vec2 p=unw((vec2(i)+.5)/vec2(${NW},${NH}));return vec3(p.x,site(p)+texelFetch(tH,clamp(i,ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r,p.y);}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),e=ivec2(1,0);vec3 N=normalize(cross(at(i+e.yx)-at(i-e.yx),at(i+e.xy)-at(i-e.xy)));
   float s=0.,w=0.;for(int k=0;k<25;k++){vec2 j=vec2(k%5-2,k/5-2);float g=exp(-dot(j,j)*.8);s+=g*texelFetch(tM,clamp(i+ivec2(j),ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r;w+=g;} // a little blur, or thin shadows break into beads
-  o=vec4(N.xz*.5+.5,max((K.x+6.)/26.,s/w),.5+texelFetch(tH,i,0).g*5.);}`;
+  o=vec4(N.xz*.5+.5,max((K.x+6.)/26.,s/w),.5+texelFetch(tH,i,0).g*5.*mix(.14,1.,sm(.3,.8,abs(N.y))));} // a gentler slope on steep ground, where one texel spans much height`;
 // horizon towards the sun: every step looks at a height averaged over about its own length, which keeps the edges of the shadows whole
 const F_NZ = NEARH + /*glsl*/`
 void main(){vec2 u=gl_FragCoord.xy/vec2(${NW},${NH}),p=unw(u),r=(unw(u+1./vec2(${NW},${NH}))-p);float h=site(p)+texelFetch(tH,ivec2(gl_FragCoord.xy),0).r,s=K.x,m=-1.;
@@ -287,19 +286,19 @@ void main(){
   vec3 V=eyeP()-P;float d=length(V),w=pix(d);V/=d;
   vec2 z0=vec2(P.x,P.z-${NZ});vec4 m=texture(n1,z0/(${vec(NA)}+${vec(NB)}*abs(z0))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
   vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r;vec2 u=m.xy*2.-1.,U=dot(u,u)<.52?P.xz:abs(u.x)>abs(u.y)?P.zy:P.xy;r=textureGrad(tr,U*.53,vec2(w*.6,0),vec2(0,w*.6));
-  float sp=smoothstep(.30,.62,dot(u,u)),k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*mix(.22,.6,sp));
+  float sp=smoothstep(.30,.62,dot(u,u)),k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*mix(.22,.55,sp)+(r.x-.5)*.3*sp);
   vec2 f=a.xy+b.xy*.7-.85;vec3 N;N.xz=m.xy*2.-1.;
   // snow detail lies in the wind's axes
   f=vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})*f.x+vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})*f.y;
   N.xz+=mix(f*mix(.35,.8,r.z),(r.xy-.5)*2.4,k);N.y=sqrt(max(.04,1.-dot(N.xz,N.xz)));N=normalize(N);
-  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5))*mix(vec3(1),vec3(.66,.73,.80),sp*(.35+.65*smoothstep(.35,.65,r.z))),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.55+.9*sq(1.-abs(fract(dot(P,vec3(2.05,2.6,1.21))+r.z*.7)*2.-1.)));
+  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5))*mix(vec3(1),vec3(.66,.73,.80),sp*(.35+.65*smoothstep(.35,.65,r.z))),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.6+.75*sq(1.-abs(fract(dot(P,vec3(1.3,1.1,.8))+r.z*1.7)*2.-1.)));
   rk=mix(rk,mix(vec3(.42,.27,.07),vec3(.30,.33,.20),smoothstep(.4,.6,a.w)),r.a*.4*smoothstep(.6,.95,N.y));
   float hz=m.b*26.-6.;gSun=smoothstep(-.4,.4,e-hz);gAO=1.-.5*sat((hz-1.)/19.)*k-.35*sat((hz-1.)/19.);gWrap=.18*(1.-k);
   vec3 em=vec3(0);
   // ice crystals that happen to mirror the sun: one per cell, the cells grow with distance so that they never flicker
   float sz=exp2(ceil(log2(max(w*2.2,.004)))),z=fract(-log2(max(w*2.2,.004)));
-  if(k<.5&&d<14.&&gSun>.01){vec2 g=P.xz/sz,i=floor(g);vec3 h=h31(dot(mod(i,4096.),vec2(1.,317.)));vec3 n=normalize(N+(h-.5)*1.1);float s=pow(max(dot(n,normalize(L_SUN+V)),0.),500.)*smoothstep(.45,.15,length(g-i-.5));em=sunAt(P)*s*gSun*2.2*smoothstep(14.,5.,d)*(1.-k);}
-  gLift=0.;o=vec4(shade(mix(sn,rk,k),P,N,V,mix(.28,.12,k),0.,em),1);
+  if(k<.5&&d<14.&&gSun>.01){vec2 g=P.xz/sz,i=floor(g);vec3 h=h31(dot(mod(i,4096.),vec2(1.,317.)));vec3 n=normalize(N+(h-.5)*1.1);float s=pow(max(dot(n,normalize(L_SUN+V)),0.),500.)*smoothstep(.45,.15,length(g-i-.5));em=sunAt(P)*s*2.2*smoothstep(14.,5.,d)*(1.-k);}
+  gLift=0.;o=vec4(shade(mix(sn,rk,k),P,N,V,mix(.28,.12,k),0.,vec3(0))+em*gLit,1);
 }`;
 // loose stones: rough-hewn blocks, snow on top
 const V_ROCK = /*glsl*/`in vec4 T;out vec3 P,N;out vec4 t;flat out float e;void main(){P=position;N=normal;t=T;e=L_SUN.y;gl_Position=proj(P);}`;
@@ -316,7 +315,7 @@ function stones(R, st, most) { // place them where the wind keeps the ground bar
     const cut = []; for (let k = 0; k < 9; k++) { const a = R() * TAU, y = R() * 2 - 1, s = Math.sqrt(1 - y * y); cut.push([s * Math.cos(a), y, s * Math.sin(a), (.46 + .5 * R())]); }
     const b = ball({ sub: r > .08 ? 1 : 0, disp: (X, Y, Z) => { let m = 1.05; for (const c of cut) { const d = X * c[0] + Y * c[1] + Z * c[2]; if (d > .05) m = Math.min(m, c[3] / d); } return m; } }), sx = r * (.8 + .7 * R()), sy = r * (.55 + .5 * R()), sz = r * (.8 + .7 * R()), a = R() * TAU, C = Math.cos(a), S = Math.sin(a), tx = (R() - .5) * .7, g = ground(x, z), id = R(), q = new Float32Array(b.p.length);
     for (let k = 0; k < q.length; k += 3) { const X = b.p[k] * sx, Y = b.p[k + 1] * sy + X * tx, Z = b.p[k + 2] * sz; q[k] = x + X * C + Z * S; q[k + 1] = g + sy * .2 + Y; q[k + 2] = z - X * S + Z * C; }
-    for (let k = 0; k < b.i.length; k += 3) { const v = [b.i[k] * 3, b.i[k + 1] * 3, b.i[k + 2] * 3], [A, B, D] = v, ux = q[B] - q[A], uy = q[B + 1] - q[A + 1], uz = q[B + 2] - q[A + 2], wx = q[D] - q[A], wy = q[D + 1] - q[A + 1], wz = q[D + 2] - q[A + 2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = 1 / (Math.hypot(nx, ny, nz) || 1);
+    if (Math.hypot(ground(x + .4, z) - ground(x - .4, z), ground(x, z + .4) - ground(x, z - .4)) < .8) for (let k = 0; k < b.i.length; k += 3) { const v = [b.i[k] * 3, b.i[k + 1] * 3, b.i[k + 2] * 3], [A, B, D] = v, ux = q[B] - q[A], uy = q[B + 1] - q[A + 1], uz = q[B + 2] - q[A + 2], wx = q[D] - q[A], wy = q[D + 1] - q[A + 1], wz = q[D + 2] - q[A + 2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = 1 / (Math.hypot(nx, ny, nz) || 1);
       if (Math.max(q[A + 1], q[B + 1], q[D + 1]) < g - .12 - r * .3) continue; for (const o of v) { p.push(q[o], q[o + 1], q[o + 2]); N.push(nx * l, ny * l, nz * l); T.push(id, .35 + .65 * sm(-.05, sy * .9, q[o + 1] - g), r > .3 ? .5 : 0, 0); } }
   }
   if (most < 62) return; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setAttribute('T', new BufferAttribute(new Float32Array(T), 4)); const I = new Uint16Array(p.length / 3); for (let k = 0; k < I.length; k++) I[k] = k; g.setIndex(new BufferAttribute(I, 1)); return g;
