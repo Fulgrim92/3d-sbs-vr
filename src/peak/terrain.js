@@ -21,7 +21,7 @@ import { Mesh, Scene, Camera, BufferGeometry, BufferAttribute, RawShaderMaterial
   NearestFilter, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping } from 'three';
 import { ORD, rng, fix } from '../ocean/core.js';
 import { ground, PEAK } from './site.js';
-import { SUN_AZ } from './air.js';
+import { SUN_AZ, CLOUD } from './air.js';
 import { offWay } from '../ocean/path.js';
 import { ball } from '../ocean/mesh.js';
 
@@ -56,6 +56,7 @@ giant(-60, 9500, 2950, 5, 1.1); giant(107, 10500, 2750, 9, 1.1); giant(32, 15500
 giant(141, 19000, 3000, 21, 1.6); giant(-148, 14000, 2650, 8, 1.3); giant(-33, 21000, 3350, 31, 1.7); giant(16, 27000, 3150, 12, 1.8);
 peak(187, 3700, 1, 1, .9, [ // the mountain whose shoulder the viewer stands on
   [[0, 0, 1500], [-300, 350, 1010], [-250, 900, 560], [-60, 1600, 60], [150, 2500, -90], [120, 3300, -60], [0, 3700, -9]], [[0, 0, 1500], [600, -60, 1020], [1300, 60, 560], [2300, 250, -500]], [[0, 0, 1500], [-500, -100, 1160], [-900, 0, 1010], [-2000, 200, -200]], [[1300, 60, 560], [1150, 900, -100], [1200, 1900, -900]], [[-900, 0, 1010], [-1200, 800, 200], [-1500, 1700, -700]]]);
+peak(15, 1750, 1.5, .5, 1.6, [[[-900, 60, -950], [-430, 40, -610], [-270, 0, -455], [-215, 10, -500], [-120, 0, -350], [-78, 0, -410], [0, 0, -235], [38, 0, -330], [92, -10, -290], [150, 0, -430], [240, 20, -400], [330, 0, -560], [800, 30, -950]], [[0, 0, -235], [50, 150, -430], [90, 420, -800]], [[-120, 0, -350], [-160, 200, -560], [-190, 480, -900]]]); // teeth of rock that stand out of the clouds
 peak(0, 0, 1, .4, 1, [[[0, 0, -9], [420, -800, -420], [900, -2100, -1000]]]);
 
 const at = (az, dist, x, z) => { const s = Math.sin(az * RAD), c = Math.cos(az * RAD); return [s * dist + c * x - s * z, c * dist - s * x - c * z]; };
@@ -92,21 +93,26 @@ const vec = (a) => `vec2(${a.map((x) => x.toFixed(4)).join()})`;
 const NEARH = GROUND + /*glsl*/`
 const vec2 WD=vec2(${Math.sin(WA).toFixed(5)},${Math.cos(WA).toFixed(5)});
 vec2 h2(vec2 i){return texelFetch(tR,ivec2(i*vec2(37.,17.)+vec2(11.,i.x*3.))&255,0).rg;}
+// one size of sastrugi: tongues of hard snow, their blunt steep nose to the wind, a long tail behind. w in tongue lengths and widths
+float tongues(vec2 w,float soft){vec2 i=floor(w);float m=0.;
+  for(int k=0;k<9;k++){vec2 j=i+vec2(k%3-1,k/3-1),h=h2(j),d=w-j-.5-(h-.5)*vec2(.9,.7);float a=d.x+.55,e=a-d.y*d.y*(2.2+3.*h.y);if(e>0.)m=max(m,sm(0.,.07+soft,e)*(1.-sm(.05,1.05,a))*(.35+.65*h.x));}
+  return m;}
 // height and how far the rock stands out of the snow (metres, below 0 under it)
 vec2 near(vec2 p,float px){
   float g=site(p),r=length(p),e=.35,sl=length(vec2(site(p+vec2(e,0))-g,site(p+vec2(0,e))-g))/e;
   vec2 w=vec2(dot(p,WD),dot(p,vec2(-WD.y,WD.x)));
   // sastrugi: long low ridges along the wind, blunt and undercut at the end that faces it
-  float pt=sm(-.35,.35,ns(p*.21+3.)+.5*ns(p*.5)),s=0.,a=1.;vec2 q=vec2(w.x*.42,w.y*1.55)+vec2(.5,.35)*vec2(ns(w*.6+9.),ns(w*.5+20.));
-  for(int i=0;i<4;i++){float v=sat(.6/exp2(float(i))/px*.5-.6);vec3 n=nd(q-vec2(s*.55,0.)+float(i)*13.);s+=v*a*(.55-abs(n.x)*1.3);q=mat2(.98,.17,-.17,.98)*q*2.03;a*=.45;}
-  float bed=.022*ns(w*vec2(.35,.9)+5.)+.05*ns(p*.33+8.),sn=g+.02+(.072*s*(.35+.65*pt)+bed)*sm(.5,1.6,r)+.0012*sin(w.x*23.+3.*ns(w*1.4))*(1.-pt)*sat(.27/px*.5-.6);
+  float pt=sm(-.3,.4,ns(p*.21+3.)+.5*ns(p*.5)),s=0.;vec2 q=w+vec2(.45,.22)*vec2(ns(w*vec2(.5,1.1)+9.),ns(w*vec2(.4,.9)+20.))+vec2(.10,.05)*vec2(ns(w*3.1),ns(w*2.7+5.));
+  s=.080*tongues(q*vec2(.40,1.15),px*1.2)*sat(.5/px*.5-.6)+.044*tongues(mat2(.98,.2,-.2,.98)*q*vec2(.95,2.5)+7.3,px*3.)*sat(.22/px*.5-.6)+.020*tongues(mat2(.98,-.17,.17,.98)*q*vec2(2.1,5.8)+3.1,px*7.)*sat(.10/px*.5-.6);
+  float bed=.05*ns(w*vec2(.30,.75)+5.)+.05*ns(p*.33+8.),sn=g+.01+(s*(.15+.85*pt)+bed)*sm(.3,1.4,r)+.0014*sin(w.x*23.+3.*ns(w*1.4))*(1.-pt)*sat(.27/px*.5-.6);
   // rock: thin beds standing on edge, each broken off at its own height
   vec2 c=mat2(.86,.51,-.51,.86)*p;float u=c.x/.42+.9*ns(c*vec2(.5,.35)+4.),k=floor(u),f=u-k,v=c.y/1.3+h2(vec2(k,3.)).x*7.+.3*ns(c*1.7),j=floor(v),fv=v-j;vec2 h=h2(vec2(k,j)),hn=h2(vec2(k+1.,floor(c.y/1.3+h2(vec2(k+1.,3.)).x*7.)));
   float bv=min(.05+px*4.,.6),t=mix(h.x,mix(h.x,hn.x,.5),sm(1.-bv,1.,f))-.35*sm(.06+bv,0.,min(fv,1.-fv))*h.y,roc=.21*t+.10*f*(h.y-.35)+.03*(.4-abs(ns(p*3.1)))+.016*(.4-abs(ns(p*7.3+4.)))*sat(.14/px*.5-.5);
-  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),edge=sm(.45,1.1,sl),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)+.34*edge*sm(-.8,.4,o)+left*(.55*sm(.0,.75,ns(p/5.2+41.)+.4*ns(p/1.7+6.)+.25*o)-.13);
+  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),edge=sm(.45,1.1,sl),led=ns(vec2(dot(c,vec2(.10,.04)),g*.62+.35*ns(p*.35)))+.5*ns(vec2(dot(c,vec2(.3,.1))+5.,g*1.7)),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)*(1.-edge)+.46*edge*sm(-.35,.55,led+.45*o)*sm(-.05,.45,ns(p/5.5+70.)+.4*ns(p/2.1+30.)+.35*sm(9.,15.,-p.x))+left*(.55*sm(.0,.75,ns(p/5.2+41.)+.4*ns(p/1.7+6.)+.25*o)-.13);
   b-=.3*sm(2.6,1.5,r)+.3*sm(1.5,.6,length(p-vec2(-4.6,7.4)));
   float path=abs(p.x+17.5+2.5*sin((p.y-4.)*.25));b-=.2*sm(1.1,.5,path)*step(0.,p.y);
-  roc+=b;roc=mix(min(roc,.09+max(roc-.09,0.)*.25),roc,sm(12.,15.,r))+g; // close by it must agree with site.js, where things stand
+  // on steep ground the beds come out as ledges one above the other
+  float sw=fract(g*.72+.22*c.x+.3*ns(p*.5));roc+=b+edge*.42*(sw-1.25*sm(.72,1.,sw)*sw-.25);roc=mix(min(roc,.09+max(roc-.09,0.)*.25),roc,sm(12.,15.,r))+g; // close by it must agree with site.js, where things stand
   float m=roc-sn;return vec2(max(roc,sn)+.012*exp(-abs(m)*40.),m);}
 vec2 unw(vec2 t){t=t*2.-1.;return ${vec(NA)}*t/(1.-${vec(NB)}*abs(t))+vec2(0,${NZ});}
 vec2 wrp(vec2 p){p.y-=${NZ};return p/(${vec(NA)}+${vec(NB)}*abs(p))*.5+.5;}
@@ -172,6 +178,7 @@ const V_FULL = 'void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*
 const F_MAP = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(${MW},${MH});float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;float h=mount(vec2(sin(a),cos(a))*r,r*.0032),c=round(h/64.)*64.;o=vec4(c,h-c,0,1);}`;
 const PROF = 640; // samples along each column when the rows are chosen; four to a texel
 const F_PROF = MOUNT + /*glsl*/`void main(){vec2 d=dirOf(gl_FragCoord.x-.5);float k=floor(gl_FragCoord.y)*4.;vec4 v;for(int i=0;i<4;i++)v[i]=mh(d*${RP}.*exp((k+float(i)+.5)/${PROF}.*${LP.toFixed(6)}),0.);o=v;}`;
+const F_SHO = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(1024.,512.);float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;o=vec4((mh(vec2(sin(a),cos(a))*r,1.)-(${(CLOUD - 300).toFixed(1)}))/800.,0,0,1);}`;
 const F_PTX = MOUNT + /*glsl*/`void main(){vec2 i=floor(gl_FragCoord.xy),p=mid(vec2(i.x*${XW / MC},.5+i.y*${((XH - 1) / (MR - 1)).toFixed(6)}));o=vec4(mount(p,max(length(p)*.012,.8)),0,0,1);}`;
 const F_PTS = MOUNT + /*glsl*/`void main(){ivec2 i=ivec2(gl_FragCoord.xy);float r=texelFetch(tD,i,0).r;o=vec4(mount(dirOf(float(i.x))*r,r*.004),0,0,1);}`;
 // the rest is baked twice: for the far land and for the middle land. f = the function that places a texel, W H = size of the map
@@ -203,7 +210,7 @@ void main(){
 
 const V_FAR = /*glsl*/`in vec2 T;out vec3 P;out vec2 t;out vec4 f;flat out float e;
 // f = the mist that lies on the clouds and laps against the rock: its colour, and how thick it is here
-void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;f=vec4(haze(.3*(sunAt(vec3(P.x,CLOUD_Y,P.z))*.55*sat(L_SUN.y*9.+.3)+ambient(vec3(0,.8,0))),P),(P.y-CLOUD_Y)/170.);gl_Position=proj(P);}`;
+void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;f=vec4(haze(.3*(sunAt(vec3(P.x,CLOUD_Y,P.z))*.55*sat(L_SUN.y*9.+.3)+ambient(vec3(0,.8,0))),P),(P.y-CLOUD_Y)/130.);gl_Position=proj(P);}`;
 const F_FAR = /*glsl*/`in vec3 P;in vec2 t;in vec4 f;flat in float e;uniform sampler2D t1,t2;
 void main(){
   vec4 a=texture(t1,t);vec2 b=texture(t2,t).rg;vec3 N,V=normalize(eyeP()-P);N.xz=a.xy*2.-1.;
@@ -215,7 +222,7 @@ void main(){
   N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
   gAO=a.z;gShadow=0.;gSun=smoothstep(-.32,.32,e-(a.w*26.-6.));gWrap=.22*k;gRim=.3;
   vec3 r=mix(vec3(.045,.044,.048),vec3(.195,.17,.15),b.y),s=mix(vec3(.86,.88,.92),vec3(.42,.62,.74),b.y);
-  float m=f.w-b.x*.25;m=sq(sat((1.-m)/1.2));o=vec4(mix(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),f.rgb,m),1);
+  float m=f.w+.25-b.x*.25;m=sq(sat((1.-m)/1.2));o=vec4(mix(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),f.rgb,m),1);
 }`;
 
 // heights are kept as the difference from the smooth plan, which half floats hold to a third of a millimetre
@@ -249,13 +256,13 @@ const F_NEAR = /*glsl*/`in vec3 P;flat in float e;uniform sampler2D n1,ts,tr;uni
 void main(){
   vec3 V=eyeP()-P;float d=length(V),w=pix(d);V/=d;
   vec2 z0=vec2(P.x,P.z-${NZ});vec4 m=texture(n1,z0/(${vec(NA)}+${vec(NB)}*abs(z0))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
-  vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r=texture(tr,P.xz*.53);
+  vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r;vec2 u=m.xy*2.-1.,U=dot(u,u)<.52?P.xz:abs(u.x)>abs(u.y)?P.zy:P.xy;r=textureGrad(tr,U*.53,vec2(w*.6,0),vec2(0,w*.6));
   float k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*.22);
   vec2 f=a.xy+b.xy*.7-.85;vec3 N;N.xz=m.xy*2.-1.;
   // snow detail lies in the wind's axes
   f=vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})*f.x+vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})*f.y;
   N.xz+=mix(f*.9,(r.xy-.5)*2.4,k);N.y=sqrt(max(.04,1.-dot(N.xz,N.xz)));N=normalize(N);
-  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5)),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.55+.9*sq(1.-abs(fract(dot(P.xz,vec2(2.05,1.21))+r.z*.7)*2.-1.)));
+  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5)),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.55+.9*sq(1.-abs(fract(dot(P,vec3(2.05,2.6,1.21))+r.z*.7)*2.-1.)));
   rk=mix(rk,mix(vec3(.42,.27,.07),vec3(.30,.33,.20),smoothstep(.4,.6,a.w)),r.a*.4*smoothstep(.6,.95,N.y));
   float hz=m.b*26.-6.;gSun=smoothstep(-.4,.4,e-hz);gAO=1.-.5*sat((hz-1.)/19.)*k-.35*sat((hz-1.)/19.);gWrap=.18*(1.-k);
   vec3 em=vec3(0);
@@ -370,6 +377,8 @@ export function create(ctx) {
     for (let k = 0; k < (F > 1.18 ? 4 : 3); k++) tiles(() => mats.hz, () => A, n, m, W, H, () => { const K = mats.hz.uniforms.K.value; K[0] = Math.pow(F, 14 * k); K[1] = Math.sin(SUN_AZ * RAD); K[2] = Math.cos(SUN_AZ * RAD); K[3] = F; });
     tiles(() => mats.mat, () => B, n, m, W, H); jobs.push(() => { use(A.texture, B.texture); HT.dispose(); for (const k of ['nrm', 'hz', 'mat']) mats[k].dispose(); });
   };
+  // how high the land stands about the clouds, for the shore of the sea: 0..1 = 300 m below to 500 m above their level
+  const shore = ctx.shore = { value: null, k: [RM, LR] }; gpu(() => { mats.sho = pass(F_SHO); const t = target(1024, 512, RedFormat, UnsignedByteType); t.texture.minFilter = t.texture.magFilter = LinearFilter; draw(mats.sho, t, 0, 0, 1024, 512); shore.value = t.texture; });
   relief('hgt', 'far', TW, TH, '12.', 1.17, (a, b) => { const x = mats.far.uniforms; x.t1.value = a; x.t2.value = b; });
   // ---- the middle land, from the edge of the ground close by to where the far land takes over: even rings, so nothing is left out wherever the viewer stands
   const midAt = (c, j) => { const r = M0 * Math.exp(j * LM / (MR - 1)), a = c / MC * TAU; return [Math.sin(a) * r, Math.cos(a) * r + MZ]; }, away = (x, z) => Math.hypot(x, z - cl(z, ZA, ZB));

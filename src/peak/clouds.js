@@ -26,7 +26,7 @@ function dome(c, n, u, v) {
   return Math.sqrt(Math.sqrt(Math.sqrt(m))); // round domes that melt into each other
 }
 const glsl = (x) => x.toFixed(6);
-const COMMON = '#define TL ' + glsl(TL) + '\n#define TM ' + glsl(TM) + '\n#define TS ' + glsl(TS) + '\n#define AL ' + glsl(AL) + '\n#define AM ' + glsl(AM) + '\n#define AS ' + glsl(AS) + '\n#define GM ' + glsl(G * 2) + '\n#define HZ ' + glsl(HZ) + '\nuniform highp vec4 K[4];uniform highp sampler2D tC;uniform highp vec4 B[6];\n';
+const COMMON = '#define TL ' + glsl(TL) + '\n#define TM ' + glsl(TM) + '\n#define TS ' + glsl(TS) + '\n#define AL ' + glsl(AL) + '\n#define AM ' + glsl(AM) + '\n#define AS ' + glsl(AS) + '\n#define GM ' + glsl(G * 2) + '\n#define HZ ' + glsl(HZ) + '\n#define SR 30.\n#define SL .131\nuniform highp vec4 K[4];uniform highp sampler2D tC;uniform highp vec4 B[6];uniform sampler2D tL;\n';
 
 // the shadow of a great mountain on the clouds: a long triangle that shrinks as the sun climbs. B = place, height over the clouds, half width
 const PEAKS = /*glsl*/`
@@ -35,9 +35,9 @@ float peaks(vec3 P){
   for(int i=0;i<6;i++){vec2 q=P.xz-B[i].xy;float a=-dot(q,h),b=abs(q.x*h.y-q.y*h.x);s*=1.-smoothstep(-500.,200.,a)*smoothstep(-120.-.006*max(a,0.),120.+.006*max(a,0.),B[i].z*(1.-b/B[i].w)-max(a,0.)*se-(P.y-CLOUD_Y));}
   return s;
 }`;
-const V_SEA = PEAKS + /*glsl*/`out vec3 P,Tr,In,Su;out vec4 u,l;out vec4 e;out float l2;
+const V_SEA = PEAKS + /*glsl*/`out vec3 P,Tr,In,Su;out vec4 u,l;out vec4 e;out float l2;out vec2 q0;
 void main(){
-  float a=K[1].z+position.x,r=position.y,sp=position.z;vec2 d=vec2(sin(a),cos(a)),p=d*r;
+  float a=K[1].z+position.x,r=position.y,sp=position.z;q0=vec2(a*.1591549,log(r/SR)*SL);vec2 d=vec2(sin(a),cos(a)),p=d*r;
   // slow bending of the whole pattern makes the billows swell and roll
   vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;vec2 w=z.xz*900.;
   vec2 q=(p+w)/TM+K[0].zw;u=vec4(q,(p+w*.6)/TS+K[1].xy);
@@ -52,13 +52,13 @@ void main(){
   vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),1.,y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
   gl_Position=proj(P);
 }`;
-const F_SEA = /*glsl*/`in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;
+const F_SEA = /*glsl*/`in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;in vec2 q0;
 void main(){
   vec3 V=normalize(eyeP()-P);
   // the lumps stand out from the mesh: look them up a little nearer or farther by their height (parallax)
   float b=(texture(tC,u.xy,-.4).a-l2)*AM*l.w;vec2 o2=V.xz*clamp(b,-160.,160.)*1.3;
   vec4 m=texture(tC,u.xy+o2/TM,-.7),s=texture(tC,u.zw+o2/TS,-.5);
-  float a=e.y*max(smoothstep(.0,.55,e.x+(s.a-.35)*.5),e.w);if(a<.004){o=vec4(0);return;}
+  float a=e.y*max(smoothstep(.0,.55,e.x+(s.a-.35)*.5),e.w);a*=smoothstep(-15.,130.,P.y+920.-textureLod(tL,q0,0.).r*800.+(s.a-.4)*70.);if(a<.004){o=vec4(0);return;}
   float h=sat(e.z*.9+.40+(s.a-.4)*.3);
   // mist lies in the hollows and smooths them
   vec2 g=l.xy+((m.rg-.5)*l.w+(s.rg-.5)*(AS/TS)/(AM/TM)*(.4+.6*h)*1.2)*GM*(.6+.4*h);vec3 N=normalize(vec3(-g.x,1.,-g.y));
@@ -74,17 +74,17 @@ void main(){
 }`;
 
 // a veil of mist over the sea: softens the line where it laps against the rock and fills the hollows with glow
-const V_MIST = PEAKS + /*glsl*/`out vec3 c;out vec4 u;
+const V_MIST = PEAKS + /*glsl*/`out vec3 c;out vec4 u;out vec3 q0;
 void main(){
   float a=K[1].z+position.x,r=position.y;vec2 p=vec2(sin(a),cos(a))*r;
   vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;vec2 w=z.xz*900.,q=(p+w)/TM+K[0].zw;
   vec4 L=textureLod(tC,(p+w)/TL+K[0].xy,max(log2(position.z*512./TL),0.)),m=textureLod(tC,q,max(log2(position.z*512./TM),3.));
-  vec3 P=vec3(p.x,CLOUD_Y+((L.a-.42)*AL+(m.a-.40)*AM*(.25+1.9*L.a*L.a))*mix(.5,1.,smoothstep(500.,3000.,r))+75.+.004*r,p.y);
+  vec3 P=vec3(p.x,CLOUD_Y+((L.a-.42)*AL+(m.a-.40)*AM*(.25+1.9*L.a*L.a))*mix(.5,1.,smoothstep(500.,3000.,r))+75.+.004*r,p.y);q0=vec3(a*.1591549,log(r/SR)*SL,P.y);
   vec3 v=normalize(P-eyeP()),T=through(P);float f=sat(dot(v,L_SUN));
   c=(sunAt(P)*peaks(P)*(.15+.22*pow(f,5.)+.30*pow(f,28.))+ambient(vec3(0,.7,0))*.3183*.95)*T+skyLut(v,.012)*(1.-T);
   u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.46*smoothstep(500.,1600.,r)*smoothstep(30000.,14000.,r));gl_Position=proj(P);
 }`;
-const F_MIST = /*glsl*/`in vec3 c;in vec4 u;void main(){vec4 n=noi(u.xyz,0.);float A=u.w*smoothstep(.30,.85,n.r*.75+n.b*.25);o=vec4(c,1)*A;}`;
+const F_MIST = /*glsl*/`in vec3 c,q0;in vec4 u;void main(){vec4 n=noi(u.xyz,0.);float A=u.w*smoothstep(0.,150.,q0.z+920.-textureLod(tL,q0.xy,0.).r*800.)*smoothstep(.30,.85,n.r*.75+n.b*.25);o=vec4(c,1)*A;}`;
 
 // ---- wisps: sheets that face the viewer and bulge towards him. part = place, distance they drift; color = half width, half height, seed, speed
 const V_WISP = /*glsl*/`out vec3 q,Tr,In,Su,Am;out vec4 k;out vec2 uv;flat out vec4 sd;
@@ -131,9 +131,9 @@ const F_CIR = /*glsl*/`in vec3 d,c;in float m;
 void main(){
   // a flat layer seen from below; fibres are drawn out along the high wind and hook where the crystals fall into slower air
   vec2 p=normalize(d).xz/(d.y+.07);p=vec2(p.x*.94+p.y*.34,p.y*.94-p.x*.34);p.x-=uTime*.004;
-  vec4 a=noi(vec3(p*vec2(.055,.10),.31),0.);float x=p.x+(a.b-.5)*1.1,y=p.y+(a.r-.5)*.95+.06*sin(p.x*2.2);
-  vec4 f=noi(vec3(x*.05,y*.70,.12+a.r*.3),0.),g=noi(vec3(x*.11+.3,y*2.9,.7),0.);
-  float A=max((f.r-.5)*1.1+(f.b-.5)*.5+(g.r-.5)*.8+(g.b-.5)*.5+(a.r-.5)*1.1+.55*m-.10,0.);A=(1.-exp(-A*A*1.5-A*.18))*m;if(A<.003){o=vec4(0);return;}
+  vec4 a=noi(vec3(p*vec2(.07,.11),.31),0.);float x=p.x+(a.b-.5)*1.6,y=p.y+(a.r-.5)*1.5+.10*sin(p.x*1.7+a.b*5.);
+  vec4 f=noi(vec3(x*.10,y*.46,.12+a.r*.3),0.),g=noi(vec3(x*.33+f.r*.25,y*1.25+f.b*.3,.7),0.);
+  float A=max((f.r-.5)*1.3+(f.b-.5)*.6+(g.r-.5)*.75+(g.b-.5)*.55+(g.a-.5)*.22+(a.r-.5)*1.0+.55*m-.12,0.);A=(1.-exp(-A*A*1.5-A*.18))*m;if(A<.003){o=vec4(0);return;}
   o=vec4(c*A,A*.42);
 }`;
 
@@ -173,7 +173,7 @@ void main(){
   if(part.w>.5){ // a hop: up steeply, long flat way down
     float t=uTime*part.z+h.x,i=floor(t),f=t-i;vec3 r=h31(i*3.7+id);
     P=position+vec3(W[10].x,0,W[10].y)*(f-.5)*part.y+vec3((r.x-.5)*.5,part.x*(f-.5)+.02+(.03+.10*r.y*r.y)*4.*f*(1.-f),(r.z-.5)*.5);
-    float q,d=snake(P,q);b=d*(.4+q)*smoothstep(0.,.15,f)*smoothstep(1.,.8,f)*.5;s=.0035;
+    float q,d=snake(P,q);b=d*(.4+q)*smoothstep(0.,.15,f)*smoothstep(1.,.8,f)*.25;s=.0035;
   }else{
     vec3 B=vec3(9.,4.6,9.);P=(fract(h+vec3(W[10].x*.55,-.16-.1*g.x,W[10].y*.55)*uTime/B)-.5)*B;
     P+=.10*vec3(sin(uTime*(.5+g.y)+g.x*6.),.4*sin(uTime*.7+g.z*6.),cos(uTime*(.4+g.z)+g.y*6.))+uC.xyz+vec3(0,.35,0);
@@ -205,7 +205,7 @@ export function create(ctx) {
   const objects = [], jobs = [], K = new Float32Array(16), rnd = ctx.rnd, wd = ctx.water.windDir;
   const fr = (x) => x - Math.floor(x);
   const px = new Uint8Array(N * N * 4), H = new Float32Array(N * N), tex = new DataTexture(px, N, N, RGBAFormat, UnsignedByteType); tex.wrapS = tex.wrapT = RepeatWrapping; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  const uniforms = { K: { value: K }, tC: { value: tex }, B: { value: new Float32Array(GREAT.flatMap((g) => [Math.sin(g[0] * DEG) * g[1], Math.cos(g[0] * DEG) * g[1], g[2] - CLOUD, g[3]])) } }, mat = (o) => ctx.mat({ uniforms, defs: COMMON, side: 'both', ...o });
+  const uniforms = { tL: ctx.shore || { value: null }, K: { value: K }, tC: { value: tex }, B: { value: new Float32Array(GREAT.flatMap((g) => [Math.sin(g[0] * DEG) * g[1], Math.cos(g[0] * DEG) * g[1], g[2] - CLOUD, g[3]])) } }, mat = (o) => ctx.mat({ uniforms, defs: COMMON, side: 'both', ...o });
   const add = (m, order, points) => { const o = ctx.mesh(ctx.empty(), m, order, points); objects.push(o); return o; };
 
   // bake: heights, then slope and horizon

@@ -159,7 +159,7 @@ export function createAir(ctx, over) {
   const row = (i, k, f, n, x) => { for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x; };
   function update(dt, time, c) {
     if (t0 === null) t0 = time; a.age = time - t0;
-    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = key[k + 21] * (1 - f) + key[k + ROW + 21] * f;
+    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .17 * sat((e - .5) / 6));
     a.day = W[3] = sat((e + 1) / 7); W[0] = sun[0] = Math.sin(az) * Math.cos(el); W[1] = sun[1] = Math.sin(el); W[2] = sun[2] = Math.cos(az) * Math.cos(el);
     W[4] = Math.sin(az); W[5] = Math.cos(az); W[6] = (z + .5) / NS; W[7] = x;
     for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x);

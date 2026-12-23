@@ -12,7 +12,7 @@ export const PATHS = [
   // Black Smokers: in between the chimneys, close past the tube worms
   [[0, -.6, .15, -1.5], [18, .1, 0, .2], [34, .8, .3, 1.9], [48, 1.0, .45, 3.1], [62, .8, .7, 4.3], [78, .2, 1.0, 5.6]],
   // Roof of the World: up through the snow to the first light, a stop for the leopard, on past the chorten, and out to the edge above the clouds
-  [[0, -.3, 0, -5.8], [15, -.05, 0, -.4], [19, 0, 0, 0], [36, 0, 0, .1], [48, .15, 0, 3.7], [52, .15, 0, 4.0], [70, .1, 0, 4.1], [88, -.1, 0, 8.7], [96, -.1, 0, 9.0]]
+  [[0, -.3, 0, -5.8], [15, -.05, 0, -.4], [19, 0, 0, 0], [36, 0, 0, .1], [48, .15, 0, 3.7], [52, .15, 0, 4.0], [67, .1, 0, 4.1], [85, -.1, 0, 9.6], [93, -.15, 0, 10.2]]
 ];
 const K = PATHS.map((p) => { // position and speed at every key
   const n = p.length, a = new Float32Array(n * 7), gap = (i, j) => (p[j][0] - p[i][0]) || 1, d = (i, j, k) => (p[j][k] - p[i][k]) / gap(i, j);
