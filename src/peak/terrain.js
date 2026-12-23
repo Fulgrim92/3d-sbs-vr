@@ -119,8 +119,8 @@ vec2 near(vec2 p,float px){
   float fx=dot(p,vec2(-gr.y,gr.x))/max(sl,.1)+.5*ns(p*.45)+.12*ns(p*1.9);sn+=sm(.6,1.3,sl)*(.24*(1.-abs(sin(fx*1.35)))+.10*(1.-abs(sin(fx*3.3+1.)))*sat(1./px*.5-.5))*sat(2.3/px*.5-.5);
   // rock: thin beds standing on edge, each broken off at its own height
   vec2 c=mat2(.86,.51,-.51,.86)*p;float u=c.x/.42+.9*ns(c*vec2(.5,.35)+4.),k=floor(u),f=u-k,v=c.y/1.3+h2(vec2(k,3.)).x*7.+.3*ns(c*1.7),j=floor(v),fv=v-j;vec2 h=h2(vec2(k,j)),hn=h2(vec2(k+1.,floor(c.y/1.3+h2(vec2(k+1.,3.)).x*7.)));
-  float bv=min(.05+px*4.,.6),t=mix(h.x,mix(h.x,hn.x,.5),sm(1.-bv,1.,f))-.35*sm(.06+bv,0.,min(fv,1.-fv))*h.y,roc=.21*t+.10*f*(h.y-.35)+.03*(.4-abs(ns(p*3.1)))+.016*(.4-abs(ns(p*7.3+4.)))*sat(.14/px*.5-.5);
-  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),edge=sm(.45,1.1,sl),led=ns(vec2(dot(c,vec2(.10,.04)),g*.62+.35*ns(p*.35)))+.5*ns(vec2(dot(c,vec2(.3,.1))+5.,g*1.7)),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)*(1.-edge)+.52*edge*sm(-.35,.55,led+.35*o+.25*sm(8.,14.,-p.x))*sm(-.05,.45,ns(p/5.5+70.)+.4*ns(p/2.1+30.)+.75*sm(8.,14.,-p.x))+left*(.55*sm(.0,.75,ns(p/5.2+47.)+.4*ns(p/1.7+6.)+.25*o)-.13);
+  float bv=min(.05+px*4.,.6),t=mix(h.x,mix(h.x,hn.x,.5),sm(1.-bv,1.,f))-.35*sm(.06+bv,0.,min(fv,1.-fv))*h.y,edge=sm(.45,1.1,sl),roc=(.21*t+.10*f*(h.y-.35))*(1.-.92*edge)+.03*(.4-abs(ns(p*3.1)))+.016*(.4-abs(ns(p*7.3+4.)))*sat(.14/px*.5-.5);
+  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),led=ns(vec2(dot(c,vec2(.10,.04)),g*.62+.35*ns(p*.35)))+.5*ns(vec2(dot(c,vec2(.3,.1))+5.,g*1.7)),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)*(1.-edge)+.52*edge*sm(-.35,.55,led+.35*o+.25*sm(8.,14.,-p.x))*sm(-.05,.45,ns(p/5.5+70.)+.4*ns(p/2.1+30.)+.75*sm(8.,14.,-p.x))+left*(.55*sm(.0,.75,ns(p/5.2+47.)+.4*ns(p/1.7+6.)+.25*o)-.13);
   b-=.3*sm(2.6,1.5,r)+.3*sm(1.5,.6,length(p-vec2(-4.6,7.4)))+.9*sm(4.2,2.4,abs(p.x))*sm(7.,10.,p.y)*sm(24.,17.,p.y); // the lip in front of him is clean snow
   float path=abs(p.x+17.5+2.5*sin((p.y-4.)*.25));b-=.2*sm(1.1,.5,path)*step(0.,p.y);
   // on steep ground the beds come out as ledges one above the other
@@ -175,7 +175,8 @@ float mount(vec2 p,float px){
   // the land between
   float az=atan(p.x,p.y),tp=mix(-430.,R*tan(.0175*(2.9+1.2*sin(az*3.+2.)+.7*sin(az*7.)))*(1.-.0*R)*mix(1.,.06,sm(.75,.95,az)*(1.-sm(1.5,1.72,az))),sm(9000.,19000.,R)),g=ranges(p,px);
   g=-1500.+(tp+1500.)*g*1.12;
-  float u=sat((h-g)/160.*.5+.5);h=mix(g,h,u)+160.*u*(1.-u)*.6;
+  float u=sat((h-g)/160.*.5+.5);h=mix(g,h,u)+160.*u*(1.-u)*.6;h-=300.*sm(260.,600.,R)*sm(2600.,1700.,R)*sm(-.1,.35,p.y/R); // ahead the ground lies deep under the clouds
+ 
   if(R<240.){vec2 n=near(p,px);gNear=n.y;h=mix(n.x,h,sm(45.,240.,R));}return h;}
 vec2 polar(vec2 p){return vec2(atan(p.x,p.y)/TAU,log(length(p)/${RM}.)/${LR.toFixed(6)});}
 float mh(vec2 p,float lod){vec2 h=textureLod(tM,polar(p),lod).rg;return h.x+h.y;} // coarse and fine part, so that half floats are exact enough

@@ -183,7 +183,7 @@ export function createAir(ctx, over) {
     const X = c[0] + c[3] * 6, Y = c[1] - 1.2, Z = c[2] + c[5] * 6, sx = sun[0], sy = Math.max(sun[1], .02), sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, w = 1 / 14, h = 1 / 9;
     const A = Math.round((X * rx + Z * rz) * SZ * w / 2) / (SZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * SZ * h / 2) / (SZ * h / 2), D = X * sx + Y * sy + Z * sz; // whole pixels, so edges do not crawl
     W[44] = rx * w; W[45] = 0; W[46] = rz * w; W[47] = -A * w; W[48] = ux * h; W[49] = uy * h; W[50] = uz * h; W[51] = -B * h; W[52] = -sx / 45; W[53] = -sy / 45; W[54] = -sz / 45; W[55] = D / 45;
-    row(14, k, f, 3, x, wb); W[59] = 60; W[64] = Math.exp(-(((e - 1.1) / 1.3) ** 2)); // the burst of light when the sun comes over the edge
+    row(14, k, f, 3, x, wb); W[59] = 60; W[64] = Math.exp(-(((e - 1.5) / 1.8) ** 2)); // the burst of light when the sun comes over the edge
   }
   for (let i = 0; i < TH; i += 5) a.jobs.push(() => { for (let q = i; q < i + 5; q++) tabRow(q); });
   for (let s = 0; s < NS; s++) for (let e = 0; e < NE; e += 6) a.jobs.push(() => { for (let q = e; q < e + 6; q++) skyRow(s, q); });

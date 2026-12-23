@@ -44,7 +44,7 @@ void main(){
   vec3 v=P-eyeP();float D=length(v);v/=D;Tr=through(P);Tr*=1.-smoothstep(24000.,54000.,r);
   In=mix(skyLut(v,.012),sky(v),smoothstep(12000.,50000.,r))*(1.-Tr);Su=sunAt(P)*peaks(P);
   // how squarely the smooth surface faces the eye: crests fade where it turns away
-  vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),1.,y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
+  vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),smoothstep(500.,3800.,r),y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
   gl_Position=proj(P);
 }`;
 const F_SEA = /*glsl*/`uniform highp sampler2D tC;in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;in vec2 q0;
@@ -53,13 +53,13 @@ void main(){
   // the lumps stand out from the mesh: look them up a little nearer or farther by their height (parallax)
   float b=(texture(tC,u.xy,-.4).a-l2)*AM*l.w;vec2 o2=V.xz*clamp(b,-160.,160.)*1.3;
   vec4 m=texture(tC,u.xy+o2/TM,-.7),s=texture(tC,u.zw+o2/TS,-.5);
-  float a=e.y*max(smoothstep(.0,.55,e.x+(s.a-.35)*.5),e.w);a*=smoothstep(-15.,130.,P.y+920.-textureLod(tL,q0,0.).r*800.+(s.a-.4)*70.);if(a<.004){o=vec4(0);return;}
+  float a=max(smoothstep(.0,.55,e.x+(s.a-.35)*.5),e.w);a*=smoothstep(-15.,95.,P.y+920.-textureLod(tL,q0,0.).r*800.+(s.a-.4)*70.);if(a<.004){o=vec4(0);return;}
   float h=sat(e.z*.9+.40+(s.a-.4)*.3);
   // mist lies in the hollows and smooths them
-  vec2 g=l.xy+((m.rg-.5)*l.w+(s.rg-.5)*(AS/TS)/(AM/TM)*(.4+.6*h)*1.2)*GM*(.8+.5*h);vec3 N=normalize(vec3(-g.x,1.,-g.y));
+  vec2 g=l.xy+((m.rg-.5)*l.w+(s.rg-.5)*(AS/TS)/(AM/TM)*(.4+.6*h)*mix(.55,1.2,e.y))*GM*(.8+.5*h);vec3 N=normalize(vec3(-g.x,1.,-g.y));
   // the sun against the three baked horizons
   float se=max(L_SUN.y,.0)/length(L_SUN.xz)+.012;
-  float sh=smoothstep(-.06,.04,se-l.z*HZ*(AL/TL)/(AM/TM))*smoothstep(-.09,.05,se-m.b*HZ*l.w)*smoothstep(-.30,.08,se-s.b*HZ*(AS/TS)/(AM/TM));
+  float sh=smoothstep(-.06,.04,se-l.z*HZ*(AL/TL)/(AM/TM))*mix(.75+.25*h,smoothstep(-.09,.05,se-m.b*HZ*l.w)*smoothstep(-.30,.08,se-s.b*HZ*(AS/TS)/(AM/TM)),.35+.65*e.y); // seen from close by, light seeps through the small billows
   float nl=dot(N,normalize(vec3(L_SUN.x,max(L_SUN.y,.03),L_SUN.z)));
   float c=sat(dot(-V,L_SUN)),thin=1.-sat(e.x*.8+(s.a-.4)*.4),fw=(.03+.97*thin*thin)*(.9*pow(c,5.)+2.0*pow(c,40.));
   vec3 S=Su*(sh*(max((nl+.28)/1.28,0.)*mix(.8,1.18,h)+fw)+.05*h);
@@ -75,7 +75,7 @@ void main(){
   vec3 P=vec3(p.x,seaTop(p,position.z*2.)+75.+.004*r,p.y);q0=vec3(a*.1591549,log(r/SR)*SL,P.y);
   vec3 v=normalize(P-eyeP()),T=through(P);float f=sat(dot(v,L_SUN));
   c=(sunAt(P)*peaks(P)*(.15+.22*pow(f,5.)+.30*pow(f,28.))+ambient(vec3(0,.7,0))*.3183*.95)*T+skyLut(v,.012)*(1.-T);
-  u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.46*smoothstep(500.,1600.,r)*smoothstep(30000.,14000.,r));gl_Position=proj(P);
+  u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.62*smoothstep(250.,700.,r)*(1.-.28*smoothstep(1500.,4000.,r))*smoothstep(30000.,14000.,r));gl_Position=proj(P);
 }`;
 const F_MIST = /*glsl*/`in vec3 c,q0;in vec4 u;void main(){vec4 n=noi(u.xyz,0.);float A=u.w*smoothstep(0.,150.,q0.z+920.-textureLod(tL,q0.xy,0.).r*800.)*smoothstep(.30,.85,n.r*.75+n.b*.25);o=vec4(c,1)*A;}`;
 
