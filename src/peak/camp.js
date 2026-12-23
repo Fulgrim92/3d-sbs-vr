@@ -266,7 +266,7 @@ void main(){
   if(id<4||id>6){
     if(t>0.){vec4 k=textureLod(tK,P.xz*1.43+of,an);vec2 s=(k.rg-.5)*4.;g+=vec3(s.x,0,s.y)*t;h+=k.b*t;li+=k.a*t;}
     if(t<1.){bool X=abs(n.x)+(big.b-.5)*.25>abs(n.z);vec4 k=textureLod(tK,(X?P.zy:P.xy)*1.43+of,an);vec2 s=(k.rg-.5)*4.;g+=(X?vec3(0,s.y,s.x):vec3(s.x,s.y,0))*(1.-t);h+=k.b*(1.-t);li+=k.a*(1.-t);}
-    if(D<7.){bool F=abs(n.y)>.6;vec4 k=textureLod(tK,(F?P.xz:P.xy+P.zz)*5.3+of,an+1.9);float w=smoothstep(7.,3.5,D);h+=(k.b-.5)*.34*w;vec2 s=(k.rg-.5)*2.2*w;g+=F?vec3(s.x,0,s.y):vec3(s.x*.7,s.y,s.x*.7);} // finer grain close by
+    if(D<5.){bool F=abs(n.y)>.6;vec4 k=textureLod(tK,(F?P.xz:P.xy+P.zz)*5.3+of,an+1.9);float w=smoothstep(5.,2.8,D);h+=(k.b-.5)*.34*w;vec2 s=(k.rg-.5)*2.2*w;g+=F?vec3(s.x,0,s.y):vec3(s.x*.7,s.y,s.x*.7);} // finer grain close by
   }
   float lay=noi(vec3(P.xz*.35,P.y*3.1+C.g*5.),max(an-2.,0.)).b;
   c=mix(vec3(.125,.118,.115),vec3(.36,.32,.275),sat(h*1.1-.12+(lay-.5)*.9))*(C.rgb*1.5+.25);
