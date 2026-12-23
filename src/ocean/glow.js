@@ -244,8 +244,8 @@ void main(){
     th=.62+.25*rib*u;em=mix(vec3(.95,.045,.07),vec3(.55,.05,.12),smoothstep(.1,.9,u))*(.6+.8*z.r)*(.040+.40*sq(1.-abs(dot(n,V)))+.16*rib*u);bl=BLUE*.12*line(u-.985,.010,pix(D)*2.);
     if(age<14.)bl+=mix(BLUE,vec3(.25,.25,1.),.5)*(soft1(u*.65,age,.40,.5)+.7*soft1(u*.65,age-3.,.34,.5))*(.05+.35*rib);ir=.45;gl=.7;
   }else if(id==2){
-    float v=q.z,h=pow(abs(v),8.),pl=.5+.5*sin(q.w*26.+v*5.+z.r*6.);alb=mix(vec3(.42,.045,.10),vec3(.80,.20,.20),h*.8+.25*pl*(1.-smoothstep(.01,.03,pix(D))))*(.65+.7*z.b);
-    th=(.42+.45*exp(-v*v*10.)+.3*h)*(1.-.45*u);em=mix(vec3(.95,.06,.10),vec3(.50,.05,.11),smoothstep(0.,.6,u))*(.5+z.r)*(.030+.28*h+.05*pl+.06*exp(-v*v*24.))*(1.-.6*u);float bw=.5+.5*sin(q.w*1.9-uTime*.55+q.y*1.3);bw*=bw;bl=mix(BLUE,vec3(.22,.28,1.),.35)*(.30*h+.05*exp(-v*v*30.))*bw*bw;
+    float v=q.z,h=pow(abs(v),8.),pl=.5+.5*sin(q.w*26.+v*5.+z.r*6.),cl=mix(.5+.5*sin(v*(30.+9.*z.g)+q.y*4.+sin(q.w*2.3)*2.5+z.b*5.),.5,smoothstep(.004,.014,pix(D)));alb=mix(vec3(.42,.045,.10),vec3(.80,.20,.20),h*.8+.25*pl*(1.-smoothstep(.01,.03,pix(D))))*(.65+.7*z.b);
+    th=(.30+.40*exp(-v*v*10.)+.3*h)*(1.-.45*u)*(.55+.9*cl);n=nrm(n+vec3(cl-.5,z.r-.5,z.b-.5)*.35);em=mix(vec3(.95,.06,.10),vec3(.50,.05,.11),smoothstep(0.,.6,u))*(.5+z.r)*(.030+.28*h+.05*pl+.06*exp(-v*v*24.))*(1.-.6*u);float bw=.5+.5*sin(q.w*1.9-uTime*.55+q.y*1.3);bw*=bw;bl=mix(BLUE,vec3(.22,.28,1.),.35)*(.30*h+.05*exp(-v*v*30.))*bw*bw;
     if(age<14.)bl+=mix(BLUE,vec3(.25,.25,1.),.4)*(soft1(q.w+.65,age,.75,.55)+.7*soft1(q.w+.65,age-3.,.65,.55))*(.05+.7*h+.25*exp(-v*v*30.));ir=.35;gl=.12;
   }else{alb=vec3(.6,.1,.1);th=.6;}
   #endif
@@ -550,7 +550,7 @@ const TINT = [null, [2.5, .60, .62], null, [1.9, .55, 1.0], [2.9, 1.15, .30], [2
 // slow courses for the animals a caption or the film's pan waits for: [second of the visit, x, y, z]. The others wander near their homes
 const COURSE = {
   // the giant comes over from the right out of the dark, hangs before the viewer when its name is read, and draws slowly ahead of him
-  giant: [[0, 2.9, 1.9, 7.2], [24, 2.1, 1.8, 6.9], [44, 1.1, 1.7, 6.8], [60, .7, 1.7, 6.9], [80, .2, 1.7, 7.2], [100, -.8, 1.7, 7.4]],
+  giant: [[0, 2.9, 1.9, 7.2], [24, 2.1, 1.8, 6.9], [44, 1.05, 1.7, 6.2], [60, .8, 1.7, 6.5], [80, .3, 1.7, 7.4], [100, -.8, 1.7, 7.4]],
   // the first glass medusa and the first Atolla open the scene close by, then make way
   glass: [[0, -.85, .25, -1.1], [12, -1.0, .15, -.9], [30, -1.7, -.5, -1.2], [90, -2.2, -.8, -1.5]],
   atolla: [[0, .75, .40, -1.3], [10, .85, .45, -1.1], [26, 1.3, .1, -1.6], [90, 1.8, 0, -2.2]],
@@ -665,7 +665,7 @@ export function create(ctx, only) {
     const G = { value: new Float32Array([99, 0, 1, S0 + who * 4]) }, un = { tR, G }, HN = 256, hist = new Float32Array(HN * 3), step = SIPH.L / 127, cx = who ? -2.7 : 0, cy = who ? .9 : .28, cz = who ? 7.6 : 1.55, dir = who ? 1 : -1;
     const stem = add(ctx.mesh(ctx.empty(), ctx.mat({ vs: ROPE + SIPH_V + STEM_V, fs: SOFT + PULSE + STEM_F, blend: 'mix', uniforms: un }), ORD.MIX + 1)), nec = add(ctx.mesh(ctx.empty(), ctx.mat({ vs: ROPE + SIPH_V + NEC_V, fs: SOFT + PULSE + NEC_F, blend: 'mix', side: 'both', uniforms: un }), ORD.MIX + 1.2)), cor = add(ctx.mesh(ctx.empty(), ctx.mat({ vs: ROPE + SIPH_V + COR_V, fs: SOFT + PULSE + COR_F, blend: 'mix', side: 'both', uniforms: un }), ORD.MIX + 1.1));
     const inst = (g, c) => { const o = new InstancedBufferGeometry(); o.setIndex(g.index); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.instanceCount = c; o.boundingSphere = bound; return o; }, nC = Math.floor((SIPH.L - 1.7) / SIPH.gap);
-    const rod = (n, m) => merge([sheet(n, m, true, (a, b) => { const u = a < .06 ? a * .15 : .009 + (a - .06) / .94 * .991; return [u, b * TAU, 0, u, 0, 0]; })]), G2 = [], use = () => { if (G2[2]) { const l = low ? 1 : 0; stem.geometry = G2[0][l]; nec.geometry = G2[1][l]; cor.geometry = G2[2][l]; } }; swaps.push(use);
+    const rod = (n, m) => merge([sheet(n, m, true, (a, b) => { const u = a < .06 ? a * .15 : .009 + (a - .06) / .94 * .991; return [u, b * TAU, 0, u, 0, 0]; })]), G2 = [], use = () => { if (G2[2]) { const l = low || who ? 1 : 0; stem.geometry = G2[0][l]; nec.geometry = G2[1][l]; cor.geometry = G2[2][l]; } }; swaps.push(use);
     jobs.push(() => { if (!who) parts.stem = [rod(250, 4), rod(150, 3)]; G2[0] = parts.stem; }, () => { if (!who) parts.nec = [nectoGeo(), nectoGeo(1)]; G2[1] = parts.nec.map((g) => inst(g, SIPH.necto)); }, () => { if (!who) parts.cor = [cormGeo(), cormGeo(1)]; G2[2] = parts.cor.map((g) => inst(g, nC)); use(); });
     // the leader's path. The first one winds upright loops round the viewer's way, a tunnel of light he swims through; the other rings lie tilted,
     // widen and narrow again, and gently rise and fall
@@ -726,14 +726,14 @@ export function create(ctx, only) {
   if (deep && want('squid')) {
     const n = 10, mat = ctx.mat({ vs: SQ_V, fs: SOFT + SQ_F, blend: 'mix', swarm: true }); mat.depthWrite = true;
     const herd = new Herd(ctx, n, mat, ORD.MIX), m = new Movers(ctx, n, { L: SQUID.L * 2, U: SQUID.U, turn: SQUID.turn, acc: .6, ease: .3, bank: .25, pitchMax: .8 }), ph = new Float32Array(n), fp = new Float32Array(n), vel = new Float32Array(n), id = new Int32Array(n), focus = foci.squid = new Float32Array(3); dbg.squid = m; keepM(m); keep(ph, fp, vel); add(herd.mesh); herds.push([herd, 10]); jobs.push(() => herd.setGeo(squidGeo(), squidGeo(1)));
-    for (let i = 0; i < n; i++) { const g = i >= 8, k = i * 4; m.place(i, (g ? -1.9 : -.2) + range(-.4, .4), range(-.3, .4), (g ? 1.6 : -.5) + range(-.4, .4), 1, 0, range(-.3, .3), g ? 3.1 : range(.85, 1.15)); ph[i] = rnd(); herd.D[k] = SQUID.L * m.A[k + 3]; herd.D[k + 1] = g ? 1 : 0; herd.D[k + 2] = 0; id[i] = beacon(g ? .12 : .05, 9); } cue.squid = id[0];
+    for (let i = 0; i < n; i++) { const g = i >= 8, k = i * 4; m.place(i, -2.2 + range(-.4, .4), range(-.3, .4), (g ? 1.4 : .5) + range(-.4, .4), 1, 0, range(-.3, .3), g ? 3.1 : range(.85, 1.15)); ph[i] = rnd(); herd.D[k] = SQUID.L * m.A[k + 3]; herd.D[k + 1] = g ? 1 : 0; herd.D[k + 2] = 0; id[i] = beacon(g ? .12 : .05, 9); } cue.squid = id[0];
     ups.push((dt, time, cam) => {
       const A = m.A;
       for (let i = 0; i < n; i++) {
         const k = i * 4, g = i >= 8, a = age(id[i]), sc = A[k + 3], hv = Math.sin(time * .19 + (g ? 2 + i : 0) + i * .13), go = a < 2.5 ? 1 : sm(-.1, .5, hv); // 0 hovering .. 1 travelling
         const sq = ph[i] = (ph[i] + dt * SQUID.hz * (.65 + .5 * go) / Math.sqrt(sc)) % 1, c = sq < .28 ? sm(0, .28, sq) : 1 - sm(.28, .9, sq), jet = sq < .28 ? Math.sin(Math.PI * sq / .28) : 0;
         vel[i] = Math.max(.012, vel[i] + dt * ((a < 2.5 ? 2.2 : 1) * jet * go * 1.15 * SQUID.U * 4.2 * SQUID.hz - vel[i] * 1.15 - vel[i] * vel[i] * 2.2));
-        m.clear(i); m.wander(i, time * .8, .05); const tt = time * (g ? .05 : .075) + (g ? -2.3 : -3.05); m.seek(i, Math.sin(tt) * 2.5 + (i % 3 - 1) * .30, .12 + .25 * Math.sin(time * .11 + (g ? 2 : 0)) + (i % 4) * .13 - .2, (g ? 2.6 : 1.3) + Math.cos(tt) * 1.8 + (i % 5 - 2) * .19, .10, .5);
+        m.clear(i); m.wander(i, time * .8, .05); const tt = time * .05 + (g ? -2.6 : -1.75); m.seek(i, Math.sin(tt) * 2.5 + (i % 3 - 1) * .30, .12 + .25 * Math.sin(time * .11 + (g ? 2 : 0)) + (i % 4) * .13 - .2, (g ? 2.6 : 1.6) + Math.cos(tt) * 1.8 + (i % 5 - 2) * .19, .10, .5);
         for (let j = 0; j < n; j++) if (j != i) { const b = j * 4, x = A[k] - A[b], y = A[k + 1] - A[b + 1], z = A[k + 2] - A[b + 2], d2 = x * x + y * y + z * z, r = .11 * (sc + A[b + 3]); if (d2 < r * r) { const e = .45 * (1 - Math.sqrt(d2) / r) / (Math.sqrt(d2) + .01); m.push(i, x * e, y * e, z * e); } }
         m.avoidWorld(i, cam, .3, .8 + .1 * sc); m.u[i] = m.goal[i] = vel[i]; m.step(i, dt);
         fp[i] = (fp[i] + dt * TAU * (1.9 - .9 * go) / Math.sqrt(sc)) % TAU; const Lm = SQUID.L * sc;
