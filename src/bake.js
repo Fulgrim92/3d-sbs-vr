@@ -138,7 +138,7 @@ void main(){
   for(int i=0;i<8;i++){vec3 c=normalize(S[i].xyz);q=twist(q,c,S[i].w,sign(c.y)*3.4);float d=dot(m-c,m-c)/(S[i].w*S[i].w);eye*=1.-.9*exp(-d*260.);cy+=exp(-d*2.2);}
   vec3 w=vec3(fb(q*2.+9.,4),fb(q*2.+29.,4),fb(q*2.+49.,4)),v=normalize(mix(m,q,.6));
   float lat=abs(m.y);
-  float cov=.15*exp(-pow((m.y-.06)/.1,2.))+.15*exp(-pow((lat-.72)/.2,2.))-.09*exp(-pow((lat-.36)/.13,2.))-.02+.17*cy;
+  float cov=.15*exp(-pow((m.y-.06)/.1,2.))+.15*exp(-pow((lat-.72)/.2,2.))-.09*exp(-pow((lat-.36)/.13,2.))-.055+.18*cy;
   // long fronts: thin folds of the flow drawn out into arcs, with a sharp leading edge and a ragged tail
   float big=fb(q*vec3(2.3,3.6,2.3)+w*1.2,5),fr=1.-abs(gn(q*vec3(1.9,3.4,1.9)+w*1.5+5.));fr=smoothstep(.72,1.,fr);
   float mid=fb(v*vec3(8,12,8)+w*2.6,5),fine=fb(v*37.+w*4.+mid,4);
@@ -146,7 +146,7 @@ void main(){
   float c=smoothstep(.03,.50,d+fine*.30);c*=.42+.58*smoothstep(-.05,1.05,d*.9+mid*.8+fine*.75);
   // over the quiet seas thin sheets split into cells, elsewhere fair-weather heaps stand in rows along the wind
   float f=fb(m*3.1+w*.9+90.,4)+cov*.3,k=ce(m*78.+w*8.+fine*1.3);
-  float sheet=smoothstep(.12,.40,f)*smoothstep(.74,.22,k+fine*.5)*.48;
+  float sheet=smoothstep(.12,.40,f)*smoothstep(.85,.15,k+fine*.8)*.42;
   float st=.5+.5*sin(dot(v,normalize(vec3(.4,.9,.2)))*150.+w.x*30.),heap=smoothstep(.26,1.05,fine*1.5+mid*.6+st*.24+smoothstep(-.02,-.3,f)*.25+.04)*.85;
   c=max(c,max(sheet,heap));
   // ice cloud is combed out by the high winds

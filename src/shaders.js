@@ -120,9 +120,9 @@ void main(){
     S+=V*(T*(bR*d.x*pR+bM*d.y*pM)+bR*d.x*.012*smoothstep(-.2,.25,mu)*vec3(.5,.75,1));
     od+=d*.5;oz+=dz*.5;
   }
-  vec3 V=exp(-(bR*od.x+bM*od.y+bO*oz)),col=S*SUN*mix(vec3(.97,1.0,1.22),vec3(.86,1.18,1.04),V.b)*(hit?mix(.40,1.,smoothstep(24.,35.9,h.y)):1.);
+  vec3 V=exp(-(bR*od.x+bM*od.y+bO*oz)),col=S*SUN*mix(vec3(.90,1.17,1.10),vec3(.86,1.20,1.02),V.b)*(hit?mix(.40,1.,smoothstep(24.,35.9,h.y)):1.);
   // three wavelengths alone would turn deep twilight violet: the eye sees it blue
-  col-=vec3(.85,0,.12)*max(min(col.r,col.b)-col.g*.8,0.);
+  col-=mix(vec3(.85,0,.12),vec3(.1,-.12,.9),smoothstep(.6,1.2,col.r/(col.b+1e-5)))*max(min(col.r,col.b)-col.g*.8,0.);
   float cover=hit?h.w:0.,lg=dot(normalize(k+rd*h.z),l);
   // map lookups stay outside the branch so their filtering is well defined at the limb
   vec3 p=normalize(k+rd*h.x),m=ry(p,rot);
@@ -153,17 +153,17 @@ void main(){
       mc=mix(mc,mix(mt,mb,min(s,.8)),near);
     }
     // lo = which way, and how far, a shadow falls for a unit of height
-    vec3 lo=-(lc-mc*dot(mc,lc))/max(ndl,.16);
+    vec3 lo=-(lc-mc*dot(mc,lc))/max(ndl,.28);
     vec2 cl=textureLod(tC,mc+wq,lc0).rg;
     float c1=textureLod(tC,mc+wq-lo*.005,lc0).r,c2=textureLod(tC,mc+wq-lo*.012,lc0+2.3).r;
-    float th=cl.r,lit=.56+th*.34+(th-c1)*2.0+(th-c2)*1.3;cl.r=smoothstep(.01,.80,th);
+    float th=cl.r,lit=.42+th*.30+(th-c1)*2.6+(th-c2)*1.9;cl.r=smoothstep(.01,.80,th);
     float ci=cl.g*cl.g*(1.5-cl.g*.5)*(1.-cl.r);
     if(near>0.){
       // close by the edges boil up into heaps, each with a sunny and a shaded side
       float g2=tn(mc*61.,61.).g,g3=tn(mc*61.-lo*.16,61.).g,e=(g2-.42)*1.1+(tn(mc*230.,230.).g-.42)*(.4+.5*nr2);
       float x=th+e*.50*smoothstep(.0,.16,th)*(1.25-th);
-      cl.r=mix(cl.r,smoothstep(.06,.36,x),near);lit+=(clamp((g2-g3)*2.4,-.4,.4)+(sat(x)-.55)*.9)*near;}
-    lit=clamp(lit,.13,1.45);
+      cl.r=mix(cl.r,smoothstep(.06,.36,x),near);lit+=(clamp((g2-g3)*3.2,-.5,.5)+(min(x,1.5)-.50)*.8)*near;}
+    lit=1.32*(1.-exp(-max(lit,.05)*1.12));
     float sh=1.-.82*smoothstep(.10,.42,textureLod(tC,mb+wq-lo*.0065,lc0).r);
     float df=max(dot(N,lm),0.)*smoothstep(-.02,.12,ndl);
     vec3 amb=vec3(.10,.17,.32)*smoothstep(-.22,.35,ndl)*.55+vec3(.0040,.0062,.0120);
@@ -172,20 +172,20 @@ void main(){
     // sea: Fresnel sky reflection and the sun's glitter: a tight core in a wide sheen, streaked by wind and slicks
     float F=.02+.98*pow(1.-nv,5.);
     vec3 rn=tn(m*vec3(27.,43.,27.)+tm*.004,43.).rbg-.5,H=normalize(lm+vm);
-    float nh=max(dot(normalize(m+rn*.030*(.3+near)),H),0.),sl=max(1.+(rn.x+d1.y*.9)*1.5*(.35+near*.65),.15),a2=mix(.020,.0070,near)*sl,dd=nh*nh*(a2-1.)+1.,a3=.045,d3=nh*nh*(a3-1.)+1.;
+    float nh=max(dot(normalize(m+rn*.030*(.3+near)),H),0.),sl=max(1.+(rn.x+d1.y*1.3+d2.x*.8)*1.9*(.35+near*.65),.10),a2=mix(.020,.0070,near)*sl,dd=nh*nh*(a2-1.)+1.,a3=.045,d3=nh*nh*(a3-1.)+1.;
     float F2=.02+.98*pow(1.-max(dot(H,vm),0.),5.);
-    gc+=sea*sh*T*vec3(1.06,1.,.88)*SUN*F2*(a2/(dd*dd)*.50+a3/(d3*d3)*.30*sl)*.0796/max(nv+.08,.1)*max(ndl,0.)*1.5;
+    gc+=sea*sh*T*vec3(1.06,1.,.88)*SUN*F2*(a2/(dd*dd)*.62+a3/(d3*d3)*.17*sl)*.0796/max(nv+.08,.1)*max(ndl,0.)*1.5;
     gc+=sea*F*vec3(.12,.22,.42)*smoothstep(-.15,.4,ndl)*.7;
     // clouds: relief from the density gradient towards the sun
-    vec3 Tc=air(ndl,.025);Tc=mix(Tc*mix(wb,vec3(1.10,1.09,1.12),.7),vec3(1.,.62,.44)*Tc.r,smoothstep(.22,.0,ndl)*.55);
+    vec3 Tc=air(ndl,.025);Tc=mix(Tc*vec3(1.20,1.09,1.02),vec3(1.,.60,.36)*Tc.r,smoothstep(.22,.0,ndl)*.55);
     float night=smoothstep(.04,-.12,ndl);
-    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*mix(1.1,.6+.5*sat(lit),near)+vec3(.0045,.0065,.0110)*night*lit;
+    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*(.45+.40*sat(lit))+vec3(.0045,.0065,.0110)*night*lit;
     float cd=cl.r;
     // towns: warm streets round white hearts; close by they break up into single quarters
     float cy=B.a*mix(1.,sat(.25+(d2.x+d1.z*.6)*3.6)*1.7,near);
     vec3 lights=mix(vec3(1,.50,.17),vec3(1,.84,.62),sat(cy*1.2))*(cy*cy*cy*10.+cy*.30)*night;
     gc+=lights;
-    gc=mix(gc,cc,cd*.97);gc=mix(gc,cc*1.1+amb*.4,sat(ci*.62));
+    gc=mix(gc,cc,cd*.97);gc=mix(gc,cc*1.1+amb*.3,sat(ci*.34));
     gc+=lights*cd*.05;
     // northern lights: a ragged green ring round each pole, on the dark side
     float au=(abs(p.y)-.925-.012*sin(m.x*17.+tm*.05)-.008*sin(m.z*41.-tm*.07))/.010;au=au>0.?exp(-au*.8):exp(-au*au);
@@ -196,7 +196,7 @@ void main(){
     float hc=sqrt(h.y)-6.;float nt=smoothstep(.12,-.25,lg),dy=smoothstep(-.16,.1,lg),cs=step(0.,h.z)*smoothstep(12.,3.,length(k)-6.);
     col*=1.+cs*(.16*sin(hc*550.+1.)*exp(-hc*43.)+.08*sin(hc*1260.)*exp(-hc*66.));
     vec3 a=(hc-vec3(.080,.103,.046))/vec3(.0050,.014,.0024);a=exp(-a*a);
-    col+=(vec3(.20,.72,.26)*a.x*.055*(nt*.85+.10)+vec3(.55,.15,.10)*a.y*.018*(nt*.8+.2)+vec3(.35,.70,1.)*a.z*.07*dy*(1.2-dy)*T0(lg))*cs;
+    col+=(vec3(.20,.72,.26)*a.x*.085*(nt*.85+.07)+vec3(.55,.15,.10)*a.y*.018*(nt*.8+.2)+vec3(.35,.70,1.)*a.z*.07*dy*(1.2-dy)*T0(lg))*cs;
   }
   // the seam of dense air right on the edge, on both sides of it
   float sm=hit?smoothstep(35.2,36.,h.y):exp(-(sqrt(h.y)-6.)*80.);
