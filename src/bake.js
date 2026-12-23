@@ -240,22 +240,22 @@ export const GALAXY = HEAD + /*glsl*/`
 vec2 tw(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c+p.y*s,p.y*c-p.x*s);}
 void main(){
   vec2 p=n*1.12;float r=length(p),th=atan(p.y,p.x),lr=log(r+.04);
-  // the same place in a disc with its winding undone: noise laid out there comes back drawn along the arms
-  vec2 u=tw(p,lr*2.7),u2=tw(p,lr*1.5);
-  float w=fb(vec3(p*2.2,1.),5),w2=fb(vec3(u*6.,4.),6),w3=fb(vec3(p*24.,7.),6);
+  // the same place in a disc with its winding partly undone: noise laid out there comes back sheared, as spurs that leave the arms at an angle
+  vec2 u=tw(p,lr*1.9),u2=tw(p,lr*.75);
+  float w=fb(vec3(p*2.2,1.),5),w2=fb(vec3(u*6.5,4.)+w*.5,6),w3=fb(vec3(u2*19.,7.)+w2*.8,6);
   float ph=2.*(th-lr*3.4+w*.5),k=ph+w2*.7;
   float arm=.5+.5*cos(ph),ar=pow(arm,2.2),rid=pow(.5+.5*cos(k-.25),5.),ar2=pow(.5+.5*cos(ph+2.5+w*2.),6.)*smoothstep(.28,.5,r);
   float ed=smoothstep(1.1,.62,r),disc=exp(-r*3.5)*ed;
   float old=disc*(.42+.75*ar)*(1.+.3*w2);
-  float cl=sat(.42+1.*w2+.9*w3);
-  float yng=(rid*1.35+ar*.35+ar2*.55)*exp(-r*1.35)*smoothstep(.09,.27,r)*ed*(.12+cl*cl*2.1);
+  float cl=sat(.40+.95*w2+1.35*w3);
+  float yng=(rid*1.35+ar*.35+ar2*.55)*exp(-r*1.35)*smoothstep(.09,.27,r)*ed*(.10+cl*cl*2.5);
   // young clusters: tight blue-white knots on the crest of the arm
   float kn=pow(sat(.5+.85*gn(vec3(p*70.,9.))),10.);yng+=kn*sat(rid+ar2*.6)*smoothstep(.12,.25,r)*ed*1.6*sat(.6+w2*2.);
   // dust: a crisp lane on the inner edge of each arm that feathers into spurs, and thin threads between the arms
-  float ln=.5+.5*cos(k+1.15+w3*.45),lane=pow(ln,18.)+.5*pow(ln,5.)*sat(.35+2.2*w2+w3);
-  float f1=rg(vec3(u*5.5+w*.6,2.),7),f2=rg(vec3(u2*13.+w2*.5,5.),6);
-  float dust=(lane*1.05+exp2(9.*(f1-.80))*(.25+.75*ar)+exp2(9.*(f2-.86))*.55*(.4+ar))*smoothstep(.035,.12,r)*smoothstep(1.02,.45,r);
-  float h2=pow(sat(.5+.85*gn(vec3(p*52.,3.))),8.)*pow(.5+.5*cos(k),5.)*smoothstep(.13,.27,r)*smoothstep(1.,.7,r)*sat(.5+w2*2.)*3.2;
+  float ln=.5+.5*cos(k+1.15+w3*1.1+w2*.5),lane=pow(ln,20.)*.95+.62*pow(ln,4.)*sat(.18+2.*w2+2.4*w3);
+  float f1=rg(vec3(u*5.5+w*.6,2.),7),f2=rg(vec3(u2*9.+w2*.9,5.),7);
+  float dust=(lane*1.05+exp2(9.*(f1-.80))*(.25+.75*ar)+exp2(10.*(f2-.80))*.60*(.25+ar))*smoothstep(.035,.12,r)*smoothstep(1.02,.45,r);
+  float h2=pow(sat(.5+.85*gn(vec3(p*60.+w3*.5,3.))),7.)*pow(.5+.5*cos(k+.5),4.)*smoothstep(.13,.27,r)*smoothstep(1.,.7,r)*sat(.5+w2*2.)*3.2;
   o=vec4(sqrt(sat(old)),sqrt(sat(yng)),sat(dust*.62),sqrt(sat(h2)));
 }`;
 // sunlight left after crossing the air: x = sun height, y = altitude

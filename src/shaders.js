@@ -50,7 +50,7 @@ vec4 sph(vec3 ro,vec3 rd,vec3 c,float r){
   vec3 k=c-ro;float b=dot(k,rd);vec3 q=k-b*rd;float d=dot(q,q),t=b-sqrt(max(r*r-d,0.)),pw=max(b,0.)*uP.w*uF.w+1e-6;
   return vec4(t,d,b,clamp((r-sqrt(d))/pw+.5,0.,1.)*step(0.,t));}
 `;
-export const F_SKY = RAY + /*glsl*/`uniform samplerCube tS;void main(){o=vec4(texture(tS,ray()).rgb*mix(.22,1.,smoothstep(.02,.42,uF.w))*mix(1.,.42,smoothstep(1500.,3500.,length(uC.xyz))),1);} // fades as the telescope zooms past the map's detail, and far out, where the exposure is long and something else is the subject`;
+export const F_SKY = RAY + /*glsl*/`uniform samplerCube tS;void main(){o=vec4(texture(tS,ray()).rgb*mix(.22,1.,smoothstep(.02,.42,uF.w))*mix(1.,.30,smoothstep(1500.,3500.,length(uC.xyz))),1);} // fades as the telescope zooms past the map's detail, and far out, where the exposure is long and something else is the subject`;
 
 // ---- the star
 export const F_SUN = RAY + TN + /*glsl*/`
@@ -511,7 +511,7 @@ void main(){
     vec2 p=(ro+d*t).xz;float r=length(p);if(r>1.1)continue;
     float a=uC.w*.0026;float ca=cos(a),sa=sin(a);p=vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa);
     vec4 g=texture(tX,p/2.24+.5);g.rga*=g.rga;
-    vec3 em=mix(vec3(1.,.62,.32),vec3(.86,.82,.84),smoothstep(.08,.5,r))*g.r*1.05+vec3(.32,.55,1.)*g.g*(.62+.9*g.g)+vec3(1.,.12,.30)*g.a*1.6;
+    vec3 em=mix(vec3(1.,.62,.32),vec3(.86,.82,.84),smoothstep(.08,.5,r))*g.r*1.05+vec3(.30,.54,1.)*g.g*(.50+.95*g.g)+vec3(1.,.17,.30)*g.a*1.25;
     if(i==1)du=g.b*(1.1+g.b*2.9);
     dc+=em*(i==0?1.:i==1?exp(-du*.5):exp(-du))*.42;
   }
@@ -543,9 +543,9 @@ void main(){
   sd=uint(gl_VertexID)*7919u+13u;vec3 d=ball();
   vec3 gp=vec3(-.5199888,.8319821,-.1934358);
   if(rf()<.55)d=normalize(d-gp*dot(d,gp)*(.55+.4*rf()));
-  float fl=min(.0085/pow(rf()+.0004,1.04),6.),t=rf();
+  float fl=min(.0060/pow(rf()+.0003,1.06),6.),t=rf();
   // colours of glowing bodies between 3400 and 20000 degrees; faint stars look nearly white
-  vec3 k=mix(mix(vec3(1.,.66,.40),vec3(1.,.93,.84),smoothstep(0.,.34,t)),vec3(.66,.79,1.),smoothstep(.36,.9,t));k=mix(k,vec3(1.),.45*smoothstep(.12,.01,fl));
+  vec3 k=mix(mix(vec3(1.,.66,.40),vec3(1.,.93,.84),smoothstep(0.,.27,t)),vec3(.70,.82,1.),smoothstep(.34,.85,t));k=mix(k,vec3(1.),.55*smoothstep(.20,.02,fl));
   fl*=mix(1.,.45,smoothstep(1500.,3500.,length(uC.xyz)));
   // under the real sky these anonymous stars step back so the catalogue leads
   fl=mix(fl,min(fl,.05)*.5,uQ.x);
@@ -608,7 +608,8 @@ export const F_UP = EYES + /*glsl*/`uniform float w;void main(){eyes();o=vec4((S
 export const F_FINAL = EYES + /*glsl*/`uniform sampler2D tB;uniform vec4 C,D,G,K,J; // C = exposure, fade, lens shift, bloom; D = bloom eye size
 // headset lenses: G = rendered half width and height (tangents), rendered lens centre, screen lens centre; K = screen half size (tangents), lens strength, edge of view (0 = off); J = colour spread of the lens for red and blue, sharpening
 // filmic curve applied half per channel, half to the brightest channel only, so highlights bleach but hues hold
-vec3 cv(vec3 c){return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);}
+// white is reached only at 29 times the exposure (it was 7), so snow, cloud tops and suns keep their modelling
+vec3 cv(vec3 c){return c*(2.51*c+.03)/(c*(2.49*c+.60)+.14);}
 vec3 film(vec3 c){
   float m=max(max(c.r,c.g),max(c.b,1e-5));vec3 a=cv(c),b=c/m*cv(vec3(m)).x;
   c=mix(b,a,.45+.4*smoothstep(1.,6.,m));
@@ -645,10 +646,10 @@ void main(){
   }
   vec2 bs=1./vec2(textureSize(tB,0));
   vec3 b=texture(tB,clamp(vec2(e*D.x,0)+L*D.xy,vec2(e*D.x+.5,.5),vec2((e+1.)*D.x-.5,D.y-.5))*bs).rgb;
-  vec2 v=L*2.-1.;v.x-=(1.-2.*e)*C.z;float r=K.w>0.?0.:dot(v,v);
-  h=(h+b*C.w)*C.x*(1.-.13*r*r/(1.+.35*r*r));
+  float z=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),y=fract(52.9829189*fract(dot(gl_FragCoord.yx+17.,vec2(.06711056,.00583715))));
+  // the packed picture holds six bits of red and green and five of blue in each doubling: a still grain one step deep hides the steps in soft skies
+  h=(h*(1.+(z-.5)*vec3(.0156,.0156,.0312))+b*C.w)*C.x;
   h=film(h);
   h=mix(h*12.92,1.055*pow(max(h,1e-5),vec3(1./2.4))-.055,step(.0031308,h))*C.y;
-  float z=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),y=fract(52.9829189*fract(dot(gl_FragCoord.yx+17.,vec2(.06711056,.00583715))));
   o=vec4((h+(z+y-1.)/255.)*mk,1);
 }`;
