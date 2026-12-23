@@ -20,7 +20,7 @@
 import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, Sphere } from 'three';
 import { ORD, Movers, Hash, inView } from './core.js';
 import { loft, ball, mirror, merge, place, curve, path, sheet, n } from './mesh.js';
-import { anemones as HOSTS } from './reef.js';
+import { anemones as HOSTS, field } from './reef.js';
 
 const SARDINE = {
   L: .19, St: .30, sweep: .2, // Domenici 2014; Sanchez-Rodriguez 2023
@@ -439,7 +439,9 @@ function reef(ctx) {
   if (an) for (let i = 0; i < an.length; i += 4) { if (an[i + 3] > 0) home.push([an[i], an[i + 1], an[i + 2], an[i + 3]]); }
   if (!home.length) for (const [x, z] of [[-1.3, 2.2], [2.4, 1.6]]) home.push([x, gy(x, z) + .18, z, .25]);
   home.sort((a, b) => Math.hypot(a[0], a[1], a[2]) - Math.hypot(b[0], b[1], b[2])); home.length = Math.min(home.length, 4);
-  const heads = []; for (let i = 0; i < ctx.nSolids; i++) { const k = i * 4, S = ctx.solids, d = Math.hypot(S[k], S[k + 2]); if (d > 1.6 && d < 9 && S[k + 3] > .25) heads.push([S[k], ctx.ground ? gy(S[k], S[k + 2]) : S[k + 1] + S[k + 3], S[k + 2], S[k + 3], d, d - .45 * S[k + 2]]); } // y = top
+  // height of the rock's skin at x, z, felt for from above
+  const top = (x, z) => { let y = gy(x, z) + 2.6; if (ctx.ground && !ctx.testStage) for (let i = 0; i < 14; i++) { const d = field(x, y, z); if (d < .015) break; y -= d; } return y; };
+  const heads = []; for (let i = 0; i < ctx.nSolids; i++) { const k = i * 4, S = ctx.solids, d = Math.hypot(S[k], S[k + 2]); if (d > 1.6 && d < 9 && S[k + 3] > .25) heads.push([S[k], S[k + 1] + S[k + 3], S[k + 2], S[k + 3], d, d - .45 * S[k + 2]]); } // y = top
   heads.sort((a, b) => a[5] - b[5]); // the near ones first, those in front before those behind
   if (!heads.length) for (const a of [.5, 2.4, 4.2]) { const x = Math.sin(a) * 4, z = Math.cos(a) * 4; heads.push([x, gy(x, z) + .6, z, .6, 4, 4]); }
 
@@ -458,6 +460,8 @@ function reef(ctx) {
   const NC = 7, SEAT = [.62, -1.15, 2.9, 1.9, -.30, .28, -2.5], SHARE = [.12, .26, .37, .37, .65, .90, 1], CHR = 3, cloud = new Float32Array(NC * 5), kin = new Uint8Array(NA), spot = new Float32Array(NA * 3), held = new Float32Array(NA * 4), cur = [.075, .02]; // current, m/s (estimate)
   // each cloud stands over the highest growth of its quarter, 2 to 3.4 m from the viewer: x, top, z, spread, clearance
   for (let i = 0; i < NC; i++) { let top = -1e9; const wd = i == 4 || i == 5 ? .16 : .45; for (let a = -wd; a < wd + .01; a += wd / 3) for (let q = 2.1; q < 3.5; q += .22) { const b = SEAT[i] + a, x = Math.sin(b) * q, z = Math.cos(b) * q, h = gy(x, z) - Math.max(0, q - 2.6) * .15; if (h > top) { top = h; cloud[i * 5] = x; cloud[i * 5 + 1] = gy(x, z); cloud[i * 5 + 2] = z; } } cloud[i * 5 + 3] = i == 2 || i == 3 || i == 6 ? .95 : .8; cloud[i * 5 + 4] = .6; }
+  // three of them wait further along his way: before the arch on both sides, and on the slope behind it
+  for (const [i, x, z] of [[2, -2.2, 7.5], [6, 2.7, 7.4], [0, 3.1, 12.7]]) { cloud[i * 5] = x; cloud[i * 5 + 1] = Math.max(gy(x, z), -.45); cloud[i * 5 + 2] = z; }
   for (let i = 0; i < NA; i++) {
     const chrom = i >= 100 && i < FEW; let g = CHR; if (!chrom) { const f = i * .618034 % 1; g = 0; while (g == CHR || f > SHARE[g]) g++; } const k = g * 5, r = cloud[k + 3]; kin[i] = g;
     const a = R(0, 6.283), q = Math.sqrt(R(0, 1)) * r; spot[i * 3] = Math.cos(a) * q; spot[i * 3 + 1] = .18 + Math.pow(R(0, 1), 1.3) * (g == 4 || g == 5 ? 1.55 : 1.25); spot[i * 3 + 2] = Math.sin(a) * q;
@@ -474,7 +478,7 @@ function reef(ctx) {
   for (let i = 0; i < parrot.n; i++) ring(parrot, i, -1.1 + i * 2.2, 2.8, .7, i ? R(.75, .9) : 1.05, 1);
   ring(shark, 0, 2.6, 6.2, 1.5, 1, -1);
   const bite = new Float32Array(parrot.n * 7); for (let i = 0; i < parrot.n; i++) { bite[i * 7 + 3] = R(2, 6); parrot.s.D[i * 4] = 0; } // target xyz, clock, state, normal x z
-  const mem = new Memory(ctx), rn = () => mem.luck(); let frame = 0, eyeY = 0; for (const g of [clown, tang, butter, idol, parrot, shark]) mem.keep(g.m); mem.keep(am, held, bite, parrot.s.D); const sa = shark.m.A, sh = shark.m.H, ang = new Float32Array(8);
+  const mem = new Memory(ctx), rn = () => mem.luck(); const mid = new Float32Array(2); let frame = 0, eyeY = 0; mem.keep(mid); for (const g of [clown, tang, butter, idol, parrot, shark]) mem.keep(g.m); mem.keep(am, held, bite, parrot.s.D); const sa = shark.m.A, sh = shark.m.H, ang = new Float32Array(8);
   const watch = { clown, tang, butterfly: butter, idol, parrot, shark }[ctx.schoolFocus], who = watch ? watch.m.A : ctx.schoolFocus == 'anthias' ? am.A : sa;
   // swim about `below` metres under the viewer's eyes, but at least lo above the bottom
   const level = (m, i, lo, below, a) => { const k = i * 4, d = Math.max(gy(m.A[k], m.A[k + 2]) + lo, eyeY - below) - m.A[k + 1]; m.push(i, 0, a * Math.max(-1, Math.min(1, d * 1.6)) - m.H[i * 3 + 1] * a * .8, 0); };
@@ -484,13 +488,16 @@ function reef(ctx) {
 
   return { objects, jobs, dive: 0, focus, _t: { clown: clown.m, tang: tang.m, butter: butter.m, idol: idol.m, parrot: parrot.m, shark: shark.m, anthias: am }, start() { mem.start(); frame = 0; }, setQuality(q) { sw.n = am.n = q < .5 ? FEW : NA; }, update(dt, time, cam) {
     time = mem.step(dt); frame++; eyeY = cam[1]; let m = shark.m;
+    // the rounds of the fish go with him along the reef, up to the arch (mid = x, z of their middle)
+    { const e = 1 - Math.exp(-dt / 5); mid[0] += (cam[0] - mid[0]) * e; mid[1] += (Math.min(cam[2] + 1.6, 6.2) - mid[1]) * e; }
+    const mx = mid[0], mz = mid[1];
     // the shark patrols: a wide, slow circuit of changing radius, body never still
-    { const a = Math.atan2(sa[0], sa[2]), r = 4.1 + 1.3 * Math.sin(time * .041) + .5 * Math.sin(time * .013 + 2), b = a - .55, tx = Math.sin(b) * r, tz = Math.cos(b) * r;
+    { const a = Math.atan2(sa[0] - mx, sa[2] - mz), r = 4.1 + 1.3 * Math.sin(time * .041) + .5 * Math.sin(time * .013 + 2), b = a - .55, tx = mx + Math.sin(b) * r, tz = mz + Math.cos(b) * r;
       m.clear(0); m.seek(0, tx, sa[1], tz, .42); level(m, 0, .7, .35 + .55 * Math.sin(time * .07), .10); m.avoidWorld(0, cam, .55, 1.6); m.goal[0] = SHARK.U * (1 + .15 * Math.sin(time * .19)); m.amp[0] = .85 + .15 * Math.sin(time * .31); m.step(0, dt); }
 
     // tangs: a loose party on its rounds over the reef
     m = tang.m; { const A = m.A, H = m.H, n = tang.n; let cx = 0, cy = 0, cz = 0; for (let i = 0; i < n; i++) { cx += A[i * 4] / n; cy += A[i * 4 + 1] / n; cz += A[i * 4 + 2] / n; }
-      const a = Math.atan2(cx, cz) + .5, r = 2.4 + .6 * Math.sin(time * .053 + 3), tx = Math.sin(a) * r, tz = Math.cos(a) * r, rest = .5 + .5 * Math.sin(time * .16);
+      const a = Math.atan2(cx - mx, cz - mz) + .5, r = 2.4 + .6 * Math.sin(time * .053 + 3), tx = mx + Math.sin(a) * r, tz = mz + Math.cos(a) * r, rest = .5 + .5 * Math.sin(time * .16);
       for (let i = 0; i < n; i++) { const k = i * 4; m.clear(i); m.seek(i, tx, A[k + 1], tz, .30); const dx = cx - A[k], dy = cy - A[k + 1], dz = cz - A[k + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-5, g = Math.min(1, Math.max(0, d - .55)) * .45 / d; m.push(i, dx * g, dy * g, dz * g);
         apart(m, i, n, .45);
         m.wander(i, time, .10); level(m, i, .45, .45 + .35 * Math.sin(m.sd[i]) + .25 * Math.sin(time * .09), .16); const f = fear(m, i); m.avoidWorld(i, cam, .35, .95);
@@ -498,7 +505,7 @@ function reef(ctx) {
 
     // butterflyfish: pairs for life; the second keeps a short way behind and beside the first
     m = butter.m; for (let i = 0; i < butter.n; i++) { const A = m.A, H = m.H, k = i * 4, p = i >> 1; m.clear(i);
-      if (!(i & 1)) { const a = Math.atan2(A[k], A[k + 2]) - .45, r = 1.75 + p * .5 + .4 * Math.sin(time * .06 + p * 2); m.seek(i, Math.sin(a) * r, A[k + 1], Math.cos(a) * r, .13); m.wander(i, time, .11); level(m, i, .32, .75 + .4 * Math.sin(time * .11 + p), .14); m.goal[i] = BUTTER.U * (.65 + .5 * Math.max(0, Math.sin(time * .37 + p * 2.4))); }
+      if (!(i & 1)) { const a = Math.atan2(A[k] - mx, A[k + 2] - mz) - .45, r = 1.75 + p * .5 + .4 * Math.sin(time * .06 + p * 2); m.seek(i, mx + Math.sin(a) * r, A[k + 1], mz + Math.cos(a) * r, .13); m.wander(i, time, .11); level(m, i, .32, .75 + .4 * Math.sin(time * .11 + p), .14); m.goal[i] = BUTTER.U * (.65 + .5 * Math.max(0, Math.sin(time * .37 + p * 2.4))); }
       else { const o = k - 4, h = (i - 1) * 3, sd = Math.sin(time * .09 + p) > 0 ? .20 : -.20, x = A[o] - H[h] * .16 + H[h + 2] * sd, y = A[o + 1] + .04, z = A[o + 2] - H[h + 2] * .16 - H[h] * sd, late = (x - A[k]) * H[h] + (y - A[k + 1]) * H[h + 1] + (z - A[k + 2]) * H[h + 2];
         m.seek(i, x + H[h] * .30, y + H[h + 1] * .3, z + H[h + 2] * .30, .55, .35); m.avoid(i, A[o], A[o + 1], A[o + 2], .10, .6, 1); m.goal[i] = Math.max(.05, m.u[i - 1] + Math.max(-.15, Math.min(.30, late * .8)) - .12); }
       apart(m, i, butter.n, .22);
@@ -506,7 +513,7 @@ function reef(ctx) {
 
     // moorish idols: a small file, one behind the other
     m = idol.m; for (let i = 0; i < idol.n; i++) { const A = m.A, H = m.H, k = i * 4; m.clear(i);
-      if (!i) { const a = Math.atan2(A[k], A[k + 2]) + .45, r = 2.2 + .5 * Math.sin(time * .047 + 1); m.seek(i, Math.sin(a) * r, A[k + 1], Math.cos(a) * r, .20); m.wander(i, time, .08); level(m, i, .5, .25 + .4 * Math.sin(time * .083), .13); m.goal[i] = IDOL.U * (.85 + .3 * Math.sin(time * .29)); }
+      if (!i) { const a = Math.atan2(A[k] - mx, A[k + 2] - mz) + .45, r = 2.2 + .5 * Math.sin(time * .047 + 1); m.seek(i, mx + Math.sin(a) * r, A[k + 1], mz + Math.cos(a) * r, .20); m.wander(i, time, .08); level(m, i, .5, .25 + .4 * Math.sin(time * .083), .13); m.goal[i] = IDOL.U * (.85 + .3 * Math.sin(time * .29)); }
       else { const o = k - 4, h = (i - 1) * 3, s = i & 1 ? .10 : -.10, x = A[o] - H[h] * .34 + H[h + 2] * s, y = A[o + 1] + (i & 1 ? .07 : -.06), z = A[o + 2] - H[h + 2] * .34 - H[h] * s, late = (x - A[k]) * H[h] + (y - A[k + 1]) * H[h + 1] + (z - A[k + 2]) * H[h + 2]; m.seek(i, x + H[h] * .35, y + H[h + 1] * .35, z + H[h + 2] * .35, .55, .4); m.avoid(i, A[o], A[o + 1], A[o + 2], .11, .6, 1); m.goal[i] = Math.max(.06, m.u[i - 1] + Math.max(-.18, Math.min(.3, late * .8)) - .12); }
       const f = fear(m, i); m.avoidWorld(i, cam, .30, .9); if (f) m.goal[i] = IDOL.U * 2; m.amp[i] = f ? 1.4 : .8; m.step(i, dt); }
 
@@ -514,8 +521,8 @@ function reef(ctx) {
     m = parrot.m; for (let i = 0; i < parrot.n; i++) { const A = m.A, k = i * 4, b = i * 7, D = parrot.s.D; m.clear(i); bite[b + 3] -= dt; const st = bite[b + 4];
       if (st == 0) { // on the way
         if (bite[b + 3] < 0 && m.u[i] > .1) { let best = -1, bd = 1e9; for (let t = 0; t < 4; t++) { const h = heads[Math.floor(rn() * heads.length)], x = h[0] - A[k], z = h[2] - A[k + 2], d = Math.sqrt(x * x + z * z) - (x * m.H[i * 3] + z * m.H[i * 3 + 2]) * .5; if (d < bd) { bd = d; best = t; ang[0] = h[0]; ang[1] = h[1]; ang[2] = h[2]; ang[3] = h[3]; } }
-          let x = A[k] - ang[0], z = A[k + 2] - ang[2]; const l = Math.sqrt(x * x + z * z) + 1e-5, e = .35 + .5 * rn(), c = Math.cos(e); bite[b + 5] = x / l * c; bite[b + 6] = z / l * c; bite[b] = ang[0] + bite[b + 5] * ang[3]; bite[b + 2] = ang[2] + bite[b + 6] * ang[3]; bite[b + 1] = gy(bite[b], bite[b + 2]) + .02; bite[b + 4] = 1; bite[b + 3] = 14; }
-        const a = Math.atan2(A[k], A[k + 2]) + (i & 1 ? .5 : -.5); m.seek(i, Math.sin(a) * 3.1, A[k + 1], Math.cos(a) * 3.1, .18); m.wander(i, time, .13); level(m, i, .5, .9, .15); m.avoidWorld(i, cam, .3, 1.05); m.goal[i] = PARROT.U; m.amp[i] = .8; D[k] += (0 - D[k]) * Math.min(1, dt * 6);
+          let x = A[k] - ang[0], z = A[k + 2] - ang[2]; const l = Math.sqrt(x * x + z * z) + 1e-5, e = .35 + .5 * rn(), c = Math.cos(e); bite[b + 5] = x / l * c; bite[b + 6] = z / l * c; bite[b] = ang[0] + bite[b + 5] * ang[3]; bite[b + 2] = ang[2] + bite[b + 6] * ang[3]; bite[b + 1] = Math.min(top(bite[b], bite[b + 2]), ang[1] + .6) + .02; bite[b + 4] = 1; bite[b + 3] = 14; }
+        const a = Math.atan2(A[k] - mx, A[k + 2] - mz) + (i & 1 ? .5 : -.5); m.seek(i, mx + Math.sin(a) * 3.1, A[k + 1], mz + Math.cos(a) * 3.1, .18); m.wander(i, time, .13); level(m, i, .5, .9, .15); m.avoidWorld(i, cam, .3, 1.05); m.goal[i] = PARROT.U; m.amp[i] = .8; D[k] += (0 - D[k]) * Math.min(1, dt * 6);
       } else {
         const L = PARROT.L * A[k + 3], x = bite[b], y = bite[b + 1], z = bite[b + 2], wx = x + bite[b + 5] * L * .52, wz = z + bite[b + 6] * L * .52, hx = wx - A[k], hy = Math.max(y + L * .24, gy(wx, wz) + .15) - A[k + 1], hz = wz - A[k + 2], d = Math.sqrt(hx * hx + hy * hy + hz * hz);
         if (ctx.shy) m.avoid(i, cam[0], cam[1], cam[2], 1.05, 3, 1.5);
@@ -525,7 +532,7 @@ function reef(ctx) {
           if (bite[b + 3] < 0) { bite[b + 4] = 3; bite[b + 3] = 1.2; } }
         if (st == 3) { m.push(i, bite[b + 6] * 1.2 + bite[b + 5] * .5, .5, -bite[b + 5] * 1.2 + bite[b + 6] * .5); m.goal[i] = bite[b + 3] < .7 ? PARROT.U * .8 : .04; m.amp[i] = .7; D[k] += (0 - D[k]) * Math.min(1, dt * 6); if (bite[b + 3] < 0) { bite[b + 4] = 0; bite[b + 3] = 3 + 6 * rn(); } }
       }
-      { const lo = gy(A[k], A[k + 2]) + .11 - A[k + 1]; if (lo > 0) { m.push(i, 0, 1.5, 0); A[k + 1] += lo * Math.min(1, dt * 3); } }
+      { let lo = gy(A[k], A[k + 2]) + .11 - A[k + 1]; if ((frame + i) % 3 == 0 && ctx.ground && !ctx.testStage) lo = Math.max(lo, (.10 - field(A[k], A[k + 1], A[k + 2])) * 3); if (lo > 0) { m.push(i, 0, 1.5, 0); A[k + 1] += lo * Math.min(1, dt * 3); } }
       m.step(i, dt); }
 
     // clownfish: never far from their anemone; short dashes, hovering, down among the arms
