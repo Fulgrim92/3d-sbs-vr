@@ -10,6 +10,7 @@ import {
 } from 'three';
 import { MM, MQ, SD, LD, NO1, OB } from './data.js';
 import * as BK from './bake.js';
+import { createSound } from './sound.js';
 import * as SH from './shaders.js';
 import { open, rescue, fresh, fine, mark, SKIP } from './rescue.js';
 import { createSea, SCENES, NDIVE, PEAK } from './ocean/index.js';
@@ -47,7 +48,7 @@ if (/cap|hook/.test(location.search)) { // cap = the test script drives every fr
   window.__rr = rr;
   window.__lens = (v) => { if (v) ({ sh = sh, lk = lk, depth = depth, swap = swap } = v); label(); return { sh, lk, lg, lx0, ly0, lp }; };
   window.__goto = (i, t) => {
-    cur = prev = i; tr = 1; sf = fade = 1; dol = 1; time = t || 0; zoom = 1; oaz = oel = 0; yaw = pit = tyaw = tpit = 0; hideCap(); tyv = mode ? .52 : .75; ov = i == SKY ? 1 : 0; pend = -1;
+    cur = prev = i; tr = 1; sf = fade = 1; dol = 1; time = t || 0; T0.fill(0); zoom = 1; oaz = oel = 0; yaw = pit = tyaw = tpit = 0; hideCap(); tyv = mode ? .52 : .75; ov = i == SKY ? 1 : 0; pend = -1;
     const k = diveOf(i); if (k >= 0) { arrive(k); for (let j = 0; j < (t || 0) * 30; j++) __quiet(k); sayI = SCENES[k].says.length; }
     showCap(); label();
   };
@@ -369,20 +370,22 @@ basis(9, .35, 1, .15); basis(18, .3, 1, -.2); basis(27, -.877, .45, -.227);
 // ---- tour: centre xyz, basis, radius, azimuth, elevation, orbit rate, look radius, look azimuth offset, look elevation, focus distance, exposure
 const T = new Float32Array([
   420, 0, 60, 3, 6.45, 1.571, 1.2, 0, 1e5, -3.1416, -.2, 2.6, .8,
-  420, 0, 60, 0, 17, 4.2, .3, .03, 0, 0, 0, 13, 1,
+  420, 0, 60, 0, 17, 6.35, .3, -.031, 0, 0, 0, 13, 1,
   ...new Array(NDIVE * 13).fill(0), // the dives have their own cameras (ocean/index.js)
-  407, 3, 49, 0, 4.3, 2.9, .5, .004, 17.3, -2.2, -.17, 3, 1.1,
+  407, 3, 49, 0, 4.3, 4.05, .5, .009, 17.3, -3.45, -.22, 3, 1.1,
   0, 0, 0, 0, 100, .5, .2, .02, 0, 0, 0, 78, .5,
   -260, 25, 880, 1, 105, 1.6, .3, .02, 0, 0, 0, 86, 1.2,
   -260, 25, 880, 1, 43, .54, .03, -.012, 37, .95, -.02, 5, 1.2,
-  2300, 500, -1700, 0, 760, 2, .2, .02, 0, 0, 0, 520, 1.45,
+  2300, 500, -1700, 0, 640, 2, .2, .02, 0, 0, 0, 520, 1.45,
   -3600, 1900, 3800, 2, 1050, 1, .6, .012, 0, 0, 0, 800, 1.7,
   420, 0, 60, 0, 40, 5.197, -0.129, .004, 1e5, 0, -0.129, 30, 1.6]);
 const DV = 2, SKY = DV + NDIVE + 6, NSTOP = SKY + 1, TOP = DV + PEAK, dry = (a) => new Array(NDIVE).fill(a); // DV = first dive, right after the ocean world; TOP = the mountain
 const diveOf = (i) => (i >= DV && i < DV + NDIVE ? i - DV : -1);
 // movie pacing for the automatic tour: seconds per shot, and whether the move to the NEXT shot is a continuous glide (1) or a fade-through-black cut (0)
 const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
-let lid = 1, trT = 7, sf = 1, dol = 1, tsc = 1;
+let lid = 1, trT = 5, sf = 1, dol = 1, din = 1, tsc = 1; // din = how far out a shot in space begins
+const T0 = new Float32Array(20); // when each stop was reached: its orbit starts from there, so every shot is seen as it was composed
+const FLY = 1.7; // space is wide: every orbit runs this much faster than a comfortable walk round a model would
 // head tracking state: latest sensor angles, smoothed orientation, reference orientation, roll, calibration timers
 let ha = 0, hb = 0, hg = 0, hasO = false, head = true, href = false, hroll = 0, still = 0, armed = false;
 // head movement: last raw pose, turning speed, native sensor from the Android app, seconds from sensor to screen, relative pose
@@ -459,13 +462,14 @@ function od(b, az, el) {
 const WET = .055, VW = new Float32Array(6), CP = new Float32Array(6), DD = 1.26, lim = (v, a) => (v < -a ? -a : v > a ? a : v);
 function diveCam(k, o) {
   sea.view(k, VW); const free = mode || !hasO || !head, a = VW[3] + (free ? VW[4] : 0), b = free ? VW[5] : 0, s = Math.sin(a), c = Math.cos(a), q = Math.cos(b), x = lim(oaz * .4, .35);
-  S[o] = VW[0] + c * x; S[o + 1] = VW[1] + lim(oel * .4, .3); S[o + 2] = VW[2] - s * x;
+  const up = pend >= 0 && diveOf(pend) < 0 ? 1 - sf : 0; // leaving for space he rises
+  S[o] = VW[0] + c * x; S[o + 1] = VW[1] + lim(oel * .4, .3) + 2.4 * up * up; S[o + 2] = VW[2] - s * x;
   S[o + 3] = s * q; S[o + 4] = Math.sin(b); S[o + 5] = c * q; S[o + 6] = 0; S[o + 7] = 1; S[o + 8] = 0; S[o + 9] = DD;
   S[o + 10] = 1 + (SCENES[k].wade ? .7 * Math.exp(-sea.age(k) * .7) : 0); // bright foam at first, then the eye settles
 }
 function stopCam(i, o) {
   const dv = diveOf(i); if (dv >= 0) { diveCam(dv, o); return; }
-  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * time + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
+  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * FLY * (time - T0[i]) + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
   od(b, az, Math.max(-1.45, Math.min(1.45, T[k + 6] + oel)));
   const px = T[k] + dx * r, py = T[k + 1] + dy * r, pz = T[k + 2] + dz * r;
   od(b, az + T[k + 9], T[k + 10]);
@@ -501,22 +505,34 @@ function say(title, sci, text, ms) {
 }
 function hideCap() { for (let i = 0; i < 2; i++) caps[i].classList.remove('on'); capOn = nameOn = false; }
 // between space and sea, and from one dive to the next, everything goes through the dark: pend = where to, fadeT = seconds to get there
+// ---- sound: which scene is heard, where its main animal is, how fast the viewer moves
+const snd = createSound(), SI = { age: 0, speed: 0, yaw: 0, vx: 0, vy: 0, vz: 1, near: 0 }, SID = ['reef', 'giants', 'midnight', 'vents', 'peak'], SPACE = Array.from({ length: 20 }, (_, i) => 'space' + i), STAR = [0, 0, 2, -1, 1], hp = new Float32Array(3), h0 = new Float32Array(3);
+let mute = false; try { mute = !!localStorage.sky3dmute; } catch (e) {}
+const hear = () => snd.volume(mute ? 0 : 1);
+hear();
+function listen(dt, x, y, z, fx, fz) {
+  const k = diveOf(cur), v = Math.hypot(x - h0[0], y - h0[1], z - h0[2]) / Math.max(dt, .001); h0[0] = x; h0[1] = y; h0[2] = z; SI.near = 0;
+  if (k >= 0 && v < 5) SI.speed += (v - SI.speed) * Math.min(1, dt * 3); else SI.speed = 0;
+  SI.age = k >= 0 ? sea.age(k) : ph; SI.yaw = Math.atan2(fx, fz);
+  if (k >= 0 && STAR[k] >= 0) { const w = sea.D[k].who[STAR[k]][3]; if (w.at(0, hp)) { const a = hp[0] - x, b = hp[1] - y, c = hp[2] - z, l = Math.hypot(a, b, c) || 1; SI.vx = a / l; SI.vy = b / l; SI.vz = c / l; SI.near = Math.max(0, Math.min(1, 1 - (l - w.r) / 8)); } }
+  snd.scene(pend >= 0 ? '' : k >= 0 ? SID[k] : SPACE[cur], pend >= 0 ? fadeT : tr < 1 ? 8 : 3); snd.tick(dt, SI);
+}
 let pend = -1, fadeT = 1.2, wait = 0, sayI = 0;
 function leave(n, sec) { pend = n; fadeT = sec; hideCap(); clearTimeout(capT); }
 function arrive(k) { regain(); sea.enter(k); sea.view(k, VW); sea.splash(k, VW); sayI = 0; seen.fill(-99); lookId = -1; }
 function go(n, film) {
   n = (n + NSTOP) % NSTOP;
-  if (film != 2 && (diveOf(n) >= 0 || diveOf(cur) >= 0)) { if (n != cur || pend >= 0) leave(n, 1.2); return; }
+  if (film != 2 && (diveOf(n) >= 0 || diveOf(cur) >= 0)) { if (n != cur || pend >= 0) leave(n, diveOf(n) >= 0 && cur < 2 ? 2 : 1.4); return; }
   pend = -1;
   // film = 2: hard cut made while the picture is black; 1: slow cinematic glide; otherwise a quick manual move
-  prev = cur; cur = n; tr = 0; ph = 0; tyaw = tpit = 0;
-  trT = film == 1 ? 16 : 7;
-  if (film == 2) { prev = cur; tr = 1; oaz = oel = 0; zoom = 1; dol = 1.22; href = false; gmOff = fadeT < 2; if (diveOf(cur) >= 0) arrive(diveOf(cur)); label(); } // the cut happens in the dark: the next scene starts wherever the viewer is facing
+  if (n != cur) T0[n] = time; prev = cur; cur = n; tr = 0; ph = 0; tyaw = tpit = 0;
+  trT = film == 1 ? 10 : 5; din = film == 2 ? 1.6 : 1;
+  if (film == 2) { prev = cur; tr = 1; oaz = oel = 0; zoom = 1; dol = 1.6; href = false; gmOff = fadeT < 2; if (diveOf(cur) >= 0) arrive(diveOf(cur)); label(); } // the cut happens in the dark: the next scene starts wherever the viewer is facing
   hideCap();
   clearTimeout(capT); capT = setTimeout(showCap, film == 2 ? 3500 : trT * 750);
 }
 const MODES = ['VR headset', 'Full SBS', 'Half SBS', '2D'];
-const BTN = ['p', '◀', 'n', '▶', 'a', 'Auto', 'm', '', 'd-', 'Depth −', 'd+', 'Depth +', 'x', 'Swap eyes', 'h', 'Head tracking', 'c', 'Recentre', 'k', 'Calibrate', 's+', 'Eyes closer', 's-', 'Eyes apart', 'l', 'Sky labels', 'e', 'Dive', 't', 'Mountain', 'f', 'Fullscreen'];
+const BTN = ['p', '◀', 'n', '▶', 'a', 'Auto', 'm', '', 'd-', 'Depth −', 'd+', 'Depth +', 'x', 'Swap eyes', 'h', 'Head tracking', 'c', 'Recentre', 'k', 'Calibrate', 's+', 'Eyes closer', 's-', 'Eyes apart', 'l', 'Sky labels', 'e', 'Dive', 't', 'Mountain', 'f', 'Fullscreen', 'o', ''];
 // two buttons that change with the place: into the sea or up from it, onto the mountain or away from it
 const wayE = () => (diveOf(cur) < 0 || cur == TOP ? 'Dive' : 'Surface'), wayT = () => (cur == TOP ? 'To space' : 'Mountain');
 function label() {
@@ -530,7 +546,7 @@ function label() {
   for (let i = 0; i < 2; i++) {
     bars[i].children[2].textContent = auto ? 'Auto ✓' : 'Auto ✗';
     bars[i].children[3].textContent = MODES[mode];
-    bars[i].children[BTN.indexOf('e') / 2].textContent = wayE(); bars[i].children[BTN.indexOf('t') / 2].textContent = wayT();
+    bars[i].children[BTN.indexOf('e') / 2].textContent = wayE(); bars[i].children[BTN.indexOf('t') / 2].textContent = wayT(); bars[i].children[BTN.indexOf('o') / 2].textContent = mute ? 'Sound ✗' : 'Sound ✓';
   }
 }
 for (let j = 0; j < 2; j++) for (let i = 0; i < BTN.length; i += 2) {
@@ -542,6 +558,7 @@ function act(a) {
   else if (a == 'e') go(wayE() == 'Dive' ? DV : 1);
   else if (a == 't') go(cur == TOP ? 1 : TOP);
   else if (a == 'a') auto = !auto;
+  else if (a == 'o') { mute = !mute; hear(); try { localStorage.sky3dmute = mute ? 1 : ''; } catch (e) {} }
   else if (a == 'm') { mode = (mode + 1) % 4; dirty = true; }
   else if (a == 'd-') depth = Math.max(0, depth - .01);
   else if (a == 'd+') depth = Math.min(.12, depth + .01);
@@ -571,7 +588,7 @@ function keepOn() {
   if (!wl && navigator.wakeLock && document.visibilityState == 'visible')
     navigator.wakeLock.request('screen').then((l) => { wl = l; l.onrelease = () => { wl = null; }; }).catch(() => {});
 }
-document.addEventListener('visibilitychange', keepOn);
+document.addEventListener('visibilitychange', () => { keepOn(); if (document.hidden) snd.pause(); else snd.resume(); });
 document.addEventListener('fullscreenchange', keepOn);
 setInterval(keepOn, 15000);
 keepOn();
@@ -579,9 +596,11 @@ function wake() {
   keepOn();
   clearTimeout(uiT); uiT = setTimeout(() => { uiT = 0; label(); }, 4000); label();
 }
+for (const e of ['pointerdown', 'click', 'keydown']) addEventListener(e, () => snd.start());
+if (window.App || window.Sky) setTimeout(() => snd.start(), 1500); // the Android app may play without a tap
 addEventListener('click', (e) => { const a = e.target.dataset && e.target.dataset.a; if (a) act(a); wake(); });
 addEventListener('keydown', (e) => {
-  const a = { ArrowLeft: 'p', ArrowRight: 'n', ' ': 'a', m: 'm', '[': 'd-', ']': 'd+', x: 'x', f: 'f', l: 'l', ',': 's-', '.': 's+', k: 'k', d: 'e' }[e.key];
+  const a = { ArrowLeft: 'p', ArrowRight: 'n', ' ': 'a', m: 'm', '[': 'd-', ']': 'd+', x: 'x', f: 'f', l: 'l', ',': 's-', '.': 's+', k: 'k', d: 'e', o: 'o' }[e.key];
   if (a) act(a);
 });
 // ---- gamepad: left stick orbits, right stick looks, triggers zoom
@@ -801,11 +820,21 @@ function frame(now) {
   if (deep != (dv >= 0)) { deep = !deep; const L = deep ? seaL : spaceL; if (!fix) scale = L.s; L.t = L.n = L.miss = 0; L.rest = .6; }
   sf = pend >= 0 ? Math.max(0, sf - dt / fadeT) : Math.min(1, sf + dt / 3);
   const shot = Math.min(1, ph / DW[cur]);
-  dol += ((auto ? 1.22 - .37 * shot * shot * (3 - 2 * shot) : 1) - dol) * (1 - Math.exp(-dt * 1.2));
+  // in space a shot comes in fast from far out and slows down as it gets close; on the way into the sea or up to the mountain it falls towards the planet
+  const fall = pend >= 0 && dv < 0 && diveOf(pend) >= 0 && cur < 2, near = 1 - shot;
+  dol += ((fall ? .25 : auto ? .8 + (din - .8) * near * near * Math.sqrt(near) : 1) - dol) * (1 - Math.exp(-dt * (fall ? .9 : 1.2)));
+  if (!auto && pend < 0 && dv >= 0 && sea.age(dv) > SCENES[dv].len + 25) leave(cur, 2.5); // the way is walked: from the start again
   tr = Math.min(1, tr + dt / trT);
   const s = tr * tr * tr * (tr * (tr * 6 - 15) + 10), s1 = 1 - s;
   stopCam(prev, 0); stopCam(cur, 11);
-  const px = S[0] * s1 + S[11] * s, py = S[1] * s1 + S[12] * s, pz = S[2] * s1 + S[13] * s;
+  let px = S[0] * s1 + S[11] * s, py = S[1] * s1 + S[12] * s, pz = S[2] * s1 + S[13] * s;
+  if (tr < 1 && dv < 0) { // round a body, not through it: from one direction to the other on an arc, while the distance changes
+    const a = prev * 13, b = cur * 13, X = T[b], Y = T[b + 1], Z = T[b + 2];
+    if (T[a] == X && T[a + 1] == Y && T[a + 2] == Z) {
+      const ax = S[0] - X, ay = S[1] - Y, az = S[2] - Z, bx = S[11] - X, by = S[12] - Y, bz = S[13] - Z, la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz), w = Math.acos(Math.max(-.999, Math.min(.9999, (ax * bx + ay * by + az * bz) / (la * lb)))), q = 1 / Math.sin(w), u = Math.sin(s1 * w) * q / la, v = Math.sin(s * w) * q / lb;
+      let ex = ax * u + bx * v, ey = ay * u + by * v, ez = az * u + bz * v; const r = Math.exp(Math.log(la) * s1 + Math.log(lb) * s) / Math.hypot(ex, ey, ez); px = X + ex * r; py = Y + ey * r; pz = Z + ez * r;
+    }
+  }
   let fx = S[3] * s1 + S[14] * s, fy = S[4] * s1 + S[15] * s, fz = S[5] * s1 + S[16] * s;
   let ux = S[6] * s1 + S[17] * s, uy = S[7] * s1 + S[18] * s, uz = S[8] * s1 + S[19] * s;
   const D = Math.exp(Math.log(S[9]) * s1 + Math.log(S[20]) * s), ex = S[10] * s1 + S[21] * s;
@@ -895,6 +924,7 @@ function frame(now) {
   // looking up into the bright sky the eye closes down a little, and opens again on the way back
   { const q = dv >= 0 ? SCENES[dv].squint || 0 : 0, u = Math.max(0, Math.min(1, (gy - .42) / .45)), to = 1 - q * u * u * (3 - 2 * u); lid = sf <= .01 ? to : lid + (to - lid) * (1 - Math.exp(-dt / .3)); }
   if (dv >= 0) { CP[0] = px; CP[1] = py; CP[2] = pz; CP[3] = gx; CP[4] = gy; CP[5] = gz; sea.step(dv, dt, CP); guide(dv, dt); }
+  listen(dt, px, py, pz, gx, gz);
 
   // sky overlay: constellation lines, telescope zoom and the readout for whatever is under the reticle
   const on = (lab && dv < 0) || (cur == SKY && tr > .5);

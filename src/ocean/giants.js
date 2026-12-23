@@ -5,7 +5,7 @@
 // bank and body bend are then derived from the movement that really happened, so nothing slides or snaps, and beat rate follows from
 // the speed: f = St u / (sweep L). Whales, dolphins and turtle beat for a while and then glide, losing speed to drag (du/dt = -k u^2).
 import { ORD, inView } from './core.js';
-import { fin, tube, ball, loft, sheet, curve, mirror, place, merge, push, normals, smooth, n } from './mesh.js';
+import { fin, tube, ball, loft, sheet, curve, mirror, place, merge, push, normals, smooth, join, n } from './mesh.js';
 
 // ---- numbers, one table per species
 const HUMP = {
@@ -30,13 +30,16 @@ const ease = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (
 // ---- closed curve through points, continuous up to its curvature
 const _p = new Float64Array(9);
 class Track {
-  constructor(pts) {
-    const N = this.N = pts.length, c = this.c = new Float64Array(N * 3); this.pts = pts.map((p) => p.slice()); this.fit();
+  constructor(pts, i = 0, n = 0) {
+    this.ring = [i, n]; const N = this.N = pts.length, c = this.c = new Float64Array(N * 3); this.pts = pts.map((p) => p.slice()); this.fit();
   }
   fit() { // B-spline control points that make the curve pass through pts
     const { N, c, pts } = this; for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) c[i * 3 + a] = pts[i][a];
     for (let k = 0; k < 60; k++) for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) c[i * 3 + a] = (6 * pts[i][a] - c[((i + N - 1) % N) * 3 + a] - c[((i + 1) % N) * 3 + a]) / 4;
+    const [i, n] = this.ring; if (n) for (let k = 12; k < 24; k++) c[(i + n) * 3 + k] = c[i * 3 + k];
   }
+  // from point i on the course is a ring of n points, repeated for 8 more, so that round() can jump back without a seam
+  round(u) { const [i, n] = this.ring; return n && u > i + n + 5 ? u - n : u; }
   // position, first and second derivative into o
   at(u, o) {
     const N = this.N, c = this.c; u -= Math.floor(u / N) * N; const i = Math.floor(u) % N, x = u - Math.floor(u), y = 1 - x, i0 = ((i + N - 1) % N) * 3, i1 = i * 3, i2 = ((i + 1) % N) * 3, i3 = ((i + 2) % N) * 3;
@@ -166,22 +169,28 @@ function stud(P, prof, r, around, id, s) {
   a.n = N; return a;
 }
 // brow and lids: a patch of skin laid over the socket, with folds; the eyeball shows through its almond-shaped opening
-const LID = [[0, .021, .15, .020], [.10, .030, .75, .026], [.24, .027, 1, .023], [.34, .014, .5, .020], [.44, .021, 1, .017], [.58, .017, .95, .013], [.68, .009, .72, .009], [.80, .008, 1, .004], [1, -.012, 1, -.012]]; // way out, height above the skin (m), light, height at the corners
+const LID = [[0, .021, .15, .020], [.10, .030, .75, .026], [.24, .027, 1, .023], [.34, .016, .6, .019], [.44, .019, 1, .015], [.58, .013, .96, .011], [.68, .009, .88, .008], [.82, .004, 1, .002], [1, -.012, 1, -.012]]; // way out, height above the skin (m), light, height at the corners
 function lids(k) {
   const f = curve(LID), o = [], T = k > .7 ? LID.map((r) => r[0]) : [0, .16, .34, .5, 1], e = onWhale(EYE.s, EYE.a), da = .02 / Math.hypot(...onWhale(EYE.s, EYE.a + .02).p.map((x, i) => x - e.p[i]));
-  return sheet(T.length - 1, k > .7 ? 26 : 14, true, (t, v, i) => {
+  const B = [], p = sheet(T.length - 1, k > .7 ? 26 : 14, true, (t, v, i) => {
     const w = T[i], c = Math.cos(v * TAU), q = -Math.sin(v * TAU), y = q * (.033 + .125 * w) * (1 + .12 * q), z = c * (.058 + .150 * w) - .03 * w; f(w, o);
-    const s = EYE.s - z / HUMP.L, a = EYE.a + y * da, P = onWhale(s, a), g = Math.pow(Math.abs(q), 1.4) * (q > 0 ? 1 : .7), h = (o[2] + (o[0] - o[2]) * g) * (w > .9 ? 1 : .6 + .5 * g); return [P.p[0] + P.n[0] * h, P.p[1] + P.n[1] * h, P.p[2] + P.n[2] * h, s, fold(a), w < .05 ? o[1] : 1 + (o[1] - 1) * (.25 + .75 * g)];
-  }, 6);
+    const s = EYE.s - z / HUMP.L, a = EYE.a + y * da, P = onWhale(s, a); B.push(P.n, smooth(.42, .85, w)); const g = Math.pow(Math.abs(q), 1.4) * (q > 0 ? 1 : .7), h = (o[2] + (o[0] - o[2]) * g) * (w > .9 ? 1 : .6 + .5 * g); return [P.p[0] + P.n[0] * h, P.p[1] + P.n[1] * h, P.p[2] + P.n[2] * h, s, fold(a), w < .05 ? o[1] : 1 + (o[1] - 1) * (.25 + .75 * g)];
+  }, 6), N = normals(p); // towards its edge the patch takes the light of the skin under it, so no rim shows
+  for (let v = 0; v < N.length; v++) { const b = v / 3 | 0, f = B[b * 2 + 1]; N[v] += (B[b * 2][v % 3] - N[v]) * f; } return p;
 }
 const KNOB = [[1.55, -.05, 1, 0], [1.05, .10, .35, .25], [.68, .36, .1, .7], [.34, .52, .2, 1], [0, .56, 1, 1]], KNOB2 = [KNOB[0], KNOB[2], KNOB[4]], SHELL = [[1.05, -.2, 0, .5], [.92, .35, 0, .8], [.60, .74, .4, 1], [.42, .66, .5, .35], [0, .30, 1, .05]], SHELL2 = [SHELL[0], SHELL[2], SHELL[4]];
-const ARM = [[-.12, .20, -.26], [0, .27, -.34], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
+const ARM = [[-.12, .02, -.22], [0, .20, -.33], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
 function whaleArm(k, rnd) {
-  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .105 : .062) * (.8 + .4 * rnd())]);
+  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .115 : .070) * (.8 + .4 * rnd())]);
   const X = (t) => .42 + t * (len + .53), T = (t) => (X(t) - .95) / len; // the root starts well inside the body
-  const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .021); q[1] = 0; q[2] = HZ(.31) + z; return q; };
-  const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .022 * Math.sin(t * 61) * Math.sin(t * 23 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
-  return fin({ lead, trail, thick: .30, tip: .28, seg: [n(58, k, 12), n(7, k, 3)], len: HUMP.L, at: .31, id: 3, flex: 1 });
+  const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .027); q[1] = 0; q[2] = HZ(.31) + z; return q; };
+  const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .014 * Math.sin(t * 43) * Math.sin(t * 17 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
+  const arm = fin({ lead, trail, thick: .235, tip: .26, seg: [n(58, k, 12), n(7, k, 3)], len: HUMP.L, at: .31, id: 3, flex: 1 });
+  if (k < .7) return arm;
+  // barnacles sit on the knobs; part.y = -1 tells the shader, part.w stays the place along the flipper
+  const o2 = [arm]; for (const [c, h] of bumps.slice(0, 8)) for (let i = 0; i < 3 + 5 * rnd(); i++) { const t = (c + (rnd() - .5) * .024) * len / (len + .53) + .53 / (len + .53), a = (rnd() - .5) * 2.6, q = lead(t).slice(), z = Math.cos(a), y = Math.sin(a); q[1] += y * .028; q[2] -= .046 - .034 * z;
+    const b = stud({ p: q, n: [.1, y, z], a: 0 }, SHELL, .014 + .020 * rnd(), 6, 3, .31); for (let v = 0; v < b.q.length; v += 4) { b.q[v + 1] = -1; b.q[v + 3] = t; } o2.push(b); }
+  const all = join(o2); all.n = []; for (const b of o2) for (const x of normals(b)) all.n.push(x); return all;
 }
 function whaleFluke(k, rnd) {
   const L = HUMP.L, a = curve([[0, .905], [.12, .922], [.35, .944], [.62, .966], [.85, .988], [1, 1.006]]), b = curve([[0, .978], [.05, .990], [.16, 1.0], [.40, .996], [.70, .995], [.90, 1.003], [1, 1.0085]]), o = [], q0 = rnd() * 6;
@@ -189,6 +198,8 @@ function whaleFluke(k, rnd) {
   const trail = (t, q = []) => { q[0] = t * .163 * L; q[1] = 0; q[2] = HZ(b(t, o)[0]) + (.035 * Math.sin(t * 74 + q0) * Math.sin(t * 31 + q0 * 2) + .018 * Math.sin(t * 131)) * smooth(.06, .2, t) * (1 - smooth(.88, 1, t)); return q; };
   return fin({ lead, trail, thick: .17, tip: .22, seg: [n(46, k, 10), n(9, k, 3)], len: L, id: 2, flex: 1 });
 }
+// the other side, with the light on it carried over
+const twin = (part, id) => { const m = mirror(part, id); m.n = normals(part).map((x, i) => i % 3 ? x : -x); return m; };
 const EYE = { s: .212, a: .27, r: .066 }; // the visible opening is about 10 cm wide (estimate)
 function whaleExtras(k, rnd) {
   const L = HUMP.L, P = [], r1 = [], near = k > .7;
@@ -196,7 +207,7 @@ function whaleExtras(k, rnd) {
   P.push(fin({ id: 1, len: L, thick: .16, tip: .3, seg: [n(12, k, 4), n(8, k, 3)], flex: 0, lead: [[0, .062 * L, HZ(.590)], [0, .083 * L, HZ(.626)], [0, .0955 * L, HZ(.656)], [0, .100 * L, HZ(.678)]], trail: [[0, .055 * L, HZ(.70)], [0, .074 * L, HZ(.678)], [0, .090 * L, HZ(.680)], [0, .099 * L, HZ(.688)]] }));
   if (k < .4) return P;
   const e = onWhale(EYE.s, EYE.a), eye = ball({ r: EYE.r, sub: near ? 3 : 2, id: 5, at: [e.p[0] - e.n[0] * .036, e.p[1] - e.n[1] * .036, e.p[2] - e.n[2] * .036], s: EYE.s }); P.push(eye, mirror(eye));
-  const lid = lids(k); P.push(lid, mirror(lid));
+  const lid = lids(k); P.push(lid, twin(lid));
   // tubercles: a row down the middle of the snout, two rows along each edge of the upper jaw, clusters on the lower lip and chin. Each holds a hair
   const knob = (s, a, r) => { const q = onWhale(s, a); q.a = fold(a); P.push(stud(q, near ? KNOB : KNOB2, r, near ? 9 : 5, 7, s)); };
   for (let i = 0; i < 9; i++) knob(.018 + i * .0148, Math.PI / 2 + (rnd() - .5) * .08, .064 + .022 * rnd());
@@ -216,7 +227,7 @@ function whaleExtras(k, rnd) {
 function whaleParts(k, rnd) { // the coarse animal is built first, which also warms up the code for the fine one
   // cut into slices so no job takes long
   const P = []; let a, f;
-  return { P, jobs: [() => { P.push(whaleBody(k)); }, () => { normals(P[0]); }, () => { a = whaleArm(k, rnd); P.push(a, mirror(a, 4)); }, () => { f = whaleFluke(k, rnd); P.push(f, mirror(f)); }, () => { for (const x of P) normals(x); }, () => { P.push(...whaleExtras(k, rnd)); }, () => { for (const x of P) normals(x); }] };
+  return { P, jobs: [() => { P.push(whaleBody(k)); }, () => { normals(P[0]); }, () => { a = whaleArm(k, rnd); P.push(a, twin(a, 4)); }, () => { f = whaleFluke(k, rnd); P.push(f, mirror(f)); }, () => { for (const x of P) normals(x); }, () => { P.push(...whaleExtras(k, rnd)); }, () => { for (const x of P) normals(x); }] };
 }
 
 const RAKE = /*glsl*/`// here and there a set of parallel scratches, slightly curved. u in cells, z cells per metre
@@ -247,7 +258,8 @@ ${RAKE}void main(){
   float sc=calf>.5?.386:1.,sd=M.x>0.?1.:-1.;
   vec4 a=noid(M*sc+off,.11,D),b=noid(M*sc+off*2.,.9,D),f=noid(M*sc+off,5.,D);
   vec3 dark=mix(vec3(.022,.030,.039),vec3(.075,.090,.104),b.r*.7+f.b*.3),pale=mix(vec3(.52,.55,.55),vec3(.80,.81,.78),f.r);
-  pale*=mix(1.22,.66,smoothstep(-.7,.8,N.y)); // a film crew would hold back the sunlit white and lift the shaded belly
+  float ov=smoothstep(.25,.85,-V.y); // 1 = seen from right below: then she is a dark shape with a burning edge
+  pale*=mix(mix(1.30,.55,ov),.66,smoothstep(-.7,.8,N.y)); // a film crew would hold back the sunlit white and lift the shaded belly
   dark*=.55+.95*a.b;dark=mix(dark,dark*1.25+vec3(.020,.017,.012),smoothstep(.45,.75,f.g*.5+b.g*.5)); // clouded, slightly brown where the skin is about to peel
   if(calf>.5){dark=dark*1.35+vec3(.02,.024,.028);pale*=.88;}
   float white=0.,mot=(a.r-.5)*1.7+(b.r-.5)*.8+(f.b-.5)*.30;
@@ -261,7 +273,7 @@ ${RAKE}void main(){
       // throat grooves from the chin to the navel: broad soft ridges with narrow folds between
       float u=(1.+an)*12.,i=floor(u),x=fract(u)-.5,e=.50+.07*h11(i+3.)-.02*i/12.,nv=dot(n,V),k=smoothstep(.0,-.05,an+.05+.34*smoothstep(.20,.36,s))*smoothstep(.012,.05,s)*smoothstep(e,e-.05,s);
       // seen edge-on or from afar the folds are finer than a pixel: let them go before they glitter
-      k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)));
+      k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)))*(1.-.65*ov);
       float v=exp(-sq((.5-abs(x))/.13));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.35*abs(x)));gAO*=1.-.72*k*v;
       white*=1.-.35*k*v;c=vec3(0);dark=mix(dark,dark*.8+vec3(.03,.02,.018),k*v);
       // mouth line, blowholes
@@ -276,17 +288,21 @@ ${RAKE}void main(){
     white*=1.-.5*smoothstep(.55,.62,b.b);tl=.08;
   }else if(id==3||id==4){
     // flippers: white below, above white with a dark shoulder and blotches; knobs often scraped pale
-    white=smoothstep(.30,.48,q.w*.9+mot*.7+.16);tl=.06;white=max(white,.8*smoothstep(.10,.0,q.y)*smoothstep(.35,.6,b.g));
+    white=smoothstep(.30,.48,q.w*.9+mot*.7+.16)*smoothstep(.17,.34,q.w+mot*.14);tl=.06;white=max(white,.8*smoothstep(.10,.0,q.y)*smoothstep(.35,.6,b.g));dark*=1.-.3*smoothstep(.2,.0,q.w);
+    pale*=.62+.30*b.g+.12*smoothstep(.4,.6,f.b)-.18*smoothstep(.5,1.,q.y);
   }
   // scratches, tooth rakes and round scars left by barnacles
   vec2 sk=vec2(M.z,(id==0||id==6?q.y*2.1:M.x*1.0))*sc;float px=pix(D),old=(1.-calf*.8)*(id==0?smoothstep(.06,.12,s):id==7?0.:1.);
   float ln=(rake(sk*.62+t.w*7.+sd*3.,.62,px,51.)+.8*rake(sk*.37+t.w*3.-sd*5.+.5,.37,px,87.))*old;
-  vec2 cu=sk*2.1,ci=floor(cu);vec3 h=h31(dot(ci,vec2(1.,57.))+t.w*9.+sd*33.);float cr=length(fract(cu)-.25-.5*h.xy),rr=.05+.10*h.z*h.z;
-  float ring=step(.80,h.x)*(.4+.6*h.y)*(1.-smoothstep(.014,.034+px*2.,abs(cr-rr)))*min(old,1.-calf)*(1.-smoothstep(.008,.03,px));
+  vec2 cu=sk*2.1,ci=floor(cu);vec3 h=h31(dot(ci,vec2(1.,57.))+t.w*9.+sd*33.);float cr=length(fract(cu)-.25-.5*h.xy),rr=.035+.10*h.z*h.z;
+  // most rings are broken, some have healed to a pale spot
+  float ring=step(.76,h.x)*(.25+.55*h.y)*max((1.-smoothstep(.010+.02*h.y,.030+.03*h.y+px*2.,abs(cr-rr)))*smoothstep(.30,.62,f.g+.35*b.r-.1),.55*step(.92,h.x)*(1.-smoothstep(rr*.4,rr,cr)))*min(old,1.-calf)*(1.-smoothstep(.008,.03,px));
   c=mix(dark,pale,white);c=mix(c,mix(vec3(.34,.36,.37),vec3(.10,.10,.11),white),max(min(ln,1.)*.6,ring*.55));
-  // sloughing skin: fine flecks, plus soft bumps
+  // sloughing skin: fine flecks, plus soft bumps; from close by also the grain of the skin itself
+  if(px<.012){vec4 e=noid(M*sc+off,23.,D);float w=smoothstep(.012,.004,px);c*=1.+w*(.75*e.g+.5*e.a-.62);n=nrm(n+(vec3(e.r,e.b,e.g)-.5)*.22*w);}
   c*=.80+.40*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.16+(vec3(f.r,f.b,f.g)-.5)*.16*(1.-smoothstep(.01,.05,pix(D))));
-  if(id==8){c=mix(vec3(.10,.09,.08),vec3(.60,.58,.50),q.w)*(.6+.6*f.g);g=.15;gAO=.4+.6*q.w;}
+  float bar=float(id>2&&id<5&&q.y<-.5);
+  if(id==8||bar>.5){float w=bar>.5?.8:q.w;c=mix(vec3(.10,.09,.08),vec3(.60,.58,.50),w)*(.6+.6*f.g);g=.15;gAO=.4+.6*w;}
   else if(id==5){
     // the eye: lids close over a dark brown iris with a wide pupil that turns towards what it watches
     vec3 e=nrm(M-vec3(sd*EX,EY,EZ)),l=lk.x*sd>0.?lk:vec3(.95*sd,-.05,.25);float up=e.y*1.05+.18*e.z*e.z,op=t.x;
@@ -298,7 +314,9 @@ ${RAKE}void main(){
   }
   // a second, finer net of sunlight dances over the back
   if(N.y>-.05&&px<.045)c*=1.+.80*(min(textureLod(tC,cuv(P)*2.6+.3,max(log2(max(.045,px)*665./wTile),0.)).r,3.2)-1.)*smoothstep(-.05,.65,N.y)*exp(-D*.055);
-  gCau=1.7;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
+  // wet skin catches the bright sky on every edge that is turned up; from below only the edge is lit
+  float nv=1.-sat(dot(N,V)/length(N));vec3 sh=wUp*(.34*nv*nv*smoothstep(-.1,.8,N.y)+.9*ov*sq(sq(nv)));
+  gCau=id==3||id==4?1.:1.7;gRim=1.15+.5*ov;gVeil=1.+.35*ov;o=vec4(shade(c,P,n,V,g,tl,sh),1);
 }`;
 // ================================================================ dolphins
 const DOLPH = {
@@ -348,7 +366,7 @@ void main(){
   else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
   c*=.90+.2*b.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
   float ln=1.-smoothstep(.0,.010+px*3.,abs(noid(vec3(M.x*.2,M.y*2.,M.z*.35)+t.w*7.,1.3,D).b-.5));c=mix(c,c*.6+vec3(.10),ln*.22*smoothstep(.5,.7,a.g));
-  gRim=1.25;o=vec4(shade(c*t.rgb,P,n,V,g,tl,vec3(0)),1);
+  float nv=1.-sat(dot(n,V));gRim=1.25;gCau=1.35;o=vec4(shade(c*t.rgb,P,n,V,g,tl,wUp*(.26*nv*nv*smoothstep(.0,.8,N.y))),1);
 }`;
 
 // ---- breath: silvery bubbles, flattened while they rise, wobbling
@@ -464,7 +482,10 @@ ${RAKE}void main(){
   else if(id==7){float y=M.y;c=mix(vec3(.10,.115,.13),vec3(.34,.36,.37),b.r*.5);c=mix(c,vec3(.03),smoothstep(.35,.6,abs(sin(q.y*2.4)))*.6);g=.6;}
   else c=dark*1.2;
   c*=.85+.3*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.10+(vec3(f.r,f.b,f.g)-.5)*.14*(1.-smoothstep(.002,.012,px)));
-  gRim=1.2;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
+  // from right below she is a dark shape with a burning edge; the bright net of light on the sand is thrown back up at her white belly
+  vec3 N1=nrm(N);float nv=1.-sat(dot(N1,V)),ov=smoothstep(.35,.9,-V.y),low=smoothstep(.25,-.5,N1.y);c*=1.-.42*ov*low;
+  vec3 em=wUp*(.24*nv*nv*smoothstep(-.1,.8,N1.y)+.8*ov*sq(sq(nv)))+c*wUp*(low*exp(-max(P.y,0.)*.3)*1.1*max(caustic(vec3(P.x,-P.y,P.z),.12)-.55,0.));
+  gRim=1.2+.4*ov;gCau=1.4;gVeil=1.+.25*ov;o=vec4(shade(c,P,n,V,g,tl,em),1);
 }`;
 
 // ================================================================ green turtle
@@ -548,7 +569,8 @@ void main(){
     else c=mix(c,vec3(.55,.47,.30),smoothstep(.25,-.45,NM)*.55);
     n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.10);
   }
-  gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
+  vec3 N1=nrm(N);float nv=1.-sat(dot(N1,V)),low=smoothstep(.25,-.5,N1.y);
+  gCau=1.5;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,wUp*(.10*nv*nv*smoothstep(-.1,.8,N1.y))+c*wUp*(low*exp(-max(P.y,0.)*.3)*max(caustic(vec3(P.x,-P.y,P.z),.12)-.55,0.))),1);
 }`.replace('op=G2', 'op=t.r').replace('NM)*.55', 'dot(nrm(N),upv))*.55').replace('flat in vec4 t;', 'flat in vec4 t;flat in vec3 upv;');
 // ---- module
 export function create(ctx) {
@@ -556,6 +578,7 @@ export function create(ctx) {
   if (ctx.dive == 1) parts.push(whales(ctx, objects, jobs, focus, riders));
   if (ctx.dive == 0) parts.push(manta(ctx, objects, jobs, focus, riders), turtle(ctx, objects, jobs, riders));
   // big animals are obstacles, and things to flee from, for everyone who asks ctx.solids; giants keeps these spheres up to date
+  for (const p of parts) p.start();
   // start(): put everyone at the beginning of the scene; the app calls it in the dark, each time the viewer arrives
   return { objects, jobs, dive: ctx.dive, focus, riders, setQuality(q) { for (const p of parts) if (p.quality) p.quality(q); }, start() { for (const p of parts) p.start(); }, update(dt, time, cam) { for (let i = 0; i < parts.length; i++) parts[i](dt, time, cam); } };
 }
@@ -572,48 +595,51 @@ function whales(ctx, objects, jobs, focus, riders) {
   objects.push(...swarm.objects); const geos = [];
   for (const k of [.28, .52, 1]) { const w = whaleParts(k, rnd); jobs.push(...w.jobs, () => { geos.unshift(merge(w.P)); if (geos.length == 3) swarm.setGeo(geos); }); }
   swarm.D[3] = .25; swarm.D[7] = .75; swarm.D[11] = 1.25; swarm.A[7] = HUMP.calf / HUMP.L; swarm.A[11] = HUMP.escort / HUMP.L;
-  // she rises from under the viewer's feet, turns in the haze ahead, comes back and passes close on the left with her eye on him, circles behind, and crosses over his
-  // head against the bright circle of the sky before she leaves ahead
-  const track = new Track([[-7, -9.6, -11], [-1, -8.4, -1.5], [5.4, -6.6, 6.5], [9.8, -3.6, 13.8], [8.2, -.6, 21], [1.4, 1, 25], [-5.4, 1.3, 21], [-8.2, 1.1, 13.4], [-7.9, .7, 5], [-7.2, .5, -1.4], [-5.6, 1, -8.4], [-.6, 2.0, -14], [7, 3.8, -13.6], [10.8, 5.8, -7.2], [7.6, 7.6, -.2], [.6, 8.2, 3.6], [-6.4, 7.6, 7.6], [-8.6, 6, 14.6], [-3.6, 4.4, 21.6], [6, 3, 24], [17, -2, 20], [23, -9, 6], [19, -13, -10], [6, -13, -18]]);
-  const track2 = new Track([[-3.4, -3, -13.4], [4.4, -1.6, -13], [11, -1.4, -8.4], [14.4, -2, 0], [14.4, -3, 8.4], [10.8, -4.4, 15.6], [3.2, -5, 19.8], [-5.4, -4.4, 18.8], [-12, -2.6, 13], [-14.6, -1, 5.8], [-14.6, -1.6, -1.4], [-12.8, -3.2, -7.6], [-9.4, -3.8, -11.6]]);
+  // The scene is staged for a swimmer who glides 16 m along the way of path.js (dive 1). The courses stand still in the water; seconds are those since his arrival.
+  // Mother: up from the deep under his feet (5), round in front of him against the light (12 to 19), close past on his left with her eye on him (22 to 27), a wide
+  // turn far behind his back, and once more straight over his head against the sun (68 to 80), before she leaves ahead. The way back to the start is never seen
+  const track = new Track([[-6, -12, -17], [-2, -9.6, -9], [3.6, -6.8, -2.2], [7, -2.8, 4.4], [5.4, 2.2, 10], [.6, 4.6, 12.2], [-3.7, 3.3, 9.2], [-4.7, 1.1, 4], [-5, .3, -2], [-4.6, -.6, -9], [.6, -1.6, -15.4], [8.4, -1.4, -17.6], [14.6, 0, -13], [14.4, 2.6, -5.4],
+    [9.6, 5.2, 1.6], [4.2, 6.8, 7.4], [.6, 7.4, 13.8], [-1.4, 6.8, 21], [-3.4, 5.2, 28.6], [-8, 2.4, 37], [-18, -2, 44], [-32, -6, 38], [-38, -10, 16], [-30, -13, -8], [-16, -14, -20]]);
+  // Escort: only a shape in the haze. He crosses ahead from left to right, below the light, while she is behind (30 to 46), then falls in far behind her
+  const track2 = new Track([[-30, -7, 4], [-24, -5.6, 14], [-15, -4.4, 21.4], [-4, -4, 25.4], [8, -4.6, 26], [18, -5, 21], [22.6, -4.4, 11], [20, -2, 0], [13.4, 1.4, -8.4], [5, 3.6, -9.6], [-1.6, 4.2, -4], [-6, 3.6, 5], [-9, 2, 15], [-14, -1, 28], [-26, -5, 36], [-40, -9, 26], [-40, -9, 8]]);
   const M = new Rider(swarm, 0, { ...HUMP, bank: 3.2, tau: .35, tauK: 1.4, bendMax: .6 }, .1), C = new Rider(swarm, 1, { ...HUMP, L: HUMP.calf, bank: 2.6, tau: .4, tauK: .8, bendMax: .7 }, .6), E = new Rider(swarm, 2, { ...HUMP, L: HUMP.escort, bank: 3.2, tau: .35, tauK: 1.4, bendMax: .6 }, .35);
   riders.push(M, C);
   // spheres that stand for the whales, for everyone who has to keep clear: six along the mother, one round the calf, three along the escort
-  const at = [5.4, 3.2, 1.0, -1.2, -3.4, -5.8, 0, 3.6, 0, -4], rad = [1.0, 1.7, 1.8, 1.5, 1.1, 1.2, 1.3, 1.5, 1.7, 1.2], NW = at.length, S = rad.map((r) => solid(ctx, r)), an = new Float64Array(3), w = new Float64Array(3), pc = new Float64Array(4), lk = new Float64Array(3), eyeAt = new Float64Array(1);
-  let u = 0, v = HUMP.U, clock = 0, beat = 1, cb = 1, blink = 3, cblink = 5, u2 = 11, v2 = HUMP.U, eb = 1;
+  const at = [5.4, 3.2, 1.0, -1.2, -3.4, -5.8, 0, 3.6, 0, -4], rad = [1.0, 1.7, 1.8, 1.5, 1.1, 1.2, 1.3, 1.5, 1.7, 1.2], NW = at.length, S = rad.map((r) => solid(ctx, r)), w = new Float64Array(3), pc = new Float64Array(4), lk = new Float64Array(3), eyeAt = new Float64Array(1), pk = [0, 0, 0];
+  // where the calf keeps beside her: seconds, metres to her right, up, ahead. Over her back while she passes him, out at her side where the two are seen against the sun
+  const place = curve([[0, -2.6, 1.6, .2], [8, -2.5, 2.3, -.4], [17, -1.9, 2.8, -.6], [27, -1.7, 2.9, -1.0], [40, -2.6, 2.3, 0], [62, -3.5, .7, -.4], [84, -3.6, .5, .6], [110, -2.7, 2.2, 0]]);
+  let u = 0, v = HUMP.U, clock = 0, beat = 1, cb = 1, blink = 3, cblink = 5, u2 = 0, v2 = HUMP.U, eb = 1;
   ctx.whales = new Float32Array(NW * 4); // the same spheres for the sardines
   const breath = new Breath(ctx, objects, jobs, 72), pod = dolphins(ctx, objects, jobs, riders, S); riders.push(E);
-  // at the start of the scene she is right below, coming from behind
-  const start = () => { clock = 0; u = 1; u2 = 11; v = v2 = HUMP.U; beat = cb = eb = 1; M.rest(); C.rest(); E.rest(); an[0] = an[2] = 0; breath.born.fill(-99); for (let i = 0; i < NW; i++) { ctx.whales[i * 4 + 1] = away(ctx, S[i]); } pod.start(); }; start();
+  // at the start of the scene she is deep down behind him
+  const start = () => { clock = 0; u = 1; u2 = walk(track2, 0, -26); v = v2 = HUMP.U; beat = cb = eb = 1; M.rest(); C.rest(); E.rest(); breath.born.fill(-99); for (let i = 0; i < NW; i++) { ctx.whales[i * 4 + 1] = away(ctx, S[i]); } pod.start(); }; start();
   const run = (dt, time, cam) => {
     dt = Math.min(dt, .1); clock += dt;
-    // the course stays centred on the viewer while the camera drifts
-    if (ctx.shy) { const g = 1 - Math.exp(-dt / 12); an[0] += (cam[0] - an[0]) * g; an[2] += (cam[2] - an[2]) * g; }
     // four or five beats, then a long glide
     const cyc = clock % 37, want = cyc < 23 ? 1 : .08; beat += (want - beat) * (1 - Math.exp(-dt / 2.2)); v += (HUMP.drag * (HUMP.U * HUMP.U * 1.08 * beat * beat - v * v)) * dt; v = Math.max(v, 1.2);
-    u = track.go(u, v * dt); track.at(u, _p); let x = an[0] + _p[0], y = an[1] + _p[1], z = an[2] + _p[2]; const hx = _p[3], hy = _p[4], hz = _p[5];
+    u = track.go(u, v * dt); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2]; const hx = _p[3], hy = _p[4], hz = _p[5];
   // over the sardines, not through them
     const ball = ctx.baitBall; if (ball) { const dx = x - ball[0], dy = y - ball[1] + 1.5, dz = z - ball[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, ball[3] + 2.8) / d - 1; x += dx * q; y += dy * q; z += dz * q; }
-    if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 5.2) / d; x = cam[0] + dx * q; y = cam[1] + dy * q; z = cam[2] + dz * q; }
+    if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 4.4) / d; x = cam[0] + dx * q; y = cam[1] + dy * q; z = cam[2] + dz * q; }
     M.amp = beat; const d = M.local(cam[0], cam[1], cam[2], lk), near = ease(17, 8, d);
     // near the viewer she rolls a little on her side to bring the eye round
     M.roll += ((-lk[0] * .34 * near + .10 * Math.sin(clock * .17)) - M.roll) * (1 - Math.exp(-dt / 2.5)); M.move(dt, x, y, z, hx, hy, hz);
     flippers(0, M, clock, beat, lk[0] < 0 ? -near : near, 1); look(0, M, cam, near, blinkAt(clock, blink, 6.3));
     // the calf keeps close above her flank, sliding forward and back along her
-    const side = -2.75 - .25 * Math.sin(clock * .13), up = 2.35 + .35 * Math.sin(clock * .21 + 1), ahead = -.6 + 1.1 * Math.sin(clock * .09 + .5); M.world(side, up, ahead, w);
+    place(clock, pk); M.world(pk[0] - .12 * Math.sin(clock * .33), pk[1] + .15 * Math.sin(clock * .41 + 1), pk[2], w);
     if (!C.on) { pc[0] = w[0] - M.F[0] * v * .9; pc[1] = w[1] - M.F[1] * v * .9; pc[2] = w[2] - M.F[2] * v * .9; } const q = 1 - Math.exp(-dt / .9); pc[0] += (w[0] - pc[0]) * q + 0; pc[1] += (w[1] - pc[1]) * q; pc[2] += (w[2] - pc[2]) * q;
     const cc = (clock + 5) % 19, cw = cc < 11.5 ? 1 : .1; cb += (cw - cb) * (1 - Math.exp(-dt / .9)); C.amp = cb;
     const dc = C.local(cam[0], cam[1], cam[2], lk), nc = ease(15, 6, dc); C.roll += (.22 * Math.sin(clock * .23) - .16 * nc - C.roll) * (1 - Math.exp(-dt / 1.5)); C.move(dt, pc[0], pc[1], pc[2], M.F[0], M.F[1], M.F[2]);
     flippers(4, C, clock * 1.7 + 3, cb, 0, 1.15); G[16] += .22; G[20] += .22; look(4, C, cam, nc, blinkAt(clock, cblink, 4.7));
     // the escort goes his own way, never close
-    { const cy = (clock + 21) % 33; eb += ((cy < 20 ? 1 : .08) - eb) * (1 - Math.exp(-dt / 2.2)); v2 += (HUMP.drag * (HUMP.U * HUMP.U * 1.08 * eb * eb - v2 * v2)) * dt; v2 = Math.max(v2, 1.2); u2 = track2.go(u2, v2 * dt); track2.at(u2, _p); let X = an[0] + _p[0], Y = an[1] + _p[1], Z = an[2] + _p[2]; const fx = _p[3], fy = _p[4], fz = _p[5];
+    { const cy = (clock + 21) % 33; eb += ((cy < 20 ? 1 : .08) - eb) * (1 - Math.exp(-dt / 2.2)); v2 += (HUMP.drag * (HUMP.U * HUMP.U * 1.08 * eb * eb - v2 * v2)) * dt; v2 = Math.max(v2, 1.2); u2 = track2.go(u2, v2 * dt); track2.at(u2, _p); let X = _p[0], Y = _p[1], Z = _p[2]; const fx = _p[3], fy = _p[4], fz = _p[5];
       { const dx = X - M.x, dy = Y - M.y, dz = Z - M.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 9) / d - 1; X += dx * q; Y += dy * q; Z += dz * q; }
       E.amp = eb; E.roll = .12 * Math.sin(clock * .15 + 2); E.move(dt, X, Y, Z, fx, fy, fz); flippers(8, E, clock * .9 + 7, eb, 0, 1); G[40] = 1; G[43] = 1; }
     for (let i = 0; i < NW; i++) { const r = i < 6 ? M : i < 7 ? C : E, k = S[i], q = i * 4; r.world(0, i == 6 ? 0 : -.2, at[i], w); ctx.whales[q] = ctx.solids[k] = w[0]; ctx.whales[q + 1] = ctx.solids[k + 1] = w[1]; ctx.whales[q + 2] = ctx.solids[k + 2] = w[2]; ctx.whales[q + 3] = rad[i]; }
     focus[0] = M.x; focus[1] = M.y; focus[2] = M.z; swarm.commit(cam);
     // a trickle of air from her blowholes now and then, a little from the calf
     const pb = (clock + 13) % 24, qb = (clock + 4) % 17; if (pb < 5) { M.world(0, .60, 4.72, w); breath.puff(13 * (1 - pb / 6), dt, w[0], w[1], w[2], M.F[0] * v, M.F[1] * v, M.F[2] * v, clock, .040, .13); } if (qb < 1.6) { C.world(0, .235, 1.75, w); breath.puff(9, dt, w[0], w[1], w[2], C.F[0] * v, C.F[1] * v, C.F[2] * v, clock, .017, .05); }
-    breath.run(dt, clock, cam); pod(dt, clock, cam, an);
+    breath.run(dt, clock, cam); pod(dt, clock, cam);
   };
   // weaker phones: the finest whale only from close by or not at all, coarser company, three dolphins instead of five
   run.quality = (q) => { swarm.cap[0] = q > .5 ? 1 : 0; swarm.dist[0] = q > .9 ? 225 : 100; swarm.cap[1] = q > .5 ? 2 : 1; pod.quality(q); };
@@ -634,20 +660,22 @@ function whales(ctx, objects, jobs, focus, riders) {
 function dolphins(ctx, objects, jobs, riders, S) {
   const N = 5, swarm = ctx.swarm({ n: N, radius: 1.2, dist: [6, 13], cap: [2, 3], mat: ctx.mat({ vs: DOLPH_V, fs: DOLPH_F, swarm: true }) }), geos = []; objects.push(...swarm.objects);
   for (const k of [.32, .55, 1]) { let P; jobs.push(() => { P = dolphin(k); for (const a of P) normals(a); }, () => { geos.unshift(merge(P)); if (geos.length == 3) swarm.setGeo(geos); }); }
-  // in from behind on the left, round the sardines, under the surface for air behind him, down again on the right, and once more round him late in the scene
-  const track = new Track([[-22, 5, -12], [-14, 3, -11], [-6.5, 1.2, -6.5], [-4.2, .4, .5], [-3.6, .2, 7], [1.5, 1.2, 12.4], [8.6, 2, 10.4], [10.4, 3, 3.6], [6.6, 5, -4.4], [-.6, 9.4, -8.4], [-7.4, 13.4, -5.8], [-9, 13.6, 1], [-5.4, 10.6, 7.4], [1.6, 7, 10.6], [8.6, 3, 9.4], [11.2, 0, 3.2], [8.6, -2.6, -4.2], [1.8, -2.8, -7.8], [-5.8, -1.6, -6.2], [-9.4, .6, .2], [-8.2, 4.6, 7.2], [-1.6, 9.6, 10.4], [5.6, 13.4, 8], [8.4, 12.4, 1.2], [5.6, 8, -5], [-.6, 3.6, -7.4], [-6, .8, -4], [-8, -.6, 3], [-4.6, -.6, 9.8], [3, .4, 12.4], [9.4, 2.4, 8.6], [10.6, 5.4, 1], [6, 9.4, -5.6], [-2, 13.4, -8], [-12, 13, -14], [-22, 9, -18]]);
+  // high across the light ahead of him (1 to 9), round behind, then they race past on his right (37 to 40) and over the sardines, two rounds outside the school while
+  // it holds him (44 to 64), and up into the sun just before the whales come over
+  const track = new Track([[-20, 5, 9], [-12, 7, 13], [-3, 8.6, 15.4], [6.4, 9, 14.6], [14.6, 7, 9], [19.4, 4.6, -1], [18, 3, -13], [10.6, 2, -19], [6, 1.2, -11.6], [4.2, .7, -3], [3.7, .4, 5.4], [3.6, 1.4, 10.4], [3.2, 5, 14.6], [-.6, 4.6, 20], [-7, 2, 18.6], [-8.6, -.4, 11.6], [-5.6, -2, 4.6], [1.6, -2, 2], [8.2, .2, 5.4], [9.6, 2.6, 12.4],
+    [5.4, 3.2, 19], [-2.4, 2, 20.6], [-8.4, .6, 15.6], [-8, 1, 7.6], [-2.4, 3, 3.2], [4, 6, 5.4], [5.6, 9.2, 11.6], [2.8, 11.6, 18.4], [-2, 12.6, 26], [-6, 11, 36], [-14, 8, 44], [-28, 4, 40], [-36, 2, 22]]);
   const R = [], O = new Float64Array(N * 3), W = new Float64Array(N * 3), us = new Float64Array(N), sol = [], sd = [.3, 2.4, 4.4, 1.2, 5.6]; let v = DOLPH.U, beat = 1;
   for (let i = 0; i < N; i++) { R.push(new Rider(swarm, i, { ...DOLPH, U: DOLPH.U, bank: 3.4, tau: .12, tauK: .35, bendMax: .8 }, .2 + i * .31)); swarm.A[i * 4 + 3] = [1, .93, .87, .97, .90][i]; const c = .94 + .08 * (i % 3); swarm.D[i * 4] = c; swarm.D[i * 4 + 1] = c; swarm.D[i * 4 + 2] = c; swarm.D[i * 4 + 3] = (.15 + .33 * i) % 1; sol.push(solid(ctx, 1.1)); }
   ctx.predators = new Float32Array(N * 4); const NW = S.length, side = [0, 1.25, -1.2, .7, -.8]; for (const r of R) riders.push(r); const seen = new Uint8Array(N);
   const start = () => { for (let i = 0; i < N; i++) { us[i] = walk(track, 0, -[0, 1.5, 3, 6, 7.5][i]); R[i].rest(); seen[i] = 0; ctx.predators[i * 4 + 1] = away(ctx, sol[i]); } O.fill(0); W.fill(0); v = DOLPH.U; beat = 1; };
-  const run = (dt, clock, cam, an) => {
+  const run = (dt, clock, cam) => {
     // bursts of beats with short glides between
     const c = clock % 7.3, want = c < 5.1 ? 1 : .1; beat += (want - beat) * (1 - Math.exp(-dt / .35)); v += DOLPH.drag * (DOLPH.U * DOLPH.U * 1.18 * beat * beat - v * v) * dt * 2; v = Math.max(v, 2.2);
     for (let i = 0; i < N; i++) {
       const r = R[i], t = clock * .37 + sd[i]; us[i] = track.go(us[i], (v + .21 * Math.cos(t * .8)) * dt); track.at(us[i], _p);
       // side by side, changing places slowly
       let fx = _p[3], fy = _p[4], fz = _p[5]; const l = 1 / Math.sqrt(fx * fx + fy * fy + fz * fz), h = 1 / Math.max(Math.sqrt(fx * fx + fz * fz), 1e-3), a = side[i] + .3 * Math.sin(t + i), b = .45 * Math.sin(t * .77 + i * 2.1);
-      let x = an[0] + _p[0] + fz * h * a, y = an[1] + _p[1] + b, z = an[2] + _p[2] - fx * h * a; fx *= l; fy *= l; fz *= l; y = Math.min(y, ctx.surf - .42);
+      let x = _p[0] + fz * h * a, y = _p[1] + b, z = _p[2] - fx * h * a; fx *= l; fy *= l; fz *= l; y = Math.min(y, ctx.surf - .42);
       // round the whales, along the edge of the sardines, round the viewer, each other and the sailfish, looking most of a second ahead: a sidestep of limited speed on top of the course
       const X = x + fx * v * .8, Y = y + fy * v * .8, Z = z + fz * v * .8, ball = ctx.baitBall, j = i * 3; let ox = 0, oy = 0, oz = 0;
       for (let q = 0; q < NW + 2 + N + 4; q++) {
@@ -685,18 +713,20 @@ function clearCourse(ctx, track, clear, wide, span = 0) {
 function manta(ctx, objects, jobs, focus, riders) {
   const G = new Float32Array(8), swarm = ctx.swarm({ n: 1, radius: 2.1, dist: [9, 20], mat: ctx.mat({ vs: MANTA_V, fs: MANTA_F, swarm: true, uniforms: { G: { value: G } } }) }), geos = []; objects.push(...swarm.objects); swarm.D[3] = .37;
   for (const k of [.32, .55, 1]) { const P = []; jobs.push(() => { P.push(mantaBody(k)); normals(P[0]); }, () => { P.push(...mantaBits(k)); }, () => { geos.unshift(merge(P)); if (geos.length == 3) swarm.setGeo(geos); }); }
-  // in over the reef's arch, three backward somersaults in front of the viewer, up over his head, and a wide circle back over the right flank of the reef
-  const P = [[5, 3.7, 15.6], [2.3, 3.6, 14.4], [1.1, 3.25, 11.6], [.75, 2.45, 9.0], [.5, 1.45, 6.9]], r = MANTA.loop, i0 = P.length; // i0 = start of the first loop
-  for (let i = 0; i < 24; i++) { const a = i / 8 * TAU; P.push([.4 - i * .02, 1.1 + r * (1 - Math.cos(a)), 5.05 - r * Math.sin(a)]); }
-  P.push([-.1, 1.18, 4.15], [-.15, 1.9, 2.75], [-.2, 2.85, .9], [-.1, 3.25, -1.6], [.7, 3.2, -4.3], [3.2, 3.0, -6.4], [6.6, 3.0, -5.6], [8.9, 3.1, -1.8], [9.4, 3.2, 2.8], [9.2, 3.4, 7.6], [8.0, 3.6, 12.4]);
-  const track = new Track(P), M = new Rider(swarm, 0, { L: MANTA.L, U: MANTA.U, St: 0, sweep: 1, bank: 5.5, lift: .5, tau: .10, tauK: .45, bendMax: .75 }, .1); riders.push(M);
+  // in over the reef's arch, three backward somersaults in front of the viewer, up through the sun over his head, round over the left flank of the reef, and while he
+  // swims towards the arch a last pass outside, right before him as he comes out (72 to 77); then slow rounds in the blue off the edge, where he comes to rest
+  const P = [[9.3, 3.1, -1], [9.4, 3.2, 2.8], [9.2, 3.4, 7.6], [8, 3.6, 12.4], [5, 3.7, 15.6], [2.3, 3.6, 14.4], [1.1, 3.25, 11.6], [.85, 2.45, 9.0], [.7, 1.45, 6.9]], r = MANTA.loop, i0 = P.length; // i0 = start of the first loop
+  for (let i = 0; i < 24; i++) { const a = i / 8 * TAU; P.push([.55 + i * .025, 1.1 + r * (1 - Math.cos(a)), 5.05 - r * Math.sin(a)]); }
+  P.push([1.15, 1.18, 4.15], [1.15, 1.95, 2.85], [1.1, 2.85, 1.1], [.9, 3.2, -1.0], [-.7, 3.2, -3.0], [-3.2, 3.1, -3.6], [-5.8, 3.1, -2.2], [-7.4, 3.1, 1.0], [-7.8, 3.0, 5], [-7.4, 1.9, 9], [-5.7, 1.2, 12.9]);
+  const i1 = P.length, NR = 10; for (let i = 0; i < NR + 8; i++) { const a = i / NR * TAU - .1; P.push([-2.3 + 3.6 * Math.sin(a), 2.1 - .8 * Math.cos(a), 19.8 - 3.8 * Math.cos(a)]); } // the rounds
+  const track = new Track(P, i1, NR), M = new Rider(swarm, 0, { L: MANTA.L, U: MANTA.U, St: 0, sweep: 1, bank: 5.5, lift: .5, tau: .10, tauK: .45, bendMax: .75 }, .1); riders.push(M);
   jobs.push(() => clearCourse(ctx, track, 1.3, 1.2, 1.9)); const S = solid(ctx, .9); let u = 0, v = MANTA.U, clock = 0, beat = 1, feed = 0;
   // from the right flank of the reef round to the arch first, so the somersaults come half a minute into the scene
-  const start = () => { u = walk(track, 0, -17); v = MANTA.U; feed = 0; clock = 2; beat = 1; G[1] = 0; M.rest(); away(ctx, S); };
+  const start = () => { u = 1.3; v = MANTA.U; feed = 0; clock = 2; beat = 1; G[1] = 0; M.rest(); away(ctx, S); };
   const run = (dt, time, cam) => {
     dt = Math.min(dt, .1); clock += dt;
     const eat = u > i0 - 2.5 && u < i0 + 23.5, c = clock % 21, want = eat ? .95 : c < 14 ? 1 : .12; beat += (want - beat) * (1 - Math.exp(-dt / .9)); v += ((eat ? 1.12 : MANTA.U) * (.80 + .26 * beat) - v) * (1 - Math.exp(-dt / 2.4)); feed += ((eat ? 1 : 0) - feed) * (1 - Math.exp(-dt / 1.1));
-    u = track.go(u, v * dt); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2]; // the course is fixed to the reef
+    u = track.go(u, v * dt); u = track.round(u); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2]; // the course is fixed to the reef
     if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1] + .2, dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 3.0) / d - 1; x += dx * q; y += dy * q; z += dz * q; }
     y = Math.min(y, ctx.surf - .9); M.amp = beat; M.sp.lift = .5 + 5 * feed; M.move(dt, x, y, z, _p[3], _p[4], _p[5]);
     // Rider's own Strouhal beat is off (St 0); mantas change their rate little with speed (Fish et al. 2016)
@@ -709,9 +739,11 @@ function manta(ctx, objects, jobs, focus, riders) {
 function turtle(ctx, objects, jobs, riders) {
   const G = new Float32Array(16), swarm = ctx.swarm({ n: 1, radius: .95, dist: [6, 14], mat: ctx.mat({ vs: TURT_V.replace('flat out vec4 t;', 'flat out vec4 t;flat out vec3 upv;').replace('P=toWorld(p);', 'upv=qrot(iB,vec3(0,1,0));t.x=G[3].x;P=toWorld(p);'), fs: TURT_F, swarm: true, uniforms: { G: { value: G } } }) }), geos = []; objects.push(...swarm.objects); swarm.D[3] = .43;
   for (const k of [.32, .55, 1]) { const P = []; jobs.push(() => { P.push(turtleShell(k)); normals(P[0]); }, () => { P.push(...turtleBits(k)); }, () => { geos.unshift(merge(P)); if (geos.length == 3) swarm.setGeo(geos); }); }
-  const track = new Track([[.35, -.52, 11.4], [.15, -.72, 9.4], [.3, -.72, 7.2], [.35, -.62, 5], [-.2, -.42, 3.2], [-1.4, .0, 1.9], [-3.2, .95, 1.1], [-5.1, 1.7, 1.9], [-6.1, 2.1, 4.4], [-5.6, 2.6, 7.6], [-3.7, 3.0, 10.2], [-1.3, 3.1, 11.0], [.2, 2.9, 9.4], [.2, 2.2, 7.0], [-.5, 1.45, 5.0], [-1.9, 1.0, 3.3], [-3.9, 1.1, 2.2], [-7.4, 1.3, 1.6], [-10.2, 1.4, 6], [-8.6, 1.0, 12.4], [-4.2, .2, 15.6], [-.9, -.1, 13.9]]);
-  // through the arch and up the sand channel towards the viewer, past his left side and up over the drop-off; then a second time, over
-  // the top of the arch and down past his left side, which is the end of the scene. The far way back to the start is never seen
+  // through the arch and up the sand channel towards the viewer, past his left side (21), round behind him, then at his side at his own slow pace (36 to 52),
+  // ahead of him through the arch (68), and slow rounds in the blue off the edge
+  const P = [[.35, -.52, 11.4], [.15, -.72, 9.4], [.3, -.72, 7.2], [.25, -.6, 5], [-.4, -.35, 3.2], [-1.6, .05, 1.7], [-2.4, .6, .2], [-3.0, 1.1, -1.4], [-4.2, 1.5, -2.2], [-5.2, 1.6, -1.1], [-4.6, 1.5, .3], [-3.3, 1.2, 1.2], [-2.4, .9, 2.4],
+    [-2.0, .7, 3.9], [-1.7, .5, 5.4], [-1.1, .0, 7.0], [-.3, -.35, 8.6], [-.1, -.35, 10.2], [-.5, .1, 12.0]], i1 = P.length, NR = 8; for (let i = 0; i < NR + 8; i++) { const a = i / NR * TAU + .9; P.push([-5.2 + 2.2 * Math.cos(a), .9 + .4 * Math.sin(a - .9), 10.9 + 2.1 * Math.sin(a)]); }
+  const track = new Track(P, i1, NR), lead = curve([[11, .4], [12, .8], [13, 1.5], [14, 2.3], [15, 2.4], [16, 2.6], [18, 2.5]]), ld = [0]; // lead = how far ahead of him she keeps, by the points of her course
   const T = new Rider(swarm, 0, { ...TURT, bank: .7, tau: .3, tauK: .8, bendMax: .5 }, .95); riders.push(T); jobs.push(() => clearCourse(ctx, track, .9, .62));
   // the stroke as a table, so the frame loop only looks it up
   const TB = 128, tab = new Float32Array(TB * 3), kf = curve(TURT.stroke), o = []; for (let i = 0; i < TB; i++) { kf(i / TB, o); for (let a = 0; a < 3; a++) tab[i * 3 + a] = o[a]; }
@@ -723,7 +755,9 @@ function turtle(ctx, objects, jobs, riders) {
     dt = Math.min(dt, .1); clock += dt;
     // three or four strokes, then a glide; the push comes from the downstroke and the sweep
     const c = (clock + 3) % 21, want = c < 14 ? 1 : 0; beat += (want - beat) * (1 - Math.exp(-dt / .8)); const f = T.ph / TAU, push = ease(0, .12, f) * (1 - ease(.32, .46, f)) * 2.6 * beat;
-    v += TURT.drag * (TURT.U * TURT.U * 1.12 * (push + .12 * beat) - v * v) * dt; v = Math.max(v, .30); u = track.go(u, v * dt); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2];
+    v += TURT.drag * (TURT.U * TURT.U * 1.12 * (push + .12 * beat) - v * v) * dt; v = Math.max(v, .30);
+    if (u > 10.8 && u < 18 && ctx.shy) { lead(u, ld); v += (clamp(.32 + .5 * (ld[0] - T.z + cam[2]), .2, .58) - v) * (1 - Math.exp(-dt / .7)); } // company: his pace, not hers
+    u = track.go(u, v * dt); u = track.round(u); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2];
     if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 2.1) / d - 1; x += dx * q; y += dy * q; z += dz * q; }
     T.roll += ((lk[0] > 0 ? 1 : -1) * .55 * ease(5, 2.6, T.local(cam[0], cam[1], cam[2], lk)) * ctx.shy - T.roll) * (1 - Math.exp(-dt / 1.6)); // she leans her back towards him
     y += .025 * Math.sin(T.ph - 1.2) * beat; T.amp = 1; T.move(dt, x, y, z, _p[3], _p[4], _p[5]); const p = T.ph / TAU, turn = swarm.C[2];

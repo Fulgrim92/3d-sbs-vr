@@ -23,6 +23,7 @@ import * as clouds from '../peak/clouds.js';
 import * as camp from '../peak/camp.js';
 import * as birds from '../peak/birds.js';
 import * as beasts from '../peak/beasts.js';
+import { along } from './path.js';
 
 export const NDIVE = 5, PEAK = 4; // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -36,10 +37,11 @@ const spots = (list, r, far) => ({ n: list.length, r, far, at(i, o) { const s = 
 // name, scientific name, one line. len = seconds of film, yaw = heading in degrees round from +z, sink = metres the viewer comes down at first,
 // says = later captions [second, title, text]; pan = slow look round for flat screens without head tracking [second, yaw, pitch in degrees]
 export const SCENES = [
-  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 76, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
-    says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.']],
-    pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [48, 1, 22], [53, -2, 30], [63, -3, 2], [80, 0, 0]],
-    drift(t, V) { V[0] = .28 * Math.sin(t * .11); V[1] = .10 + .06 * Math.sin(t * .23); V[2] = .35 - .45 * Math.cos(t * .07); },
+  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 93, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
+    says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.'],
+      [62, 'Soft Corals', 'In the shade of the arch they need no sunlight: they live on what the current brings.'], [82, 'The Drop-off', 'Here the reef ends. Sea fans grow across the current and comb it for food, and the wall falls away into the blue.']],
+    pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [46, 14, 34], [51, -34, 9], [57, -30, 3], [62, -8, 2], [65, 2, 8], [69, 5, 26], [75, -4, 12], [80, 2, -1], [86, 32, -12], [93, 24, -7]],
+    drift(t, V) { V[0] += .10 * Math.sin(t * .31); V[1] += .06 * Math.sin(t * .23); },
     who(M, c) { const t = M[1]._t, g = c.ground, on = (x, z, h) => [x, g(x, z) + h, z], R = M[2].riders; return [
       ['Reef manta ray', 'Mobula alfredi', 'When food is thick it may loop backwards dozens of times in a row.', rider(R[0], 1.2, 15)],
       ['Green turtle', 'Chelonia mydas', 'Presses down, sweeps back, recovers: about four seconds for one stroke.', rider(R[1], .55, 11)],
@@ -54,10 +56,10 @@ export const SCENES = [
       ['Magnificent sea anemone', 'Heteractis magnifica', 'Its disc can be half a metre wide.', arr(reef.anemones, reef.nAnemones, .2, 5)],
       ['Giant clam', 'Tridacna gigas', 'Algae in its bright lips live on sunlight and share the food.', spots([on(1.35, 1.35, -.1), on(-1.2, -3.5, -.1)], .28, 5)],
       ['Blue sea star', 'Linckia laevigata', 'It can grow a lost arm again.', spots([on(.55, 1.9, .03), on(-.75, 3.7, .03), on(-.9, -1.9, .03)], .12, 4.5)]]; } },
-  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 80, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
-    says: [[24, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.']],
-    pan: [[0, 2, -4], [7, 14, -14], [16, 6, 0], [24, -20, 1], [32, -56, 3], [38, -92, 4], [54, 22, 0], [60, 22, 4], [67, 30, 24], [72, 24, 50], [77, -14, 50], [80, -22, 42]],
-    drift(t, V) { V[0] = .5 * Math.sin(t * .06); V[1] = .25 * Math.sin(t * .09); V[2] = .9 * Math.sin(t * .05 - .6); },
+  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 84, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
+    says: [[14, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [36, 'Common Dolphins', 'They hunt sardines too, and drive them up towards the light.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.'], [70, 'Against the Light', 'Some thirty tonnes pass overhead, carried by the water alone.']],
+    pan: [[0, 0, 0], [5, 18, -12], [9, 36, -14], [12, 22, 6], [16, -6, 19], [21, -62, 13], [26, -84, 6], [30, -58, 3], [35, 12, 3], [39, 24, 9], [44, 4, 4], [52, -4, 2], [60, 22, 5], [67, 6, 18], [73, -8, 54], [78, -14, 48], [84, -22, 24]],
+    drift(t, V) { V[0] += .3 * Math.sin(t * .13); V[1] += .2 * Math.sin(t * .19); },
     who(M, c) { const R = M[1].riders, s = M[0]._t.sailfish; return [
       ['Humpback whale', 'Megaptera novaeangliae', 'Her flippers reach about a third of her length.', rider(R[0], 5, 30)],
       ['Humpback calf', 'Megaptera novaeangliae', 'It almost never strays more than its own length from its mother.', rider(R[1], 2, 26)],
@@ -65,10 +67,10 @@ export const SCENES = [
       ['Common dolphin', 'Delphinus delphis', 'Beats its tail for a while, then glides: that saves strength.', { n: 5, r: .9, far: 18, at(i, o) { const q = R[2 + i]; o[0] = q.x; o[1] = q.y; o[2] = q.z; return i < 3 || c.quality > .5; } }],
       ['Sailfish', 'Istiophorus platypterus', 'They take turns: one at a time slips its bill into the school.', arr(s.A, s.n, .8, 11)],
       ['Sardines', 'Sardinella aurita', 'A turn runs through a school faster than any of its fish can swim.', { n: 1, r: 1.5, far: 12, last: true, at(i, o) { const b = c.baitBall; o[0] = b[0]; o[1] = b[1]; o[2] = b[2]; return true; } }]]; } },
-  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 78, yaw: 4, sink: .35, mods: [abyss, glow, school],
-    says: [[23, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [48, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
-    pan: [[0, 0, 0], [10, 12, -6], [22, -20, -5], [34, -18, -2], [48, 14, 15], [62, 12, 15], [80, 5, 11]],
-    drift(t, V) { V[0] = .16 * Math.sin(t * .07); V[1] = .10 * Math.sin(t * .11); V[2] = .12 - .14 * Math.cos(t * .08); },
+  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 80, yaw: 2, sink: .35, mods: [abyss, glow, school],
+    says: [[17, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [35, 'Comb Jellies', 'Eight rows of beating plates carry them along. The rainbow is only lamplight, split by the plates. The blue light is their own.'], [50, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
+    pan: [[0, 0, -2], [6, 14, -2], [11, 10, 0], [17, 0, 4], [30, -4, 4], [37, 6, 0], [44, 6, 2], [51, 12, 10], [62, 8, 12], [80, 0, 14]],
+    drift(t, V) { V[0] += .10 * Math.sin(t * .11); V[1] += .07 * Math.sin(t * .17); },
     who(M) { const f = M[1].foci, d = M[1].dbg, t = M[2]._t, q = d.squid; return [
       ['Atolla jelly', 'Atolla wyvillei', 'Touched, it sends rings of blue light racing round its bell.', arr(d.atolla.m.A, 3, .16, 5)],
       ['Glass medusa', 'Hydrozoa', 'Pushes off with a quick squeeze, then opens slowly and coasts.', arr(d.glass.m.A, 4, .22, 6)],
@@ -81,21 +83,24 @@ export const SCENES = [
       ['Deep-sea anglerfish', 'Ceratioidei', 'She mostly hangs still and drifts. Bacteria make the light in her lure.', one(f.angler, .13, 4.5)],
       ['Dumbo octopus', 'Cirrata', 'Cruises on seven to sixteen strokes of its fins a minute.', one(f.dumbo, .2, 5)],
       ['Lanternfish', 'Myctophidae', 'Climbs towards the surface at dusk and sinks back before dawn.', { ...arr(t.lantern.A, t.lantern.n, .04, 1.8), last: true }]]; } },
-  { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 74, yaw: 9, sink: 1.0, mods: [abyss, glow],
-    says: [[24, 'Giant Tube Worms', 'No mouth and no gut. Bacteria inside them live on what the vent pours out, and feed them. No sunlight needed.'], [47, 'Dumbo Octopus', 'It rows with two fins shaped like ears. Its family holds the depth record for all octopuses: almost seven kilometres.']],
-    pan: [[0, 0, 0], [18, -6, -7], [26, -10, -12], [36, -4, -5], [47, 9, 7], [60, 1, 6], [76, -10, 3]],
-    drift(t, V) { V[0] = .35 * Math.sin(t * .055); V[1] = -.05 + .10 * Math.sin(t * .09); V[2] = .40 - .55 * Math.cos(t * .06); },
+  { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 76, yaw: 14, sink: 1.0, mods: [abyss, glow],
+    says: [[23, 'Giant Tube Worms', 'No mouth and no gut. Bacteria inside them live on what the vent pours out, and feed them. No sunlight needed.'], [45, 'Dumbo Octopus', 'It rows with two fins shaped like ears. Its family holds the depth record for all octopuses: almost seven kilometres.'], [61, 'Upside-Down Pool', 'Hot water rises, and is caught under the ledge. Where it meets the cold sea it shines like a mirror.']],
+    pan: [[0, 0, 0], [11, 4, -5], [21, 27, -18], [28, 27, -20], [37, -38, 2], [41, -34, 5], [47, 2, 5], [54, 0, 7], [62, 18, 11], [78, 20, 13]],
+    drift(t, V) { V[0] += .08 * Math.sin(t * .13); V[1] += .05 * Math.sin(t * .21); },
     who(M, c) { const a = M[0], g = c.ground; return [
       ['Dumbo octopus', 'Cirrata', 'One was filmed 6957 metres down in the Java Trench, deeper than any octopus before.', one(M[1].foci.dumbo, .2, 6)],
       ['Vent crab', 'Bythograea thermydron', 'One of the top hunters of the vents. It has been seen eating mussels.', arr(a.crabs.A, a.crabs.n, .07, 4.5)],
       ['Yeti crab', 'Kiwa hirsuta', 'Dense bristles full of bacteria cover its claws. What they do for the crab is still largely unknown.', arr(a.yetis.A, a.yetis.n, .06, 5.5)],
       ['Vent eelpout', 'Thermarces cerberus', 'Picks limpets and amphipods from among the tube worms.', arr(a.fish.A, a.fish.n, .13, 5)],
-      ['Giant tube worm', 'Riftia pachyptila', 'Its red gills carry oxygen and sulphide to the bacteria inside it.', { ...spots([...[[-.12, 2.32], [-2.02, .22], [3.35, -.62], [-4.55, -.25], [1.05, -4.75]].map((p) => [p[0], g(p[0], p[1]) + .7, p[1]]), [.75, g(.75, 3.4) + .7, 3.4], [-3.1, g(-3.1, 1.2) + .7, 1.2], [2.55, g(2.55, -2.8) + .7, -2.8], [.1, g(.1, 6.4) + .7, 6.4], [3.45, g(3.45, 1.35) + .7, 1.35], [-1.5, g(-1.5, -4.35) + .7, -4.35]], .55, 8), last: true }],
+      ['Vent shrimp', 'Alvinocaris lusca', 'Lives only around vents, where it picks its food off the rock.', arr(a.shrimps.A, a.shrimps.n, .05, 3)],
+      ['Giant tube worm', 'Riftia pachyptila', 'Its red gills carry oxygen and sulphide to the bacteria inside it.', { ...spots(a.thickets.map((p) => [p[0], g(p[0], p[1]) + .7, p[1]]), .55, 8), last: true }],
       ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } },
-  { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 92, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
-    says: [[15, 'First Light', 'The highest summits catch the sun first. Its light has crossed so much air that mostly red is left.'], [27, 'Snow Leopard', 'Few people ever see one in the wild. This one is coming down the slope on your left.'], [40, 'Bearded Vulture', 'Its wings can span more than two and a half metres. It rides the wind that rises over the ridge and hardly ever needs to beat them.']],
-    pan: [[0, 0, 3], [15, -4, 7], [20, -10, 6], [26, -58, 9], [31, -62, 6], [37, 16, 3], [41, 44, 1], [47, 40, 1], [54, -4, 8], [58, -20, 2], [63, -60, -7], [74, -61, -7], [82, -4, 7], [92, 0, 6]],
-    drift(t, V) { V[0] = .22 * Math.sin(t * .07); V[1] = .03 * Math.sin(t * .13); V[2] = .25 - .28 * Math.cos(t * .06); },
+  { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 103, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
+    says: [[13, 'First Light', 'The highest summits catch the sun first. Its light has crossed so much air that mostly red is left.'], [25, 'Snow Leopard', 'Few people ever see one in the wild. This one is coming down the slope on your left.'], [36.5, 'Bearded Vulture', 'Its wings can span more than two and a half metres. It rides the wind that rises over the ridge and hardly ever needs to beat them.'],
+      [51, 'A Rest in the Sun', 'The snow leopard has settled on a rock at the edge. In winter its belly fur grows to twelve centimetres, and its broad furry paws work like snowshoes.'], [73, 'The Last Flags', 'Past the last cairn the ground falls away. Pilgrims leave their flags where the wind is strongest, so that it carries the prayers further.'],
+      [86, 'Sea of Clouds', 'In the night, cold heavy air sank into the valleys and its moisture turned to cloud. Only the ridges and summits stand clear of it.']],
+    pan: [[0, 0, 3], [7, -5, 9], [13, -14, 13], [18, 0, 12], [23, -58, 11], [28, -61, 4], [34, -60, 1], [38.5, -5, 2], [40.5, 8, 1], [43.5, 74, 1], [46, 72, 2], [50, -20, -5], [62, -20, -6], [69, -17, -7], [73.5, -56, -13], [77, -58, -5], [81, -8, 2], [83, 4, 0], [86.5, 62, 0], [90, 58, 0], [96, -2, -6], [104, -4, -5]],
+    drift(t, V) { V[0] += .03 * Math.sin(t * .37); V[1] += .008 * Math.sin(t * .8); },
     who(M, c) { const p = M[2].places, b = M[3], a = M[4]; return [
       ['Snow leopard', 'Panthera uncia', 'It cannot roar. The long thick tail helps it balance, and wraps round it like a scarf when it rests.', one(a.leo.head, .5, 26)],
       ['Bearded vulture', 'Gypaetus barbatus', 'Lives mostly on bones. It drops large ones from high up so that they break on the rocks.', one(b.vulture, 1, 40)],
@@ -184,7 +189,7 @@ export function createSea({ rr, U, tN, cam, quality = 1, target, off = false, ma
     enter(k) { const d = D[k]; d.t0 = d.t; if (d.ctx.water.start) d.ctx.water.start(); for (const m of d.mods) if (m.start) m.start(); },
     splash(k, V) { const d = D[k]; if (!d.E) return; const e = d.E.value; e[0] = V[0]; e[1] = V[1]; e[2] = V[2]; e[3] = d.t; },
     view(k, V) {
-      const S = SCENES[k], a = D[k].t - D[k].t0; S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;
+      const S = SCENES[k], a = D[k].t - D[k].t0; along(k, a, V); S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;
       const P = S.pan; let i = 0; while (i < P.length - 2 && a > P[i + 1][0]) i++; const f = ease(P[i][0], P[i + 1][0], a); V[4] = (P[i][1] + (P[i + 1][1] - P[i][1]) * f) * .0174533; V[5] = (P[i][2] + (P[i + 1][2] - P[i][2]) * f) * .0174533;
     },
     step(k, dt, Q) { const d = D[k]; for (let i = 0; i < 6; i++) C[i] = Q[i]; move(k, dt); if (d.bub) d.bub.visible = d.t - d.E.value[3] < 12.5; },

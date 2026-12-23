@@ -33,7 +33,7 @@ uniform highp sampler2DShadow tSh;
 #define L_SUN W[0].xyz
 #define N_DAY W[0].w
 #define CLOUD_Y W[8].w
-float gAO=1.,gSun=1.,gRim=1.,gWrap=0.,gShadow=1.,gLift=1.,gMir=0.,gCau=1.,gVeil=1.;
+float gAO=1.,gSun=1.,gRim=1.,gWrap=0.,gShadow=1.,gLift=1.,gMir=0.,gCau=1.,gVeil=1.,gLit=1.;
 // the sky is looked up by height and by angle round from the sun
 vec3 skyLut(vec3 d,float lo){float h=max(length(d.xz),1e-4),c=dot(d.xz,W[1].xy)/h,e=atan(max(d.y/h,lo));
   return textureLod(tS,vec3(acos(clamp(c,-1.,1.))*.3183099*(39./40.)+.0125,sqrt(clamp((e+.0349)/1.6057,0.,1.))*(35./36.)+.01389,W[1].z),0.).rgb*W[1].w;}
@@ -64,7 +64,7 @@ float shadow(vec3 P){
 float shadow(vec3 P){return 1.;}
 #endif
 vec3 shade(vec3 a,vec3 P,vec3 N,vec3 V,float gl,float tr,vec3 em){
-  float nl=dot(N,L_SUN),s=gSun;if(gShadow>0.&&s>0.)s*=shadow(P+N*(.02+.05*(1.-sat(nl)))*gLift);
+  float nl=dot(N,L_SUN),s=gSun;if(gShadow>0.&&s>0.)s*=shadow(P+N*(.02+.05*(1.-sat(nl)))*gLift);gLit=s;
   vec3 S=sunAt(P)*s;float d=max((nl+gWrap)/(1.+gWrap),0.),b=tr*max(-nl*.8+.2,0.);
   vec3 c=a*(S*(d+b)+ambient(N)*gAO)*.3183;
   // light that went through a thin thing keeps more of its colour
@@ -78,6 +78,18 @@ vec3 shade(vec3 a,vec3 P,vec3 N,vec3 V,float gl,float tr,vec3 em){
 }
 `;
 
+// the shape of the top of the sea of clouds, for the clouds themselves (peak/clouds.js) and for the land they lap against (peak/terrain.js).
+// p = place, lo = finest detail wanted from the small map. Sets sL (large billows and their strength), sM (small ones), sQ (place on the small map), sW (drift)
+export const SEA = { TL: 43000, TM: 9800, AL: 420, AM: 640 };
+export const GLSL_SEA = /*glsl*/`
+uniform highp vec4 K[4];uniform highp sampler2D tC;
+vec4 sL,sM;vec2 sQ,sW;float sK;
+float seaTop(vec2 p,float sp){
+  vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;sW=z.xz*900.;sQ=(p+sW)/9800.+K[0].zw;
+  sL=textureLod(tC,(p+sW)/43000.+K[0].xy,max(log2(sp*.0119),0.));sM=textureLod(tC,sQ,max(log2(sp*.0522)-.4,0.));
+  sK=.25+1.9*sL.a*sL.a;return CLOUD_Y+((sL.a-.42)*420.+(sM.a-.40)*640.*sK)*mix(.5,1.,smoothstep(500.,3000.,length(p)));}
+`;
+
 const V_SKY = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=vec4(n,.9999999,1);}`;
 const F_SKY = /*glsl*/`in vec3 r;
 void main(){
@@ -85,10 +97,10 @@ void main(){
   // stars before the light comes: one or none in every cell of a cube wrapped round the sky
   if(W[7].w>.002){vec3 a=abs(d);float f=a.x>a.y&&a.x>a.z?0.:a.y>a.z?1.:2.;vec3 q=f<.5?d.yzx:f<1.5?d.zxy:d;float s0=sign(q.z);q/=abs(q.z);
     vec2 i=floor(q.xy*46.);vec3 h=h31(dot(i,vec2(1.,157.))+(f*2.+s0)*1031.+77.);vec3 u=normalize(vec3((i+.2+.6*h.xy)/46.,s0));
-    float e=length(q/length(q)-u),s=max(pix(1.)*.75,.0007),k=(pow(h.z,40.)*5.+.10*pow(h.z,6.))*min(1.,1.6e-6/(s*s));
+    float e=length(q/length(q)-u),s=max(pix(1.)*.55,.0005),k=(pow(h.z,60.)*2.6+.07*pow(h.z,5.))*min(1.,1.6e-6/(s*s));
     c+=mix(vec3(1.,.82,.66),vec3(.72,.84,1.),fract(h.z*37.))*k*exp(-e*e/(s*s))*W[7].w*smoothstep(-.02,.3,d.y);}
   // the sun: its disc, and the glow of the air and the eye round it
-  float e=acos(min(m,1.))*57.2958;c+=W[14].rgb*(smoothstep(.30,.24,e)*W[14].w+.5*exp(-e*1.1)+.07*exp(-e*.22));
+  float e=acos(min(m,1.))*57.2958;c+=W[14].rgb*(smoothstep(.30,.24,e)*W[14].w+.5*exp(-e*1.1)+.07*exp(-e*.22)+W[16].x*(.9*exp(-e*.5)+.10*exp(-e*.11)));
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)*c*.02,1);
 }`;
 
@@ -146,9 +158,9 @@ export function createAir(ctx, over) {
   const rr = ctx.rr, W = new Float32Array(80), sat = (x) => Math.min(1, Math.max(0, x)), half = new Uint16Array(lut.length), az = SUN_AZ * Math.PI / 180;
   const tex = new Data3DTexture(half, NA, NE, NS); tex.format = RGBAFormat; tex.type = HalfFloatType; tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = tex.wrapR = ClampToEdgeWrapping; tex.unpackAlignment = 1;
   const SZ = 1024, sh = new WebGLRenderTarget(SZ, SZ, { format: RedFormat, type: UnsignedByteType, depthBuffer: true }); sh.depthTexture = new DepthTexture(SZ, SZ, UnsignedIntType); sh.depthTexture.compareFunction = LessEqualCompare; sh.depthTexture.minFilter = sh.depthTexture.magFilter = LinearFilter;
-  const uniforms = { W: { value: W }, tS: { value: tex }, tSh: { value: sh.depthTexture } }, sun = new Float32Array(3), wd = [Math.sin(-1.15), Math.cos(-1.15)], WIND = 5.5;
+  const sea = { K: { value: new Float32Array(16) }, tC: { value: null } }, uniforms = { W: { value: W }, tS: { value: tex }, tSh: { value: sh.depthTexture } }, sun = new Float32Array(3), wd = [Math.sin(-1.15), Math.cos(-1.15)], WIND = 5.5;
   const cast = [], sc = new Scene(), cam = new Camera(); sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; // the shadow map: the same objects drawn once more as the sun sees them
-  const a = { p: { depth: 1e6 }, W, uniforms, surf: 1e6, objects: [], jobs: [], sun, elev: -4, age: 0, day: 0, windDir: wd, wind: (x, z, t) => WIND * (1 + .32 * Math.sin((x * wd[0] + z * wd[1]) * .21 - t * 1.7)), lampFollow: false, light() {}, set() {}, start() { t0 = null; }, update, pre, setQuality(q) { soft = q >= .3; }, caster, casters: sc, hold: over && over.elev };
+  const a = { p: { depth: 1e6 }, sea, W, uniforms, surf: 1e6, objects: [], jobs: [], sun, elev: -4, age: 0, day: 0, windDir: wd, wind: (x, z, t) => WIND * (1 + .32 * Math.sin((x * wd[0] + z * wd[1]) * .21 - t * 1.7)), lampFollow: false, light() {}, set() {}, start() { t0 = null; }, update, pre, setQuality(q) { soft = q >= .3; }, caster, casters: sc, hold: over && over.elev };
   ctx.water = a; let t0 = 0, soft = true, turn = 0, first = true;
   function caster(o) { const m = o.material.userData.cast; if (!m) return; const s = fix(new Mesh(o.geometry, m), 0); cast.push([o, s]); sc.children.push(s); }
   function pre(r, t) {
@@ -156,13 +168,14 @@ export function createAir(ctx, over) {
     for (let i = 0; i < cast.length; i++) { const c = cast[i]; c[1].geometry = c[0].geometry; c[1].visible = c[0].visible; }
     (r || rr).setRenderTarget(sh); (r || rr).clear(true, true, false); (r || rr).render(sc, cam); (r || rr).setRenderTarget(null);
   }
-  const row = (i, k, f, n, x) => { for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x; };
+  const row = (i, k, f, n, x, wb = 0) => { // wb = how far the eye has got used to the yellow of the low sun
+    for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x * (1 + wb * (c - 1.05) * .12); };
   function update(dt, time, c) {
     if (t0 === null) t0 = time; a.age = time - t0;
-    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = key[k + 21] * (1 - f) + key[k + ROW + 21] * f;
+    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .21 * sat((e - .5) / 6)), wb = sat((e - 2) / 6);
     a.day = W[3] = sat((e + 1) / 7); W[0] = sun[0] = Math.sin(az) * Math.cos(el); W[1] = sun[1] = Math.sin(el); W[2] = sun[2] = Math.cos(az) * Math.cos(el);
     W[4] = Math.sin(az); W[5] = Math.cos(az); W[6] = (z + .5) / NS; W[7] = x;
-    for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x);
+    for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x, wb);
     row(6, k, f, 12, x); row(7, k, f, 15, x); row(8, k, f, 18, x); W[31] = sat((-e - 1.2) / 3) * .9; W[35] = CLOUD;
     W[36] = 5.8e-6 * .52; W[37] = 13.6e-6 * .52; W[38] = 33.1e-6 * .52; W[39] = 5.0e-5; // per metre: clean air at this height, and the veil on the clouds
     W[40] = wd[0]; W[41] = wd[1]; W[42] = WIND; W[43] = soft ? sat((e + .3) / .9) : 0;
@@ -170,7 +183,7 @@ export function createAir(ctx, over) {
     const X = c[0] + c[3] * 6, Y = c[1] - 1.2, Z = c[2] + c[5] * 6, sx = sun[0], sy = Math.max(sun[1], .02), sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, w = 1 / 14, h = 1 / 9;
     const A = Math.round((X * rx + Z * rz) * SZ * w / 2) / (SZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * SZ * h / 2) / (SZ * h / 2), D = X * sx + Y * sy + Z * sz; // whole pixels, so edges do not crawl
     W[44] = rx * w; W[45] = 0; W[46] = rz * w; W[47] = -A * w; W[48] = ux * h; W[49] = uy * h; W[50] = uz * h; W[51] = -B * h; W[52] = -sx / 45; W[53] = -sy / 45; W[54] = -sz / 45; W[55] = D / 45;
-    row(14, k, f, 3, x); W[59] = 60;
+    row(14, k, f, 3, x, wb); W[59] = 60; W[64] = Math.exp(-(((e - 1.5) / 1.8) ** 2)); // the burst of light when the sun comes over the edge
   }
   for (let i = 0; i < TH; i += 5) a.jobs.push(() => { for (let q = i; q < i + 5; q++) tabRow(q); });
   for (let s = 0; s < NS; s++) for (let e = 0; e < NE; e += 6) a.jobs.push(() => { for (let q = e; q < e + 6; q++) skyRow(s, q); });

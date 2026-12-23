@@ -37,11 +37,11 @@ export const DIVES = [
     kd: [.16, .048, .036],          // daylight lost per metre of depth
     sea: [.030, .270, .490],        // colour and strength of the light the water scatters, level with the viewer
     g: .46,                         // how strongly it scatters forward (brighter towards the sun)
-    mood: [.25, .60, .42],          // how much more light comes from above than from below, on top of kd (natural log per unit of height of the look)
+    mood: [.30, .92, .50],          // how much more light comes from above than from below, on top of kd (natural log per unit of height of the look)
     sun: [2.62, 2.12, 1.86],        // sunlight on a surface level with the viewer (already partly white balanced, as a film crew would)
     up: [.29, .42, .50], down: [.29, .29, .25], // light of the water from above, and bounced from the bottom
     elev: 58, azim: 35,             // sun above the horizon and round from +z towards +x, in air
-    cau: 1.0, tile: 7, shaft: 1.0, rim: 1, chop: 1, sky: [.44, .71, 1.02], disc: 30, pace: .85, snow: 900, size: 1 },
+    cau: 1.0, tile: 7, shaft: 1.0, rim: 1, chop: 1, sky: [.44, .71, 1.02], disc: 30, pace: .85, snow: 1200, size: 1 },
   { // 1 Giants of the Blue
     depth: 15,
     c: [.235, .053, .037], kd: [.20, .045, .024],
@@ -283,7 +283,8 @@ void main(){
   float a=min(px*px*2.2/(sz*sz),1.)*(px>6.?36./(px*px)*.6+.4:1.)*smoothstep(.45,1.1,D)*smoothstep(B*.5,B*.33,D);
   vec3 e,d=nrm(P-uC.xyz);
   #if SUNLIT
-  float x=dot(d,wL);e=sunAt(P)*caustic(P,.02)*(.22+1.6*pow(max(x*.5+.5,0.),5.))+wUp*.9;
+  // they light up where they drift through a shaft
+  float x=dot(d,wL),k=max(textureLod(tL,cuv(P)*.6,2.).r,0.);e=sunAt(P)*caustic(P,.02)*(.35+.65*k*k)*(.24+1.8*pow(max(x*.5+.5,0.),5.))+wUp*.8;
   #else
   e=lampOn(P)*(.8+1.6*g.z)*2.2+wUp*.8;
   for(int i=0;i<4;i++)if(W[12+i].w>0.){float r=distance(P,W[12+i].xyz);e+=W[16+i].rgb*.5/(1.+r*r*12./sq(W[12+i].w));}

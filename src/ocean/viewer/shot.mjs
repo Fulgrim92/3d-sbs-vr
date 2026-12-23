@@ -4,6 +4,7 @@
 //   --module a.js[,b.js]  modules exporting create(ctx); "none" shows the bare water (none)     --dive 0..3 the sea, 4 the mountain (0)
 //   --cam x,y,z (0,0,0)   --look x,y,z point to look at (0,0,5)   --follow dx,dy,dz  camera at the module's focus plus this offset, looking at it
 //   --time s (2) moment to show; the behaviour is played from 0 up to it at --hz steps a second (60)   --t0 s (0) clock at the start
+//   --walk yaw,pitch      the viewer goes his real way through the dive (src/ocean/path.js), looking in this direction in degrees round from +z; --time = seconds since arrival
 //   --chase r,u,f         like --follow but in the animal's own frame: metres to its right, up and ahead (0.5,0.05,0.1 = side view)
 //   --size WxH (900x600)  --tan t (.75) half the picture height as a tangent; smaller = longer lens (try .2 for close-ups from afar)
 //   --sheet n,dt          contact sheet of n moments dt seconds apart (size is then per picture, default 450x300)
@@ -20,7 +21,7 @@ let pw; for (const p of [import.meta.url, '/opt/node-tools/node_modules/x.js', '
 const a = {}; { const v = process.argv.slice(2); for (let i = 0; i < v.length; i++) if (v[i].startsWith('--')) a[v[i].slice(2)] = v[i + 1] == null || (v[i + 1].startsWith('--')) ? true : v[++i]; }
 const nums = (s, d) => (s == null ? d : String(s).split(/[,x]/).map(Number)), num = (s, d) => (s == null ? d : +s);
 const files = !a.module || a.module == 'none' ? [] : a.module.split(',').map((f) => path.resolve(f));
-const O = { dive: num(a.dive, 0), cam: nums(a.cam, [0, 0, 0]), look: nums(a.look, [0, 0, 5]), follow: a.follow ? nums(a.follow) : null, chase: a.chase ? nums(a.chase) : null, time: num(a.time, 2), t0: num(a.t0, 0), hz: num(a.hz, 60), size: nums(a.size, a.sheet ? [450, 300] : [900, 600]), tan: num(a.tan, .75),
+const O = { dive: num(a.dive, 0), cam: nums(a.cam, [0, 0, 0]), look: nums(a.look, [0, 0, 5]), follow: a.follow ? nums(a.follow) : null, chase: a.chase ? nums(a.chase) : null, walk: a.walk == null ? null : a.walk === true ? [0, 0] : nums(a.walk), time: num(a.time, 2), t0: num(a.t0, 0), hz: num(a.hz, 60), size: nums(a.size, a.sheet ? [450, 300] : [900, 600]), tan: num(a.tan, .75),
   sheet: a.sheet ? nums(a.sheet) : null, stereo: !!a.stereo, round: !!a.round, clear: !!a.clear, only: !!a.only, seed: num(a.seed, 1), q: num(a.q, 1), aa: num(a.aa, 4), exposure: num(a.exposure, 1), elev: a.elev == null ? null : +a.elev };
 // the shader squeezer of build.mjs: --min checks that your GLSL survives it (use // comments only, no /* */ inside shaders)
 const glsl = (c) => c.replace(/\/\/[^\n]*/g, '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => (l[0] == '#' ? '\n' + l + '\n' : l + ' ')).join('').replace(/\n+/g, '\n').split('\n').map((l) => (l[0] == '#' ? l : l.replace(/\s+/g, ' ').replace(/ ?([{}()\[\];,=+\-*/<>:&|!^%?]) ?/g, '$1'))).join('\n');
