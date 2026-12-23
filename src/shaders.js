@@ -223,7 +223,7 @@ void main(){ // K = tint + map turn, G = second light direction + strength, L = 
   // long shadows: walk towards the sun and add up the slopes on the way; ground that rises above the sun's ray stands in the light
   if(g>-.12&&g<.75){
     vec3 lm=ry(L.xyz,K.w).yzx,s=normalize(lm-m*dot(m,lm));float te=g/sqrt(1.-g*g),x=0.,H=0.,a=-dot(dn,s),l0=max(log2(px*660.),0.),st=.007+.006*sat(1.-g*2.);
-    for(int i=0;i<5;i++){vec3 q=normalize(m+s*(x+st));float b=-dot(textureLod(tM,q,l0+.5*float(i)).rgb-.5,s)*1.25;H+=(a+b)*.5*st;x+=st;a=b;sh=min(sh,1.-smoothstep(-.10,.22,H/x-te));st*=1.55;}
+    for(int i=0;i<4;i++){vec3 q=normalize(m+s*(x+st));float b=-dot(textureLod(tM,q,l0+.5*float(i)).rgb-.5,s)*1.25;H+=(a+b)*.5*st;x+=st;a=b;sh=min(sh,1.-smoothstep(-.10,.22,H/x-te));st*=1.75;}
   }
   // Lommel-Seeliger: flat, chalky full-phase look with crisp relief near the terminator
   nl=.5*(nl+sqrt(nl*nl+.006));float f=nl/(nl+nv)*smoothstep(-.07,.05,g)*mix(1.,sh,.97);
@@ -285,10 +285,10 @@ void main(){
   if(nr>0.){
     float ar=a*r,fr=log2(fw*64.),lg=log2(tr*uP.w*uF.w/max(abs(dn),.03)*64.);
     // grooves: only the radius matters, so they stay crisp along the orbit
-    lb=fr;vec2 g0=tn(vec3(r*1.9,.63,.41),3.).rb-.5;float g1=g0.x,g2=g0.y,g3=tn(vec3(r*11.,.12,.77),11.).r-.5;
+    lb=fr;vec2 g0=tn(vec3(r*1.9,.63,.41),3.).rb-.5;float g1=g0.x,g2=g0.y,fn=smoothstep(14.,3.5,tr),g3=fn<1.?(tn(vec3(r*11.,.12,.77),11.).r-.5)*(1.-fn):0.;
     // wakes and grain: footprint of the long side of the pixel, so nothing smears towards the viewer
     lb=lg;vec2 w=vec2(r+ar*.35,ar-r*.35);
-    vec2 k0=tn(vec3(w.x*.75,w.y*.31,.6),1.1).rb-.5;float k1=k0.x,k2=k0.y,fn=smoothstep(14.,3.5,tr),d1=0.,d2=0.,k3=0.;
+    vec2 k0=tn(vec3(w.x*.75,w.y*.31,.6),1.1).rb-.5;float k1=k0.x,k2=k0.y,d1=0.,d2=0.,k3=0.;
     // nearer still the sheet falls apart into single pieces: cells of the noise, bright at their hearts
     if(fn>0.){vec4 k9=tn(vec3(r*4.1+k2*.4,ar*4.1,.35),4.1),k8=tn(vec3(r*9.7,ar*9.7+k1,.85),9.7);k3=k9.b-.5;d1=smoothstep(.42,.17,k9.a+.10*(k8.r-.5));d2=smoothstep(.44,.16,k8.a);}
     float gv=(g1*.45+g2*.6+g3*.9)*nr,wk=(k1*.30+k2*.25)*nr;
@@ -353,7 +353,7 @@ void main(){
 // boulders: sorted on the CPU, each a noise-carved lump traced inside its quad
 export const V_ROCKS = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;out vec2 q;flat out vec4 c;flat out vec4 e;
 void main(){
-  q=cor()*1.25;vec3 v=toView(a.xyz-uC.xyz)-vec3(uR.w,0,0);
+  q=cor()*1.04;vec3 v=toView(a.xyz-uC.xyz)-vec3(uR.w,0,0);
   float R=a.w*smoothstep(0.,1.,b.w)*smoothstep(.2,.75,v.z/uP.y); // at the far edge of the swarm they grow out of nothing, and right before the eyes they draw back
   if(v.z<=.05||R<=0.){gl_Position=vec4(2,2,0,1);return;}
   c=vec4(a.xyz,R);e=vec4(b.xyz,1);
@@ -364,7 +364,7 @@ export const F_ROCKS = COMMON + TN + /*glsl*/`in vec2 q;flat in vec4 c;flat in v
 mat3 M;
 const vec3 PL[7]=vec3[7](vec3(.58,.58,.58),vec3(-.71,.41,.57),vec3(.12,-.95,.30),vec3(-.35,-.26,-.90),vec3(.86,-.30,-.42),vec3(-.88,-.46,.10),vec3(.10,.72,-.69));
 // a lump of ice with pieces split off it along flat faces
-float rad(vec3 n){vec3 p=M*n;float r=.80+(tn(p*.19+e.yzx,.19).r-.5)*.8,h=e.x*7.3+e.z;
+float rad(vec3 n){vec3 p=M*n;float r=.80+.15*sin(p.x*1.7+p.y*.8+e.y*9.)*sin(p.z*1.9-p.y*1.1+e.z*9.+.6),h=e.x*7.3+e.z;
   for(int i=0;i<7;i++){h=fract(h*1.7+.31);r=min(r,(.50+.42*h)/max(dot(p,PL[i]),.1));}
   return r+(tn(p*.6+e.xyz,.6).b-.5)*.11;}
 void main(){
@@ -372,13 +372,13 @@ void main(){
   vec3 X=normalize(cross(uU.xyz,to)),Y=cross(to,X);if(dot(X,uR.xyz)<0.)X=-X;
   float a=e.x*40.+uC.w*(.05+.12*e.y),ca=cos(a),sa=sin(a);
   M=mat3(ca,0,sa,0,1,0,-sa,0,ca)*mat3(1,0,0,0,e.y,sqrt(1.-e.y*e.y),0,-sqrt(1.-e.y*e.y),e.y);
-  float d=length(q);lb=log2(fwidth(q.x)*64.);
+  float d=length(q);lb=log2(fwidth(q.x)*64.);if(d>1.02)discard;
   vec3 t=(X*q.x+Y*q.y)/max(d,1e-4);
   float R=rad(t),w=fwidth(d)*1.1;
   // refine the hit on the lumpy surface along the view ray
   float z=sqrt(max(R*R-d*d,0.));
-  for(int i=0;i<4;i++){vec3 h=X*q.x+Y*q.y-to*z;float r=rad(normalize(h));z=mix(z,sqrt(max(r*r-d*d,0.)),.7);}
   float al=sat((R-d)/w+.5);if(al<=0.)discard;
+  for(int i=0;i<3;i++){vec3 h=X*q.x+Y*q.y-to*z;float r=rad(normalize(h));z=mix(z,sqrt(max(r*r-d*d,0.)),.75);}
   vec3 h=normalize(X*q.x+Y*q.y-to*z);
   vec3 T1=normalize(cross(h,vec3(.3,1,.2))),T2=cross(h,T1);const float E=.05;
   float r0=rad(h);vec3 N=normalize(h-T1*(rad(normalize(h+T1*E))-r0)/E/r0-T2*(rad(normalize(h+T2*E))-r0)/E/r0);
