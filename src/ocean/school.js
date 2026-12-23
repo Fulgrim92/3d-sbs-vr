@@ -688,7 +688,7 @@ void main(){
   // a squeeze every 1.4 s, each a little out of step with its neighbours
   float z=(position.z+.5),sq1=pow(.5+.5*sin(uTime*4.4+i*.55),3.),w=1.-.20*sq1*smoothstep(0.,.35,z)*smoothstep(1.,.6,z);
   vec3 p=vec3(position.xy*w*.052,position.z*(.078*(1.-.05*sq1))),P=C+X*p.x+Y*p.y+A*p.z;N=X*normal.x+Y*normal.y+A*normal.z;V=eyeP()-P;
-  float D=length(V),f=smoothstep(.7,1.2,D)*smoothstep(4.6,2.8,D)*smoothstep(B.w+.1,B.w+1.3,distance(C,B.xyz))*smoothstep(-.5,3.,i)*smoothstep(${NSALP}.+.5,${NSALP}.-3.,i);
+  float D=length(V),f=smoothstep(.7,1.2,D)*smoothstep(4.6,2.8,D)*smoothstep(B.w+.1,B.w+1.3,distance(C,B.xyz))*smoothstep(-.5,3.,i)*smoothstep(${NSALP}.+.5,${NSALP}.-3.,i)*.45; // faint, like glass
   vec3 L=sunAt(P);q=vec4(position,part.z);
   e=vec4((wUp*.55+waterLight(-V/D)*.35+L*.10)*exp(-wC*D),f);gl_Position=f>.004?proj(P):vec4(2,2,2,1);
 }`;
