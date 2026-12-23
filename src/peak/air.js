@@ -168,13 +168,14 @@ export function createAir(ctx, over) {
     for (let i = 0; i < cast.length; i++) { const c = cast[i]; c[1].geometry = c[0].geometry; c[1].visible = c[0].visible; }
     (r || rr).setRenderTarget(sh); (r || rr).clear(true, true, false); (r || rr).render(sc, cam); (r || rr).setRenderTarget(null);
   }
-  const row = (i, k, f, n, x) => { for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x; };
+  const row = (i, k, f, n, x, wb = 0) => { // wb = how far the eye has got used to the yellow of the low sun
+    for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x * (1 + wb * (c - 1.05) * .085); };
   function update(dt, time, c) {
     if (t0 === null) t0 = time; a.age = time - t0;
-    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .17 * sat((e - .5) / 6));
+    const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .21 * sat((e - .5) / 6)), wb = sat((e - 2) / 6);
     a.day = W[3] = sat((e + 1) / 7); W[0] = sun[0] = Math.sin(az) * Math.cos(el); W[1] = sun[1] = Math.sin(el); W[2] = sun[2] = Math.cos(az) * Math.cos(el);
     W[4] = Math.sin(az); W[5] = Math.cos(az); W[6] = (z + .5) / NS; W[7] = x;
-    for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x);
+    for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x, wb);
     row(6, k, f, 12, x); row(7, k, f, 15, x); row(8, k, f, 18, x); W[31] = sat((-e - 1.2) / 3) * .9; W[35] = CLOUD;
     W[36] = 5.8e-6 * .52; W[37] = 13.6e-6 * .52; W[38] = 33.1e-6 * .52; W[39] = 5.0e-5; // per metre: clean air at this height, and the veil on the clouds
     W[40] = wd[0]; W[41] = wd[1]; W[42] = WIND; W[43] = soft ? sat((e + .3) / .9) : 0;
@@ -182,7 +183,7 @@ export function createAir(ctx, over) {
     const X = c[0] + c[3] * 6, Y = c[1] - 1.2, Z = c[2] + c[5] * 6, sx = sun[0], sy = Math.max(sun[1], .02), sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, w = 1 / 14, h = 1 / 9;
     const A = Math.round((X * rx + Z * rz) * SZ * w / 2) / (SZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * SZ * h / 2) / (SZ * h / 2), D = X * sx + Y * sy + Z * sz; // whole pixels, so edges do not crawl
     W[44] = rx * w; W[45] = 0; W[46] = rz * w; W[47] = -A * w; W[48] = ux * h; W[49] = uy * h; W[50] = uz * h; W[51] = -B * h; W[52] = -sx / 45; W[53] = -sy / 45; W[54] = -sz / 45; W[55] = D / 45;
-    row(14, k, f, 3, x); W[59] = 60;
+    row(14, k, f, 3, x, wb); W[59] = 60;
   }
   for (let i = 0; i < TH; i += 5) a.jobs.push(() => { for (let q = i; q < i + 5; q++) tabRow(q); });
   for (let s = 0; s < NS; s++) for (let e = 0; e < NE; e += 6) a.jobs.push(() => { for (let q = e; q < e + 6; q++) skyRow(s, q); });

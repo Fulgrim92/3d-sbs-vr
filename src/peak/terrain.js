@@ -26,7 +26,7 @@ import { offWay } from '../ocean/path.js';
 import { ball } from '../ocean/mesh.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const NC = 640, NS = 16, NR = 46, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .3, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
+const NC = 640, NS = 16, NR = 46, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .4, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
 const DEEP = -980; // below this the clouds hide everything
 const TW = 3072, TH = 448, MW = 2048, MH = 1280, R0 = 32;
 const MC = 320, MR = 52, MS = 10, MZ = 4, M0 = 33, M1 = 2560, LM = Math.log(M1 / M0), XW = 1536, XH = 640; // middle land: columns, rings, sectors, centre, radii, size of its maps
@@ -56,8 +56,6 @@ giant(-60, 9500, 2950, 5, 1.1); giant(107, 10500, 2750, 9, 1.1); giant(32, 15500
 giant(141, 19000, 3000, 21, 1.6); giant(-148, 14000, 2650, 8, 1.3); giant(-33, 21000, 3350, 31, 1.7); giant(16, 27000, 3150, 12, 1.8);
 peak(187, 3700, 1, 1, .9, [ // the mountain whose shoulder the viewer stands on
   [[0, 0, 1500], [-300, 350, 1010], [-250, 900, 560], [-60, 1600, 60], [150, 2500, -90], [120, 3300, -60], [0, 3700, -9]], [[0, 0, 1500], [600, -60, 1020], [1300, 60, 560], [2300, 250, -500]], [[0, 0, 1500], [-500, -100, 1160], [-900, 0, 1010], [-2000, 200, -200]], [[1300, 60, 560], [1150, 900, -100], [1200, 1900, -900]], [[-900, 0, 1010], [-1200, 800, 200], [-1500, 1700, -700]]]);
-peak(15, 1750, 1.5, 2, 1.6, [[[-900, 60, -950], [-430, 40, -610], [-270, 0, -455], [-215, 10, -500], [-120, 0, -350], [-78, 0, -410], [0, 0, -235], [38, 0, -330], [92, -10, -290], [150, 0, -430], [240, 20, -400], [330, 0, -560], [800, 30, -950]], [[0, 0, -235], [50, 150, -430], [90, 420, -800]], [[-120, 0, -350], [-160, 200, -560], [-190, 480, -900]]]); // teeth of rock that stand out of the clouds
-peak(0, 0, 1, .4, 1, [[[0, 0, -9], [420, -800, -420], [900, -2100, -1000]]]);
 
 const at = (az, dist, x, z) => { const s = Math.sin(az * RAD), c = Math.cos(az * RAD); return [s * dist + c * x - s * z, c * dist - s * x - c * z]; };
 const ICE = [[PEAK.az, PEAK.dist, -420, 560, 330, 95], [PEAK.az, PEAK.dist, 330, 820, 260, 80], [PEAK.az, PEAK.dist, -1750, 640, 300, 80], [PEAK.az, PEAK.dist, 1350, 520, 300, 85], [-60, 9500, 420, 700, 480, 120], [107, 10500, -500, 800, 480, 120], [187, 3700, -560, 420, 230, 60], [187, 3700, 420, 520, 230, 60]]
@@ -86,6 +84,18 @@ float site(vec2 p){float x=p.x,z=p.y,r=length(p),y=-1.65+(.10*sin(x*.52+1.3)*sin
   float q=x-10.5-1.3*sin(z*.31)-.5*sin(z*.83);if(q>0.)y-=drop(q,1.5)-1.38*(drop(q-5.,1.)-drop(q-11.,1.));
   return y;}
 `;
+const V_CRAG = GLSL_SEA + /*glsl*/`in vec4 T;out vec3 P,N;out vec4 t,f;flat out float e;
+void main(){P=position;N=normal;t=T;e=asin(L_SUN.y)*57.2958;f=vec4(haze(.3*(sunAt(vec3(P.x,CLOUD_Y,P.z))*.55*sat(L_SUN.y*9.+.3)+ambient(vec3(0,.8,0))),P),(P.y-seaTop(P.xz,500.))/130.);gl_Position=proj(P);}`;
+const F_CRG = /*glsl*/`in vec3 P,N;in vec4 t,f;flat in float e;
+void main(){
+  vec3 V=normalize(eyeP()-P),n=normalize(N);float d=length(P-eyeP());vec4 a=noid(P*vec3(1.,.8,1.),.013,d),b=noid(P*vec3(.35,1.7,.35)+a.r*9.,.031,d);
+  n=normalize(n+(vec3(a.b,b.r,b.b)-.5)*1.1);
+  float k=smoothstep(.40,.60,n.y+t.z*.25+(b.r-.5)*.5);
+  vec3 c=mix(vec3(.045,.043,.046),vec3(.20,.17,.145),sat(b.r*.9+b.a*.5-t.z*.3-.2));
+  gAO=t.y;gShadow=0.;gSun=smoothstep(-1.5,1.5,e-t.x);gWrap=.2*k;float m=sat(1.-f.w-(a.r-.5)*.7);m*=m*(3.-2.*m);
+  o=vec4(mix(shade(mix(c,vec3(.86,.88,.92),k),P,n,V,0.,0.,vec3(0)),f.rgb,m),1);
+}`;
+
 // ---- the ground close by: old snow carved by the wind, with beds of tilted rock breaking through
 const NW = 1024, NH = 1536, NA = [16, 22], NB = [.6, .52], NZ = 2.25, ZA = -5.6, ZB = 10.1, WA = -1.15; // its map: size, and the stretch that makes it finest along the way; ends of the way; wind
 const QE = 56, QK = 46, QC = 2 * QE + 2 * QK, QR = 42, QN = 8, RN = 36; // its mesh: rings round the whole way, not round a point. Columns along each side, round each end, rings, sectors, width
@@ -148,7 +158,7 @@ float mount(vec2 p,float px){
   float h=b0;gFl=0.;
   if(b0>-1700.){
     float j=sm(0.,120.,b0-b1),x=S+60.*ns(p/420.+5.)+22.*ns(p/140.+15.),f1=1.-abs(sin(x*3.14159/88.+ns(vec2(x/300.,1.)))),f2=1.-abs(sin(x*3.14159/205.+1.5*ns(vec2(x/500.,7.)))),f3=1.-abs(sin(x*3.14159/520.+1.7*ns(vec2(x/900.,3.))));
-    float hi=max(sm(-200.,900.,b0),sat(fl-1.));fl=min(fl,1.);
+    float hi=sm(-200.,900.,b0);
     gFl=j*fl*hi*sm(15.,140.,D)*(1.-sm(500.,1100.,D));
     h+=gFl*(30.*(f1-.4)*sat(88./px*.5-1.))+j*fl*sm(60.,420.,D)*(75.*(f2-.4)*(.4+.6*hi)*sat(205./px*.5-1.))+j*sm(200.,1100.,D)*120.*(f3-.4);
   }
@@ -157,7 +167,7 @@ float mount(vec2 p,float px){
   for(int i=0;i<8;i++){float v=sat(l/px*.5-.8);if(v<=0.)break;vec3 n=nd(q/l+5.3*float(i));s+=v*am*(.62-abs(n.x)*1.4)/(1.+dot(d,d)*.12);d+=n.yz*(n.x>0.?-1.:1.)*am;q=RT*q;d=RT*d;am*=.5;l*=.49;}
   if(J>0.){q=vec2(S+40.*ns(p/300.+50.),D*.36);l=330.;am=1.;d=vec2(0);for(int i=0;i<6;i++){float v=sat(l/px*.5-.8);if(v<=0.)break;vec3 n=nd(q/l+3.7*float(i)+17.);g0+=v*am*(.5-abs(n.x)*1.5)/(1.+dot(d,d)*.1);d+=n.yz*(n.x>0.?-1.:1.)*am;q=mat2(.97,.12,-.24,.97)*q+3.*n.yz;am*=.52;l*=.5;}g0*=J*sm(0.,150.,D);}
   gRok=sat(.5+.9*ns(p/1300.+90.)+.5*ns(p/480.+60.))*ro;
-  h+=(s*(32.+100.*gRok)+g0*(55.+75.*gRok))*sm(100.,700.,R);
+  h+=(s*(32.+100.*gRok)+g0*(55.+75.*gRok))*sm(60.,420.,R);
   // beds of hard rock make steps
   float y=h+.20*p.x-.12*p.y+90.*ns(p/1100.+33.),st=sin(y*TAU/270.)+.4*sin(y*TAU/97.+1.);h-=st*17.*sat(gRok*1.5-.5)*(.6+.7*ns(p/430.+12.));
   // hanging glaciers: a shelf of ice that fills a hollow of the face and breaks off in a cliff
@@ -180,7 +190,21 @@ const V_FULL = 'void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*
 const F_MAP = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(${MW},${MH});float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;float h=mount(vec2(sin(a),cos(a))*r,r*.0032),c=round(h/64.)*64.;o=vec4(c,h-c,0,1);}`;
 const PROF = 640; // samples along each column when the rows are chosen; four to a texel
 const F_PROF = MOUNT + /*glsl*/`void main(){vec2 d=dirOf(gl_FragCoord.x-.5);float k=floor(gl_FragCoord.y)*4.;vec4 v;for(int i=0;i<4;i++)v[i]=mh(d*${RP}.*exp((k+float(i)+.5)/${PROF}.*${LP.toFixed(6)}),0.);o=v;}`;
-const F_SHO = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(1024.,512.);float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;o=vec4((mh(vec2(sin(a),cos(a))*r,1.)-(${(CLOUD - 300).toFixed(1)}))/800.,0,0,1);}`;
+// the crags that stand out of the clouds ahead of the lip: a torn wall of rock, on a fine mesh of its own. p = metres to the right, metres towards the viewer
+const CRAG = { az: 14, dist: 1700, nx: 88, nz: 46, dx: 9.5, dz: 9.5, line: [[-420, -40, -900], [-330, -20, -640], [-262, 0, -478], [-218, 8, -540], [-150, 0, -392], [-104, -6, -428], [-52, 4, -262], [0, 0, -196], [34, -4, -268], [88, 0, -300], [128, 6, -388], [186, 0, -372], [240, -10, -520], [330, 10, -590], [420, 20, -900]] };
+const F_CRAG = MOUNT + /*glsl*/`
+const vec3 CL[${CRAG.line.length}]=vec3[](${CRAG.line.map((a) => `vec3(${a.map((x) => x.toFixed(1)).join()})`).join()});
+float crag(vec2 p,float px){
+  vec2 q=p+26.*vec2(ns(p/95.),ns(p/95.+40.))+11.*vec2(ns(p/37.+9.),ns(p/37.+70.))+5.*vec2(ns(p/15.+3.),ns(p/15.+20.));float m=-1500.,S=0.,D=0.;
+  for(int i=0;i<${CRAG.line.length - 1};i++){vec3 a=CL[i],b=CL[i+1];vec2 e=b.xy-a.xy,v=q-a.xy;float t=sat(dot(v,e)/dot(e,e)),d=length(v-e*t),h=mix(a.z,b.z,t)-1.75*d-50.*(1.-exp(-d/24.));if(h>m){m=h;S=a.x+t*(b.x-a.x);D=d;}}
+  // buttresses run down from the crest, ledges run across, slightly tilted
+  float j=sm(4.,50.,D),f=abs(fract(S/64.+.45*ns(vec2(S/120.,D/170.)))-.5)*2.,g=abs(fract(S/27.+.5*ns(vec2(S/60.,D/80.)+9.))-.5)*2.;m+=j*(34.*(f-.5)+13.*(g-.5));
+  float y=(m+.22*p.x-.1*p.y+10.*ns(p/60.+3.))/30.,a=fract(y),b=fract(y*2.6+.4*ns(p/24.));m-=13.*(a-a*sm(.66,1.,a)-.33)+5.*(b-b*sm(.6,1.,b)-.3);
+  return m+9.*ns(p/19.)+5.*(.4-abs(ns(p/9.+7.)));}
+vec2 loc(vec2 p){const vec2 d=vec2(${Math.sin(CRAG.az * RAD).toFixed(5)},${Math.cos(CRAG.az * RAD).toFixed(5)});return vec2(dot(p,vec2(d.y,-d.x)),${CRAG.dist}.-dot(p,d));}
+`;
+const F_CPT = F_CRAG + /*glsl*/`void main(){vec2 p=(floor(gl_FragCoord.xy)*.5-vec2(${CRAG.nx / 2},${CRAG.nz / 2}))*vec2(${CRAG.dx},${CRAG.dz});o=vec4(crag(p,5.),0,0,1);}`;
+const F_SHO = F_CRAG + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(1024.,512.);float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;vec2 p=vec2(sin(a),cos(a))*r;o=vec4((max(mh(p,1.),crag(loc(p),20.))-(${(CLOUD - 300).toFixed(1)}))/800.,0,0,1);}`;
 const F_PTX = MOUNT + /*glsl*/`void main(){vec2 i=floor(gl_FragCoord.xy),p=mid(vec2(i.x*${XW / MC},.5+i.y*${((XH - 1) / (MR - 1)).toFixed(6)}));o=vec4(mount(p,max(length(p)*.012,.8)),0,0,1);}`;
 const F_PTS = MOUNT + /*glsl*/`void main(){ivec2 i=ivec2(gl_FragCoord.xy);float r=texelFetch(tD,i,0).r;o=vec4(mount(dirOf(float(i.x))*r,r*.004),0,0,1);}`;
 // the rest is baked twice: for the far land and for the middle land. f = the function that places a texel, W H = size of the map
@@ -233,7 +257,7 @@ const F_NP = NEARH + /*glsl*/`void main(){vec4 q=texelFetch(tD,ivec2(gl_FragCoor
 const F_NN = NEARH + /*glsl*/`
 vec3 at(ivec2 i){vec2 p=unw((vec2(i)+.5)/vec2(${NW},${NH}));return vec3(p.x,site(p)+texelFetch(tH,clamp(i,ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r,p.y);}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),e=ivec2(1,0);vec3 N=normalize(cross(at(i+e.yx)-at(i-e.yx),at(i+e.xy)-at(i-e.xy)));
-  float s=0.,w=0.;for(int k=0;k<25;k++){vec2 j=vec2(k%5-2,k/5-2);float g=exp(-dot(j,j)*.45);s+=g*texelFetch(tM,clamp(i+ivec2(j),ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r;w+=g;} // a little blur, or thin shadows break into beads
+  float s=0.,w=0.;for(int k=0;k<25;k++){vec2 j=vec2(k%5-2,k/5-2);float g=exp(-dot(j,j)*.8);s+=g*texelFetch(tM,clamp(i+ivec2(j),ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r;w+=g;} // a little blur, or thin shadows break into beads
   o=vec4(N.xz*.5+.5,max((K.x+6.)/26.,s/w),.5+texelFetch(tH,i,0).g*5.);}`;
 // horizon towards the sun: every step looks at a height averaged over about its own length, which keeps the edges of the shadows whole
 const F_NZ = NEARH + /*glsl*/`
@@ -398,6 +422,17 @@ export function create(ctx) {
       const g = new BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('T', ta); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = land[s].geometry.boundingSphere; land[s].geometry = g; }
   });
   jobs.push(() => { M.dispose(); later.length = 0; G = CI = pr = W = null; });
+  // ---- the crags in the clouds
+  mats.crag = ctx.mat({ vs: V_CRAG, fs: F_CRG, uniforms: ctx.water.sea }); const crag = ctx.mesh(ctx.empty(), mats.crag, ORD.SOLID + 1); objects.push(crag);
+  const cw = CRAG.nx * 2 + 1, ch = CRAG.nz * 2 + 1; gpu(() => { mats.cpt = pass(F_CPT); prof = target(cw, ch, RGBAFormat, FloatType); draw(mats.cpt, prof, 0, 0, cw, ch); });
+  fetch(() => prof, cw, ch, (b) => { // heights at twice the fineness of the mesh give the slopes; the sun's horizon is found by walking towards it
+    const H = (i, j) => b[(cl(Math.round(j), 0, ch - 1) * cw + cl(Math.round(i), 0, cw - 1)) * 4], w = CRAG.nx + 1, n = w * (CRAG.nz + 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 4), c = Math.cos(CRAG.az * RAD), s = Math.sin(CRAG.az * RAD), a = (SUN_AZ - CRAG.az) * RAD, I = [];
+    for (let j = 0, k = 0; j <= CRAG.nz; j++) for (let i = 0; i <= CRAG.nx; i++, k++) { const u = i * 2, v = j * 2, x = (i - CRAG.nx / 2) * CRAG.dx, z = CRAG.dist - (j - CRAG.nz / 2) * CRAG.dz, y = H(u, v), nx = (H(u - 1, v) - H(u + 1, v)) / CRAG.dx, nz = (H(u, v + 1) - H(u, v - 1)) / CRAG.dz, l = 1 / Math.hypot(nx, 1, nz); let e = -3, o = 0;
+      for (let q = 1.5; q < 60; q *= 1.18) e = Math.max(e, Math.atan2(H(u + Math.sin(a) * q, v - Math.cos(a) * q) - y, q * CRAG.dx / 2) / RAD); for (const [f, g] of [[4, 0], [-4, 0], [0, 4], [0, -4], [9, 0], [-9, 0], [0, 9], [0, -9]]) o += cl((H(u + f, v + g) - y) / (Math.hypot(f, g) * CRAG.dx * .5), 0, 2) / 8;
+      P.set([x * c + z * s, y, z * c - x * s], k * 3); N.set([(nx * c + nz * s) * l, l, (nz * c - nx * s) * l], k * 3); T.set([e, 1 - Math.min(.85, o * .8), cl((H(u - 3, v) + H(u + 3, v) + H(u, v - 3) + H(u, v + 3) - 4 * y) / 60, -1, 1), 0], k * 4);
+      if (i < CRAG.nx && j < CRAG.nz) for (const t of [[k, k + 1, k + w], [k + 1, k + w + 1, k + w]]) if (t.some((q) => H((q % w) * 2, (q / w | 0) * 2) > -820)) I.push(...t); }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 3)); g.setAttribute('T', new BufferAttribute(T, 4)); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = crag.geometry.boundingSphere; crag.geometry = g;
+  });
   // ---- the ground close by. ctx.snow(x, z) = the surface as it is drawn, with its drifts and slabs (ctx.ground is the smooth plan of it)
   // columns: up the right side, round the far end, down the left side, round the near end
   const nr = new Float32Array(QR), SL = ZB - ZA, nearAt = (c, d) => { c %= QC; if (c < QE) return [d, ZA + c / QE * SL]; c -= QE; if (c <= QK) { const a = Math.PI / 2 - c / QK * Math.PI; return [Math.sin(a) * d, ZB + Math.cos(a) * d]; } c -= QK; if (c < QE) return [-d, ZB - c / QE * SL]; c -= QE; const a = -Math.PI / 2 - c / QK * Math.PI; return [Math.sin(a) * d, ZA + Math.cos(a) * d]; };
@@ -426,7 +461,7 @@ export function create(ctx) {
   for (let k = 0; k < 4; k++) tiles(() => mats.nz, () => HZ, 2, 6, NW, NH, () => { const K = mats.nz.uniforms.K.value; K[0] = .035 * Math.pow(1.13, 14 * k); K[1] = Math.sin(SUN_AZ * RAD); K[2] = Math.cos(SUN_AZ * RAD); K[3] = 1.13; });
   tiles(() => mats.nn, () => N1, 2, 6, NW, NH, () => { mats.nn.uniforms.K.value[0] = edge; u.tM.value = HZ.texture; });
   tiles(() => mats.ts, () => S1, 2, 2, TILE, TILE); tiles(() => mats.tr, () => S2, 2, 2, TILE, TILE);
-  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; HN.dispose(); HZ.dispose(); for (const k in mats) if (!['far', 'near', 'rock', 'mid'].includes(k)) mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
+  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; HN.dispose(); HZ.dispose(); for (const k in mats) if (!['far', 'near', 'rock', 'mid', 'crag'].includes(k)) mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
   return { objects, jobs, dive: 4, setQuality(q) { mats.near.uniforms.Q.value = q >= .5 ? 1 : 0; lite = q < .5 ? 1 : 0; for (let s = 0; s < NS; s++) if (geos[s]) objects[s].geometry = geos[s][lite]; }, update(dt, time, c) {
     // seen in the round view of the headset: a cone of 51 degrees. Looking down, the far land shrinks to a narrow strip at the top
     const l = Math.hypot(c[3], c[5]), az = Math.atan2(c[3], c[5]), w = c[4] < 0 ? (l > .61 ? Math.acos(.61 / l) + .03 : -9) : .98, wn = c[4] < -.6 ? 9 : c[4] < -.25 ? 1.35 : .92;

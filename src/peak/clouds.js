@@ -1,7 +1,7 @@
 // The living air of the mountain dive: the sea of clouds in the valleys, wisps between the peaks, snow banners on the summits, high
 // cirrus, snow blowing low over the ground and ice crystals glittering round the viewer.
 //
-// SEA. One mesh of rings and spokes round the viewer, 1.1 to 58 km out, only the 150 degrees he is looking at. The spokes snap to a fixed
+// SEA. One mesh of rings and spokes round the viewer, 250 m to 58 km out, only the 195 degrees he is looking at. The spokes snap to a fixed
 //   step, so the mesh can turn with the head without a vertex ever sliding. One small map, baked once, tiles over it at three sizes (43, 9.8
 //   and 1.9 km): height, slope and, because the sun never leaves its place round the compass, how high the billows stand in the way of the
 //   sun. So a pixel knows its shadow from any sun height without a single step of marching. Rings run from far to near: the painter's
@@ -214,13 +214,13 @@ export function create(ctx) {
   jobs.push(() => { tex.needsUpdate = true; tC.value = tex; });
 
   // the sea
-  const SP = 128, STEP = 2.62 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
+  const SP = 148, STEP = 3.4 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
   const rings = (sea, SP, RG, STEP) => jobs.push(() => { const R = []; for (let j = 0; j <= RG; j++) R.push(250 * Math.pow(58000 / 250, Math.pow(j / RG, .92))); R.reverse();
     const p = new Float32Array((SP + 1) * (RG + 1) * 3), I = new Uint16Array(SP * RG * 6); let k = 0, q = 0;
     for (let j = 0; j <= RG; j++) for (let i = 0; i <= SP; i++) { p[k++] = (i - SP / 2) * STEP; p[k++] = R[j]; p[k++] = Math.abs(R[Math.min(RG, j + 1)] - R[Math.max(0, j - 1)]) / 2; }
     for (let j = 0; j < RG; j++) for (let i = 0; i < SP; i++) { const v = j * (SP + 1) + i; I.set([v, v + 1, v + SP + 1, v + SP + 1, v + 1, v + SP + 2], q); q += 6; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = sea.geometry.boundingSphere; sea.geometry = g; });
-  rings(sea, SP, 70, STEP); rings(mist, SP / 2, 30, STEP * 2);
+  rings(sea, SP, 62, STEP); rings(mist, SP / 2, 30, STEP * 2);
 
   // little helper: triangles from lists of numbers
   const fill = (o, p, q, c, I) => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); if (q) g.setAttribute('part', new BufferAttribute(new Float32Array(q), 4)); if (c) g.setAttribute('color', new BufferAttribute(new Float32Array(c), 4)); if (I) g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = o.geometry.boundingSphere; o.geometry = g; };
