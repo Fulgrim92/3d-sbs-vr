@@ -11,7 +11,7 @@ import {
 import { MM, MQ, SD, LD, NO1, OB } from './data.js';
 import * as BK from './bake.js';
 import * as SH from './shaders.js';
-import { open, rescue, fresh, fine } from './rescue.js';
+import { open, rescue, fresh, fine, mark, SKIP } from './rescue.js';
 import { createSea, SCENES, NDIVE } from './ocean/index.js';
 
 const $ = (s) => document.querySelectorAll(s);
@@ -23,15 +23,16 @@ rr.debug.checkShaderErrors = false;
 // baked textures die with the context, so start over if the system drops it, at the stop where it happened. When it happens
 // again within one visit the phone is short of memory: go lighter (LOST > 0), and in the end leave the dives out (LOST > 2)
 let LOST = 0, BACK = -1, gone = false;
-try { const v = sessionStorage.sky3dlost; if (v) { LOST = +v.split(',')[0] || 0; BACK = +v.split(',')[1]; sessionStorage.sky3dlost = LOST + ',-1'; }
-  else if ((LOST = +(/[?&]lost=(\d)/.exec(location.search) || [0, 0])[1])) sessionStorage.sky3dlost = LOST + ',-1'; // the Android app says so when the whole page had to be restarted
+const qs = new URLSearchParams(location.search), AGAIN = qs.has('again');
+if (qs.has('lost')) { LOST = +qs.get('lost') || 0; if (AGAIN) BACK = +(qs.get('at') || -1); } // the Android app keeps count itself
+else try { const v = sessionStorage.sky3dlost; if (v) { LOST = +v.split(',')[0] || 0; BACK = +v.split(',')[1]; sessionStorage.sky3dlost = LOST + ',-1'; }
   } catch (e) {}
-if (LOST) setTimeout(() => { if (!gone) { LOST = 0; try { sessionStorage.sky3dlost = '0,-1'; } catch (e) {} } }, 400000); // held out for a whole round: forgive
+if (LOST && !qs.has('lost')) setTimeout(() => { if (!gone) { LOST = 0; try { sessionStorage.sky3dlost = '0,-1'; } catch (e) {} } }, 400000); // held out for a whole round: forgive
 cv.addEventListener('webglcontextlost', () => {
   if (gone) return; gone = true; try { sessionStorage.sky3dlost = (LOST + (document.hidden ? 0 : 1)) + ',' + cur; } catch (e) {}
-  if (LOST > 4) rescue(true, 'the graphics chip keeps restarting'); else setTimeout(fresh, 1200);
+  if (LOST > 4) rescue(true, 'the graphics chip keeps restarting'); else setTimeout(fresh, 1200, 'graphics reset');
 });
-cv.addEventListener('webglcontextrestored', fresh);
+cv.addEventListener('webglcontextrestored', () => { if (!qs.has('lost')) fresh(); });
 //DBG
 rr.debug.checkShaderErrors = true;
 if (/cap|hook/.test(location.search)) { // cap = the test script drives every frame, hook = it only listens in
@@ -82,7 +83,7 @@ const put = (o, order) => { o.frustumCulled = false; o.matrixAutoUpdate = o.matr
 // ---- baked textures (GPU, at start-up)
 const jobs = [];
 const cube = (n, src, o) => {
-  if (LOST) n >>= 1; // short of memory or time: a quarter of it
+  if (LOST > 1) n >>= 1; // short of memory or time: a quarter of it
   //DBG
   n = +(/bk=(\d+)/.exec(location.search) || [0, n])[1];
   //DBG
@@ -91,9 +92,12 @@ const cube = (n, src, o) => {
 };
 const bakes = new Scene();
 function bakeInto(rt, src, layers, batch = 1, strips = 1) {
+  const id = Object.keys(BK).find((k) => BK[k] == src);
   const f = { value: 0 }, m = mat('precision highp float;out vec2 n;void main(){n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(n,0,1);}', src, { face: f }, 0);
-  const q = put(new Mesh(gTri, m)); bakes.add(q);
+  const q = put(new Mesh(gTri, m)); q.name = id; bakes.add(q);
   for (let i = 0; i < layers; i += batch) for (let s = 0; s < strips; s++) jobs.push(() => {
+    if (SKIP.has(id)) { if (s) return; rr.setRenderTarget(rt, i); rr.clear(true, false, false); return; } // left out: stays black
+    mark('b:' + id);
     const h = rt.height / strips; rt.scissorTest = strips > 1; rt.scissor.set(0, h * s, rt.width, h);
     for (let k = i; k < i + batch; k++) {
       f.value = k; if (k == layers - 1 && s == strips - 1) rt.texture.mipmapsAutoUpdate = true;
@@ -269,7 +273,7 @@ const hdrT = new WebGLRenderTarget(4, 4, HDR), volT = new WebGLRenderTarget(4, 4
 for (let i = 0; i < NBL; i++) BL.push(new WebGLRenderTarget(4, 4, HDR));
 tV.value = volT.texture;
 const downs = BL.map((_, i) => quadPass(i ? SH.F_DOWN : SH.F_BRIGHT, { A: pA[i], B: pB, t: { value: (i ? BL[i - 1] : hdrT).texture } }));
-const ups = []; for (let i = NBL - 1; i > 0; i--) ups.push(quadPass(SH.F_UP, { A: pA[NBL + i], B: pB, t: { value: BL[i].texture }, w: { value: .9 } }, 2));
+const GLOW = !SKIP.has('down') && !SKIP.has('up'), ups = []; for (let i = NBL - 1; i > 0; i--) ups.push(quadPass(SH.F_UP, { A: pA[NBL + i], B: pB, t: { value: BL[i].texture }, w: { value: .9 } }, 2));
 const fA = vec(1, 1, 1, 1), fC = vec(1, 1, 0, 0), fD = vec(1, 1, 0, 0), fG = vec(1, 1, 0, 0), fK = vec(1, 1, 0, 0), fJ = vec(0, 0, 0, 0);
 const fin = quadPass(SH.F_FINAL, { A: fA, B: pB, C: fC, D: fD, G: fG, K: fK, J: fJ, t: { value: hdrT.texture }, tB: { value: BL[0].texture } });
 // the dives: one target with depth, exactly as large as the picture drawn into it, so a tiled GPU touches no spare memory.
@@ -339,7 +343,7 @@ function resize() {
   let w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
   const k = Math.min(1, 3840 / w, 2160 / h);
   w = Math.max(2, Math.round(w * k) & ~1); h = Math.max(2, Math.round(h * k));
-  const sm = mode ? 1 : 1.25; // lens correction magnifies the middle, so allow more pixels than the screen has
+  const sm = mode || LOST ? 1 : 1.25; // lens correction magnifies the middle, so allow more pixels than the screen has
   if (w == CW && h == CH && sm == smax) return;
   CW = w; CH = h; smax = sm; if (!fix) { spaceL.s = Math.min(spaceL.s, sm); if (!deep) scale = spaceL.s; }
   rr.setSize(w, h, false);
@@ -413,8 +417,8 @@ const TXT = [
   'The Real Sky', 'Every star sits where it does in Earth\u2019s sky. Find the constellations and Messier objects, and zoom in like a telescope. Photos: DSS2 / CDS.'];
 
 let time = 0, last = 0, cur = 0, prev = 0, tr = 1, ph = 0, auto = true, mode = mob ? 0 : 1, depth = .05, swap = 1;
-let yaw = 0, pit = 0, tyaw = 0, tpit = 0, scale = mob ? .7 : 1, fade = 0, fix = false, skip = 0;
-const spaceL = new Ladder(scale), seaL = new Ladder(mob ? (LOST ? .5 : .6) : 1);
+let yaw = 0, pit = 0, tyaw = 0, tpit = 0, scale = mob ? (LOST > 1 ? .5 : .7) : 1, fade = 0, fix = false, skip = 0;
+const spaceL = new Ladder(scale), seaL = new Ladder(mob ? (LOST > 1 ? .5 : .6) : 1);
 let dx = 0, dy = 0, dz = 0, oaz = 0, oel = 0, zoom = 1, pad = false;
 // body radius per stop: zoom scales the altitude above it
 const RB = new Float32Array([6, 6, 0, 0, 0, 0, 1.6, 30, 22, 22, 0, 0, 40]);
@@ -633,7 +637,7 @@ if (mob && location.protocol != 'file:') fetch('calib.html', { method: 'HEAD' })
 }
 label();
 // opening title card: up at once, timed from the moment the picture is ready
-if (auto) for (let i = 0; i < 2; i++) { caps[i].children[0].textContent = 'Skywalk'; caps[i].children[2].textContent = mode ? 'A journey from home to the galaxies' : 'Turn your head to look around. Rest your gaze on a distant world to fly there. Look down for the menu.'; caps[i].classList.add('on'); }
+if (auto) for (let i = 0; i < 2; i++) { caps[i].children[0].textContent = 'Skywalk'; caps[i].children[2].textContent = AGAIN ? 'The graphics stopped, so this is a new start with lighter settings.' : mode ? 'A journey from home to the galaxies' : 'Turn your head to look around. Rest your gaze on a distant world to fly there. Look down for the menu.'; caps[i].classList.add('on'); }
 function begin(shown) {
   if (auto) capT = setTimeout(() => { hideCap(); capT = setTimeout(showCap, 2500); }, Math.max(4000, 7000 - shown));
   else if (pend < 0) showCap();
@@ -722,9 +726,9 @@ function gaze(dt, px, py, pz, gx, gy, gz) {
 }
 
 // ---- the sea: loading, captions that follow what is in view, and the name of whatever the viewer looks at for about a second
-const Q0 = mob ? (LOST ? .4 : .6) : 1;
+const Q0 = mob ? (LOST > 1 ? .4 : .6) : 1;
 let seaQ = Q0, seaS = 9, seaLow = 9, seaN = 0, seaPay = 1, bgLoad = loop, heavy = false, lookId = -1, lookT = 0, lookN = 0, deep = false;
-const sea = createSea({ rr, U, tN, cam, quality: seaQ, target: () => tiny, off: LOST > 2 }), seen = new Float32Array(32).fill(-99);
+const sea = createSea({ rr, U, tN, cam, quality: seaQ, target: () => tiny, off: LOST > 2, mark, skip: SKIP }), seen = new Float32Array(32).fill(-99);
 function setSea(q) { seaQ = q; for (let k = 0; k < NDIVE; k++) sea.setQuality(k, q); }
 // a dive that held a good resolution from start to end earns one step of detail back, in the dark between two dives. If that was too
 // much the next try waits twice as long
@@ -735,9 +739,12 @@ function regain() {
 let ease = 0; // frames to leave alone after a long step
 function prepare() { // one step a frame while the film runs, except while the head turns; much more when somebody waits in the dark
   let k = diveOf(pend), rush = k >= 0 && sf <= 0; if (k < 0 || sea.ready(k)) { k = 0; rush = false; while (k < NDIVE && (sea.ready(k) || sea.failed(k))) k++; }
-  if (k == NDIVE || (!rush && (ease-- > 0 || fade < 1 || (!mode && Math.hypot(wx, wy, wz) > .6)))) return;
+  if (k == NDIVE || (!rush && LOST && time < 20)) return; // after trouble the first scene comes up on its own
+  if ((!rush && (ease-- > 0 || fade < 1 || (!mode && Math.hypot(wx, wy, wz) > .6)))) return;
   const t = performance.now(), w = sea.work(k, rush ? 40 : 2), d = performance.now() - t; heavy = d > 5 || w == 2; ease = rush ? 0 : d > 12 ? 8 : heavy ? 3 : 0;
+  if (sea.ready(k) || sea.failed(k)) here = -1;
 }
+let here = -1, frames = 0;
 function guide(k, dt) {
   const s = SCENES[k], a = sea.age(k);
   if (sayI < s.says.length && a > s.says[sayI][0]) { const c = s.says[sayI++]; if (pend < 0 && a < c[0] + 2) say(c[1], '', c[2], 11000); }
@@ -764,6 +771,7 @@ function frame(now) {
   const dt = Math.min(ms * .001, .1) * tsc;
   time += dt; fade = Math.min(1, fade + dt * .5);
   if (bgLoad) prepare();
+  if (here != cur && (diveOf(pend) < 0 || sf > 0) && ++frames > 3) { let b = true; for (let k = 0; k < NDIVE; k++) if (sea.share(k) > 0 && !sea.ready(k) && !sea.failed(k)) b = false; if (b) { here = cur; mark('r:' + cur); } }
 
   // picture quality follows the frame rate. Frames that carried a big loading step, and the one after, say nothing about the picture
   if (heavy) { heavy = false; skip = 2; }
@@ -958,9 +966,9 @@ function frame(now) {
     const w = Math.max(1, Math.ceil(vw / (4 << i))), h = Math.max(1, Math.ceil(vh / (4 << i))), a = pA[i].value;
     a[0] = sw; a[1] = sh2; a[2] = w; a[3] = h; sw = w; sh2 = h;
     const b = pA[NBL + i].value; b[0] = w; b[1] = h; b[2] = a[0]; b[3] = a[1];
-    view(BL[i], 0, 0, w * E, h, true); rr.render(downs[i], cam);
+    view(BL[i], 0, 0, w * E, h, true); if (GLOW) rr.render(downs[i], cam);
   }
-  for (let i = NBL - 1; i > 0; i--) { const b = pA[NBL + i].value; view(BL[i - 1], 0, 0, b[2] * E, b[3], false); rr.render(ups[NBL - 1 - i], cam); }
+  for (let i = NBL - 1; i > 0; i--) { const b = pA[NBL + i].value; view(BL[i - 1], 0, 0, b[2] * E, b[3], false); if (GLOW) rr.render(ups[NBL - 1 - i], cam); }
   let a = fA.value; a[0] = vw; a[1] = vh; a[2] = hw; a[3] = CH;
   a = fC.value; a[0] = ex * lid; a[1] = fade * sf; a[2] = UL[16]; a[3] = BLOOM;
   a = fD.value; a[0] = pA[0].value[2]; a[1] = pA[0].value[3];
@@ -980,8 +988,13 @@ function view(t, x, y, w, h, clear) {
 (async () => {
   rr.initRenderTarget(phT);
   rr.setClearColor(0, 0);
-  const all = new Scene(); all.children = [bakes, world, mNeb, fin, ...downs, ...ups];
-  await rr.compileAsync(all, cam);
+  // one shader at a time, each finished before the next begins, and noted first: a driver that breaks on one of them can then do without it
+  const one = new Scene(); one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false;
+  const idle = async () => { const y = glc.fenceSync(glc.SYNC_GPU_COMMANDS_COMPLETE, 0); glc.flush(); let w = 0; do await new Promise(requestAnimationFrame); while (y && w++ < 300 && !glc.isContextLost() && glc.getSyncParameter(y, glc.SYNC_STATUS) != glc.SIGNALED); glc.deleteSync(y); };
+  Object.entries({ mSun, mTerra, mMoon, mG1, mG2, mGiant, mRing, mIce, mIce2, mRock, mNebC, mNebS, mGal, mGalS, mPhoto, mLine, mNeb }).forEach(([n, o]) => { o.name = n.slice(1); }); mMoon.name = mG1.name = mG2.name = 'globe';
+  world.children.forEach((o, i) => { o.name = o.name || 'sky' + i; }); fin.name = 'final'; downs.forEach((o) => { o.name = 'down'; }); ups.forEach((o) => { o.name = 'up'; });
+  const parts = [...world.children, mNeb].filter((o) => { if (!SKIP.has(o.name)) return true; if (o.parent) world.remove(o); return false; });
+  for (const o of [...bakes.children, ...parts, fin, ...downs, ...ups]) { if (SKIP.has(o.name)) continue; mark('c:' + o.name); one.children[0] = o; await rr.compileAsync(one, cam); const g = rr.properties.get(o.material).currentProgram; if (g) glc.getProgramParameter(g.program, glc.LINK_STATUS); if (gone) return; }
   let many = 1, done = 0;
   for (const j of jobs) {
     j();
@@ -992,16 +1005,18 @@ function view(t, x, y, w, h, clear) {
     if (loop && ++done >= many) {
       done = 0; const y = glc.fenceSync(glc.SYNC_GPU_COMMANDS_COMPLETE, 0); glc.flush(); let w = 0;
       do await new Promise(requestAnimationFrame); while (y && w++ < 300 && !glc.isContextLost() && glc.getSyncParameter(y, glc.SYNC_STATUS) != glc.SIGNALED);
-      glc.deleteSync(y); many = w < 2 ? Math.min(many * 2, 8) : Math.max(1, many >> 1);
+      glc.deleteSync(y); many = w < 2 ? Math.min(many * 2, LOST ? 2 : 8) : Math.max(1, many >> 1);
     }
     if (gone) return;
   }
-  if (!DT) pickTarget();
+  // and one tiny drawing with each
+  if (loop) for (const o of parts) { mark('d:' + o.name); one.children[0] = o; const v = o.visible; o.visible = true; rr.setRenderTarget(tiny); rr.render(one, cam); o.visible = v; await idle(); if (gone) return; }
+  mark('?:targets'); if (!DT) pickTarget();
   // the big steps of the first dive go under the title card, where nothing moves yet; the rest follows while the film runs
   const t0 = performance.now();
-  if (loop && diveOf(cur) < 0 && pend < 0) while (sea.share(0) < 1 && !sea.ready(0) && !sea.failed(0) && performance.now() - t0 < 4000) { sea.work(0, 12); await new Promise(requestAnimationFrame); }
+  if (loop && !LOST && diveOf(cur) < 0 && pend < 0) while (sea.share(0) < 1 && !sea.ready(0) && !sea.failed(0) && performance.now() - t0 < 4000) { sea.work(0, 12); await new Promise(requestAnimationFrame); }
   if (gone) return;
-  fine(); begin(performance.now() - t0);
+  fine(); mark('?:first picture'); begin(performance.now() - t0);
   last = 0; if (loop) requestAnimationFrame(frame);
   //DBG
   window.__ready = true;

@@ -1,186 +1,102 @@
 package dev.skywalk.three;
 
 import android.app.Activity;
-import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
-import android.hardware.SensorManager;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.PowerManager;
-import android.os.SystemClock;
-import android.util.DisplayMetrics;
+import android.os.Handler;
+import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.JavascriptInterface;
-import android.webkit.RenderProcessGoneDetail;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-import java.io.IOException;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
-/** Fullscreen, always-on shell around the bundled Skywalk 3D page. */
-public class MainActivity extends Activity {
-    // The page is served from the APK under an https origin so the browser engine treats it as a secure context.
-    private static final String HOST = "skywalk.app";
-    private static int lost; // how often the page's process was killed for memory: start again, lighter each time
-    private static long lostAt;
-    private WebView web;
-    private Head head;
+/**
+ * Stands behind the 3D view, which runs in its own process. When that process dies this one comes back to the front, finds out why, and starts it again.
+ * The view is a separate task as well: Android closes whatever lies below a crashed activity in the same task.
+ */
+public class MainActivity extends Activity implements Runnable, View.OnClickListener {
+    private Care care;
+    private boolean started, front;
+    private final Handler later = new Handler();
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (Build.VERSION.SDK_INT >= 28) {
-            WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            getWindow().setAttributes(lp);
-        }
-        WindowManager.LayoutParams w = getWindow().getAttributes();
-        // an even 60 Hz: smoother than an uneven 120 and cooler inside a closed headset
-        w.preferredRefreshRate = 60f;
-        // bright enough for the lenses, dim enough that space stays black on an LCD
-        w.screenBrightness = .8f;
-        getWindow().setAttributes(w);
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        if (pm != null && pm.isSustainedPerformanceModeSupported()) getWindow().setSustainedPerformanceMode(true);
-        head = new Head((SensorManager) getSystemService(Context.SENSOR_SERVICE));
-        web = new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        if (head.available()) web.addJavascriptInterface(head, "Sky");
-        web.addJavascriptInterface(new App(this), "App");
-        web.setWebViewClient(new Client(this));
-        setContentView(web);
-        web.requestFocus();
-        load();
+        getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        care = new Care(this);
+        started = state != null && state.getBoolean("started");
+        if (!care.get("version", "").equals(VERSION)) { care.reset(1); care.put("version", VERSION); } // a new version gets a new chance
     }
-
-    /** Opens the page from the app's side: unlike a reload by the page itself, this lifts the browser's block on WebGL after a graphics reset. */
-    private void load() {
-        if (web != null) web.loadUrl("https://" + HOST + "/index.html?mm=" + screenWidthMm() + (lost > 0 ? "&lost=" + Math.min(lost, 5) : ""));
-    }
-
-    /** What the page may ask of the app: a fresh start, and which browser engine it runs in. */
-    private static class App implements Runnable {
-        final MainActivity a;
-        App(MainActivity a) { this.a = a; }
-        @JavascriptInterface
-        public void again() { a.runOnUiThread(this); }
-        @JavascriptInterface
-        public String view() {
-            android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage();
-            return p == null ? "no WebView" : p.packageName + " " + p.versionName + ", Android " + Build.VERSION.RELEASE + ", " + Build.MODEL;
-        }
-        @Override
-        public void run() { a.load(); }
-    }
-
-    /** Long side of the screen in millimetres, or 0 if the phone reports nonsense. */
-    private int screenWidthMm() {
-        DisplayMetrics m = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(m);
-        float dpi = (m.xdpi + m.ydpi) / 2f;
-        if (dpi < 150 || dpi > 700) return 0;
-        return Math.round(Math.max(m.widthPixels, m.heightPixels) / dpi * 25.4f);
-    }
-
-    /** Fused gyroscope + gravity orientation at full precision; the page reads the newest value once per frame. */
-    private static class Head implements SensorEventListener {
-        private final SensorManager sm;
-        private final Sensor s;
-        private volatile String pose = "";
-        private final float[] q = new float[4];
-        Head(SensorManager sm) {
-            this.sm = sm;
-            this.s = sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
-        }
-        boolean available() { return s != null; }
-        void start() { if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME); }
-        void stop() { if (s != null) sm.unregisterListener(this); }
-
-        @JavascriptInterface
-        public String q() { return pose; }
-
-        @Override
-        public void onSensorChanged(SensorEvent e) {
-            SensorManager.getQuaternionFromVector(q, e.values); // w, x, y, z
-            pose = q[1] + "," + q[2] + "," + q[3] + "," + q[0];
-        }
-
-        @Override
-        public void onAccuracyChanged(Sensor x, int a) { }
-    }
-
-    // Static nested classes with an explicit activity reference (the SDK's dex compiler rejects inner classes built by newer javac).
-    private static class Client extends WebViewClient {
-        final MainActivity a;
-        Client(MainActivity a) { this.a = a; }
-
-        @Override
-        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-            Uri u = r.getUrl();
-            if (!HOST.equals(u.getHost())) return null;
-            String p = u.getPath() == null || u.getPath().length() < 2 ? "index.html" : u.getPath().substring(1);
-            String mime = p.endsWith(".html") ? "text/html" : p.endsWith(".png") ? "image/png"
-                    : p.endsWith(".js") ? "text/javascript" : "application/json";
-            try {
-                return new WebResourceResponse(mime, p.endsWith(".png") ? null : "utf-8", a.getAssets().open(p));
-            } catch (IOException e) {
-                return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", null, null);
-            }
-        }
-
-        @Override
-        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-            if (a.web != v) return true;
-            a.web = null;
-            long now = SystemClock.elapsedRealtime();
-            if (now - lostAt > 600000) lost = 0; // the last time is long ago: start counting afresh
-            lostAt = now;
-            lost++;
-            ((ViewGroup) v.getParent()).removeView(v);
-            v.destroy();
-            a.recreate();
-            return true;
-        }
-    }
-
-    private void immersive() {
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
-    }
+    private static final String VERSION = "7";
 
     @Override
-    public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
-        if (focus) immersive();
-    }
+    protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("started", started); }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
-        head.start();
-        immersive();
+        front = true;
+        // the system writes its record of a crash a moment after the crash itself
+        if (care.marked()) later.postDelayed(this, 1500);
+        else if (!started || !care.has("closed")) open(false); // the view may still be there, behind another app: this brings it back
+        else if (care.get("log", "").equals(care.get("seen", ""))) finish();
+        else report();
     }
 
     @Override
-    protected void onPause() {
-        head.stop();
-        if (web != null) web.onPause();
-        super.onPause();
+    protected void onPause() { front = false; later.removeCallbacks(this); super.onPause(); }
+
+    @Override
+    public void run() {
+        String why = care.exit();
+        if (why != null || started) care.learn(why == null ? "closed without a record" : why); else care.drop("mark");
+        if (care.level() > Care.CLASSIC) report(); else if (front) open(why != null || started);
+    }
+
+    private void open(boolean again) {
+        started = true;
+        startActivity(new Intent(this, ViewActivity.class).putExtra("again", again).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+    }
+
+    private void report() {
+        String[] l = { "full", "careful", "light, no dives", "space-only version", "nothing worked" };
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        v.setPadding(48, 24, 48, 24);
+        TextView t = new TextView(this);
+        t.setTextColor(0xffd8e4ff);
+        t.setTextSize(13);
+        t.setTextIsSelectable(true);
+        t.setText("Skywalk had to restart its graphics. A screenshot of this page shows what went wrong.\n\nNow: " + l[Math.max(0, Math.min(4, care.level()))]
+                + "   Left out: " + care.get("skip", "nothing") + "\n" + Care.engine() + "\n\n" + care.get("log", "") + "\n" + care.traces());
+        LinearLayout b = new LinearLayout(this);
+        String[] n = { "Continue", "Start over", "Space-only version", "Close" };
+        for (int i = 0; i < n.length; i++) {
+            Button k = new Button(this);
+            k.setText(n[i]);
+            k.setId(i + 1);
+            k.setOnClickListener(this);
+            b.addView(k);
+        }
+        b.setGravity(Gravity.CENTER);
+        v.addView(b);
+        v.addView(t);
+        ScrollView s = new ScrollView(this);
+        s.addView(v);
+        setContentView(s);
+    }
+
+    @Override
+    public void onClick(View v) {
+        int i = v.getId();
+        care.put("seen", care.get("log", "")); // shown once for every new crash
+        if (i == 4) { finish(); return; }
+        if (i == 2 || (i == 1 && care.level() > Care.CLASSIC)) { care.reset(1); care.drop("seen"); }
+        if (i == 3) care.put("level", "" + Care.CLASSIC);
+        open(false);
     }
 }

@@ -6,7 +6,11 @@ const get = (k) => { try { return +sessionStorage[k] || 0; } catch (e) { return 
 const app = window.App && window.App.again ? window.App : null;
 let why = '';
 
-export const fresh = () => { if (app) app.again(); else location.reload(); };
+export const fresh = (w) => { if (app) app.again(typeof w == 'string' ? w : 'graphics reset'); else location.reload(); };
+// what is about to happen, told to the Android app before it happens: if the graphics driver takes the app down, the next start leaves that part out
+let now = '';
+export const mark = (t) => { if (t != now && app && app.mark) { now = t; try { app.mark(t); } catch (e) {} } };
+export const SKIP = new Set((new URLSearchParams(location.search).get('skip') || '').split(',').filter(Boolean));
 export const fine = () => set('sky3dnull', 0);
 export function open(cv) {
   cv.addEventListener('webglcontextcreationerror', (e) => { why = e.statusMessage || why; });
@@ -23,13 +27,13 @@ export function open(cv) {
 export async function rescue(good, note) {
   if (note) why = note;
   const n = get('sky3dnull'), v = app && app.view ? app.view() : (/Chrome\/[\d.]+|Firefox\/[\d.]+|Version\/[\d.]+/.exec(navigator.userAgent) || ['unknown browser'])[0];
-  if (!good && app && n < 2) { set('sky3dnull', n + 1); say(['Restarting the graphics\u2026']); setTimeout(fresh, 1500); return; }
+  if (!good && app && n < 2) { set('sky3dnull', n + 1); say(['Restarting the graphics\u2026']); setTimeout(() => (app.reload ? app.reload() : fresh()), 1500); return; }
   let old = false; try { old = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) {}
   const lite = () => { location.href = 'classic.html' + location.search; }, block = /block|loss|lost/i.test(why);
   const d = say([block && !good ? 'The phone\u2019s graphics had to restart, and the browser pauses 3D for up to two minutes. This page carries on by itself as soon as it may.'
     : old ? '3D graphics (WebGL 2) did not start here. Opening the space-only version, which works in another way\u2026'
       : '3D graphics (WebGL 2) did not start here. Close all apps and open Skywalk again. If that does not help, update \u201cAndroid System WebView\u201d and Chrome in the Play Store, or open the page in Chrome.', 'Reason: ' + (why || 'none given') + ' \u00b7 ' + v]);
-  btn(d, 'Try again', () => { set('sky3dnull', 0); set('sky3dlost', 0); fresh(); });
+  btn(d, 'Try again', () => { set('sky3dnull', 0); set('sky3dlost', 0); fresh('tried again by hand'); });
   if (old) { btn(d, 'Space-only version', lite); if (!block || good) setTimeout(lite, 6000); }
   if (!good) setInterval(() => { if (document.createElement('canvas').getContext('webgl2')) { set('sky3dnull', 0); location.reload(); } }, 5000);
 }

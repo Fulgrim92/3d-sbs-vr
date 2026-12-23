@@ -5,12 +5,14 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <application android:label="Skywalk 3D three" android:icon="@mipmap/ic_launcher" android:hardwareAccelerated="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
-        <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape"
+        <activity android:name=".MainActivity" android:exported="true" android:excludeFromRecents="true" android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".ViewActivity" android:exported="false" android:process=":view" android:taskAffinity="dev.skywalk.three.view" android:launchMode="singleTask" android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize" />
     </application>
 </manifest>

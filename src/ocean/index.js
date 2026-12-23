@@ -104,10 +104,10 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q),a=1.-smoothstep(.8,1.,r)
   // bright rim, a glint of the sun above and its image below
   o=vec4(c.rgb*(.10+.95*r*r*r+1.6*exp(-dot(q-vec2(-.25,-.45),q-vec2(-.25,-.45))*18.)+.5*exp(-dot(q-vec2(.2,.5),q-vec2(.2,.5))*14.))*a,0);}`;
 
-export function createSea({ rr, U, tN, cam, quality = 1, target, off = false }) {
+export function createSea({ rr, U, tN, cam, quality = 1, target, off = false, mark = () => {}, skip = new Set() }) {
   // quality = the level now; a dive that is finished after a change gets the new one
   const D = [], p = new Float32Array(3), C = new Float32Array(6);
-  for (let k = 0; k < NDIVE; k++) D.push({ scene: new Scene(), ctx: null, mods: [], who: null, steps: [], at: 0, total: 1, ok: false, bad: off, t: 0, t0: 0, E: null, wait: 0, all: 0, worst: 0 });
+  for (let k = 0; k < NDIVE; k++) D.push({ scene: new Scene(), ctx: null, mods: [], who: null, steps: [], at: 0, total: 1, ok: false, bad: off || skip.has('s' + k), t: 0, t0: 0, E: null, wait: 0, all: 0, worst: 0 });
 
   // the loading of one dive, in order: make the modules, start compiling the shaders, build the geometry, then draw each thing once out of sight
   function plan(k) {
@@ -143,7 +143,7 @@ export function createSea({ rr, U, tN, cam, quality = 1, target, off = false }) 
   return {
     D, setQuality,
     work(k, ms) {
-      const d = D[k]; if (d.ok || d.bad) return false; if (!d.steps.length) plan(k);
+      const d = D[k]; if (d.ok || d.bad) return false; if (!d.steps.length) plan(k); mark('s:' + k);
       const t0 = performance.now(); let t = t0, f = null;
       try {
         while (d.at < d.steps.length) {
