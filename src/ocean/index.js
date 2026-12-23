@@ -18,8 +18,13 @@ import * as school from './school.js';
 import * as giants from './giants.js';
 import * as glow from './glow.js';
 import * as abyss from './abyss.js';
+import * as terrain from '../peak/terrain.js';
+import * as clouds from '../peak/clouds.js';
+import * as camp from '../peak/camp.js';
+import * as birds from '../peak/birds.js';
+import * as beasts from '../peak/beasts.js';
 
-export const NDIVE = 4;
+export const NDIVE = 5, PEAK = 4; // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 // ---- who is who. at(i, o) puts the place of one animal of the kind into o; n = how many, r = how big (m), far = how far off it can be told
@@ -86,7 +91,23 @@ export const SCENES = [
       ['Yeti crab', 'Kiwa hirsuta', 'Dense bristles full of bacteria cover its claws. What they do for the crab is still largely unknown.', arr(a.yetis.A, a.yetis.n, .06, 5.5)],
       ['Vent eelpout', 'Thermarces cerberus', 'Picks limpets and amphipods from among the tube worms.', arr(a.fish.A, a.fish.n, .13, 5)],
       ['Giant tube worm', 'Riftia pachyptila', 'Its red gills carry oxygen and sulphide to the bacteria inside it.', { ...spots([...[[-.12, 2.32], [-2.02, .22], [3.35, -.62], [-4.55, -.25], [1.05, -4.75]].map((p) => [p[0], g(p[0], p[1]) + .7, p[1]]), [.75, g(.75, 3.4) + .7, 3.4], [-3.1, g(-3.1, 1.2) + .7, 1.2], [2.55, g(2.55, -2.8) + .7, -2.8], [.1, g(.1, 6.4) + .7, 6.4], [3.45, g(3.45, 1.35) + .7, 1.35], [-1.5, g(-1.5, -4.35) + .7, -4.35]], .55, 8), last: true }],
-      ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } }
+      ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } },
+  { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 92, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
+    says: [[15, 'First Light', 'The highest summits catch the sun first. Its light has crossed so much air that mostly red is left.'], [27, 'Snow Leopard', 'Few people ever see one in the wild. This one is coming down the slope on your left.'], [40, 'Bearded Vulture', 'Its wings can span more than two and a half metres. It rides the wind that rises over the ridge and hardly ever needs to beat them.']],
+    pan: [[0, 0, 3], [15, -4, 7], [20, -10, 6], [26, -58, 9], [31, -62, 6], [37, 16, 3], [41, 44, 1], [47, 40, 1], [54, -4, 8], [58, -20, 2], [63, -60, -7], [74, -61, -7], [82, -4, 7], [92, 0, 6]],
+    drift(t, V) { V[0] = .22 * Math.sin(t * .07); V[1] = .03 * Math.sin(t * .13); V[2] = .25 - .28 * Math.cos(t * .06); },
+    who(M, c) { const p = M[2].places, b = M[3], a = M[4]; return [
+      ['Snow leopard', 'Panthera uncia', 'It cannot roar. The long thick tail helps it balance, and wraps round it like a scarf when it rests.', one(a.leo.head, .5, 26)],
+      ['Bearded vulture', 'Gypaetus barbatus', 'Lives mostly on bones. It drops large ones from high up so that they break on the rocks.', one(b.vulture, 1, 40)],
+      ['Bearded vulture', 'Gypaetus barbatus', 'Its rusty orange colour comes from bathing in iron-rich mud.', one(b.mate, 2, 160)],
+      ['Blue sheep', 'Pseudois nayaur', 'Neither quite a sheep nor quite a goat. When it stands still its coat vanishes against the rock.', arr(a.herd, 6, .5, 16)],
+      ['Alpine chough', 'Pyrrhocorax graculus', 'Nests higher than any other bird, and has followed climbers above eight thousand metres.', arr(b.choughs, 40, .35, 14)],
+      ['Bar-headed goose', 'Anser indicus', 'Crosses the Himalaya on its migration. One was tracked more than seven kilometres above the sea.', { n: 1, r: 12, far: 400, at(i, o) { const s = b.geese; o[0] = s[0]; o[1] = s[1]; o[2] = s[2]; return s[3] > 0; } }],
+      ['Cushion plant', 'Arenaria bryophylla', 'One of the highest flowering plants on Earth. It was collected on Everest at 6180 metres.', spots([p.cushion], .16, 5)],
+      ['Snow lotus', 'Saussurea gossypiphora', 'It wears a coat of white wool that shelters its flowers from the cold.', spots([p.wool], .16, 5)],
+      ['Mani stone', 'carved prayer', 'Om mani padme hum: people carve the words, and leave the stone beside the path.', spots([p.mani], .22, 5)],
+      ['Prayer flags', 'lung ta, the wind horse', 'Blue, white, red, green, yellow: sky, air, fire, water, earth. The wind carries the prayers away.', spots([p.flags], .6, 9)],
+      ['Chorten', 'a shrine of stacked stone', 'Those who pass walk round it clockwise. The lamp inside burns butter.', { ...spots([p.chorten], .9, 12), last: true }]]; } }
 ];
 
 // ---- a burst of bubbles round the viewer as he goes under
@@ -121,13 +142,14 @@ export function createSea({ rr, U, tN, cam, quality = 1, target, off = false, ma
         d.bub = d.ctx.mesh(g, d.ctx.mat({ vs: V_BUB, fs: F_BUB, blend: 'add', uniforms: { E: d.E } }), ORD.ADD + 5, true); d.bub.visible = false; sc.add(d.bub);
       }
       const seen = new Set(); for (const o of sc.children) if (!seen.has(o.material)) { seen.add(o.material); gpu(() => { d.wait++; rr.compileAsync(o, cam, sc).then(() => { d.wait--; }); }); }
+      const cs = d.ctx.water.casters; if (cs) for (const o of cs.children) if (!seen.has(o.material)) { seen.add(o.material); gpu(() => { d.wait++; rr.compileAsync(o, cam, cs).then(() => { d.wait--; }); }); }
       const mats = [...seen]; for (const m of mats) names.push(() => { const p = rr.properties.get(m).currentProgram; if (p) { p.getUniforms(); p.getAttributes(); } });
       add(...later, () => { d.who = S.who(d.mods, d.ctx); if (quality < 1) setQuality(k, quality); for (const m of d.mods) if (m.start) m.start(); });
       let since = 0; add(() => { if (!since) since = performance.now(); return d.wait > 0 && performance.now() - since < 30000 ? false : true; });
       // ask for the names inside every program before anything is drawn: later the question would have to wait for the drawing
       add(...names);
       // send every buffer to the GPU and let the driver finish its programs, one object per step, into a tiny target
-      add(() => { C[0] = C[1] = C[2] = C[3] = C[4] = 0; C[5] = 1; U.value[3] = 0; move(k, 1 / 60); d.ctx.water.pre(rr, 0); });
+      (d.ctx.water.casters ? gpu : add)(() => { C[0] = C[1] = C[2] = C[3] = C[4] = 0; C[5] = 1; U.value[3] = 0; move(k, 1 / 60); d.ctx.water.pre(rr, 0); });
       for (const o of [...sc.children]) gpu(() => { const v = o.visible; o.visible = true; one1.children[0] = o; rr.setRenderTarget(target()); rr.clear(true, true, false); rr.render(one1, cam); o.visible = v; });
       // let the animals settle into their stride
       for (let i = 0; i < 20; i++) add(() => { for (let j = 0; j < 3; j++) move(k, 1 / 30); });
@@ -152,14 +174,14 @@ export function createSea({ rr, U, tN, cam, quality = 1, target, off = false, ma
           //DBG
           (d.log = d.log || []).push([d.at, +(n - t).toFixed(1), String(d.steps[d.at]).slice(0, 70)]);
           //DBG
-          d.steps[d.at++] = null; d.worst = Math.max(d.worst, n - t); d.all += n - t; t = n; if (t - t0 > ms) break;
+          d.steps[d.at++] = null; d.worst = Math.max(d.worst, n - t); d.all += n - t; t = n; if (f.heavy || t - t0 > ms) break; // heavy: a stretch of picture baked by the graphics chip, one a frame
         }
       } catch (e) { d.bad = true; console.error(e); } // the film leaves this dive out
-      return f && f.gpu ? 2 : true;
+      return f && (f.gpu || f.heavy) ? 2 : true;
     },
     giveUp(k) { D[k].bad = true; },
     ready: (k) => D[k].ok, failed: (k) => D[k].bad, share: (k) => D[k].at / Math.max(D[k].total, 40), time: (k) => D[k].t, age: (k) => D[k].t - D[k].t0, scene: (k) => D[k].scene,
-    enter(k) { const d = D[k]; d.t0 = d.t; for (const m of d.mods) if (m.start) m.start(); },
+    enter(k) { const d = D[k]; d.t0 = d.t; if (d.ctx.water.start) d.ctx.water.start(); for (const m of d.mods) if (m.start) m.start(); },
     splash(k, V) { const d = D[k]; if (!d.E) return; const e = d.E.value; e[0] = V[0]; e[1] = V[1]; e[2] = V[2]; e[3] = d.t; },
     view(k, V) {
       const S = SCENES[k], a = D[k].t - D[k].t0; S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;

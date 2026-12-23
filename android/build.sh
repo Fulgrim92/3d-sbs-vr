@@ -2,7 +2,7 @@
 # Builds ../Skywalk3D-three.apk (package dev.skywalk.three, installs beside the original app). SDK = folder holding build-tools (bt/*) and platform (pf/android-34) from the Android SDK.
 set -e
 S=${SDK:-/tmp/claude-0/s/584410812072/scratchpad/apk/sdk}; BT=$(ls -d $S/bt/*/); JAR=$S/pf/android-34/android.jar
-B=$(mktemp -d); mkdir -p $B/gen $B/cls $B/dex
+B=$(mktemp -d); mkdir -p assets $B/gen $B/cls $B/dex
 cp ../app/{index.html,calib.html,classic.html,manifest.webmanifest,icon-192.png,icon-512.png} assets/
 $BT/aapt2 compile --dir res -o $B/res.zip
 $BT/aapt2 link -I $JAR --manifest AndroidManifest.xml -A assets --java $B/gen -o $B/base.apk $B/res.zip --min-sdk-version 26 --target-sdk-version 34 --version-code ${VC:-1} --version-name three-${VC:-1}

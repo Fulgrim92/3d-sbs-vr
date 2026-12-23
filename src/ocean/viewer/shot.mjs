@@ -1,7 +1,7 @@
 // Dev only: view any ocean module alone, in any dive's water, exactly as the app draws it.
 //   node src/ocean/viewer/shot.mjs --module src/ocean/fish.js --dive 0 --cam 0,0,0 --look 0,0,5 --time 3 --out /tmp/a.png --port 8801
 // options (defaults):
-//   --module a.js[,b.js]  modules exporting create(ctx); "none" shows the bare water (none)     --dive 0..3 (0)
+//   --module a.js[,b.js]  modules exporting create(ctx); "none" shows the bare water (none)     --dive 0..3 the sea, 4 the mountain (0)
 //   --cam x,y,z (0,0,0)   --look x,y,z point to look at (0,0,5)   --follow dx,dy,dz  camera at the module's focus plus this offset, looking at it
 //   --time s (2) moment to show; the behaviour is played from 0 up to it at --hz steps a second (60)   --t0 s (0) clock at the start
 //   --chase r,u,f         like --follow but in the animal's own frame: metres to its right, up and ahead (0.5,0.05,0.1 = side view)
@@ -10,6 +10,7 @@
 //   --stereo              both eyes side by side (size is per eye)   --round  the headset's round view
 //   --clear               no water haze, for judging the model itself   --only  hide the water's own objects
 //   --min                 squeeze the shaders the way the shipping build does   --parts  triangles per object
+//   --elev n  mountain: hold the sun at n degrees instead of letting it rise
 //   --seed n (1)  --q 0..1 quality (1)  --aa 0|2|4 (4)  --exposure (1)  --port p (8801, tries the next ones if taken)  --out file.png
 // Prints: triangles and draw calls per eye (whole dive, water included), points, update() ms, heap growth per frame, slowest job, shader messages.
 import { build } from 'esbuild';
@@ -20,7 +21,7 @@ const a = {}; { const v = process.argv.slice(2); for (let i = 0; i < v.length; i
 const nums = (s, d) => (s == null ? d : String(s).split(/[,x]/).map(Number)), num = (s, d) => (s == null ? d : +s);
 const files = !a.module || a.module == 'none' ? [] : a.module.split(',').map((f) => path.resolve(f));
 const O = { dive: num(a.dive, 0), cam: nums(a.cam, [0, 0, 0]), look: nums(a.look, [0, 0, 5]), follow: a.follow ? nums(a.follow) : null, chase: a.chase ? nums(a.chase) : null, time: num(a.time, 2), t0: num(a.t0, 0), hz: num(a.hz, 60), size: nums(a.size, a.sheet ? [450, 300] : [900, 600]), tan: num(a.tan, .75),
-  sheet: a.sheet ? nums(a.sheet) : null, stereo: !!a.stereo, round: !!a.round, clear: !!a.clear, only: !!a.only, seed: num(a.seed, 1), q: num(a.q, 1), aa: num(a.aa, 4), exposure: num(a.exposure, 1) };
+  sheet: a.sheet ? nums(a.sheet) : null, stereo: !!a.stereo, round: !!a.round, clear: !!a.clear, only: !!a.only, seed: num(a.seed, 1), q: num(a.q, 1), aa: num(a.aa, 4), exposure: num(a.exposure, 1), elev: a.elev == null ? null : +a.elev };
 // the shader squeezer of build.mjs: --min checks that your GLSL survives it (use // comments only, no /* */ inside shaders)
 const glsl = (c) => c.replace(/\/\/[^\n]*/g, '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => (l[0] == '#' ? '\n' + l + '\n' : l + ' ')).join('').replace(/\n+/g, '\n').split('\n').map((l) => (l[0] == '#' ? l : l.replace(/\s+/g, ' ').replace(/ ?([{}()\[\];,=+\-*/<>:&|!^%?]) ?/g, '$1'))).join('\n');
 // the same cuts of three.js as build.mjs, so nothing that is missing in the app can be used by accident
@@ -29,7 +30,7 @@ const r = await build({ entryPoints: [path.join(here, 'page.js')], bundle: true,
   b.onResolve({ filter: /^ocean-modules$/ }, () => ({ path: 'm', namespace: 'om' }));
   b.onLoad({ filter: /.*/, namespace: 'om' }, () => ({ resolveDir: root, contents: files.map((f, i) => `import * as m${i} from ${JSON.stringify(f)};`).join('') + `export default [${files.map((_, i) => 'm' + i)}];` }));
   b.onLoad({ filter: /three[\\/]src[\\/]/ }, (x) => { for (const [k, c] of stubs) if (k.test(x.path)) return { contents: c, loader: 'js' }; });
-  if (a.min) b.onLoad({ filter: /src[\\/]ocean[\\/].*\.js$/ }, (x) => ({ loader: 'js', contents: fs.readFileSync(x.path, 'utf8').replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`') }));
+  if (a.min) b.onLoad({ filter: /src[\\/](ocean|peak)[\\/].*\.js$/ }, (x) => ({ loader: 'js', contents: fs.readFileSync(x.path, 'utf8').replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`') }));
   b.onResolve({ filter: /^three$/ }, () => ({ path: path.join(root, 'node_modules/three/src/Three.js'), sideEffects: false }));
 } }] }).catch(() => process.exit(1));
 const js = r.outputFiles[0].text, srv = http.createServer((q, s) => { s.setHeader('content-type', q.url == '/p.js' ? 'text/javascript' : 'text/html'); s.end(q.url == '/p.js' ? js : '<!doctype html><meta charset=utf-8><title>ocean</title><link rel=icon href=data:,><script src=/p.js></script>'); });

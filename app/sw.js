@@ -1,5 +1,5 @@
 // Offline support: serve fresh files when online, fall back to the saved copy when not.
-const C = 'skywalk-three-v7';
+const C = 'skywalk-three-v8';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(C).then((c) => c.addAll(['./index.html', 'calib.html', 'classic.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'])));
   self.skipWaiting();

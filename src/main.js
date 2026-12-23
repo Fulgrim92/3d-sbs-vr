@@ -12,7 +12,7 @@ import { MM, MQ, SD, LD, NO1, OB } from './data.js';
 import * as BK from './bake.js';
 import * as SH from './shaders.js';
 import { open, rescue, fresh, fine, mark, SKIP } from './rescue.js';
-import { createSea, SCENES, NDIVE } from './ocean/index.js';
+import { createSea, SCENES, NDIVE, PEAK } from './ocean/index.js';
 
 const $ = (s) => document.querySelectorAll(s);
 const cv = $('#v')[0], mob = navigator.maxTouchPoints > 0;
@@ -55,7 +55,7 @@ if (/cap|hook/.test(location.search)) { // cap = the test script drives every fr
   window.__quiet = (k) => { sea.view(k, VW); const y = VW[3] + yaw, c = Math.cos(pit); CP[0] = VW[0]; CP[1] = VW[1]; CP[2] = VW[2]; CP[3] = Math.sin(y) * c; CP[4] = Math.sin(pit); CP[5] = Math.cos(y) * c; sea.step(k, 1 / 30, CP); };
   window.__load = async (k) => { while (!sea.ready(k) && !sea.failed(k)) { if (!sea.work(k, 50)) await new Promise((r) => setTimeout(r, 5)); } return [sea.failed(k), +sea.D[k].all.toFixed(0), +sea.D[k].worst.toFixed(0), sea.D[k].total]; };
   window.__bg = (v) => { bgLoad = v; };
-  window.__dv = () => ({ pend, wait, sf, share: [0, 1, 2, 3].map((k) => sea.share(k)), ready: [0, 1, 2, 3].map((k) => sea.ready(k)), age: diveOf(cur) < 0 ? -1 : sea.age(diveOf(cur)), VW: Array.from(VW), scale, seaQ, due, period, dt: DT && DT[1] + (DT[0] == HDR ? ' packed' : ' half'), samples: dvT && dvT.samples, size: dvT && [dvT.width, dvT.height], look: diveOf(cur) < 0 ? -1 : sea.look(diveOf(cur), CP) });
+  window.__dv = () => ({ pend, wait, sf, share: SCENES.map((_, k) => k).map((k) => sea.share(k)), ready: SCENES.map((_, k) => k).map((k) => sea.ready(k)), age: diveOf(cur) < 0 ? -1 : sea.age(diveOf(cur)), VW: Array.from(VW), scale, seaQ, due, period, dt: DT && DT[1] + (DT[0] == HDR ? ' packed' : ' half'), samples: dvT && dvT.samples, size: dvT && [dvT.width, dvT.height], look: diveOf(cur) < 0 ? -1 : sea.look(diveOf(cur), CP) });
   window.__set = (f) => f({ rows: T, bloom: (v) => { BLOOM = v; } });
   window.__draw = () => { fade = 1; frame(performance.now()); };
   window.__cap = () => { fade = 1; frame(performance.now()); return cv.toDataURL('image/png'); };
@@ -378,10 +378,10 @@ const T = new Float32Array([
   2300, 500, -1700, 0, 760, 2, .2, .02, 0, 0, 0, 520, 1.45,
   -3600, 1900, 3800, 2, 1050, 1, .6, .012, 0, 0, 0, 800, 1.7,
   420, 0, 60, 0, 40, 5.197, -0.129, .004, 1e5, 0, -0.129, 30, 1.6]);
-const NSTOP = 13, SKY = 12, DV = 2; // DV = first dive, right after the ocean world
+const DV = 2, SKY = DV + NDIVE + 6, NSTOP = SKY + 1, TOP = DV + PEAK, dry = (a) => new Array(NDIVE).fill(a); // DV = first dive, right after the ocean world; TOP = the mountain
 const diveOf = (i) => (i >= DV && i < DV + NDIVE ? i - DV : -1);
 // movie pacing for the automatic tour: seconds per shot, and whether the move to the NEXT shot is a continuous glide (1) or a fade-through-black cut (0)
-const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
 let lid = 1, trT = 7, sf = 1, dol = 1, tsc = 1;
 // head tracking state: latest sensor angles, smoothed orientation, reference orientation, roll, calibration timers
 let ha = 0, hb = 0, hg = 0, hasO = false, head = true, href = false, hroll = 0, still = 0, armed = false;
@@ -421,7 +421,7 @@ let yaw = 0, pit = 0, tyaw = 0, tpit = 0, scale = mob ? (LOST > 1 ? .5 : .7) : 1
 const spaceL = new Ladder(scale), seaL = new Ladder(mob ? (LOST > 1 ? .5 : .6) : 1);
 let dx = 0, dy = 0, dz = 0, oaz = 0, oel = 0, zoom = 1, pad = false;
 // body radius per stop: zoom scales the altitude above it
-const RB = new Float32Array([6, 6, 0, 0, 0, 0, 1.6, 30, 22, 22, 0, 0, 40]);
+const RB = new Float32Array([6, 6, ...dry(0), 1.6, 30, 22, 22, 0, 0, 40]);
 // headset lenses (FIYAPOO / VR Shinecon type: single PMMA lens per eye, sold as 100 degrees). The maker publishes no focal
 // length or distortion figures: FOCAL and the default strength are estimates that together give the advertised width,
 // and the calibration test lets the wearer correct the strength (lk) by eye. Keep in step with app/calib.html.
@@ -476,7 +476,7 @@ function stopCam(i, o) {
   S[o + 9] = T[k + 11] * zz; S[o + 10] = T[k + 12];
 }
 // eye separation relative to the focus distance, eased at stops where ice or stars drift right past the viewer
-const DF = new Float32Array([1, 1, 1, 1, 1, 1, 1, 1, 1, .7, .85, 1, 1]);
+const DF = new Float32Array([1, 1, ...dry(1), 1, 1, 1, .7, .85, 1, 1]);
 function eye(A, sg, px, py, pz, rx, ry, rz, ux, uy, uz, fx, fy, fz, D, sep, tx, ty, vw, vh, tc) {
   A[0] = px; A[1] = py; A[2] = pz; A[3] = time;
   A[4] = rx; A[5] = ry; A[6] = rz; A[7] = sg * sep * .5;
@@ -516,7 +516,9 @@ function go(n, film) {
   clearTimeout(capT); capT = setTimeout(showCap, film == 2 ? 3500 : trT * 750);
 }
 const MODES = ['VR headset', 'Full SBS', 'Half SBS', '2D'];
-const BTN = ['p', '◀', 'n', '▶', 'a', 'Auto', 'm', '', 'd-', 'Depth −', 'd+', 'Depth +', 'x', 'Swap eyes', 'h', 'Head tracking', 'c', 'Recentre', 'k', 'Calibrate', 's+', 'Eyes closer', 's-', 'Eyes apart', 'l', 'Sky labels', 'e', 'Dive', 'f', 'Fullscreen'];
+const BTN = ['p', '◀', 'n', '▶', 'a', 'Auto', 'm', '', 'd-', 'Depth −', 'd+', 'Depth +', 'x', 'Swap eyes', 'h', 'Head tracking', 'c', 'Recentre', 'k', 'Calibrate', 's+', 'Eyes closer', 's-', 'Eyes apart', 'l', 'Sky labels', 'e', 'Dive', 't', 'Mountain', 'f', 'Fullscreen'];
+// two buttons that change with the place: into the sea or up from it, onto the mountain or away from it
+const wayE = () => (diveOf(cur) < 0 || cur == TOP ? 'Dive' : 'Surface'), wayT = () => (cur == TOP ? 'To space' : 'Mountain');
 function label() {
   document.body.className = ['vr', '', 'm2', 'm1'][mode] + (uiT ? ' ui' : '') + (ovOn ? ' lb' : '') + (cal ? ' cal' : '') + (wait > .4 ? ' dn' : '');
   const hwp = Math.max(innerWidth, innerHeight) / 4;
@@ -528,7 +530,7 @@ function label() {
   for (let i = 0; i < 2; i++) {
     bars[i].children[2].textContent = auto ? 'Auto ✓' : 'Auto ✗';
     bars[i].children[3].textContent = MODES[mode];
-    bars[i].children[BTN.indexOf('e') / 2].textContent = diveOf(cur) < 0 ? 'Dive' : 'Surface';
+    bars[i].children[BTN.indexOf('e') / 2].textContent = wayE(); bars[i].children[BTN.indexOf('t') / 2].textContent = wayT();
   }
 }
 for (let j = 0; j < 2; j++) for (let i = 0; i < BTN.length; i += 2) {
@@ -537,7 +539,8 @@ for (let j = 0; j < 2; j++) for (let i = 0; i < BTN.length; i += 2) {
 function act(a) {
   if (a == 'p') go((pend < 0 ? cur : pend) - 1);
   else if (a == 'n') go((pend < 0 ? cur : pend) + 1);
-  else if (a == 'e') go(diveOf(cur) < 0 ? DV : 1);
+  else if (a == 'e') go(wayE() == 'Dive' ? DV : 1);
+  else if (a == 't') go(cur == TOP ? 1 : TOP);
   else if (a == 'a') auto = !auto;
   else if (a == 'm') { mode = (mode + 1) % 4; dirty = true; }
   else if (a == 'd-') depth = Math.max(0, depth - .01);
@@ -645,10 +648,9 @@ function begin(shown) {
 
 // ---- hands-free exploring: rest the gaze on a world to fly there, look down for a menu, hold on a deep-sky object to zoom in
 const BOD = new Float32Array([420, 0, 60, 6, 407, 3, 49, 1.6, 0, 0, 0, 30, -260, 25, 880, 22, 2300, 500, -1700, 300, -3600, 1900, 3800, 480]);
-const BSTOP = [1, 6, 7, 8, 10, 11, DV], AT = [0, 0, -1, -1, -1, -1, 1, 2, 3, 3, 4, 5, -1]; // body -> stop (6 = down into the ocean), stop -> body
-const zs = $('.z'), gm = $('.g'), MENU = ['p', '◀ Back', 'a', '', 'n', 'Next ▶', 'v', 'Centre', 'k', 'Adjust', 'e', ''];
-const NG = MENU.length / 2, gi = []; // the last one, Dive or Surface, is there only where it makes sense
-let ng = NG - 1;
+const SP = DV + NDIVE, BSTOP = [1, SP, SP + 1, SP + 2, SP + 4, SP + 5, DV], AT = [0, 0, ...dry(-1), 1, 2, 3, 3, 4, 5, -1]; // body -> stop (6 = down into the ocean), stop -> body
+const zs = $('.z'), gm = $('.g'), MENU = ['p', '◀ Back', 'a', '', 'n', 'Next ▶', 'v', 'Centre', 'k', 'Adjust', 'e', '', 't', ''];
+const NG = MENU.length / 2, gi = [], NL = NG - 2; // the last two, Dive and Mountain, sit in a second row
 for (let e = 0; e < 2; e++) for (let i = 0; i < NG; i++) { const d = document.createElement('div'); d.textContent = MENU[i * 2 + 1]; gm[e].appendChild(d); gi.push(d); }
 let gzId = -1, gzUsed = -1, gzT = 0, gzLost = 0, gmOn = false, gmOff = false, gmT = 0, gmYaw = 0, spx = 0, gScope = false, scT = 0, scLost = 0;
 // screen offset (half screen heights) of a point the lens shows at tangent t
@@ -673,14 +675,13 @@ function gaze(dt, px, py, pz, gx, gy, gz) {
   if (show != gmOn) {
     gmOn = show; gmT = 0; gmYaw = Math.atan2(ax, az); gm[0].className = gm[1].className = show ? 'g on' : 'g';
     gi[1].textContent = gi[NG + 1].textContent = auto ? 'Stay' : 'Film';
-    ng = cur < DV + NDIVE ? NG : NG - 1; gi[NG - 1].textContent = gi[NG * 2 - 1].textContent = diveOf(cur) < 0 ? 'Dive' : 'Surface';
-    if (ng < NG) gi[NG - 1].style.transform = gi[NG * 2 - 1].style.transform = 'translate(-999px,0)';
+    gi[NL].textContent = gi[NG + NL].textContent = wayE(); gi[NL + 1].textContent = gi[NG + NL + 1].textContent = wayT();
   }
   if (gmOn) {
     gmT += dt; let bd = wet && gmT < .8 ? 9 : .9925; // a glance down picks nothing
     const W4 = Math.max(innerWidth, innerHeight) / 4, H2 = Math.min(innerWidth, innerHeight) / 2;
-    for (let i = 0; i < ng; i++) {
-      const low = i == NG - 1, h = wet ? (low ? .358 : .545) : low ? .53 : .743, a = gmYaw + (low ? 0 : (i - (NG - 2) / 2) * (wet ? .55 : .41)), dx = Math.sin(a) * h, dy = wet ? (low ? -.934 : -.839) : low ? -.848 : -.669, dz = -Math.cos(a) * h; // Dive sits in a second row, below the middle
+    for (let i = 0; i < NG; i++) {
+      const low = i >= NL, h = wet ? (low ? .358 : .545) : low ? .53 : .743, a = gmYaw + (low ? (i - NL - .5) * (wet ? 1.1 : .62) : (i - (NL - 1) / 2) * (wet ? .55 : .41)), dx = Math.sin(a) * h, dy = wet ? (low ? -.934 : -.839) : low ? -.848 : -.669, dz = -Math.cos(a) * h; // the second row lies below the first
       // reference frame -> head frame (inverse rotation)
       const tx = 2 * (y * dz - z * dy), ty = 2 * (z * dx - x * dz), tz = 2 * (x * dy - y * dx);
       const vx = dx - w * tx + (y * tz - z * ty), vy = dy - w * ty + (z * tx - x * tz), vz = -(dz - w * tz + (x * ty - y * tx));

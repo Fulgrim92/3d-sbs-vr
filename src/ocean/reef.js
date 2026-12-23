@@ -377,27 +377,28 @@ P.comb = (R, k) => P.dome(R, k, L.cells, .15, .56);
 // w = room it needs (radius at scale 1); up = grows up (1) or straight out of the rock (0); slope = range of the rock normal's y; tile = pattern repeats per metre;
 // wp = the pattern is laid on in world space from the steepest side: no seams, no poles, no stretching
 const hx = (h) => { const f = (v) => { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return [f(h >> 16 & 255), f(h >> 8 & 255), f(h & 255)]; };
+const rich = (h) => { const c = hx(h), l = c[0] * .3 + c[1] * .55 + c[2] * .15; return c.map((x) => cl(l + (x - l) * 1.16, 0, 1) * 1.08); }; // a touch more colour than the table says: the water takes some away
 const K = {
-  staghorn: { soft: 0, wp: 1, vars: 3, r: [.8, 1.35], w: .42, up: .8, slope: [.55, 1], tile: 5, pal: [[0x7a4a18, 0xffe2a0, 0xf6e7b8], [0x3a3fa8, 0xa8b8ff, 0x9fd0ff], [0x4a6414, 0xd4ff8a, 0xa8ff9a], [0x9a3f58, 0xffb8d2, 0xffb9d6], [0x5a4a24, 0x7fd0ff, 0xbfe6ff]] },
-  table: { soft: 0, wp: 1, vars: 2, r: [.38, 1.0], w: .8, up: .9, slope: [.6, 1], tile: 5, pal: [[0x7a6420, 0xe8d076, 0xffe9a8], [0x85405e, 0xf0a0c4, 0xffc4dc], [0x2f6a46, 0x9cecac, 0xb8ffc8], [0x5a4490, 0xc0a8ff, 0xd6c8ff], [0x8a4a24, 0xf0b070, 0xffd8a8]] },
-  brain: { soft: 0, sink: .28, vars: 2, r: [.24, .6], w: 1, up: .5, slope: [.35, 1], tile: 1 / (24 * FORMS.brain.pitch), form: 'dome', pal: [[0x5c3c1c, 0x9a7038, 0x37e08a], [0x6a6420, 0xb8a03a, 0x4ff0c8], [0x7a2c24, 0xc05c3a, 0x9ff0a0], [0x3c5a34, 0x86a052, 0xd8ffa0], [0x6a2050, 0xc05494, 0xffd0a0]] },
-  comb: { soft: 0, sink: .24, vars: 2, r: [.16, .42], w: 1, up: .4, slope: [.3, 1], tile: 3.8, pal: [[0x8c4c14, 0xe09a34, 0x50f0a0], [0x2e6a4a, 0x62bc7c, 0xe8ff9c], [0x6a2a6a, 0xc870b8, 0xffd4f4], [0x9a5a30, 0xe8ac6a, 0x86ffd0], [0x8a2430, 0xd8584c, 0x9cffb0]] },
-  porites: { soft: 0, wp: 1, sink: .2, vars: 2, r: [.35, .95], w: 1, up: .8, slope: [.5, 1], tile: 10, pal: [[0x6a4820, 0xd8b06c, 0xf4e4b8], [0x4c3c70, 0xa48ad8, 0xe0d4ff], [0x46602c, 0x9cc060, 0xe0f8b0], [0x6e4422, 0xd09a58, 0xf6dcae]] },
-  plates: { soft: 0, wp: 1, vars: 3, r: [.55, 1.15], w: .5, up: .55, slope: [.1, .95], tile: 6, pal: [[0x8a5a10, 0xffd25c, 0xffe6a6], [0x8a3428, 0xff9a7c, 0xffc0a8], [0x4a30a0, 0xb79cff, 0xd8c6ff], [0x2f6a44, 0xa0f0a0, 0xd4ffd0]] },
-  bush: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .2, up: .5, slope: [.2, 1], tile: 11, pal: [[0x8a1c50, 0xff86b4, 0xffc6da], [0x7a5018, 0xf0cc78, 0xfff0c0], [0x4a6a1c, 0xc0ec70, 0xe4ffb0], [0x5a2494, 0xcc8cff, 0xf0c4ff]] },
-  finger: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .24, up: .12, sink: .01, slope: [.35, 1], tile: 9, pal: [[0x1f6a3c, 0x9cffb4, 0xd0ffd8], [0x3a3498, 0x8ab4ff, 0xc0dcff], [0x8a4a1a, 0xffc884, 0xfff0d0], [0x9a2f50, 0xffa8b8, 0xffe0e4], [0x5c5a18, 0xf0f080, 0xffffd0], [0x64308a, 0xe0a4ff, 0xf4d8ff]] },
-  barrel: { soft: 0, sink: .14, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 2, pal: [[0x7a3444, 0xe0909c, 0xffc4c0], [0x7a4a34, 0xd8a078, 0xf4d8b8]] },
-  tubes: { soft: 0, vars: 2, r: [.7, 1.4], w: .2, up: .6, slope: [-.2, 1], tile: 3, pal: [[0xb87a08, 0xffd838, 0xfff0a0], [0x5a2c9c, 0xb084ff, 0xdcc8ff], [0xa83410, 0xff8030, 0xffb880]] },
+  staghorn: { soft: 0, wp: 1, vars: 3, r: [.8, 1.35], w: .42, up: .8, slope: [.55, 1], tile: 4.2, pal: [[0x7a5228, 0xf0d8a4, 0xf6e7c4], [0x4a4a86, 0xa9b0dc, 0xd6ddf6], [0x6a6428, 0xd2c888, 0xeee6b8], [0x8a4a5c, 0xe8b4c2, 0xf8dce2], [0x5c4a30, 0x9fb6c8, 0xd2e0ea]] },
+  table: { soft: 0, wp: 1, vars: 2, r: [.38, 1.0], w: .8, up: .9, slope: [.6, 1], tile: 4, pal: [[0x7a5c26, 0xd2b06a, 0xf2dda4], [0x7c4658, 0xd094a6, 0xf0c8d2], [0x4c6248, 0x9db890, 0xd4e4c4], [0x5c4c7e, 0xa898cc, 0xd8cdf0], [0x864a2a, 0xd69a68, 0xf6d2ac]] },
+  brain: { soft: 0, sink: .28, vars: 2, r: [.24, .6], w: 1, up: .5, slope: [.35, 1], tile: 1 / (24 * FORMS.brain.pitch), form: 'dome', pal: [[0x5c3f22, 0x9c7644, 0x7fa06a], [0x6a5c28, 0xb49a50, 0x9cc49a], [0x74342a, 0xb86648, 0xd8b890], [0x4a5636, 0x86965c, 0xcfd6a0], [0x66304c, 0xa8607c, 0xe6bfa0]] },
+  comb: { soft: 0, sink: .24, vars: 2, r: [.16, .42], w: 1, up: .4, slope: [.3, 1], tile: 3.8, pal: [[0x84501f, 0xcf9648, 0xe6cf96], [0x3f6048, 0x82a880, 0xd8dca4], [0x643658, 0xb07a9c, 0xecccd8], [0x8a5836, 0xd6a474, 0xbcd8b4], [0x7c2f30, 0xc06a58, 0xeabf9c]] },
+  porites: { soft: 0, wp: 1, sink: .2, vars: 2, r: [.35, .95], w: 1, up: .8, slope: [.5, 1], tile: 5, pal: [[0x6e5230, 0xc8a878, 0xeedfc0], [0x584a72, 0xa294c4, 0xdcd4ee], [0x5a6238, 0xa8ac74, 0xdee0b4], [0x745038, 0xc89a70, 0xf0dabc]] },
+  plates: { soft: 0, wp: 1, vars: 3, r: [.55, 1.15], w: .5, up: .55, slope: [.1, .95], tile: 4.2, pal: [[0x84602a, 0xdcb468, 0xf6e0b0], [0x84402e, 0xdc9478, 0xf6c8b0], [0x54407e, 0xa894d0, 0xd8ccf0], [0x4a6446, 0x9cb888, 0xd4e2bc]] },
+  bush: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .2, up: .5, slope: [.2, 1], tile: 6.5, pal: [[0x86365a, 0xe092ae, 0xf8d0dc], [0x765426, 0xdcbc80, 0xf6e6c0], [0x5c6430, 0xb4b878, 0xe2e4b4], [0x5a3c82, 0xb490d8, 0xe4d0f4]] },
+  finger: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .24, up: .12, sink: .01, slope: [.35, 1], tile: 5.5, pal: [[0x3c5e44, 0x98bc94, 0xd6e8c8], [0x44467e, 0x98a4d6, 0xd0d8f2], [0x84522a, 0xe6bc88, 0xf8e6c8], [0x8c3c50, 0xe4a0a8, 0xf8d6d6], [0x625a2a, 0xd4cc84, 0xf2eec4], [0x5e3a7c, 0xc09cd6, 0xe8d4f2]] },
+  barrel: { soft: 0, sink: .14, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 2, pal: [[0x7a4048, 0xc88a8e, 0xf0c4c0], [0x784e3a, 0xcc9c7c, 0xeed2b8]] },
+  tubes: { soft: 0, vars: 2, r: [.7, 1.4], w: .2, up: .6, slope: [-.2, 1], tile: 3, pal: [[0xa87420, 0xeec458, 0xfae6a8], [0x5a3a88, 0xa888d4, 0xd8c8f0], [0x98401c, 0xe88848, 0xf8bc90]] },
   clam: { soft: 0, vars: 1, r: [.2, .3], w: .55, up: .6, slope: [.6, 1], tile: 2.4, pal: [[0x8a8270, 0xe6dfcc, 0x1c5cd0], [0x7c7460, 0xe0d8c4, 0x148a7a], [0x8a8270, 0xe6dfcc, 0x5a3cc8]] },
-  star: { soft: 0, wp: 1, vars: 2, r: [.10, .14], w: 1, up: 0, slope: [.5, 1], tile: 14, pal: [[0x1f49c8, 0x3f7ff0, 0x9cc4ff], [0xa81c10, 0xf0502c, 0xffb080]] },
+  star: { soft: 0, wp: 1, vars: 2, r: [.10, .14], w: 1, up: 0, slope: [.5, 1], tile: 14, pal: [[0x2a4eb0, 0x4a7cd8, 0x9cbcf0], [0x9c2a18, 0xdc5c38, 0xf8b088]] },
   // sheets that creep over the rock: vars[] = pattern layer of each colour set
-  crust: { soft: 0, wp: 1, vars: 0, w: .8, up: 0, tile: 5.5, lay: [1, 1, 1, 1, 0, 0, 0, 1], pal: [[0x6a3c14, 0xc08a48, 0x54f0a8], [0x24502c, 0x78bc64, 0xf0ffa8], [0x5e2a54, 0xb870b0, 0xffc8ec], [0x7a3a1c, 0xe0946c, 0xa8ffc0], [0x5a2c20, 0xb06a4a, 0x70f0a0], [0x3a4a20, 0x98a850, 0xd8ffa0], [0x44286a, 0x9470d0, 0xe4d0ff], [0x5c1c18, 0xb84838, 0xffd890]] },
+  crust: { soft: 0, wp: 1, vars: 0, w: .8, up: 0, tile: 5.5, lay: [1, 1, 1, 1, 0, 0, 0, 1], pal: [[0x684222, 0xb08854, 0x9cbc84], [0x3c5234, 0x86a068, 0xdcd890], [0x5a3450, 0xa87498, 0xe8c4d4], [0x744228, 0xcc9068, 0xcfd0a0], [0x563226, 0xa46c50, 0xa6b884], [0x44502c, 0x98995c, 0xd6dca0], [0x483464, 0x8c78b8, 0xd8ccf0], [0x5a2620, 0xa85444, 0xe8c08c]] },
   // button polyps in carpets: [ring of tentacles, mouth disc]
-  mat: { soft: 1, vars: 0, w: .6, up: 0, tile: 0, tl: .5, pal: [[0x34e08a, 0xd85a1c, 0], [0xffd84c, 0x2f9a68, 0], [0xff8a4c, 0x8a40d8, 0], [0xd8ffe0, 0x2f90d8, 0], [0xff5a78, 0x70ffb8, 0], [0x9ad83c, 0xf0f0a0, 0]] },
-  anemone: { soft: 1, vars: 2, r: [.8, 1.1], w: .3, up: .85, slope: [.6, 1], tile: 2, gloss: .5, tl: .75, pal: [[0x7a2ca0, 0xf0d898, 0xffffff], [0xc02a34, 0xc8e09a, 0xffffff], [0x5a3cc8, 0xf4c8dc, 0xffffff]] },
+  mat: { soft: 1, vars: 0, w: .6, up: 0, tile: 0, tl: .5, pal: [[0x7cc890, 0xc46c34, 0], [0xe8c864, 0x4c8c68, 0], [0xe89058, 0x7c54a8, 0], [0xd8ecd8, 0x5490c0, 0], [0xe87888, 0x98d8b0, 0], [0xa4bc5c, 0xe8e0a4, 0]] },
+  anemone: { soft: 1, vars: 2, r: [.8, 1.1], w: .3, up: .85, slope: [.6, 1], tile: 2, gloss: .5, tl: .75, pal: [[0x74408e, 0xf0dcaa, 0xffffff], [0xa83c44, 0xd2dca6, 0xffffff], [0x5e4e9e, 0xf2d0de, 0xffffff]] },
   leather: { soft: 1, vars: 3, r: [.7, 1.5], w: .27, up: .8, slope: [.45, 1], tile: 9, tl: .4, pal: [[0x6e4a1c, 0xf6dc9c, 0xf6f0c4], [0x3c5c2c, 0xccf4a4, 0xe8ffc8], [0x7c3a48, 0xe8b4a0, 0xffe0d4]] },
-  tree: { soft: 1, vars: 3, r: [.6, 1.25], w: .18, up: .25, slope: [-1, .5], tile: 9, tl: .75, pal: [[0xffd0d8, 0xf01c58, 0xff90b0], [0xffe0c0, 0xff5c14, 0xffb070], [0xecd0ff, 0xac2cd8, 0xe890ff], [0xfff0d0, 0xffb414, 0xffe890]] },
-  fan: { soft: 1, vars: 3, r: [.6, 1.35], w: .5, up: .75, slope: [-.3, .9], tile: 0, tl: .55, pal: [[0x5a1f7e, 0xc050e0, 0xe0a0f0], [0x8a2412, 0xff5c2c, 0xffa070], [0x8a5a0c, 0xffbc2c, 0xffe08a], [0x7e1230, 0xf03462, 0xff9ab4]] },
+  tree: { soft: 1, vars: 3, r: [.6, 1.25], w: .18, up: .25, slope: [-1, .5], tile: 9, tl: .75, pal: [[0xf6d4d6, 0xd83c64, 0xf8a0b4], [0xf8dcc4, 0xe86c34, 0xf8b080], [0xe8d2f4, 0x9c4cc0, 0xd89ce4], [0xf8ecd0, 0xe8a838, 0xf8e09c]] },
+  fan: { soft: 1, vars: 3, r: [.6, 1.35], w: .5, up: .75, slope: [-.3, .9], tile: 0, tl: .55, pal: [[0x5c3074, 0xa860c4, 0xd4a4e4], [0x84301e, 0xe46c44, 0xf8a888], [0x84601e, 0xe4b04c, 0xf4d894], [0x78203a, 0xd84c6c, 0xf4a4b8]] },
   whip: { soft: 1, vars: 2, r: [.7, 1.3], w: .2, up: .8, slope: [-.1, 1], tile: 12, tl: .3, pal: [[0xb83c14, 0xff8a4c, 0xffd0b0], [0x9c8a5c, 0xf0e2b8, 0xffffff], [0x9c1c30, 0xf84a5c, 0xffb0b8]] },
   feather: { soft: 1, free: 1, vars: 2, r: [.16, .24], w: .8, up: .8, slope: [.1, 1], tile: 1, tl: .6, pal: [[0x8a5a04, 0xffd828, 0xfff0a0], [0x16402c, 0x58d880, 0xe8ffd0], [0x601018, 0xf83c30, 0xfff0e0], [0x201838, 0x7a5cc0, 0xf0f0ff]] },
   worm: { soft: 1, free: 1, vars: 1, r: [.018, .024], w: 1, up: 0, slope: [-1, 1], tile: 1, tl: .5, pal: [[0xf0e6c0, 0x2c5cff, 0xffffff], [0xffe8a0, 0xf0641c, 0xffffff], [0xffffff, 0xe03060, 0xffffff], [0xf6f0b0, 0xf2d020, 0xffffff], [0xe0d0ff, 0x8a3ce8, 0xffffff]] }
@@ -431,7 +432,7 @@ vec2 pat(vec2 u){
   if(K==6){vec4 c=cells(u,vec2(16,16),.9),d=cells(u,vec2(48),.9);float k=smoothstep(0.,.5,c.y-c.x);return vec2(.25+.5*k*(1.-.45*smoothstep(.22,.08,c.x))+.25*d.x,k*.7);}
   if(K==8){ // old reef rock: knobs, bored holes, and crisp little patches of pink algae in a
     float w=vn(u*9.,vec2(9))-.5,v=vn(u*9.+vec2(0,4.),vec2(9))-.5;vec2 q=u+.035*vec2(w,v);vec4 c=cells(q,vec2(11),.95),d=cells(q,vec2(37),.95);float f=vn(u*70.,vec2(70)),g=vn(u*23.+2.,vec2(23)),m=vn(u*5.+1.,vec2(5));
-    float h=.62*smoothstep(.72,.10,c.x)+.22*g+.16*f-.42*smoothstep(.30,.12,d.x)*step(.55,d.w);return vec2(clamp(h+.12,0.,1.),smoothstep(.50,.56,m*.45+g*.35+f*.16+.10*c.w));}
+    float h=.62*smoothstep(.72,.10,c.x)+.22*g+.16*f-.24*smoothstep(.30,.12,d.x)*step(.78,d.w);return vec2(clamp(h+.12,0.,1.),smoothstep(.50,.56,m*.45+g*.35+f*.16+.10*c.w));}
   float a=vn(u*6.,vec2(6)),b=vn(u*13.+5.,vec2(13)),c=vn(u*31.+9.,vec2(31)),d=vn(u*70.,vec2(70));return vec2(a*.42+b*.28+c*.2+d*.1,smoothstep(.55,.75,b*.6+c*.4));
 }
 void main(){const float e=1./${TEX}.;vec2 a=pat(n),x=pat(n+vec2(e,0))-pat(n-vec2(e,0)),y=pat(n+vec2(0,e))-pat(n-vec2(0,e));o=vec4(a.x,.5+vec2(x.x,y.x)*1.2,a.y);}`;
@@ -441,16 +442,16 @@ const LIT = /*glsl*/`
 uniform vec4 uL; // x = detail: 1 full, .6 middle, 0 the light tier with fewer texture reads, y = size of the ripple net against the water's own, z = its strength on sand, w = on rock and coral
 // the ripple net on the reef: finer than on the open water, and on rock and coral only a soft play of light that never hides their colour
 float net(vec3 P,float D,float calm){
-  float dp=max(wSurf-P.y,0.),b=.007*dp+mix(.004,.036,calm),l=log2(max(b*1.2,pix(D))*256.*uL.y/wTile+1e-6);
+  float dp=max(wSurf-P.y,0.),b=.003*dp+mix(.003,.020,calm),l=log2(max(b*1.2,pix(D))*256.*uL.y/wTile+1e-6);
   float k=(textureLod(tC,cuv(P)*uL.y+.37,max(l,0.)).r-1.)*mix(uL.z,uL.w,calm)*W[1].w*smoothstep(0.,2.5,dp)*(.45+.55*exp(-D*.09));
   return max(1.+(k>0.?k/(1.+mix(.22,.55,calm)*k):k*.85),0.);
 }
 vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float gloss,float tl,vec3 em,float ao,float sh,float D,float calm){
   float nv=max(dot(N,V),0.),f=1.-nv,fr=f*f*f*f,up=N.y*.5+.5,nl=dot(N,wL);
   vec3 dk=exp(wK*clamp(P.y,-30.,wSurf)*.8),amb=mix(wDown,wUp,up*up*(3.-2.*up))*dk;
-  vec3 S0=sunAt(P),S=S0*(net(P,D,calm)*sh*mix(1.5,2.25,calm)),col=alb*amb*(ao*(.26+.66*ao));
+  vec3 S0=sunAt(P),S=S0*(net(P,D,calm)*sh*mix(1.45,2.55,calm)),col=alb*amb*(ao*(.16+.60*ao));
   // sunlight thrown back by sand and rock reaches the undersides, tinted by what it touched
-  col+=alb*S0*vec3(.155,.135,.105)*((1.-up)*(1.-up)*.8+.2)*(.10+.9*ao*ao);
+  col+=alb*S0*vec3(.125,.100,.074)*((1.-up)*(1.-up)*.8+.2)*(.10+.9*ao*ao);
   col+=S*alb*(max(nl*.9+.1,0.)*(1.-.5*tl)+tl*mix(vec3(1),sqrt(alb+.02),.6)*(.22+.55*max(-nl,0.)+.6*pow(max(-dot(V,wL),0.),4.)))*.55*(.4+.6*ao);
   col+=S*(pow(max(dot(N,nrm(wL+V)),0.),exp2(3.+6.5*gloss))*gloss*(.08+.3*gloss)*step(0.,nl));
   col+=(waterLight(-V)*mix(.35,.17,calm)+S*.03)*fr*wRim*(.25+.6*up)*ao*(.6+.4*gloss);
@@ -472,16 +473,18 @@ void main(){P=position;N=nor.xyz;c=col;k=acc;w=vec3(ext.xy*.001,nor.w);ly=ext.z;
 const F_HARD = LIT + PAT + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in float ly;
 void main(){
   float D=distance(P,uC.xyz);vec3 V=nrm(eyeP()-P),n=nrm(N);vec4 t;float man=ly>4.5&&ly<5.5?1.:0.,L=ly,gl=.16;
-  if(ly>7.5){L=ly-8.;t=wpat(n,P,w.x,L,D,1.2);}
+  if(ly>7.5){L=ly-8.;t=wpat(n,P,w.x,L,D,1.7);
+    // close by the single polyps show as well: the same pattern 3.7 times finer, gone before it reaches the size of a pixel
+    if(D<3.4){float f=smoothstep(3.4,1.8,D);vec4 y=wpat(n,P,w.x*3.7,L,D,.9*f);t.r=mix(t.r,t.r*.62+y.r*.42,f);}}
   else{t=texture(tK,vec3(w.xy,ly));n=bump(n,P,w.xy,(t.gb*2.-1.)*(1.9-man*1.5));}
-  vec3 a=c.rgb*c.rgb*mix(.30,1.22,t.r),q=k.rgb*k.rgb,em;
+  vec3 a=c.rgb*c.rgb*mix(.34,1.24,t.r),q=k.rgb*k.rgb,em;
   a=mix(a,q*(L<1.5?.85:.75),t.a*k.a);
   // fluorescent pigments give back part of the blue light as green, cyan or red
-  em=q*t.a*k.a*wUp*c.a*(L<1.5?.30:.08)+a*a*wUp*(.10*c.a);
+  em=q*t.a*k.a*wUp*c.a*(L<1.5?.10:.04)+a*a*wUp*(.05*c.a);
   if(man>.5){ // clam mantle: stacked plates in its cells reflect one colour, which slides towards violet at a slant
     float x=dot(n,V),h=x*1.4+t.r*2.2+k.a*5.;vec3 ir=.5+.5*cos(6.2832*(vec3(.02,.33,.60)+h*.5));gl=.7;
     a=mix(q*.35,mix(q,ir,.35),t.a)*mix(.45,1.05,t.r);em=mix(q,ir*ir,.4)*wUp*c.a*(.04+.20*t.a);}
-  o=vec4(lit(a,P,n,V,gl,man*.3,em,c.a*mix(.45,1.,t.r),w.z,D,1.),1);
+  o=vec4(lit(a,P,n,V,gl,man*.3+(L>1.5&&L<2.5?k.a*.45:0.),em,c.a*mix(.45,1.,t.r),w.z,D,1.),1);
 }`;
 
 const f1 = (x) => { const s = x.toFixed(5); return s; };
@@ -508,8 +511,10 @@ void main(){
   if(lace>.5){al=sat((t.a-.34)*2.4+.5);}
   if(al<.12)discard;
   vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);n=bump(n,P,w.xy,(t.gb*2.-1.)*(lace>.5?.8:1.1));
-  vec3 a=c.rgb*c.rgb*mix(.42,1.18,t.r);if(L<2.5)a=mix(a,k.rgb*k.rgb,t.a*.7);
-  o=vec4(lit(a,P,n,V,.26,tl,a*wUp*.14*c.a,c.a,w.z,distance(P,uC.xyz),1.),al);
+  // thin flesh lets the light through: where it is seen edge on it is paler and glows
+  float th=1.-abs(dot(n,V));th*=th;
+  vec3 a=c.rgb*c.rgb*mix(.42,1.18,t.r);if(L<2.5)a=mix(a,k.rgb*k.rgb,t.a*.7);a=mix(a,sqrt(a),.22*th);
+  o=vec4(lit(a,P,n,V,.26,min(tl+.3*th,.9),a*wUp*(.10+.16*th)*c.a,c.a,w.z,distance(P,uC.xyz),1.),al);
 }`;
 
 const V_ROCK = VIN + /*glsl*/`out vec3 P,N;out vec4 c,k;out vec2 w;void main(){P=position;N=nor.xyz;c=col;k=acc;w=vec2(acc.a,nor.w);gl_Position=proj(P);}`;
@@ -519,14 +524,14 @@ void main(){
   float bk=(w.x*255.-127.)*.01+(z.b-.5)*.5+(y.b-.5)*.22,aa=.02+px*1.5,sand=1.-smoothstep(-aa,aa,bk);
   // ripples left by the swell: crests across its path, some 18 cm apart (estimate), with forks
   vec3 dir=vec3(${f1(SWELL.dir[0])},0,${f1(SWELL.dir[1])});float q=(dot(P,dir)+(z.r-.5)*.62)*35.,f=1.-smoothstep(.012,.05,px),r=sin(q)*.5+.5;
-  vec3 sa=mix(vec3(.36,.285,.19),vec3(.52,.435,.32),y.r)*(.78+.30*r*f)*(.86+.28*z.g)*(.80+.34*smoothstep(-.02,-.6,bk)),sn=nrm(n-dir*cos(q)*.42*(.6+.4*r)*f+(y.brb-.5)*.22);
+  vec3 sa=mix(vec3(.40,.262,.158),vec3(.57,.405,.275),y.r)*(.70+.30*r*f)*(.86+.28*z.g)*(.80+.34*smoothstep(-.02,-.6,bk)),sn=nrm(n-dir*cos(q)*.42*(.6+.4*r)*f+(y.brb-.5)*.22);
   // old reef rock: pink and mauve coralline algae in small crisp patches, brown turf in the hollows, everything knobbly and bored through
   float cr=z.r*.75+z.g*.3+(y.b-.5)*.30,e1=smoothstep(.46,.66,cr);
   vec3 b=c.rgb*c.rgb,cu=k.rgb*k.rgb,rn=n;vec4 t=vec4(.5,.5,.5,.4);
   if(fine)t=wpat(rn,P,1.7,8.,D,2.3*(1.-sand));
   float pit=smoothstep(.12,.55,t.r)*(.35+.65*smoothstep(.22,.52,y.g)),pk=t.a*smoothstep(.36,.58,y.b*.5+z.a*.5);
-  vec3 ro=mix(b,cu,e1*.75)*(.30+.65*y.r+.30*t.r);ro=mix(ro,mix(vec3(.40,.075,.12),vec3(.25,.11,.25),smoothstep(.4,.6,z.b))*(.55+.85*t.r),.85*pk);
-  ro=mix(vec3(.045,.040,.016)*(.5+.9*y.r),ro,mix(.08,1.,pit)+.2*sat(-n.y))*(.70+.5*z.b);
+  vec3 ro=mix(b,cu,e1*.75)*(.30+.65*y.r+.30*t.r);ro=mix(ro,mix(vec3(.37,.092,.125),vec3(.215,.112,.235),smoothstep(.4,.6,z.b))*(.55+.85*t.r),.72*pk);
+  ro=mix(vec3(.062,.050,.026)*(.5+.9*y.r),ro,mix(.22,1.,pit)+.2*sat(-n.y))*(.70+.5*z.b);
   rn=nrm(rn+(y.brb-.5)*.6);
   a=mix(ro,sa,sand);n=nrm(mix(rn,sn,sand));
   o=vec4(lit(a,P,n,V,mix(.12,.10,sand),0.,vec3(0),c.a*mix(.45+.55*pit,1.,sand),w.y,D,1.-sand),1);
@@ -556,7 +561,7 @@ export function create(ctx) {
   for (let k = 0; k < 9; k++) jobs.push(() => { kU.value = k; rr.setRenderTarget(tex, k); rr.render(pq, pc); rr.setRenderTarget(null); if (k == 8) { pq.geometry.dispose(); pq.material.dispose(); } });
   { const f = () => { const gl = rr.getContext(), T = gl.TEXTURE_2D_ARRAY; rr.state.bindTexture(T, rr.properties.get(tex.texture).__webglTexture); gl.generateMipmap(T); rr.state.unbindTexture(); }; f.gpu = 1; jobs.push(f); } // the smaller copies of all nine in a step of their own, after which the film rests a little
 
-  const uL = new Float32Array([1, 1.75, 1.35, .62]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } };
+  const uL = new Float32Array([1, 2.3, 1.15, .74]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } };
   const mats = [ctx.mat({ vs: V_HARD, fs: F_HARD, uniforms }), ctx.mat({ vs: V_SOFT, fs: F_SOFT, uniforms, blend: 'cut' }), ctx.mat({ vs: V_ROCK, fs: F_ROCK, uniforms })];
   const parts = []; // per draw: mesh, sector starts, sector spheres
   bags.forEach((b, j) => { for (let ring = 0; ring < 2; ring++) { const m = ctx.mesh(ctx.empty(), mats[j], [ORD.SOLID, ORD.CUT, ORD.SOLID + 2][j] + ring); m.visible = false; objects.push(m); parts.push({ m, bag: b, ring, at: new Uint32Array(SEC * 2 + 1), atL: new Uint32Array(SEC * 2 + 1), atM: new Uint32Array(SEC * 2 + 1), s: new Float32Array(SEC * BIN * 4).fill(-1), on: new Uint8Array(SEC), ready: false }); } });
@@ -630,14 +635,14 @@ export function create(ctx) {
   const bb = new Float32Array(6);
   // copy prototype q into bag b, in the frame, with these colours; its triangles go to list T (I or J) from place at
   function lay(b, d, q, T, at, x, y, z, scale, sq, c, tint, ph, uo, uw, bs) {
-    const v0 = b.n, uk = d.tile ? (d.free ? 0 : d.tile * scale) : 0, tl = d.soft ? Math.round((d.tl || .3) * 8) * 8 : 0;
+    const close = x * x + z * z < 30, v0 = b.n, uk = d.tile ? (d.free ? 0 : d.tile * scale) : 0, tl = d.soft ? Math.round((d.tl || .3) * 8) * 8 : 0;
     for (let v = 0; v < q.n; v++) {
       const px = q.p[v * 3] * scale, py = q.p[v * 3 + 1] * scale * sq, pz = q.p[v * 3 + 2] * scale, nx = q.nn[v * 3], ny = q.nn[v * 3 + 1], nz = q.nn[v * 3 + 2], o = v0 + v, wx = x + X[0] * px + U[0] * py + Z[0] * pz, wy = y + X[1] * px + U[1] * py + Z[1] * pz, wz = z + X[2] * px + U[2] * py + Z[2] * pz;
       b.P[o * 3] = wx; b.P[o * 3 + 1] = wy; b.P[o * 3 + 2] = wz; for (let j = 0; j < 3; j++) b.N[o * 4 + j] = Math.round((X[j] * nx + U[j] * ny + Z[j] * nz) * 127); b.N[o * 4 + 3] = 127;
       if (wx < bb[0]) bb[0] = wx; if (wx > bb[3]) bb[3] = wx; if (wy < bb[1]) bb[1] = wy; if (wy > bb[4]) bb[4] = wy; if (wz < bb[2]) bb[2] = wz; if (wz > bb[5]) bb[5] = wz;
-      const t = q.t[v], lay = q.l[v], pic = lay == L.fan || lay == L.feather, wp = d.wp && (lay == L.pores || lay == L.skin || lay == L.sponge || d.lay);
-      for (let j = 0; j < 3; j++) { b.C[o * 4 + j] = Math.round(255 * Math.sqrt(cl((t > 1.5 ? c[2][j] : mix(c[0][j], c[1][j], t)) * tint[j], 0, 1))); b.A[o * 4 + j] = Math.round(255 * Math.sqrt(cl(c[2][j], 0, 1))); }
-      b.C[o * 4 + 3] = Math.round(255 * cl(q.a[v], 0, 1)); b.A[o * 4 + 3] = d.soft ? ph : lay == L.mantle ? ph : lay == L.skin ? 50 : lay == L.pores ? 80 : lay == L.sponge ? 110 : 215;
+      const t = q.t[v], lay = q.l[v], foot = d.soft ? 1 : smooth(-.02, .05 + .09 * d.w * scale, py), mot = d.soft ? 1 : (1 + .26 * n3(wx * 5.1, wy * 5.1, wz * 5.1) + (close ? .16 * n3(wx * 14, wy * 14 + 7, wz * 14) : 0)) * mix(.70, 1, foot), pic = lay == L.fan || lay == L.feather, wp = d.wp && (lay == L.pores || lay == L.skin || lay == L.sponge || d.lay);
+      for (let j = 0; j < 3; j++) { b.C[o * 4 + j] = Math.round(255 * Math.sqrt(cl((t > 1.5 ? c[2][j] : mix(c[0][j], c[1][j], t)) * tint[j] * mot, 0, 1))); b.A[o * 4 + j] = Math.round(255 * Math.sqrt(cl(c[2][j], 0, 1))); }
+      b.C[o * 4 + 3] = Math.round(255 * cl(q.a[v] * mix(.48, 1, foot), 0, 1)); b.A[o * 4 + 3] = d.soft ? ph : lay == L.mantle ? ph : lay == L.skin ? 50 : lay == L.pores ? 40 + 130 * smooth(.45, 1, Math.min(t, 1)) : lay == L.sponge ? 110 : 215;
       b.E[o * 4] = wp ? d.tile * 1000 : Math.round(cl(pic ? q.u[v * 2] : q.u[v * 2] * (uk || 4) + uo, -32, 32) * 1000); b.E[o * 4 + 1] = Math.round(cl(pic ? q.u[v * 2 + 1] : q.u[v * 2 + 1] * (uk || 4) + uw, -32, 32) * 1000);
       b.E[o * 4 + 2] = lay + (wp ? 8 : tl); b.E[o * 4 + 3] = Math.round(cl(q.b[v] * bs, 0, 5) * 1000);
     }
@@ -649,7 +654,7 @@ export function create(ctx) {
     // the light tier draws the next simpler model instead, and leaves out small things far away
     const q2 = own ? own[1] : l < 2 && kind != 'worm' ? proto[kind][l + 1][v] : null;
     const bk = (own && kind != 'porites' ? 4 : 0) + (d.soft ? 2 : 0) + (Math.hypot(x, z) < NEARR ? 0 : 1), nq2 = q2 ? q2.n : 0, iq2 = q2 ? q2.i.length : 0; if (b.n + q.n + nq2 > b.max || b.ni + q.i.length > b.maxI || b.nj + iq2 > b.J.length || kind != 'worm' && spent[bk] + q.i.length / 3 > LIMIT[bk] * cap) return false;
-    const c = d.pal[pal ?? Math.floor(R() * d.pal.length)].map(hx); frame(n, up ?? d.up, yaw);
+    const c = d.pal[pal ?? Math.floor(R() * d.pal.length)].map(rich); frame(n, up ?? d.up, yaw);
     if (kind == 'finger' && r < 12) sink -= seat(x, y, z, scale);
     const hue = .86 + .24 * R(), warm = .94 + .12 * R(), T = [hue * warm, hue, hue / warm], ph = Math.round(R() * 255), uo = R() * 3, uw = R() * 3, i0 = b.ni, j0 = b.nj;
     spent[bk] += q.i.length / 3; bb[0] = bb[1] = bb[2] = 1e9; bb[3] = bb[4] = bb[5] = -1e9; x -= U[0] * sink; y -= U[1] * sink; z -= U[2] * sink;
@@ -792,6 +797,11 @@ export function create(ctx) {
       stamp(kind, x, y, z, n, s, { sink: (d.sink || .04) * s, pal: tone(kind, x, z), yaw: kind == 'fan' ? fanYaw + (R() - .5) * .5 : R() * TAU });
     }
   });
+  // contact shade: the rock is darker right round the foot of every colony, where little light gets in
+  for (let q = 0; q < 6; q++) jobs.push(() => { for (let v = Math.floor(rock.n * q / 6), e = Math.floor(rock.n * (q + 1) / 6); v < e; v++) {
+    const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2]; if (x * x + z * z > 90) continue; let k = 1;
+    for (let j = 0; j < placed.length; j++) { const p = placed[j]; if (!p[5]) continue; const a = p[0] - x, b = p[1] - z, w = p[2] * .8 + .13, h = a * a + b * b; if (h > w * w) continue; const c = p[6] - y; if (c > w + .2 || c < -w - .2) continue; k = Math.min(k, mix(.38, 1, smooth(w * .45, w, Math.sqrt(h + c * c * .5)))); }
+    if (k < 1) rock.C[v * 4 + 3] = Math.round(255 * k); } });
   if (ctx.report) jobs.push(() => ctx.report({ spent, verts: [hard.n, soft.n, rock.n], light: [hard.nj / 3, soft.nj / 3], placed }));
   for (let q = 0; q < 4; q++) jobs.push(() => { for (let j = q * CN / 4; j < (q + 1) * CN / 4; j++) for (let i = 0; i < CN; i++) CAN[j * CN + i] = seabed(CO + i * CS, CO + j * CS); });
   jobs.push(() => { // height map for swimmers

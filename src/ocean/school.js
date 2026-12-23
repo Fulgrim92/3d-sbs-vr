@@ -17,8 +17,8 @@
 //  s Bait balls of sardines can be 10 to 20 m across (Wikipedia); ours, 6 to 7 m, is a small one, and that such a school takes in a diver is an estimate
 //  s Kaartvedt et al. 2023: glacier lanternfish climb at 3 to 4 cm/s; s MEPS 2008: in steps of .4 to 2 m with rests of 36 to 69 s
 //  s Fulton 2007: tangs, parrotfish and wrasses row with the breast fins, body and tail only for bursts; s Webb and Keyes 1982: blacktip about 1 m
-import { BufferGeometry, BufferAttribute, Sphere } from 'three';
-import { ORD, Movers, Hash } from './core.js';
+import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, Sphere } from 'three';
+import { ORD, Movers, Hash, inView } from './core.js';
 import { loft, ball, mirror, merge, place, curve, path, sheet, n } from './mesh.js';
 import { anemones as HOSTS } from './reef.js';
 
@@ -633,6 +633,79 @@ class Ball {
 }
 // the scene in keys: seconds, centre of the ball (m from the viewer; it drifts at .3 m/s at most, Gerlotto 2006), radius, height / width, opened into a wall
 // round the viewer 0..1. The school comes close, takes him in among the milling fish at 48 to 66 s, and moves on
+// ==== company in the open water of dive 1, moved by the graphics chip alone (closed paths, so it costs no thinking and nothing ever slides or jumps):
+// each of them drawn darker than the haze alone would make it, so it reads as a silhouette (artistic): two far schools of jacks that mill round and round in the haze, a squadron of devil rays passing further out than the whales go, and close by two chains of salps.
+// Bigeye trevally rest by day in dense slowly turning schools; salps pulse .7 times a second and long chains wind in helices (MIT salp page). Sizes, speeds and places: estimates
+const V_JACK = /*glsl*/`flat out vec3 c;
+void main(){
+  int k=gl_VertexID%42,t=k/3,m=k%3;float id=float(gl_VertexID/42),b=step(150.,id);vec3 h=h31(id*1.91+5.),g=h31(id*2.37+81.);
+  // where in the ring: angle, distance from the axis, height
+  float R=2.0+3.6*sqrt(h.x),v=.50+.05*g.z,d=b>.5?-1.:1.,y=(h.y-.5)*3.6*(1.-.45*h.x),a=h.z*6.2832+d*uTime*v/R;
+  vec3 C=b>.5?vec3(10.,-5.,-26.):vec3(-17.5,-3.,22.5);C.y+=.7*sin(uTime*.071+b*2.);
+  float w=.35*sin(uTime*.23+g.x*6.28);vec3 X=vec3(cos(a),0.,sin(a)),F=nrm(vec3(-X.z,(.10*d*cos(uTime*.23+g.x*6.28)),X.x)*vec3(d,1,d)),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S);
+  vec3 P=C+X*(R+.25*sin(a*2.+g.y*6.))+vec3(0,y+w,0);
+  // each flank is a fan of six faces round its fullest point, then a forked tail; the rear half swings from side to side
+  const float L=.86;vec3 p;float s=t<6?1.:-1.,j=float(t%6+(m==1?0:1)),e=6.2831853*j/6.;
+  if(t<12)p=m==0?vec3(.066*s,.0,.13):vec3(0.,.150*sin(e)*(1.+.15*cos(e)),.04+.45*cos(e));
+  else{s=t==12?1.:-1.;p=m==0?vec3(0,0,-.37):m==1?vec3(0,.19*s,-.63):vec3(0,.05*s,-.47);}
+  p.x+=.16*sq(max(.3-p.z,0.))*sin(uTime*6.6*(.9+.2*g.y)+id*2.1+p.z*5.);
+  P+=(S*p.x+T*p.y+F*p.z)*L*(.85+.3*g.x);gl_Position=proj(P);
+  // dark above, a little silver below
+  c=gl_Position.w>0.?haze(mix(vec3(.16,.20,.23),vec3(.02,.03,.04),smoothstep(-.10,.06,p.y))*wUp,P)*vec3(.46,.53,.63):vec3(0);
+}`;
+const V_RAY = /*glsl*/`out vec3 c;
+void main(){
+  // wings of 2 x 10 strips, two triangles each, then a tail; the path is a wide circle round the viewer
+  int k=gl_VertexID%123,q=k/6,m=k%6;float id=float(gl_VertexID/123);vec3 h=h31(id*3.7+2.);
+  float R=30.+1.6*h.x+1.1*id,a=2.35-uTime*.030-id*.055*(1.+.4*h.y),y=6.8+1.3*sin(a*2.+.6)+.9*(h.z-.5);
+  vec3 F=nrm(vec3(-cos(a),-2.6*cos(a*2.+.6)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),P=vec3(sin(a)*R,y,cos(a)*R),p,n=vec3(0,1,0);
+  if(k<120){
+    float i=float(q%10)+(m==1||m==3||m==5?1.:0.),e=(m==2||m==4||m==5)?1.:0.,x=(i/5.-1.),w=abs(x),ph=uTime*1.75+h.y*6.28;
+    float z=mix(.34-.46*w*w,-.36+.31*smoothstep(0.,.5,w)-.12*w*w,e);
+    // the wave of the beat runs outwards, the tips come last
+    float f=.42*w*sqrt(w)*sin(ph-1.1*w)+.06*w,g=.63*sqrt(w)*sin(ph-1.1*w)-.46*w*sqrt(w)*cos(ph-1.1*w);
+    p=vec3(x*1.15*(1.-.12*f*f*4.),f,z);n=nrm(vec3(-g*sign(x)*.85,1.,0.));
+  }else p=k==120?vec3(.02,0,-.30):k==121?vec3(-.02,0,-.30):vec3(0,-.02,-1.25);
+  P+=S*p.x+T*p.y+F*p.z;vec3 V=nrm(eyeP()-P);n=nrm(S*n.x+T*n.y+F*n.z);float up=dot(n,V);gCau=0.;gVeil=.4;
+  c=max(shade(up>0.?vec3(.035,.045,.055):vec3(.55,.58,.58),P,up>0.?n:-n,V,.35,.1,vec3(0)),0.)*vec3(.46,.52,.62);gl_Position=proj(P);
+}`;
+const NSALP = 46;
+const V_SALP = /*glsl*/`uniform vec4 B;out vec3 N,V;out vec4 q;flat out vec4 e; // B = the bait ball: chains fade out where it passes
+void main(){
+  // every animal follows the one before it through the same water, along a closed path round the viewer, wound in a slow helix of two rows
+  float id=float(gl_InstanceID),ch=floor(id/${NSALP}.),i=id-ch*${NSALP}.,R=2.35+.45*ch,s=uTime*.05+i*.031;
+  float a=(ch<.5?-.35:2.4)-s/R,tw=s*5.5+3.14159*mod(i,2.),y=mix(-.15,-.30,ch)+.42*sin(a*2.+1.43+ch*2.);
+  vec3 F=nrm(vec3(-cos(a),-.84*cos(a*2.+1.43+ch*2.)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),C=vec3(sin(a)*(R+.12*sin(a*3.)),y,cos(a)*(R+.12*sin(a*3.)));
+  vec3 O=S*cos(tw)+T*sin(tw),A=nrm(F*.85+O*.5),X=nrm(cross(A,O)),Y=cross(A,X);C+=O*.030;
+  // a squeeze every 1.4 s, each a little out of step with its neighbours
+  float z=(position.z+.5),sq1=pow(.5+.5*sin(uTime*4.4+i*.55),3.),w=1.-.20*sq1*smoothstep(0.,.35,z)*smoothstep(1.,.6,z);
+  vec3 p=vec3(position.xy*w*.052,position.z*(.078*(1.-.05*sq1))),P=C+X*p.x+Y*p.y+A*p.z;N=X*normal.x+Y*normal.y+A*normal.z;V=eyeP()-P;
+  float D=length(V),f=smoothstep(.7,1.2,D)*smoothstep(B.w+.1,B.w+1.3,distance(C,B.xyz))*smoothstep(-.5,3.,i)*smoothstep(${NSALP}.+.5,${NSALP}.-3.,i);
+  vec3 L=sunAt(P);q=vec4(position,part.z);
+  e=vec4((wUp*.55+waterLight(-V/D)*.35+L*.10)*exp(-wC*D),f);gl_Position=f>.004?proj(P):vec4(2,2,2,1);
+}`;
+const F_SALP = /*glsl*/`in vec3 N,V;in vec4 q;flat in vec4 e;
+void main(){
+  vec3 n=nrm(N),v=nrm(V);float nv=abs(dot(n,v)),r=1.-nv,z=q.z+.5;
+  if(partId(q)==1){o=vec4(mix(vec3(.55,.20,.05),vec3(1.,.55,.18),nv)*e.rgb*1.1*e.a,.75*e.a);return;}
+  // glass: a bright rim, muscle bands like hoops round the barrel, a glint of the sky
+  float px=length(fwidth(q.xyz)),b=smoothstep(.55,.95,cos((z-.5)*44.))*smoothstep(.16,.24,z)*smoothstep(.86,.78,z)*(1.-smoothstep(.04,.12,px));
+  float g=pow(max(dot(reflect(-v,n),nrm(vec3(.25,.9,.2))),0.),40.);
+  o=vec4(e.rgb*(.05+1.25*r*r*r+.30*b+1.8*g)*e.a,(.03+.30*r*r+.10*b)*e.a);
+}`;
+function company(ctx, objects, jobs) {
+  const plain = (n) => { const g = new BufferGeometry(); g.setDrawRange(0, n); g.boundingSphere = new Sphere(); return g; }, FF = 'in vec3 c;void main(){o=vec4(c,1);}';
+  const jacks = ctx.mesh(plain(300 * 42), ctx.mat({ vs: V_JACK, fs: 'flat ' + FF, side: 'both' })), rays = ctx.mesh(plain(6 * 123), ctx.mat({ vs: V_RAY, fs: FF, side: 'both' }));
+  const salps = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SALP, fs: F_SALP, blend: 'mix', side: 'both', uniforms: { B: { value: ctx.baitBall } } }), ORD.MIX + 1);
+  jobs.push(() => {
+    const f = path([[.04, -.5], [.24, -.44], [.36, -.26], [.40, 0], [.36, .27], [.26, .43], [.15, .5]]), g = merge([ball({ r: .11, sub: 0, id: 1, at: [0, -.15, -.32] }), sheet(5, 8, true, (a, b) => { const [r, z] = f(a), e = b * 6.2831853; return [r * Math.cos(e), r * Math.sin(e), z, a, 0, 0]; }, 0)]);
+    const o = new InstancedBufferGeometry(); o.setIndex(g.index); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.instanceCount = NSALP * 2; o.boundingSphere = new Sphere(); salps.geometry = o;
+  });
+  objects.push(jacks, rays, salps);
+  // only the school in view is drawn, and fewer of its fish on weak phones
+  let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -17.5, -3, 22.5, 7), b = inView(cam, 10, -5, -26, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
+}
+
 const SHOW = [[0, 1.4, .3, 5.8, 2.8, 1.0, 0], [14, 1.3, -.6, 5.0, 2.8, 1.25, 0], [26, 2.7, -.9, 4.9, 2.7, .95, 0], [37, 3.6, -.7, 3.9, 2.8, 1.1, .1], [49, 1.4, -.1, 1.4, 3.4, 1.2, .9], [57, -.3, .1, -.6, 3.5, 1.25, 1], [64, .1, 0, .4, 3.5, 1.2, 1], [80, 2.0, -.8, 4.6, 2.9, 1.0, 0]];
 function blue(ctx) {
   const objects = [], jobs = [], N = 2000, focus = new Float32Array(3), waves = new Float32Array(16).fill(-99), uni = { G: { value: waves } };
@@ -652,13 +725,14 @@ function blue(ctx) {
   const NF = 420, FL = new Float32Array(NF * 4).fill(-99), fg = new BufferGeometry(), fa = new BufferAttribute(FL, 4), rg = { start: 0, count: NF * 4 }; fg.setAttribute('position', fa); fg.boundingSphere = new Sphere();
   const flakes = ctx.mesh(fg, ctx.mat({ vs: VS_FLAKE.replace('in vec4 position;', ''), fs: FS_FLAKE, blend: 'add' }), ORD.SNOW + 1, true); let fi = 0;
   { const m = flakes.material; m.vertexShader = m.vertexShader.replace('in vec3 position,normal;', 'in vec4 position;in vec3 normal;'); } objects.push(flakes);
+  const crowd = company(ctx, objects, jobs);
   const mem = new Memory(ctx), rn = () => mem.luck(), who = ctx.schoolFocus == 'sailfish' ? M.A : ctx.schoolFocus == 'sardine' ? sw.A : B.c;
   const wave = (x, y, z, t) => { const k = nw++ % 4 * 4; waves[k] = x; waves[k + 1] = y; waves[k + 2] = z; waves[k + 3] = t; };
   // hunters and whales owned by other modules; heading taken from their movement
   const others = (list, dt, reach) => { if (!list) return; for (let i = 0; i + 3 < list.length && nf < 24; i += 4) { const r = list[i + 3]; if (!(r > 0)) continue; const o = nf * 8, p = nf * 3, vx = list[i] - prev[p], vy = list[i + 1] - prev[p + 1], vz = list[i + 2] - prev[p + 2], l = Math.sqrt(vx * vx + vy * vy + vz * vz); prev[p] = list[i]; prev[p + 1] = list[i + 1]; prev[p + 2] = list[i + 2];
     if (l > 1e-5 && l < 2) { foes[o + 4] = vx / l; foes[o + 5] = vy / l; foes[o + 6] = vz / l; } foes[o] = list[i]; foes[o + 1] = list[i + 1]; foes[o + 2] = list[i + 2]; foes[o + 3] = r; foes[o + 7] = r + reach; nf++; } };
   mem.keep(M, sail.s.D, st, prev, B.A, B.Q, B.C, B.H, B.T, B.u, B.g, B.w, B.roll, B.c);
-  return { objects, jobs, dive: 1, focus, _t: { sailfish: M }, _b: B, setQuality(q) { copies = q > .7 ? 3 : 2; sw.n = B.N = q > .5 ? N : q > .3 ? 1600 : 1200; sw.cap[0] = q > .5 ? 4 : 2; sw.cap[1] = Math.round(20 + 35 * q); sw.cap[2] = Math.round(100 + 240 * q); share(); },
+  return { objects, jobs, dive: 1, focus, _t: { sailfish: M }, _b: B, setQuality(q) { crowd.quality(q); copies = q > .7 ? 3 : 2; sw.n = B.N = q > .5 ? N : q > .3 ? 1600 : 1200; sw.cap[0] = q > .5 ? 4 : 2; sw.cap[1] = Math.round(20 + 35 * q); sw.cap[2] = Math.round(100 + 240 * q); share(); },
     // the beginning of the scene: everybody is carried back to it as a whole, so the school keeps its order
     start() { if (mem.copy) mem.start(); ph = 0; next = 5; flick = 3; turn = nw = fi = B.turnN = 0; show(0); const x = key[1] - B.c[0], y = key[2] - B.c[1], z = key[3] - B.c[2]; for (const m of [B.A, M.A]) for (let k = 0; k < m.length; k += 4) { m[k] += x; m[k + 1] += y; m[k + 2] += z; } B.c[0] += x; B.c[1] += y; B.c[2] += z; B.alarm = 0; B.open = 0; waves.fill(-99); FL.fill(-99); fa.updateRanges.length = 0; fa.needsUpdate = true; for (let i = 0; i < NS; i++) st[i * 6] = st[i * 6 + 5] = 0; ctx.baitBall.set(B.c); if (!mem.copy) mem.start(); }, update(dt, time, cam) {
     const c = B.c, X = B.ax, A = M.A, H = M.H, D = sail.s.D; ph += dt; mem.step(dt);
@@ -704,7 +778,7 @@ function blue(ctx) {
       const e = 1 - Math.exp(-dt * 3.5); D[k] += (raise - D[k]) * e; D[k + 1] += (col - D[k + 1]) * e * .6; D[k + 2] += (slash - D[k + 2]) * Math.min(1, dt * 40);
     }
     B.alarm += (hot - B.alarm) * (1 - Math.exp(-dt * (hot ? 1.5 : .25)));
-    B.step(dt, ph, foes, nf, cam); sw.commit(cam); fit(sw); sail.commit(cam);
+    B.step(dt, ph, foes, nf, cam); sw.commit(cam); fit(sw); sail.commit(cam); crowd.look(cam);
     ctx.baitBall[0] = c[0]; ctx.baitBall[1] = c[1]; ctx.baitBall[2] = c[2]; focus[0] = who[0]; focus[1] = who[1]; focus[2] = who[2];
   } };
 }

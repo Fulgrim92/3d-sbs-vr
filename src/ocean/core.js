@@ -26,10 +26,12 @@
 //   Your vs and fs hold only declarations and main(). Everything in GLSL_BASE, water.js GLSL_WATER and, in the vertex
 //   shader, mesh.js GLSL_PART + GLSL_SWIM is already there. The fragment output is `o` (vec4).
 //   Small or far things: call shade() in the vertex shader and pass the colour on; everything in it works there too.
+//   cast: true (mountain only) lets the thing throw a shadow; 'cut' if its fragment shader discards.
 //   swarm: true adds the per-instance attributes iA..iD (see GLSL_SWARM).
 import { RawShaderMaterial, GLSL3, CustomBlending, NoBlending, AddEquation, OneFactor, OneMinusSrcAlphaFactor, FrontSide, BackSide, DoubleSide,
   Mesh, Points, BufferGeometry, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage, Sphere } from 'three';
-import { GLSL_WATER, createWater } from './water.js';
+import { GLSL_WATER, V_MASK, createWater } from './water.js';
+import { GLSL_AIR, createAir } from '../peak/air.js';
 import { GLSL_PART, GLSL_SWIM } from './mesh.js';
 
 // drawing order: solid things near to far, then the water behind them, then see-through things
@@ -53,9 +55,20 @@ vec3 nrm(vec3 v){return v/sqrt(max(dot(v,v),1e-12));}
 // this eye's position, and the point midway between both eyes
 vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}
 // world point to view axes: x right, y up, z forward
+#if CAST
+// seen by the sun, for the shadow map (peak/air.js)
+uniform vec4 W[20];
+vec3 toView(vec3 p){return vec3(dot(vec4(p,1),W[11]),dot(vec4(p,1),W[12]),dot(vec4(p,1),W[13]));}
+vec4 projV(vec3 v){return vec4(v,1);}
+#else
 vec3 toView(vec3 p){vec3 e=p-uC.xyz;return vec3(dot(e,uR.xyz)-uR.w,dot(e,uU.xyz),dot(e,uF.xyz));}
 // world point to clip space, same picture as the rest of the app plus a real depth: near .05 m, far 400 m, 24 bit
+#if DIVE==4
+vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.0000067-.4000013,v.z);} // near .2 m, far 60 km
+#else
 vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.00025003-.1000125,v.z);}
+#endif
+#endif
 vec4 proj(vec3 p){return projV(toView(p));}
 // size in metres of one pixel at distance d
 float pix(float d){return d*uP.w*uF.w;}
@@ -108,20 +121,24 @@ export function createCtx({ rr, U, tN, dive = 0, seed = 1, quality = 1, params }
     rr, U, tN, dive, seed, quality, rnd, range: (a, b) => a + (b - a) * rnd(), ground: null, shy: 1, nSolids: 0, solids: new Float32Array(4 * 256),
     addSolid(x, y, z, r) { const k = ctx.nSolids * 4; if (k >= ctx.solids.length) return; ctx.solids[k] = x; ctx.solids[k + 1] = y; ctx.solids[k + 2] = z; ctx.solids[k + 3] = r; ctx.nSolids++; },
     empty() { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 0); g.boundingSphere = bound; return g; },
-    mat({ vs, fs, blend = 'solid', uniforms = {}, side, swarm = false, defs = '' }) {
+    mat({ vs, fs, blend = 'solid', uniforms = {}, side, swarm = false, defs = '', cast }) {
       const mix = blend == 'mix', add = blend == 'add', see = mix || add;
-      const head = '#define DIVE ' + dive + '\n#define SUNLIT ' + (dive < 2 ? 1 : 0) + '\n' + defs + '\n' + GLSL_BASE;
+      const peak = dive == 4, MED = peak ? GLSL_AIR : GLSL_WATER, sw = swarm ? GLSL_SWARM : '', make = (c) => {
+      const head = '#define DIVE ' + dive + '\n#define CAST ' + c + '\n#define SUNLIT ' + (dive < 2 || peak ? 1 : 0) + '\n' + defs + '\n' + GLSL_BASE, med = c ? MED.replace('uniform vec4 W[20];', '') : MED;
       return new RawShaderMaterial({
         glslVersion: GLSL3, uniforms: { U, tN, ...ctx.water.uniforms, ...uniforms },
-        vertexShader: head + GLSL_WATER + GLSL_PART + GLSL_SWIM + (swarm ? GLSL_SWARM : '') + vs,
-        fragmentShader: head + 'out vec4 o;\n' + GLSL_WATER + fs,
-        side: SIDE[side || (blend == 'cut' || add ? 'both' : 'front')], depthTest: true, depthWrite: !see, transparent: see, alphaToCoverage: blend == 'cut',
-        blending: see ? CustomBlending : NoBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: add ? OneFactor : OneMinusSrcAlphaFactor });
+        vertexShader: head + med + GLSL_PART + GLSL_SWIM + sw + vs,
+        fragmentShader: head + 'out vec4 o;\n' + (c && cast != 'cut' ? 'void main(){o=vec4(1);}' : med + fs),
+        side: c ? DoubleSide : SIDE[side || (blend == 'cut' || add ? 'both' : 'front')], depthTest: true, depthWrite: !see, transparent: see, alphaToCoverage: blend == 'cut' && !c,
+        blending: see ? CustomBlending : NoBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: add ? OneFactor : OneMinusSrcAlphaFactor }); };
+      const m = make(0); if (cast && peak) { const s = m.userData.cast = make(1); s.polygonOffset = true; s.polygonOffsetFactor = 2.5; s.polygonOffsetUnits = 4; } return m;
     },
-    mesh(geo, mat, order = ORD.SOLID, points = false) { return fix(new (points ? Points : Mesh)(geo, mat), order); },
+    // a ring that hides what the lens can never show
+    mask() { const g = new BufferGeometry(), I = []; for (let i = 0; i < 48; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); const m = ctx.mat({ vs: V_MASK, fs: 'void main(){o=vec4(0);}', side: 'both' }); m.colorWrite = false; m.depthFunc = 1; return ctx.mesh(g, m, ORD.MASK); },
+    mesh(geo, mat, order = ORD.SOLID, points = false) { const o = fix(new (points ? Points : Mesh)(geo, mat), order); if (mat.userData.cast) ctx.water.caster(o); return o; },
     swarm: (o) => new Swarm(ctx, o)
   };
-  ctx.water = createWater(ctx, params);
+  ctx.water = (dive == 4 ? createAir : createWater)(ctx, params);
   ctx.surf = ctx.water.surf;
   return ctx;
 }
@@ -144,7 +161,7 @@ export class Swarm {
     this.bufs = []; this.objects = []; this.cnt = new Int32Array(levels); this.off = new Int32Array(levels); this.shown = 0;
     for (let l = 0; l < levels; l++) {
       const b = new InstancedInterleavedBuffer(new Float32Array(n * 16), 16); b.setUsage(DynamicDrawUsage); this.bufs.push(b);
-      const m = fix(new Mesh(ctx.empty(), Array.isArray(mat) ? mat[l] : mat), order); m.visible = false; this.objects.push(m);
+      const m = fix(new Mesh(ctx.empty(), Array.isArray(mat) ? mat[l] : mat), order); m.visible = false; this.objects.push(m); if (m.material.userData.cast) ctx.water.caster(m);
     }
   }
   setGeo(list) {

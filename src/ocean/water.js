@@ -33,18 +33,20 @@ import { ORD, fix } from './core.js';
 export const DIVES = [
   { // 0 Coral Garden
     depth: 8,                       // the surface is this far above the viewer
-    c: [.17, .046, .041],           // light lost along the line of sight (red eased from .26: a film crew's white balance)
+    c: [.17, .052, .042],           // light lost along the line of sight (red eased from .26: a film crew's white balance)
     kd: [.16, .048, .036],          // daylight lost per metre of depth
-    sea: [.040, .330, .475],        // colour and strength of the light the water scatters, level with the viewer
-    g: .52,                         // how strongly it scatters forward (brighter towards the sun)
-    sun: [2.55, 2.20, 1.85],        // sunlight on a surface level with the viewer (already partly white balanced, as a film crew would)
+    sea: [.030, .270, .490],        // colour and strength of the light the water scatters, level with the viewer
+    g: .46,                         // how strongly it scatters forward (brighter towards the sun)
+    mood: [.25, .60, .42],          // how much more light comes from above than from below, on top of kd (natural log per unit of height of the look)
+    sun: [2.62, 2.12, 1.86],        // sunlight on a surface level with the viewer (already partly white balanced, as a film crew would)
     up: [.29, .42, .50], down: [.29, .29, .25], // light of the water from above, and bounced from the bottom
     elev: 58, azim: 35,             // sun above the horizon and round from +z towards +x, in air
-    cau: 1.0, tile: 7, shaft: 1.0, rim: 1, chop: 1, sky: [.62, .86, 1.12], disc: 34, pace: .85, snow: 900, size: 1 },
+    cau: 1.0, tile: 7, shaft: 1.0, rim: 1, chop: 1, sky: [.44, .71, 1.02], disc: 30, pace: .85, snow: 900, size: 1 },
   { // 1 Giants of the Blue
     depth: 15,
-    c: [.24, .058, .040], kd: [.20, .045, .024],
-    sea: [.016, .150, .420], g: .60,
+    c: [.235, .053, .037], kd: [.20, .045, .024],
+    sea: [.015, .138, .400], g: .50,
+    mood: [.60, 1.25, .85],
     sun: [1.75, 2.25, 2.55], up: [.10, .36, .66], down: [.012, .055, .13],
     elev: 66, azim: 20, cau: .9, tile: 11, shaft: 1.25, rim: 1.2, chop: 1.1, sky: [.55, .84, 1.18], disc: 40, pace: .72, snow: 700, size: .9 },
   { // 2 The Midnight Zone
@@ -85,7 +87,8 @@ vec3 rate(vec3 d){return max(wC-wK*d.y,wC*.12);}
 vec3 seaTop(){return W[20].rgb;} // light of the water at the viewer's own depth
 vec3 waterLight(vec3 d){
   #if SUNLIT
-  return seaTop()*phase(dot(d,wL))*wC/rate(d);
+  // radiance falls steeply from the zenith to the nadir, and green faster than blue: turquoise overhead, indigo below
+  return seaTop()*phase(dot(d,wL))*wC/rate(d)*exp(W[12].rgb*d.y*(.33-.67*d.y));
   #else
   return seaTop()*(.55+.45*d.y)*wC/rate(d);
   #endif
@@ -94,9 +97,10 @@ vec3 waterLight(vec3 d){
 vec3 sunAt(vec3 P){return wSun*exp(wK*min(P.y,wSurf)/max(wL.y,.3));}
 vec2 cuv(vec3 P){return (P.xz-wL.xz/wL.y*(P.y-wSurf))/wTile;}
 // the sun's disc and small-angle scattering soften the pattern with depth, and scattering on the way to the eye blurs it with
-// distance (.0045 per metre, estimate); near the surface there has been no room to focus
+// distance (.003 per metre, estimate); near the surface there has been no room to focus. The disc alone would blur by .007 per metre of depth: half
+  // of that is used, so that the net stays crisp (artistic)
 float caustic(vec3 P,float soft){
-  float dp=max(wSurf-P.y,0.),D=distance(P,uC.xyz),b=.007*dp+soft+.0045*D,l=log2(max(b*1.2,pix(D))*256./wTile+1e-6);
+  float dp=max(wSurf-P.y,0.),D=distance(P,uC.xyz),b=.0035*dp+soft+.003*D,l=log2(max(b*1.2,pix(D))*256./wTile+1e-6);
   float k=textureLod(tC,cuv(P),max(l,0.)).r;
   // waves come in groups: the net is strong in one place and faint a few metres on, and wanders slowly
   float gr=.84+.36*sin(P.x*.83+P.z*.47+uTime*.21)*sin(P.z*.71-P.x*.39-uTime*.16);
@@ -180,43 +184,53 @@ const F_CAUS = /*glsl*/`precision highp float;in vec2 a;in vec2 b;out vec4 o;
 void main(){vec2 x=dFdx(a),y=dFdy(a),u=dFdx(b),v=dFdy(b);float k=abs(x.x*y.y-x.y*y.x)/max(abs(u.x*v.y-u.y*v.x),1e-12);o=vec4(vec3(min(k,14.)),1);}`;
 
 // ---- what lies behind everything: open water, the surface from below, shafts of light
-// The smooth part, water light and shafts, is worked out at the corners of a 56 x 42 grid and spread between them: nothing in it is finer
-// than about ten degrees, and a pixel then costs four texture reads looking up at the waves and none anywhere else
-const BX = 56, BY = 42;
-const V_BACK = /*glsl*/`out vec2 n;out vec3 w;void main(){
-  n=vec2(gl_VertexID%${BX + 1},gl_VertexID/${BX + 1})/vec2(${BX},${BY})*2.-1.;gl_Position=vec4(n,1,1);
-  vec3 d=rayN(n),e=eyeP();
-  #if SUNLIT
+// Sunlit seas: a globe of directions whose pole is the sun. Columns of light run along the sun's rays, so in perspective they all meet at the sun,
+// and at the point opposite: along a meridian of this globe one always looks through the same columns. The light is summed at the corners,
+// sharp from meridian to meridian and spread smoothly along them. A pixel then costs four texture reads looking up at the waves and none anywhere else.
+// Dark seas: the corners of a 56 x 42 grid on the screen do
+const BX = 56, BY = 42, GP = 180, GT = 22, RAY = 9;
+const V_BACK = /*glsl*/`out vec3 r,w;
+#if SUNLIT
+void main(){
+  const float DP=6.2831853/${GP}.;
+  float ph=float(gl_VertexID%${GP + 1})*DP,th=float(gl_VertexID/${GP + 1})/${GT}.*3.14159265;
+  vec3 X=nrm(cross(wL,vec3(.31,.0,.95))),Z=cross(X,wL),d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();
+  vec3 v=vec3(dot(d,uR.xyz),dot(d,uU.xyz),dot(d,uF.xyz));vec4 q=projV(v);gl_Position=vec4(q.xy,v.z*.999999,v.z);r=d;w=vec3(0);
+  // nothing to do for corners well outside the picture
+  float m=max(v.z,0.);if(v.z<-.3||abs(v.x)>(uU.w*(1.+abs(uP.x)))*m*1.3+.3||abs(v.y)>uF.w*m*1.3+.3)return;
   vec3 k=rate(d);float D=400.,dep=wSurf-e.y;if(d.y>.02&&dep>0.)D=dep/d.y;
-  // shafts: the pattern of light continues as columns along the sun's direction. Sum the columns the ray crosses, each step
-  // blurred to its own length, so nothing crawls and both eyes agree
-  float a=0.,wg=0.,t=.7,ds=.6;vec2 st=(d.xz-wL.xz/wL.y*d.y)/(wTile*2.2),u0=(e.xz-wL.xz/wL.y*(e.y-wSurf))/(wTile*2.2);float sp=length(st);
-  int steps=int(W[4].w);
-  for(int i=0;i<steps;i++){
-    float tm=t+ds*.5;if(tm>D)break;
-    // broad columns and finer ones take turns along the ray
-    float w=(exp(-k.g*t)-exp(-k.g*(t+ds)))*smoothstep(0.,3.,wSurf-e.y-d.y*tm),z=(i&1)==1?2.2:1.;
-    a+=w*(textureLod(tL,(u0+st*tm)*z+.37*z,log2(max(sp*z*ds*48.,1.))).r-1.);wg+=w;t+=ds;ds*=1.45;}
-  float sh=a/max(wg,.05);sh=sh*W[6].w*3.2*smoothstep(-1.1,.5,dot(d,wL))*(1.-.75*smoothstep(.45,.85,d.y));sh=sh>0.?sh:sh/(1.-1.2*sh);
-  w=waterLight(d)*(1.-exp(-k*D))*max(1.+sh,0.);
-  #else
+  // the ray crosses the columns sideways in this direction, at sp metres for each metre of its length
+  vec2 st=d.xz-wL.xz/wL.y*d.y;float sp=max(length(st),1e-4),T=1./(wTile*2.2);st/=sp;vec2 u0=(e.xz-wL.xz/wL.y*(e.y-wSurf))*T;
+  // the columns are read at fixed distances to the side, each only as sharp as the meridians there are apart, and weighed by how much of the light they send arrives
+  float a=0.,wg=0.,g=0.,E0=1.;int n=int(W[4].w);
+  for(int i=0;i<n;i++){
+    float g1=(g+.30)*1.62,t1=i==n-1?D:min(g1/sp,D),E1=exp(-k.g*t1),c=(g+g1)*.5,z=(i&1)==1?2.3:1.;
+    float o=(E0-E1)*smoothstep(0.,4.,wSurf-e.y-d.y*min(c/sp,D));
+    a+=o*(textureLod(tL,(u0+st*c*T)*z+.37*z,log2(max(max(c*DP*1.45,.17)*z*T*96.,1.))).r-1.);wg+=o;E0=E1;g=g1;}
+  float sh=a/max(wg,.05);sh*=W[6].w*smoothstep(-1.2,.3,dot(d,wL))*(1.-.6*smoothstep(.5,.95,d.y));sh=sh>0.?sh:sh/(1.-1.1*sh);
+  w=waterLight(d)*(1.-exp(-k*D))*max(1.+sh*vec3(.7,1.08,1.),0.);
+}
+#else
+void main(){
+  vec2 n=vec2(gl_VertexID%${BX + 1},gl_VertexID/${BX + 1})/vec2(${BX},${BY})*2.-1.;gl_Position=vec4(n,1,1);
   // darkness, with slow clouds of slightly thicker water in the lamp
-  w=waterLight(d)+lampBeam(d,60.)*(.55+.9*noi(d*.33+e*.02+vec3(0,uTime*.0015,0),2.).r);
-  #endif
-}`;
-const F_BACK = /*glsl*/`in vec2 n;in vec3 w;
+  vec3 d=rayN(n),e=eyeP();r=d;w=waterLight(d)+lampBeam(d,60.)*(.55+.9*noi(d*.33+e*.02+vec3(0,uTime*.0015,0),2.).r);
+}
+#endif
+`;
+const F_BACK = /*glsl*/`in vec3 r,w;
 #if SUNLIT
 vec3 skyL(vec3 r){
   // clear sky seen through the surface: deep above, pale at the horizon, and the glare round the sun
   float s=max(dot(r,W[11].xyz),0.);
   vec3 c=W[7].rgb*mix(vec3(1.25,1.12,1.),vec3(.55,.80,1.),sqrt(sat(r.y)));
-  return c+vec3(1.,.95,.84)*(W[7].w*exp((s-1.)*900.)+W[7].w*.16*exp((s-1.)*70.)+.5*exp((s-1.)*9.));
+  return c+vec3(1.,.95,.84)*(W[7].w*exp((s-1.)*900.)+W[7].w*.16*exp((s-1.)*70.)+.32*exp((s-1.)*9.));
 }
 #endif
 void main(){
   vec3 col=w;
   #if SUNLIT
-  vec3 d=rayN(n),e=eyeP();float dep=wSurf-e.y,D=dep/max(d.y,1e-3);
+  vec3 d=normalize(r),e=eyeP();float dep=wSurf-e.y,D=dep/max(d.y,1e-3);
   // further off than five times the reach of blue-green light the waves are lost in the haze
   if(d.y>.02&&dep>0.&&D*min(wC.g,wC.b)<5.){
     vec3 Q=e+d*D;float px=pix(D)/d.y,l=log2(px*18.3+1e-6);
@@ -226,12 +240,12 @@ void main(){
     s+=(textureLod(tW,vec2(q.x*.6-q.y*.8,q.y*.6+q.x*.8)/47.+uTime*vec2(.006,.004),max(l-2.7,0.)).xy)*.42;
     s*=W[11].w;
     vec3 N=normalize(vec3(-s.x,1.,-s.y));float ci=min(dot(d,N),1.),k2=1.-1.7769*(1.-ci*ci);
-    float ct=sqrt(max(k2,0.));vec3 r=normalize(1.333*d+(ct-1.333*ci)*N);
+    float ct=sqrt(max(k2,0.));vec3 rs=normalize(1.333*d+(ct-1.333*ci)*N);
     float g=1.-min(ct,1.),F=.02+.98*g*g*sqrt(g),in1=smoothstep(-.05-.06*min(px,1.),.16+.2*min(px,1.),k2);
-    vec3 m=reflect(d,-N);vec3 mir=waterLight(normalize(vec3(m.x,-abs(m.y),m.z)))*(.62+.75*sat(.5+(s.x*wL.x+s.y*wL.z)*3.5))+wDown*.10;
+    vec3 m=reflect(d,-N);vec3 mir=waterLight(normalize(vec3(m.x,-abs(m.y),m.z)))*(.36+1.25*sat(.5+(s.x*wL.x+s.y*wL.z)*3.5))+wDown*.10;
     // every ripple is a small lens for the sky behind it
     float lens=textureLod(tC,(q-.4*s)/7.,max(l+.6,1.2)).r;
-    col+=mix(mir,skyL(r)*(1.-F)*(.55+.45*min(lens,3.5))+mir*F,in1)*exp(-wC*D);
+    col+=mix(mir,skyL(rs)*(1.-F)*(.38+.52*min(lens,4.))+mir*F,in1)*exp(-wC*D);
   }
   #endif
   o=vec4(max(col*(1.+(ign(gl_FragCoord.xy)-.5)*.045),0.),1);
@@ -243,12 +257,12 @@ void main(){
   vec3 h=h31(float(gl_InstanceID)*7.13+3.);const float B=18.;
   vec2 xz=mod(h.xy*B-uC.xz,B)-.5*B+uC.xz;float r=length(xz-uC.xz);
   vec3 m=vec3(xz.x,0.,xz.y),ax=wL,sd=nrm(cross(ax,m-uC.xyz));
-  float w=mix(.45,1.15,h.z*h.z),x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/float(${SROW});
+  float w=mix(.14,.62,h.z*h.z),x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/float(${SROW});
   float up=(wSurf-m.y)/ax.y*.96;vec3 P=m+ax*mix(-9.,up,y)+sd*x*w;
   float k=textureLod(tL,cuv(m)*.6,log2(max(w*60./wTile,2.))).r;
   float b=min(max(k-.95,0.)*1.4,.9)*smoothstep(1.6,3.6,r)*smoothstep(B*.5,B*.36,r);
   vec3 v=P-eyeP();float D=length(v);q=vec2(x,y);
-  c=seaTop()*phase(dot(v/max(D,1e-3),wL)*.8)*exp(wK*(P.y-uC.y)*.5)*exp(-wC*D)*(b*W[6].w*.10);
+  c=seaTop()*phase(dot(v/max(D,1e-3),wL)*.8)*exp(wK*(P.y-uC.y)*.5)*exp(-wC*D)*(b*W[6].w*.13);
   gl_Position=b>.004?proj(P):vec4(2,2,2,1);
 }`;
 const F_SHAFT = /*glsl*/`in vec2 q;in vec3 c;
@@ -285,7 +299,7 @@ void main(){
 const F_SNOW = /*glsl*/`flat in vec4 c;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);o=vec4(c.rgb*(c.w>0.?exp(-r*4.):exp(-r*2.2))*max(1.-r,0.)*1.5,0);}`;
 
 // ---- a ring at zero depth hides what the lens can never show, before anything is shaded
-const V_MASK = /*glsl*/`void main(){float a=float(gl_VertexID>>1)*6.2831853/48.,e=sqrt(max(uQ.y,0.)),r=(gl_VertexID&1)==0?e*1.0022:max(4.,e*4.);
+export const V_MASK = /*glsl*/`void main(){float a=float(gl_VertexID>>1)*6.2831853/48.,e=sqrt(max(uQ.y,0.)),r=(gl_VertexID&1)==0?e*1.0022:max(4.,e*4.);
   vec2 p=vec2(cos(a),sin(a))*r;gl_Position=uQ.y>0.?vec4(p.x/uU.w+uP.x,p.y/uF.w,-1,1):vec4(2,2,2,1);}`;
 
 const cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
@@ -322,7 +336,7 @@ function sea(rr, cells, wres, res, most) {
 function makeMaps(rr) {
   const live = sea(rr, 128, 128, 256, NW), slow = sea(rr, 64, 64, 96, 11); let last = -1, turn = 0;
   // shafts follow the long, slow waves: columns that flicker at the pace of ripples would be tiring to look at. They change so little that every third frame is enough
-  return { live, slow, setQuality(q) { live.cells(q < .5 ? 64 : q < .8 ? 96 : 128); }, draw(t, pace) { if (t === last) return; last = t; live.draw(t * pace); if (turn++ % 3 == 0) slow.draw(t * pace * .11); rr.setRenderTarget(null); } };
+  return { live, slow, setQuality(q) { live.cells(q < .5 ? 64 : q < .8 ? 96 : 128); }, draw(t, pace) { if (t === last) return; last = t; live.draw(t * pace); if (turn++ % 3 == 0) slow.draw(t * pace * .12); rr.setRenderTarget(null); } };
 }
 
 export function createWater(ctx, over) {
@@ -334,7 +348,7 @@ export function createWater(ctx, over) {
   function set() {
     const v3 = (i, a, s) => { W[i * 4] = a[0]; W[i * 4 + 1] = a[1]; W[i * 4 + 2] = a[2]; if (s != null) W[i * 4 + 3] = s; };
     const el = p.elev * Math.PI / 180, az = p.azim * Math.PI / 180, ce = Math.cos(el), r = ce / 1.333, y = Math.sqrt(1 - r * r); // Snell's law at a flat surface
-    v3(0, p.c, p.depth); v3(1, p.kd, p.cau); v3(2, p.sea, p.g); v3(3, [Math.sin(az) * r, y, Math.cos(az) * r], p.tile); v3(4, p.sun, 8); v3(5, p.up, p.rim); v3(6, p.down, p.shaft);
+    v3(0, p.c, p.depth); v3(1, p.kd, p.cau); v3(2, p.sea, p.g); v3(3, [Math.sin(az) * r, y, Math.cos(az) * r], p.tile); v3(4, p.sun, RAY); if (sunny) v3(12, p.mood); v3(5, p.up, p.rim); v3(6, p.down, p.shaft);
     v3(7, p.sky, p.disc); v3(11, [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce], p.chop);
     if (p.lamp) { W[7 * 4 + 3] = Math.cos(Math.max(2, p.cone - p.soft) * Math.PI / 180); W[39] = Math.cos(p.cone * Math.PI / 180); W[35] = p.power; v3(10, p.lamp, p.back); }
   }
@@ -357,11 +371,11 @@ export function createWater(ctx, over) {
   const mm = ctx.mat({ vs: V_MASK, fs: 'void main(){o=vec4(0);}', side: 'both' }); mm.colorWrite = false; mm.depthFunc = 1; // always
   const mb = ctx.mat({ vs: V_BACK, fs: F_BACK, side: 'both' }); mb.depthWrite = false;
   const snow = ctx.mesh(count(new BufferGeometry(), p.snow), ctx.mat({ vs: V_SNOW, fs: F_SNOW, blend: 'add', uniforms: { N: { value: N } } }), ORD.SNOW, true);
-  w.objects.push(ctx.mesh(ring, mm, ORD.MASK), ctx.mesh(net(BX, BY), mb, ORD.WATER), snow);
+  w.objects.push(ctx.mesh(ring, mm, ORD.MASK), ctx.mesh(sunny ? net(GP, GT) : net(BX, BY), mb, ORD.WATER), snow);
   if (sunny && p.shaft > 0) {
     const g = new InstancedBufferGeometry(); g.setIndex(net(1, SROW).index); g.instanceCount = 26;
     w.objects.push(ctx.mesh(g, ctx.mat({ vs: V_SHAFT, fs: F_SHAFT, blend: 'add' }), ORD.SHAFT)); w.shaft = g;
   }
-  function setQuality(q) { snow.geometry.setDrawRange(0, Math.round(p.snow * (.4 + .6 * q))); if (w.shaft) w.shaft.instanceCount = Math.round(10 + 16 * q); if (sunny) { W[19] = q < .5 ? 5 : 8; shared.setQuality(q); } }
+  function setQuality(q) { snow.geometry.setDrawRange(0, Math.round(p.snow * (.4 + .6 * q))); if (w.shaft) w.shaft.instanceCount = Math.round(10 + 16 * q); if (sunny) { W[19] = q < .5 ? 7 : RAY; shared.setQuality(q); } }
   return w;
 }

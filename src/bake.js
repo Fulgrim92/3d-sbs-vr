@@ -48,31 +48,33 @@ void main(){
   vec3 d=dirOf();
   vec3 gp=normalize(vec3(-.5,.8,-.186)),co=normalize(vec3(-.2,.1,.97));
   float lb=dot(d,gp),l=dot(d,co);
-  float w1=fb(d*2.3+3.,5),w2=fb(d*6.+w1*1.6,6),w3=fb(d*17.+w2*2.,6);
-  float b=lb+.035*w1,ab=abs(b);
-  float wd=.075+.085*smoothstep(-.3,1.,l);
-  float band=exp(-pow(ab/wd,1.25)),wide=exp(-ab/(wd*2.6));
-  float core=exp(-((1.-l)*7.+lb*lb*30.));
-  float cloud=sat(.55+1.1*w2+.6*w3);
-  // dust: a central rift that forks, plus ragged filaments peeling off it
-  vec3 q=d*3.6+vec3(w1,w2,-w1)*.55;
-  float f1=rg(q+9.,6),f2=rg(d*9.+w2*1.4+31.,5);
-  float rift=exp(-pow(abs(b+.018+.03*w2)/(.022+.03*smoothstep(-.2,1.,l)),2.));
-  float dust=smoothstep(.45,.98,f1*(.42+.6*band)+rift*.55*(.75+w2))*smoothstep(.05,.5,wide)+smoothstep(.55,.9,f2)*band*.5;
-  float tr=exp(-3.3*dust);
-  vec3 ext=pow(vec3(tr),vec3(.80,1.,1.25));
-  vec3 warm=vec3(1,.74,.50),cool=vec3(.50,.70,1.10);
-  float side=.3+.85*smoothstep(-.9,1.,l);
-  vec3 c=mix(cool,warm,smoothstep(-.1,.85,l+w1*.3)*(.35+.65*band))*(band*(.34+cloud*cloud)*.145+wide*.017)*side*ext;
-  c+=vec3(1,.74,.46)*core*(.4+.6*cloud)*.26*ext;
-  // unresolved star clouds: fine grain that only shows inside the band
-  float gr=pow(sat(.5+.9*gn(d*330.)),6.)+.7*pow(sat(.5+.9*gn(d*190.+7.)),7.);
-  c+=mix(cool,warm,.5+.5*gn(d*60.))*gr*band*side*tr*(.04+.14*cloud);
-  // glowing hydrogen along the plane
-  float h2=pow(sat(.5+.75*gn(d*9.+5.)),5.)*pow(sat(.62+w3),2.);
-  c+=vec3(1,.15,.28)*h2*band*.62*sat(tr*1.5);
-  c+=vec3(.5,.09,.16)*smoothstep(.1,.55,fb(d*2.3+4.,6))*.010+vec3(.05,.11,.32)*smoothstep(.05,.55,fb(d*1.9+11.,6))*.014;
-  o=vec4(c+vec3(.0011,.0014,.0024),1);
+  float w1=fb(d*2.1+3.,4),w2=fb(d*5.+w1*1.4,5);
+  vec3 q=d+vec3(w1,w2,-w1)*.075;
+  float b=lb+.03*w1+.012*w2,ab=abs(b),ctr=smoothstep(-.25,1.,l);
+  // light: a smooth thin disc, brighter and thicker towards the core, piled up into star clouds
+  float wd=.045+.055*ctr,thin=exp(-pow(ab/wd,1.2)),wide=exp(-ab/(wd*2.6));
+  float cl=sat(.5+1.35*fb(q*4.3+20.,5));cl*=cl*1.15;
+  float core=exp(-((1.-l)*9.+lb*lb*42.));
+  float side=(.34+1.05*ctr*ctr)*(.35+1.3*sat(.5+1.3*fb(d*2.7+33.,3)));
+  // dust: optical depth spreads over a wide range, so lanes are inky with thin smoky edges, and threads peel off the plane
+  float n=fb(q*6.5+7.,7),f1=rg(q*4.6+9.,7),f2=rg(q*15.+w2+31.,5);
+  float env=exp(-pow(abs(b+.010+.050*w2+.03*w1)/(.013+.027*ctr),1.7))*smoothstep(-.42,.18,w1+.45*ctr),out2=exp(-ab/.085)*smoothstep(-1.9,.6,l);
+  float tau=env*exp2(4.6*n+1.9)+out2*(exp2(9.*(f1-.62)+3.2*n)*1.25+exp2(11.*(f2-.66))*.45);
+  tau=min(tau,7.);
+  vec3 ext=exp(-tau*vec3(.70,.96,1.30));
+  vec3 warm=vec3(1,.77,.50),cool=vec3(.56,.74,1.12),k=mix(cool,warm,sat(ctr*1.05*(.25+.55*thin+.55*cl)+w1*.35));
+  // a little light stands in front of the dust
+  vec3 c=k*((thin*(.16+1.25*cl)*.235+wide*.021)*side)*(ext*.95+.05*vec3(1.,.8,.7));
+  c+=vec3(1,.80,.54)*core*(.35+.9*cl)*.36*ext;
+  // unresolved suns: fine grain that only shows inside the band
+  float g0=sat(.5+.9*gn(d*330.)),g1=sat(.5+.9*gn(d*190.+7.));g0*=g0*g0;g1*=g1*g1;
+  c+=mix(cool,warm,.5+.6*gn(d*60.))*(g0*g0+.8*g1*g1)*(thin*side+core*.7)*ext.g*(.05+.20*cl);
+  // glowing hydrogen: small ragged knots strung along the plane, a few of them bright
+  float h1=pow(sat(.36+.82*gn(q*17.+5.)),7.)*smoothstep(.0,.5,w1+.32),h2=.35+exp2(5.*(f1-.62));
+  c+=vec3(1,.25,.34)*h1*thin*thin*h2*1.05*(.15+ext.g)*(.75+side);
+  c+=vec3(.5,.08,.13)*smoothstep(.1,.55,fb(d*2.3+4.,5))*.007+vec3(.06,.12,.30)*smoothstep(.05,.55,fb(d*1.9+11.,5))*.010;
+  c=max(mix(vec3(dot(c,vec3(.33))),c,1.16),0.);
+  o=vec4(c+vec3(.0009,.0012,.0021),1);
 }`;
 
 const TERRAIN = /*glsl*/`
@@ -88,20 +90,22 @@ float hgt(vec3 m){
 export const TERRA_A = HEAD + TERRAIN + /*glsl*/`
 void main(){
   vec3 m=dirOf();float h=hgt(m),lat=abs(m.y);
-  float n1=fb(m*4.+wp*2.,6),n2=fb(m*19.,5),n3=fb(m*2.2+60.,5);
+  float n1=fb(m*4.+wp*2.,5),n2=fb(m*19.,5),n3=fb(m*2.2+60.,4),rv=rg(m*11.+wp*1.5,6);
   float temp=1.04-1.25*pow(lat,1.9)-max(h-.3,0.)*.9+n1*.2;
   float wet=.72+.34*cos(lat*7.4)+n3*.85-max(h,0.)*.25;
-  vec3 forest=mix(vec3(.016,.052,.012),vec3(.036,.088,.018),sat(.5+n2)),grass=vec3(.070,.120,.026),savanna=vec3(.17,.155,.055),desert=mix(vec3(.42,.29,.13),vec3(.47,.27,.12),sat(.5+n1*1.5)),tundra=vec3(.13,.12,.085),rock=vec3(.17,.145,.12);
+  vec3 forest=mix(vec3(.013,.036,.012),vec3(.030,.064,.018),sat(.5+n2)),grass=vec3(.066,.088,.030),savanna=vec3(.160,.128,.062),desert=mix(vec3(.43,.30,.16),vec3(.44,.24,.12),sat(.5+n1*1.5)),tundra=vec3(.13,.12,.085),rock=vec3(.17,.145,.12);
   vec3 c=mix(desert,savanna,smoothstep(.12,.34,wet+n2*.2));
   c=mix(c,grass,smoothstep(.3,.5,wet+n2*.15));c=mix(c,forest,smoothstep(.46,.68,wet+n2*.25));
+  // valleys: green threads through dry land, darker and wetter through the woods, with pale ridges between
+  c=mix(c,forest*1.25,smoothstep(.62,.86,rv)*.75);c*=1.18-.42*smoothstep(.25,.75,rv);
   c=mix(tundra,c,smoothstep(.16,.36,temp));
   c=mix(c,rock,smoothstep(.34,.6,h+n2*.12));
-  c*=.82+.5*n2;
+  c*=.9+.6*n2;
   float ice=smoothstep(.13,.05,temp+n2*.06);c=mix(c,vec3(.82,.86,.92),ice);
   float sea=smoothstep(.006,-.006,h);
-  float shelf=exp(min(h,0.)*17.);
-  vec3 w=mix(vec3(.0015,.009,.040),vec3(.005,.034,.085),exp(min(h,0.)*4.));
-  w=mix(w,vec3(.018,.15,.17)*(.9+.4*n1),shelf*.75*smoothstep(.35,.7,temp));
+  float shelf=exp(min(h,0.)*34.)*sat(.55+1.3*n1+.5*n2);
+  vec3 w=mix(vec3(.0016,.0075,.029),vec3(.0035,.020,.056),exp(min(h,0.)*5.)*(.8+.6*n3));
+  w=mix(w,vec3(.022,.17,.18)*(.9+.4*n1),shelf*.8*smoothstep(.35,.7,temp));
   float pack=smoothstep(.02,-.05,temp-.05+n1*.14+n2*.09);w=mix(w,vec3(.72,.8,.86),pack);
   c=mix(c,w,sea);
   o=vec4(sqrt(clamp(c,0.,1.)),sea*(1.-pack));
@@ -117,9 +121,9 @@ void main(){
   float temp=1.02-1.25*pow(abs(m.y),1.7)-max(h-.12,0.)*1.1;
   float hab=smoothstep(.0,.012,h)*smoothstep(.5,.2,h)*smoothstep(.2,.45,temp)*(.35+.65*exp(-max(h,0.)*16.));
   float reg=smoothstep(-.05,.4,fb(m*3.3+80.,4)+.1);
-  float sp=pow(sat(.5+gn(m*150.)),4.),dots=smoothstep(.45,.8,gn(m*95.+3.)),web=pow(1.-abs(gn(m*21.+gn(m*60.)*.25)),14.);
-  float metro=pow(sat(.5+.8*gn(m*13.+40.)),6.)*2.4;
-  float city=sat(hab*(.25+.75*reg)*(metro*(.5+sp*2.4)+web*(.2+sp*1.5)+dots*.75*sat(.45+metro))*1.35);
+  float sp=pow(sat(.5+1.1*gn(m*240.)),5.),dots=smoothstep(.42,.75,gn(m*130.+3.)),web=pow(1.-abs(gn(m*23.+gn(m*60.)*.3)),22.);
+  float metro=pow(sat(.46+.85*gn(m*17.+40.)),7.)*2.6;
+  float city=sat(hab*(.25+.75*reg)*(metro*(.30+sp*3.2)+web*(.16+sp*2.2)+dots*.6*sat(.35+metro))*1.35);
   o=vec4((nn-m)*1.4+.5,city);
 }`;
 export const CLOUD = HEAD + /*glsl*/`
@@ -127,18 +131,19 @@ void main(){
   vec3 m=dirOf(),q=m;
   // a handful of cyclones wind the weather up
   const vec4 S[8]=vec4[8](vec4(.55,.52,.66,.23),vec4(-.7,.5,.5,.2),vec4(.2,-.58,.79,.24),vec4(-.35,-.62,-.7,.22),vec4(.86,-.42,-.3,.17),vec4(-.15,.66,-.73,.25),vec4(-.92,-.3,.25,.13),vec4(.72,.27,-.64,.12));
-  float eye=1.;
-  for(int i=0;i<8;i++){vec3 c=normalize(S[i].xyz);q=twist(q,c,S[i].w,sign(c.y)*4.2);eye*=1.-.8*exp(-dot(m-c,m-c)/(S[i].w*S[i].w*.006));}
-  vec3 w=vec3(fb(q*2.+9.,4),fb(q*2.+29.,4),fb(q*2.+49.,4));
+  float eye=1.,cy=0.;
+  for(int i=0;i<8;i++){vec3 c=normalize(S[i].xyz);q=twist(q,c,S[i].w,sign(c.y)*3.1);float d=dot(m-c,m-c)/(S[i].w*S[i].w);eye*=1.-.9*exp(-d*260.);cy+=exp(-d*3.);}
+  vec3 w=vec3(fb(q*2.+9.,4),fb(q*2.+29.,4),fb(q*2.+49.,4)),v=normalize(mix(m,q,.45));
   float lat=abs(m.y);
-  float cov=.16*exp(-pow((m.y-.06)/.1,2.))+.12*exp(-pow((lat-.74)/.2,2.))-.16*exp(-pow((lat-.36)/.15,2.))-.115;
-  float big=fb(q*vec3(2.3,3.4,2.3)+w*1.1,5),mid=fb(q*vec3(8,11,8)+w*3.,7),fine=fb(q*46.+w*5.,5);
-  float d=big*1.15+cov+mid*.62;
-  float c=smoothstep(.03,.46,d+fine*.3);
+  float cov=.17*exp(-pow((m.y-.06)/.1,2.))+.13*exp(-pow((lat-.74)/.2,2.))-.10*exp(-pow((lat-.36)/.13,2.))-.06+.09*cy;
+  // the big systems follow the wound-up flow; heaps and wisps are laid on afterwards, so nothing smears
+  float big=fb(q*vec3(2.3,3.4,2.3)+w*1.1,5),mid=fb(v*vec3(8,11,8)+w*2.4,6),fine=fb(m*44.+w*4.,6);
+  float pf=gn(m*63.+w*7.)+.5*gn(m.yzx*117.+w*9.);
+  float d=big*1.2+cov+mid*.62,c=smoothstep(-.03,1.05,d+fine*.40+pf*.07);
   // broken cumulus fields fill the gaps
-  c=max(c,smoothstep(.14,.44,fine+mid*.7+big*.45+cov*.6-.03)*.7);
-  float ci=smoothstep(.0,.5,rg(q*vec3(3,7,3)+w*2.4+70.,6)-.62+big*.7)*.7;
-  o=vec4(c*mix(.75,1.,sat(.5+fine*1.5))*eye,ci,0,1);
+  float f=smoothstep(-.12,.22,fb(m*3.7+w*.8+90.,4)+cov*.5);c=max(c,smoothstep(.0,1.1,fine*1.05+pf*.40+mid*.55+big*.35+f*.36-.24)*.85);
+  float ci=smoothstep(.0,.5,rg(q*vec3(4,12,4)+w*2.8+70.,6)-.66+big*.6+fine*.35)*.62;
+  o=vec4(c*eye,ci,0,1);
 }`;
 export const MOON = HEAD + /*glsl*/`
 // crater field: returns relief and its gradient in one go
@@ -160,18 +165,22 @@ float mare(vec3 m){return smoothstep(-.02,.17,fb(m*1.25+vec3(4.2,1,0),5));}
 void main(){
   vec3 m=dirOf(),t=normalize(cross(m,abs(m.y)<.9?vec3(0,1,0):vec3(1,0,0))),b=cross(m,t);
   const float e=.0014;float ma=mare(m);
-  vec4 h=cr(m,2.3,.35)*(1.-.8*ma)+cr(m,5.,.5)*(1.-.6*ma)+cr(m,11.,.5)*(1.-.4*ma)+cr(m,24.,.5)+cr(m,52.,.5)+cr(m,105.,.45);
+  vec4 h1=cr(m,2.3,.42),h2=cr(m,5.,.6),h3=cr(m,11.,.62),h4=cr(m,24.,.66),h5=cr(m,52.,.66),h6=cr(m,105.,.6);
+  vec4 h=h1*(1.-.8*ma)+h2*(1.-.65*ma)+h3*(1.-.5*ma)+h4*(1.-.35*ma)+h5+h6;
+  // fresh rims are bright and old floors dull, so the ground keeps its texture even under a high sun
+  float rl=h1.x*1.6+h2.x*3.2+h3.x*6.5*(1.-.4*ma)+h4.x*14.+h5.x*28.+h6.x*46.;
   float f0=fb(m*7.+3.,8);
   vec3 g=h.yzw+(t*(fb(normalize(m+t*e)*7.+3.,8)-f0)+b*(fb(normalize(m+b*e)*7.+3.,8)-f0))/e*.02*(1.-.7*ma);
   g-=m*dot(m,g);
   vec3 nn=normalize(m-g*.95);
-  float al=mix(.62,.27,mare(m))*(1.+.4*fb(m*6.,6)+.18*fb(m*60.,4));
+  float al=mix(.60,.25,ma)*(1.+.34*fb(m*6.,6)+.30*fb(m*60.,4))*(1.+clamp(rl*.62,-.32,.62));
   // rayed young craters
   const vec3 Y[4]=vec3[4](vec3(.35,-.75,.55),vec3(-.6,.2,.75),vec3(.1,.5,-.85),vec3(-.8,-.45,-.4));
+  float rw=fb(m*9.+5.,4),rp=sat(.35+1.6*fb(m*21.,4));
   for(int i=0;i<4;i++){vec3 c=normalize(Y[i]),u=normalize(cross(c,vec3(.3,1,.1))),v=cross(c,u),q=m-c;
-    float d=length(q),a=atan(dot(q,v),dot(q,u));
-    float s=pow(sat(.5+.75*gn(vec3(cos(a),sin(a),float(i))*7.)),3.)+.6*pow(sat(.5+.7*gn(vec3(cos(a),sin(a),2.+float(i))*19.)),4.);
-    al+=s*exp(-d*3.2)*smoothstep(.02,.07,d)*.42*sat(.75+fb(m*30.,3))+.25*exp(-d*d*700.);}
+    float d=length(q),a=atan(dot(q,v),dot(q,u))+rw*.22*smoothstep(.0,.5,d),f=float(i);
+    float s=pow(sat(.42+.75*gn(vec3(cos(a),sin(a),f)*6.)),4.)*1.3+.8*pow(sat(.46+.75*gn(vec3(cos(a),sin(a),2.+f)*17.)),5.);
+    al+=s*(.25+rp)*exp(-d*3.4)*smoothstep(.02,.07,d)*.34+.20*exp(-d*d*900.);}
   o=vec4((nn-m)*.8+.5,sat(al*.9));
 }`;
 export const GIANT = HEAD + /*glsl*/`
@@ -186,15 +195,15 @@ void main(){
   q=mix(q,twist(q,gs,.2,5.5),smoothstep(1.4,.5,sd));
   for(int i=0;i<7;i++){float f=float(i);vec3 r=h33(vec3(f,3,9));float a=r.x*6.2832,la=r.y>.5?-.55-.12*r.z:.42+.2*r.z;vec3 c=vec3(sqrt(1.-la*la)*vec2(cos(a),sin(a)),la).xzy;q=twist(q,c,.045+.05*r.z,3.5);}
   float jet=.5+.5*sin(m.y*24.);
-  for(int i=0;i<4;i++){float f=5.*exp2(float(i));q+=curl(q*vec3(f*.5,f*1.5,f*.5))*vec3(1,.42,1)*(.1/f)*(.45+jet);}
+  for(int i=0;i<4;i++){float f=5.*exp2(float(i));q+=curl(q*vec3(f*.5,f*1.5,f*.5))*vec3(1,.42,1)*(.13/f)*(.5+jet);}
   float y=q.y+.012*fb(q*vec3(3,8,3),4);
   float b1=gn(vec3(1.3,y*5.2,4.)),b2=gn(vec3(7.7,y*13.,2.)),b3=gn(vec3(3.1,y*33.,8.)),b4=gn(vec3(9.1,y*90.,5.));
-  float t=.46+.40*sin(y*17.+b1*2.6)+b2*.42+b3*.26;
-  vec3 cream=vec3(.80,.66,.45),ochre=vec3(.60,.35,.16),rust=vec3(.32,.125,.055),pale=vec3(.90,.84,.72);
+  float t=.46+.40*sin(y*17.+b1*2.6)+b2*.46+b3*.34+b4*.10;
+  vec3 cream=vec3(.82,.70,.52),ochre=vec3(.60,.39,.22),rust=vec3(.35,.155,.080),pale=vec3(.90,.86,.78);
   vec3 c=mix(rust,ochre,smoothstep(.05,.42,t));c=mix(c,cream,smoothstep(.32,.68,t));c=mix(c,pale,smoothstep(.72,1.05,t+b4*.12));
   float st=fb(q*vec3(6,62,6)+3.,5),fi=fb(q*vec3(22,70,22)+30.,5);
   c*=1.+st*.6+fi*.36;
-  c=mix(c,c*vec3(.72,.86,1.1),smoothstep(.1,.5,b2-b1*.4)*.4);
+  c=mix(c,c*vec3(.66,.84,1.12),smoothstep(.05,.45,b2-b1*.4)*.5);
   // polar haze
   float pl=smoothstep(.62,.95,abs(y));c=mix(c,vec3(.27,.36,.44)*(1.+st*.35+.25*sin(y*70.)),pl*.85);
   // the storm: brick core, pale collar
@@ -212,27 +221,34 @@ void main(){
   float r=1.-abs(gn(vec3(x*36.,3.,1.)));
   float inner=smoothstep(.0,.05,x)*smoothstep(.27,.2,x),mid=smoothstep(.2,.28,x)*smoothstep(.615,.6,x),outer=smoothstep(.645,.66,x)*smoothstep(1.,.975,x);
   float d=inner*(.17+.22*s+.16*r*r)+mid*(.78+.55*s)+outer*(.56+.38*s);
-  d+=.10*smoothstep(.61,.63,x)*smoothstep(.65,.63,x)*step(.0,s);
+  d*=1.+.30*gn(vec3(x*170.,5.,3.))+.22*gn(vec3(x*420.,1.,7.));d+=.10*smoothstep(.61,.63,x)*smoothstep(.65,.63,x)*step(.0,s);
   d*=1.-.93*exp(-pow((x-.885)/.0045,2.));d*=1.-.6*exp(-pow((x-.335)/.003,2.))-.6*exp(-pow((x-.47)/.004,2.));
-  vec3 c=mix(vec3(.5,.4,.31),vec3(.88,.77,.61),sat(d*1.05+gn(vec3(x*14.,8,1))*.35));
-  c=mix(c,vec3(.7,.7,.72),outer*.5+inner*.35);
+  vec3 c=mix(vec3(.47,.39,.32),vec3(.90,.80,.65),sat(d*1.05+gn(vec3(x*14.,8,1))*.4));
+  c=mix(c,vec3(.72,.73,.76)*(1.+.18*s),outer*.6+inner*.45);
   o=vec4(c,sat(d));
 }`;
 // spiral galaxy seen from above: old stars, young stars, dust, glowing hydrogen
 export const GALAXY = HEAD + /*glsl*/`
+vec2 tw(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(p.x*c+p.y*s,p.y*c-p.x*s);}
 void main(){
-  vec2 p=n*1.12;float r=length(p),th=atan(p.y,p.x);
-  float w=fb(vec3(p*2.4,1.),6),w2=fb(vec3(p*7.,4.),6),w3=fb(vec3(p*21.,7.),6);
-  float ph=th-log(r+.04)*3.4+w*.55;
-  float arm=pow(.5+.5*cos(ph*2.),2.4),arm2=pow(.5+.5*cos(ph*2.+1.9+w),5.)*.45*smoothstep(.3,.6,r);
-  float disc=exp(-r*3.1)*smoothstep(1.1,.72,r);
-  float old=disc*(.34+.6*arm)*(1.+.35*w2);
-  float yng=(arm*1.25+arm2)*exp(-r*1.5)*smoothstep(.07,.26,r)*smoothstep(1.08,.65,r)*sat(.5+1.2*w2+.9*w3);
-  // dust runs along the inner edge of each arm and feathers outwards
-  float lane=pow(.5+.5*cos(ph*2.+.95+w2*.9+w3*.35),9.),fil=rg(vec3(p*6.+w*1.4,2.),7);
-  float dust=(lane*.95+smoothstep(.42,.8,fil)*.6*(arm+.35))*smoothstep(.05,.15,r)*smoothstep(1.,.5,r)*(.65+.8*w2+.5*w3);
-  float h2=pow(sat(.5+.85*gn(vec3(p*46.,3.))),9.)*sat(.6+w2*1.5)*arm*smoothstep(.15,.3,r)*smoothstep(1.,.7,r)*2.6;
-  o=vec4(sqrt(sat(old)),sqrt(sat(yng)),sat(dust),sqrt(sat(h2)));
+  vec2 p=n*1.12;float r=length(p),th=atan(p.y,p.x),lr=log(r+.04);
+  // the same place in a disc with its winding undone: noise laid out there comes back drawn along the arms
+  vec2 u=tw(p,lr*2.7),u2=tw(p,lr*1.5);
+  float w=fb(vec3(p*2.2,1.),5),w2=fb(vec3(u*6.,4.),6),w3=fb(vec3(p*24.,7.),6);
+  float ph=2.*(th-lr*3.4+w*.5),k=ph+w2*.7;
+  float arm=.5+.5*cos(ph),ar=pow(arm,2.2),rid=pow(.5+.5*cos(k-.25),5.),ar2=pow(.5+.5*cos(ph+2.5+w*2.),6.)*smoothstep(.28,.5,r);
+  float ed=smoothstep(1.1,.62,r),disc=exp(-r*3.5)*ed;
+  float old=disc*(.42+.75*ar)*(1.+.3*w2);
+  float cl=sat(.42+1.*w2+.9*w3);
+  float yng=(rid*1.35+ar*.35+ar2*.55)*exp(-r*1.35)*smoothstep(.09,.27,r)*ed*(.12+cl*cl*2.1);
+  // young clusters: tight blue-white knots on the crest of the arm
+  float kn=pow(sat(.5+.85*gn(vec3(p*70.,9.))),10.);yng+=kn*sat(rid+ar2*.6)*smoothstep(.12,.25,r)*ed*1.6*sat(.6+w2*2.);
+  // dust: a crisp lane on the inner edge of each arm that feathers into spurs, and thin threads between the arms
+  float ln=.5+.5*cos(k+1.15+w3*.45),lane=pow(ln,18.)+.5*pow(ln,5.)*sat(.35+2.2*w2+w3);
+  float f1=rg(vec3(u*5.5+w*.6,2.),7),f2=rg(vec3(u2*13.+w2*.5,5.),6);
+  float dust=(lane*1.05+exp2(9.*(f1-.80))*(.25+.75*ar)+exp2(9.*(f2-.86))*.55*(.4+ar))*smoothstep(.035,.12,r)*smoothstep(1.02,.45,r);
+  float h2=pow(sat(.5+.85*gn(vec3(p*52.,3.))),8.)*pow(.5+.5*cos(k),5.)*smoothstep(.13,.27,r)*smoothstep(1.,.7,r)*sat(.5+w2*2.)*3.2;
+  o=vec4(sqrt(sat(old)),sqrt(sat(yng)),sat(dust*.62),sqrt(sat(h2)));
 }`;
 // sunlight left after crossing the air: x = sun height, y = altitude
 export const AIR = HEAD + /*glsl*/`

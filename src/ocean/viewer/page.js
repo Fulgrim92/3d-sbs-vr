@@ -22,10 +22,10 @@ window.run = async (O) => {
   for (let k = 0; k < 64; k++) { face.value = k; if (k == 63) n3.texture.mipmapsAutoUpdate = true; rr.setRenderTarget(n3, k); rr.render(nq, cam); }
   const UL = new Float32Array(24), UR = new Float32Array(24), U = { value: UL }, A = O.sep ?? .063;
   const list = mods.map((m) => m.create);
-  const params = O.clear ? { c: [.002, .002, .002], kd: [0, 0, 0], sea: [.0004, .0004, .0004], snow: 0, shaft: 0, ...(O.dive > 1 ? { power: 14 } : { sun: [1.15, 1.1, 1], up: [.32, .34, .38], down: [.14, .13, .12] }) } : undefined;
+  const params = O.dive == 4 ? (O.elev != null ? { elev: O.elev } : undefined) : O.clear ? { c: [.002, .002, .002], kd: [0, 0, 0], sea: [.0004, .0004, .0004], snow: 0, shaft: 0, ...(O.dive > 1 ? { power: 14 } : { sun: [1.15, 1.1, 1], up: [.32, .34, .38], down: [.14, .13, .12] }) } : undefined;
   const dive = createDive({ rr, U, tN: { value: n3.texture }, dive: O.dive, modules: list, seed: O.seed, quality: O.q, params });
-  if (O.follow || O.chase) dive.ctx.shy = 0; const jt = []; for (const j of dive.jobs) { const t0 = performance.now(); j(); jt.push(performance.now() - t0); }
-  const world = new Scene(); world.matrixAutoUpdate = world.matrixWorldAutoUpdate = false; const extra = []; for (const o of dive.objects) world.add(o); if (O.only) for (const o of dive.ctx.water.objects) if (o.renderOrder != -100) o.visible = false;
+  if (O.follow || O.chase) dive.ctx.shy = 0; const jt = []; for (const j of dive.jobs) { const t0 = performance.now(); while (j() === false) await new Promise((r) => setTimeout(r, 2)); jt.push(performance.now() - t0); }
+  const world = new Scene(); world.matrixAutoUpdate = world.matrixWorldAutoUpdate = false; const extra = []; for (const o of dive.objects) world.add(o); if (O.only) for (const o of dive.ctx.water.objects) if (o.renderOrder != -100 && O.dive != 4) o.visible = false;
   // the app's post chain
   const HDR = { format: RGBFormat, type: UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F', minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false };
   const hdr = new WebGLRenderTarget(w * E, h, { ...HDR, depthBuffer: true, samples: O.aa }), BL = [], pA = [], pB = V(E - 1, 0, 0, 0); for (let i = 0; i < 8; i++) pA.push(V(1, 1, 1, 1));

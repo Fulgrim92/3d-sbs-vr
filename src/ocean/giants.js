@@ -248,7 +248,7 @@ ${RAKE}void main(){
   vec4 a=noid(M*sc+off,.11,D),b=noid(M*sc+off*2.,.9,D),f=noid(M*sc+off,5.,D);
   vec3 dark=mix(vec3(.022,.030,.039),vec3(.075,.090,.104),b.r*.7+f.b*.3),pale=mix(vec3(.52,.55,.55),vec3(.80,.81,.78),f.r);
   pale*=mix(1.22,.66,smoothstep(-.7,.8,N.y)); // a film crew would hold back the sunlit white and lift the shaded belly
-  dark*=.80+.42*a.b;
+  dark*=.55+.95*a.b;dark=mix(dark,dark*1.25+vec3(.020,.017,.012),smoothstep(.45,.75,f.g*.5+b.g*.5)); // clouded, slightly brown where the skin is about to peel
   if(calf>.5){dark=dark*1.35+vec3(.02,.024,.028);pale*=.88;}
   float white=0.,mot=(a.r-.5)*1.7+(b.r-.5)*.8+(f.b-.5)*.30;
   vec3 T=nrm(cross(n,fw));
@@ -296,7 +296,9 @@ ${RAKE}void main(){
     c=mix(c,dark*.9,lid);g=mix(1.25,.45,lid);n=nrm(mix(nrm(N),n,lid));gAO=mix(.9,.75,lid);
     c+=vec3(.55,.75,.9)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.25,.9,.0)+V*.6)),0.),90.)*(1.-lid)*.8;
   }
-  gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
+  // a second, finer net of sunlight dances over the back
+  if(N.y>-.05&&px<.045)c*=1.+.80*(min(textureLod(tC,cuv(P)*2.6+.3,max(log2(max(.045,px)*665./wTile),0.)).r,3.2)-1.)*smoothstep(-.05,.65,N.y)*exp(-D*.055);
+  gCau=1.7;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
 }`;
 // ================================================================ dolphins
 const DOLPH = {

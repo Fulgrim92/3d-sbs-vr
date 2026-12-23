@@ -31,7 +31,7 @@ public class MainActivity extends Activity implements Runnable, View.OnClickList
         started = state != null && state.getBoolean("started");
         if (!care.get("version", "").equals(VERSION)) { care.reset(1); care.put("version", VERSION); } // a new version gets a new chance
     }
-    private static final String VERSION = "7";
+    private static final String VERSION = "8";
 
     @Override
     protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); out.putBoolean("started", started); }
