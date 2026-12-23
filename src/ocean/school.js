@@ -706,7 +706,7 @@ function company(ctx, objects, jobs) {
   let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -17.5, -3, 22.5, 7), b = inView(cam, 10, -5, -26, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
 }
 
-const SHOW = [[0, 1.4, .3, 5.8, 2.8, 1.0, 0], [14, 1.3, -.6, 5.0, 2.8, 1.25, 0], [26, 2.7, -.9, 4.9, 2.7, .95, 0], [37, 3.6, -.7, 3.9, 2.8, 1.1, .1], [49, 1.4, -.1, 1.4, 3.4, 1.2, .9], [57, -.3, .1, -.6, 3.5, 1.25, 1], [64, .1, 0, .4, 3.5, 1.2, 1], [80, 2.0, -.8, 4.6, 2.9, 1.0, 0]];
+const SHOW = [[0, 4.6, .8, 23, 3.0, 1.25, 0], [16, 4.0, .6, 16.4, 3.0, 1.3, 0], [30, 2.9, .3, 10.2, 2.9, 1.05, 0], [40, 2.2, 0, 5.6, 2.9, 1.1, .1], [50, .7, -.1, 1.2, 3.4, 1.2, .9], [57, -.2, .1, -.1, 3.5, 1.25, 1], [64, .1, 0, .2, 3.5, 1.2, 1], [80, 2.6, -2.6, 1.6, 3.0, 1.0, 0], [110, 5, -3, 4, 3, 1, 0]];
 function blue(ctx) {
   const objects = [], jobs = [], N = 2000, focus = new Float32Array(3), waves = new Float32Array(16).fill(-99), uni = { G: { value: waves } };
   const near = coat(ctx, SARDINE, { pec: [.034, -.048, .215], fold: .3, eye: [.008, .070, .0185], iris: [.75, .80, .72], pupil: .48, mouth: [-.012, .035, -.4], gill: .20, waves: 1 }, SKIN.sardine, uni), far = ctx.mat({ vs: VS_FAR, fs: FS_FAR, swarm: true, side: 'both', uniforms: uni });
