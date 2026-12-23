@@ -37,9 +37,10 @@ const spots = (list, r, far) => ({ n: list.length, r, far, at(i, o) { const s = 
 // name, scientific name, one line. len = seconds of film, yaw = heading in degrees round from +z, sink = metres the viewer comes down at first,
 // says = later captions [second, title, text]; pan = slow look round for flat screens without head tracking [second, yaw, pitch in degrees]
 export const SCENES = [
-  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 76, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
-    says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.']],
-    pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [48, 1, 22], [53, -2, 30], [63, -3, 2], [80, 0, 0]],
+  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 93, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
+    says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.'],
+      [62, 'Soft Corals', 'In the shade of the arch they need no sunlight: they live on what the current brings.'], [82, 'The Drop-off', 'Here the reef ends. Sea fans grow across the current and comb it for food, and the wall falls away into the blue.']],
+    pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [48, 1, 22], [53, -2, 30], [60, 0, 2], [65, 2, 8], [69, 5, 30], [75, 3, 5], [80, 2, -3], [86, 32, -12], [93, 24, -7]],
     drift(t, V) { V[0] += .10 * Math.sin(t * .31); V[1] += .06 * Math.sin(t * .23); },
     who(M, c) { const t = M[1]._t, g = c.ground, on = (x, z, h) => [x, g(x, z) + h, z], R = M[2].riders; return [
       ['Reef manta ray', 'Mobula alfredi', 'When food is thick it may loop backwards dozens of times in a row.', rider(R[0], 1.2, 15)],
