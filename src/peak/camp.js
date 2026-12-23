@@ -11,12 +11,13 @@
 //     A .34 m flag in 5.5 m/s beats 3.7 times a second. The second mode joins in while a gust builds up: that is the snap (estimate).
 //   lean of a hanging flag: wind pressure .5 * .74 kg/m3 (air at 5200 m) * U2 against cotton of about 110 g/m2, softened to tan = .019 U2 because the line gives way (estimate).
 // PLANTS. Arenaria bryophylla, a cushion plant found up to 6180 m, small white flowers; Saussurea gossypiphora, the woolly snow lotus, 10 to 20 cm.
-// STONES. Built stone by stone; faces that neither the viewer nor the sun can see are left out. All textures are worked out here, in small jobs.
+// STONES. Built stone by stone; faces that can be seen neither from the viewer's way (path.js) nor from the sun are left out. All textures are worked out here, in small jobs.
 import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, DataTexture, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping, DynamicDrawUsage, Sphere } from 'three';
 import { ORD, inView, rng } from '../ocean/core.js';
 import { ball, sheet, tube, revolve, merge, normals, join, place, smooth, copy } from '../ocean/mesh.js';
 import { SUN_AZ } from './air.js';
-import { ground as SITE, CHORTEN, POLE, POLE2 } from './site.js';
+import { ground as SITE, CHORTEN, POLE } from './site.js';
+import { WAY } from '../ocean/path.js';
 
 const TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 const ROCK = 0, WASH = 1, OCHRE = 2, SNOW = 3, MANI = 4 /* 4 row of six syllables, 5 OM, 6 wheel */, WOOD = 10, STEEL = 11, ROPE = 12, BRASS = 13, ICE = 14, CUSH = 15, WOOL = 16, LEAF = 17, PETAL = 18;
@@ -112,11 +113,12 @@ function boulder(R, sub, size, { cuts = 13, rough = .05, rgb = [1, 1, 1], layer 
   place(p, { scale: [size[0] / 2, size[1] / 2, size[2] / 2] }); return fill(p, ROCK, rgb);
 }
 // keep only what the viewer (or the sun, for the shadows) can see: faces turned away and faces under the snow go
-function trim(p, eye, low, all) {
-  const P = p.p, I = [], E = eye; for (let k = 0; k < p.i.length; k += 3) {
-    const a = p.i[k] * 3, b = p.i[k + 1] * 3, c = p.i[k + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u, l = Math.hypot(nx, ny, nz) || 1, ex = E[0] - P[a], ey = E[1] - P[a + 1], ez = E[2] - P[a + 2], d = Math.hypot(ex, ey, ez);
+function trim(p, low) {
+  const P = p.p, I = []; for (let k = 0; k < p.i.length; k += 3) {
+    const a = p.i[k] * 3, b = p.i[k + 1] * 3, c = p.i[k + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u, l = Math.hypot(nx, ny, nz) || 1;
     if (low && P[a + 1] < low(P[a], P[a + 2]) && P[b + 1] < low(P[b], P[b + 2]) && P[c + 1] < low(P[c], P[c + 2])) continue;
-    if (all || (nx * ex + ny * ey + nz * ez) / l > -.05 * d - .25 || (nx * .92 + ny * .1 + nz * .37) / l > .25) I.push(p.i[k], p.i[k + 1], p.i[k + 2]);
+    let see = (nx * .92 + ny * .1 + nz * .37) / l > .25; for (let q = 0; q < HEADS.length && !see; q++) { const E = HEADS[q]; see = nx * (E[0] - P[a]) + ny * (E[1] - P[a + 1]) + nz * (E[2] - P[a + 2]) > -.12 * l; }
+    if (see) I.push(p.i[k], p.i[k + 1], p.i[k + 2]);
   }
   return pick(p, I);
 }
@@ -125,9 +127,9 @@ function pick(p, I) { // the part with only these triangles, and the normals it 
   for (const v of I) { if (map[v] < 0) { map[v] = o.p.length / 3; for (let j = 0; j < 3; j++) { o.p.push(P[v * 3 + j]); o.n.push(p.n[v * 3 + j]); } for (let j = 0; j < 4; j++) { o.q.push(p.q[v * 4 + j]); if (p.c) o.c.push(p.c[v * 4 + j]); } } o.i.push(map[v]); }
   return o;
 }
-// what is hidden behind other stones goes too: draw the parts from where the viewer's head may be and from the sun, and keep what shows up.
+// what is hidden behind other stones goes too: draw the parts from places all along the viewer's way and from the sun, and keep what shows up and what touches it.
 // Returns a list of jobs that shrink the parts in place. c, rad = ball round them
-const HEADS = [[0, .05, 0], [-.45, .1, .1], [.45, .1, -.1], [0, .5, .3], [0, -.35, .45]], ZB = new Float32Array(560 * 560), IB = new Int32Array(560 * 560);
+const HEADS = [0, 1, 2, 4, 9, 10, 11, 13, 19, 20, 21, 24].map((k, i) => { const p = WAY[4][k]; return [p[0] + (i % 3 - 1) * .25, p[1] + (i & 1 ? .2 : -.1), p[2]]; }), ZB = new Float32Array(560 * 560), IB = new Int32Array(560 * 560);
 function seen(parts, c, rad, sun, NZ = 560) {
   let keep = null; const views = [...HEADS, ...[.03, .13].map((e) => [c[0] + sun[0] * 400, c[1] + e * 400, c[2] + sun[1] * 400])], jobs = views.map((E) => () => {
     let K = 0; for (const p of parts) K += p.i.length / 3; if (!keep) keep = new Uint8Array(K); ZB.fill(1e9, 0, NZ * NZ); IB.fill(-1, 0, NZ * NZ);
@@ -140,7 +142,7 @@ function seen(parts, c, rad, sun, NZ = 560) {
       base += p.i.length / 3; }
     for (let o = 0; o < NZ * NZ; o++) if (IB[o] >= 0) keep[IB[o]] = 1;
   });
-  jobs.push(() => { let b = 0; for (let j = 0; j < parts.length; j++) { const p = parts[j], I = p.i.filter((_, k) => keep[b + (k / 3 | 0)]); b += p.i.length / 3; parts[j] = pick(p, I); } }); return jobs;
+  jobs.push(() => { let b = 0; for (let j = 0; j < parts.length; j++) { const p = parts[j], near = new Uint8Array(V0(p)); p.i.forEach((v, k) => { if (keep[b + (k / 3 | 0)]) near[v] = 1; }); const I = p.i.filter((_, k) => { const a = k - k % 3; return keep[b + a / 3] || near[p.i[a]] + near[p.i[a + 1]] + near[p.i[a + 2]] > 1; }); b += p.i.length / 3; parts[j] = pick(p, I); } }); return jobs;
 }
 // snow lying on a boulder: its upper side once more, evened out as settled snow is, and lifted by a thickness that runs out to nothing at the rim
 function cap(p, thick, s, from = .42, even = 7) {
@@ -289,7 +291,7 @@ void main(){
   o=vec4(shade(c,P,n,V,gl,tr,em+c*lamp(P,n)*.318),1);
 }`;
 // the line itself: end points and sag of every string in SA, SB, second mode and side direction in SC
-const V_LINE = /*glsl*/`uniform vec4 SA[4],SB[4],SC[4];out vec3 P,N;out float t;flat out float w;
+const V_LINE = /*glsl*/`uniform vec4 SA[5],SB[5],SC[5];out vec3 P,N;out float t;flat out float w;
 void main(){int k=int(position.y+.5);vec4 A=SA[k],B=SB[k],M=SC[k];float s=position.x,c=cos(B.w),e=sin(B.w),b=4.*s*(1.-s),d=4.-8.*s,y=sin(6.28319*s),z=6.28319*cos(6.28319*s);vec3 S=vec3(M.z,0.,M.w),L=vec3(0.,-c,0.)+S*e;
   P=mix(A.xyz,B.xyz,s)+L*(A.w*b)+(S*M.x+vec3(0,M.y,0))*y;vec3 T=normalize(B.xyz-A.xyz+L*(A.w*d)+(S*M.x+vec3(0,M.y,0))*z),X=normalize(cross(T,vec3(0,1,0))),Y=cross(X,T);
   float D=distance(P,uC.xyz),r=.0042,m=.62*pix(D);w=min(1.,r/m);r=max(r,m);N=X*cos(position.z)+Y*sin(position.z);P+=N*r;t=s*length(B.xyz-A.xyz);gl_Position=proj(P);}`;
@@ -352,7 +354,7 @@ void main(){vec3 v=eyeP()-P,V=normalize(v),n=normalize(N);float D=length(v),f=sm
   o=vec4(shade(vec3(.86,.88,.92)*(.96+.08*a.b),P,n,V,.3,.1,vec3(0)),1)*f;}`;
 
 export function create(ctx) {
-  const G = (x, z) => (ctx.ground || SITE)(x, z), R = rng(20230), objects = [], jobs = [], wd = ctx.water.windDir, air = ctx.water, EYE = [0, .1, 0];
+  const G = (x, z) => (ctx.ground || SITE)(x, z), R = rng(20230), objects = [], jobs = [], wd = ctx.water.windDir, air = ctx.water, SN = (x, z) => (ctx.snow || G)(x, z);
   const texture = (wrap) => { const t = new DataTexture(new Uint8Array(T * T * 4), T, T, RGBAFormat, UnsignedByteType); t.wrapS = t.wrapT = wrap; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; return t; }, tK = texture(RepeatWrapping), tA = texture(ClampToEdgeWrapping);
   const HK = new Float32Array(T * T), HA = new Float32Array(T * T), HP = new Float32Array(T * T);
   for (let s = 0; s < 64; s++) jobs.push(() => { for (let j = s * T / 64; j < (s + 1) * T / 64; j++) for (let i = 0; i < T; i++) HK[j * T + i] = stoneTexel(i / T, j / T); });
@@ -366,37 +368,38 @@ export function create(ctx) {
   const group = (mat, order) => { const c = mat.userData.cast; mat.userData.cast = null; const o = ctx.mesh(ctx.empty(), mat, order); mat.userData.cast = c; objects.push(o); const parts = []; if (c && air.caster) air.caster({ get geometry() { return o.geometry; }, material: mat, visible: true }); return { o, put: (P) => { for (const p of P) parts.push(p); }, done: () => { o.geometry = merge(parts); parts.length = 0; } }; };
   const temple = group(rock, ORD.SOLID + 1), ahead = group(rock, ORD.SOLID + 1), behind = group(rock, ORD.SOLID + 1), props = group(prop, ORD.SOLID + 1), drift = group(ctx.mat({ vs: V_ROCK, fs: F_DRIFT, blend: 'mix' }), ORD.WATER + 1); drift.o.material.polygonOffset = true; drift.o.material.polygonOffsetFactor = -1; drift.o.material.polygonOffsetUnits = -2;
   // [x, z, width, height, depth, turn, detail, how deep in the snow 0..1, layers]
-  const ST = [[-2.35, 2.75, 1.05, .78, .74, .5, 4, .30, .05], [2.55, 2.75, 1.15, .62, .85, -.4, 3, .32, .06], [3.75, 4.5, 1.5, 1.0, 1.1, .3, 3, .34, .06], [-1.55, 5.7, .55, .34, .42, 1, 2, .34, 0], [1.15, 6.7, .72, .40, .5, .2, 2, .36, .05], [-2.5, 8.6, .66, .42, .6, 2, 2, .3, 0], [1.9, 8.6, .9, .55, .7, .4, 2, .3, .05], [-4.7, 3.8, .6, .36, .5, .7, 2, .3, 0],
+  const ST = [[-2.35, 2.75, 1.05, .78, .74, .5, 4, .30, .05], [2.55, 2.75, 1.15, .62, .85, -.4, 3, .32, .06], [3.75, 4.5, 1.5, 1.0, 1.1, .3, 3, .34, .06], [-1.55, 5.7, .55, .34, .42, 1, 2, .34, 0], [1.15, 6.7, .72, .40, .5, .2, 2, .36, .05], [3.3, 9.3, .66, .42, .6, 2, 2, .3, 0], [1.9, 8.6, .9, .55, .7, .4, 2, .3, .05], [-4.7, 3.8, .6, .36, .5, .7, 2, .3, 0],
     [-4.1, .9, .85, .55, .7, .2, 3, .32, .05], [-2.0, -2.5, 1.0, .62, .8, 1.2, 3, .32, .05], [1.5, -4.4, 1.3, .9, 1, .4, 2, .32, .05], [4.5, -.9, .8, .42, .7, .9, 2, .36, .05], [-5.2, -1.4, .7, .45, .6, .4, 2, .3, 0]], shapes = [];
   const low = (x, z) => G(x, z) - .03, dirt = (p, b) => { for (let v = 0; v < V0(p); v++) { const h = p.p[v * 3 + 1] - G(p.p[v * 3], p.p[v * 3 + 2]); p.c[v * 4 + 3] *= .45 + .55 * smooth(-.02, b, h); } return p; };
   const stone = (g, k) => { const [x, z, w, h, d, a, sub, sink, layer] = ST[k], P = []; const make = (n) => { const r = rng(900 + k * 13), p = boulder(r, n, [w, h, d], { rgb: GREY(r), layer, cuts: 12, rough: .075 }); return place(p, { rot: [(r() - .5) * .25, a, (r() - .5) * .3], move: [x, G(x, z) + h * (.5 - sink), z] }); };
-    jobs.push(() => { shapes[k] = make(sub); }, () => { normals(shapes[k]); }, () => { P.push(trim(dirt(shapes[k], .22), EYE, low)); }, () => { P.push(trim(cap(make(Math.max(2, sub - 1)), .05 + .05 * Math.min(w, 1), k * 7 + 3, .42, sub > 2 ? 5 : 3), EYE, low)); }, () => { drift.put([upward(scoop(G, x, z, w * .40, d * .40, a, wd, k * 5 + 1, 1, sub > 2 ? 18 : 10, .35 + .45 * Math.min(1, w)))]); }, ...seen(P, [x, G(x, z) + h * .3, z], Math.max(w, d) * .75, SUN, sub > 3 ? 400 : 260), () => g.put(P)); };
+    jobs.push(() => { shapes[k] = make(sub); }, () => { normals(shapes[k]); }, () => { P.push(trim(dirt(shapes[k], .22), low)); }, () => { P.push(trim(cap(make(Math.max(2, sub - 1)), .05 + .05 * Math.min(w, 1), k * 7 + 3, .42, sub > 2 ? 5 : 3), low)); }, () => { drift.put([upward(scoop(SN, x, z, w * .40, d * .40, a, wd, k * 5 + 1, 1, sub > 2 ? 18 : 10, .35 + .45 * Math.min(1, w)))]); }, ...seen(P, [x, G(x, z) + h * .3, z], Math.max(w, d) * .75, SUN, sub > 3 ? 400 : 260), () => g.put(P)); };
   for (let k = 0; k < ST.length; k++) stone(k < 9 ? ahead : behind, k);
   jobs.push(() => { // rubble, and stones wedged round the feet of the poles
-    const few = (g, x, z, s) => { const p = boulder(R, 1, [s * (1 + .5 * R()), s * (.6 + .3 * R()), s], { rgb: GREY(R), cuts: 9 }); place(p, { rot: [R(), R() * 6, R() * .5], move: [x, G(x, z) + s * .10, z] }); g.put([trim(dirt(p, s * .5), EYE, low)]); };
-    for (const [x, z] of [[-1.55, 2.5], [-1.75, 3.35], [1.3, 3.7], [2.0, 2.15], [2.9, 3.8], [-.9, 5.3], [.55, 6.4], [-1.9, 8.1], [1.2, 8.2], [-2.9, 4.8], [-5.6, 6.2], [-3.4, 6.7], [3.1, 6.1]]) few(ahead, x, z, .10 + .14 * R()); for (const [x, z] of [[-3.4, 1.4], [-1.2, -2.2], [2.1, -4], [3.9, -.4], [-4.6, -1]]) few(behind, x, z, .12 + .12 * R());
+    const few = (g, x, z, s, y = 0) => { const p = boulder(R, 1, [s * (1 + .5 * R()), s * (.6 + .3 * R()), s], { rgb: GREY(R), cuts: 9 }); place(p, { rot: [R(), R() * 6, R() * .5], move: [x, G(x, z) + s * .10 + y, z] }); g.put([trim(dirt(p, s * .5), low)]); };
+    for (const [x, z] of [[-1.55, 2.5], [-1.75, 3.35], [1.3, 3.7], [2.0, 2.15], [2.9, 3.8], [-1.3, 4.9], [.95, 6.2], [-1.5, 7.6], [1.2, 8.2], [-2.9, 4.8], [-5.6, 6.2], [-3.4, 6.7], [3.1, 6.1]]) few(ahead, x, z, .10 + .14 * R()); for (const [x, z] of [[-3.4, 1.4], [-1.2, -2.2], [2.1, -4], [3.9, -.4], [-4.6, -1]]) few(behind, x, z, .12 + .12 * R());
     for (const [x, z] of [POLE, POLE2, POST]) for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + R() * .4, r = .17 + .06 * R(); few(z > 0 ? ahead : behind, x + r * Math.cos(a), z + r * Math.sin(a), .2 + .13 * R()); }
     for (let k = 0; k < 9; k++) { const a = R() * TAU, r = R() * .35, s = .25 + .2 * R(); few(HOUSE, ANCHOR[0] + r * Math.cos(a), ANCHOR[1] + r * Math.sin(a), s); }
+    for (let k = 0; k < 13; k++) { const l = k < 6 ? 0 : k < 10 ? 1 : 2, a = k * 2.2 + R(), r = [.27, .17, .06][l]; few(ahead, EDGE[0] + r * Math.cos(a), EDGE[1] + r * Math.sin(a), [.36, .30, .24][l] * (.85 + .3 * R()), [0, .17, .33][l]); } // a cairn at the edge
   }, () => behind.done());
 
   // the chorten: everything is built in its own frame, then turned and set down
   const house = [], base = () => G(CHORTEN[0], CHORTEN[1]) + .05, sit = (p) => place(p, { rot: [0, CH.yaw, 0], move: [CHORTEN[0], base(), CHORTEN[1]] });
-  jobs.push(...chorten(R, (P) => house.push(...P.map((p) => trim(sit(p), EYE, low)))));
-  const HOUSE = { put: (P) => house.push(...P) }; const mani = (w, h, d, id, x, z, yaw, lean, y, g, tint = [.5, .5, .5]) => { const p = slab(R, w, h, d, { n: 14, uv: 1, id, square: id == MANI ? 3.4 : 2.4, chip: .07, bev: .2, rgb: tint, flat: .004 }); up(p, x, y, z, yaw, -lean); g.put([trim(dirt(p, .06), EYE, low)]); };
+  jobs.push(...chorten(R, (P) => house.push(...P.map((p) => trim(sit(p), low)))));
+  const HOUSE = { put: (P) => house.push(...P) }; const mani = (w, h, d, id, x, z, yaw, lean, y, g, tint = [.5, .5, .5]) => { const p = slab(R, w, h, d, { n: 14, uv: 1, id, square: id == MANI ? 3.4 : 2.4, chip: .07, bev: .2, rgb: tint, flat: .004 }); up(p, x, y, z, yaw, -lean); g.put([trim(dirt(p, .06), low)]); };
   jobs.push(() => { // carved stones lean on the foot of the chorten
     const at = (lx, lz) => out(lx, 0, lz), y = base(); for (const [lx, lz, w, h, id, turn] of [[-.42, .93, .56, .36, MANI, -.05], [.12, .95, .36, .40, MANI + 1, .06], [.52, .92, .34, .34, MANI + 2, -.1], [-.10, 1.10, .40, .22, MANI, .12]]) { const [X, , Z] = at(lx, lz); mani(w, h, .055, id, X, Z, CH.yaw + turn, .24, y + h * .40, HOUSE, [.45 + .1 * R(), .5, .5]); }
     for (const [lx, lz, w, h, id] of [[.95, .35, .46, .32, MANI], [.94, -.25, .36, .38, MANI + 1]]) { const [X, , Z] = at(lx, lz); mani(w, h, .05, id, X, Z, CH.yaw + Math.PI / 2, .22, y + h * .4, HOUSE); }
-  }, ...[0, 3, 6].map((k0) => () => { const P = []; for (let k = k0; k < k0 + 3; k++) { const a = k / 9 * TAU + .3, r = 1.02 + .14 * R(), [x, , z] = out(r * Math.cos(a), 0, r * Math.sin(a)), s = .3 + .3 * R(), p = place(boulder(R, k % 3 ? 1 : 2, [s * 1.5, s * .6, s], { rgb: GREY(R) }), { rot: [0, R() * 6, 0], move: [x, G(x, z) + .02, z] }); dirt(p, .1); P.push(trim(p, EYE, low), trim(cap(p, .06, k + 40), EYE, low)); }
-    house.push(...P); }), () => drift.put([upward(scoop(G, CHORTEN[0], CHORTEN[1], .92, .92, 0, wd, 9, 1.6, 24, 1.1))]), ...seen(house, [CHORTEN[0], G(...CHORTEN) + 1.15, CHORTEN[1]], 1.75, SUN), () => { temple.put(house); temple.done(); });
+  }, ...[0, 3, 6].map((k0) => () => { const P = []; for (let k = k0; k < k0 + 3; k++) { const a = k / 9 * TAU + .3, r = 1.02 + .14 * R(), [x, , z] = out(r * Math.cos(a), 0, r * Math.sin(a)), s = .3 + .3 * R(); if (z > CHORTEN[1] + .8) continue; const p = place(boulder(R, k % 3 ? 1 : 2, [s * 1.5, s * .6, s], { rgb: GREY(R) }), { rot: [0, R() * 6, 0], move: [x, G(x, z) + .02, z] }); dirt(p, .1); P.push(trim(p, low), trim(cap(p, .06, k + 40), low)); }
+    house.push(...P); }), () => drift.put([upward(scoop(SN, CHORTEN[0], CHORTEN[1], .92, .92, 0, wd, 9, 1.6, 24, 1.1))]), ...seen(house, [CHORTEN[0], G(...CHORTEN) + 1.15, CHORTEN[1]], 1.75, SUN), () => { temple.put(house); temple.done(); });
   jobs.push(() => { // the one next to the viewer, readable: om ma ni pad me hum
-    const [x, z] = [-1.98, 2.18]; mani(.60, .36, .06, MANI, x, z, Math.atan2(-x, -z) - .10, .34, G(x, z) + .15, ahead, [.5, .5, .5]); drift.put([upward(scoop(G, x, z, .26, .05, Math.atan2(-x, -z) - .1, wd, 77, .5, 14, .3))]);
+    const [x, z] = [-1.98, 2.18]; mani(.60, .36, .06, MANI, x, z, Math.atan2(-x, -z) - .10, .34, G(x, z) + .15, ahead, [.5, .5, .5]); drift.put([upward(scoop(SN, x, z, .26, .05, Math.atan2(-x, -z) - .1, wd, 77, .5, 14, .3))]);
     const [a, b] = [2.12, 2.42]; mani(.36, .38, .05, MANI + 1, a, b, Math.atan2(-a, -b) + .25, .38, G(a, b) + .14, ahead, [.45, .5, .55]);
   }, () => ahead.done());
 
-  // strings: from the mast of the chorten over the viewer to a pole behind him, on to POLE under which the sun comes up, to POLE2, and to a cairn below the crest
-  const NS = 4, SA = new Float32Array(16), SB = new Float32Array(16), SC = new Float32Array(16), sag = [.55, .42, .5, .34], ph = new Float64Array(NS * 6), kU = { SA: { value: SA }, SB: { value: SB }, SC: { value: SC } };
+  // strings: from the mast of the chorten over the viewer's way to a pole behind him, on to POLE under which the sun comes up, to POLE2, and to a cairn below the crest; one more from the cairn at the edge back to POLE, so that the sun stands behind it at the end
+  const NS = 5, SA = new Float32Array(20), SB = new Float32Array(20), SC = new Float32Array(20), sag = [.5, .42, .36, .34, .3], ph = new Float64Array(NS * 6), kU = { SA: { value: SA }, SB: { value: SB }, SC: { value: SC } };
   const line = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_LINE, fs: F_LINE, uniforms: kU, side: 'both' }), ORD.SOLID + 2); objects.push(line);
-  const NF = 128, S = new Float32Array(NF * 4), W = new Float32Array(NF * 6); let count = 0; // S: string, place on it, size, seed. W: wind now, wind a moment ago, lean, drag, swing, snap
+  const NF = 144, S = new Float32Array(NF * 4), W = new Float32Array(NF * 6); let count = 0; // S: string, place on it, size, seed. W: wind now, wind a moment ago, lean, drag, swing, snap
   const swarm = ctx.swarm({ n: NF, radius: .42, order: ORD.CUT, dist: [3, 6.2], mat: ctx.mat({ vs: V_FLAG, fs: F_FLAG, blend: 'cut', swarm: true, uniforms: { tA: { value: tA } } }) }); objects.push(...swarm.objects); swarm.A.fill(0);
   const cloth = (a, b) => { const p = sheet(b, a, false, (y, x) => [x - .5, y, 0, x, y, 0]); return merge([p]); };
   // their shadows, all of them, with a coarser cloth
@@ -404,21 +407,21 @@ export function create(ctx) {
   if (air.caster) air.caster(casting);
   jobs.push(() => { swarm.setGeo([cloth(9, 10), cloth(6, 7), cloth(4, 6)]); const g = new InstancedBufferGeometry(), s = cloth(4, 5); g.setIndex(s.index); g.setAttribute('position', s.attributes.position); ['iA', 'iB', 'iC', 'iD'].forEach((k, j) => g.setAttribute(k, new InterleavedBufferAttribute(SB2, 4, j * 4))); g.boundingSphere = new Sphere(); g.instanceCount = 0; casting.geometry = g; },
     () => {
-      const top = (p, h) => [p[0], G(p[0], p[1]) + h, p[1]], M = [CHORTEN[0], base() + CH.mast, CHORTEN[1]], a = top(POLE, 3.75), b = top(POST, 3.65), c = top(POLE2, 3.7), d = top(ANCHOR, .85);
-      const ends = [[M, b], [b, a], [[M[0], M[1] - .03, M[2]], c], [[M[0], M[1] - .06, M[2]], d]], COL = [[.045, .15, .43], [.68, .65, .60], [.50, .035, .035], [.055, .26, .10], [.78, .49, .045]];
+      const top = (p, h) => [p[0], G(p[0], p[1]) + h, p[1]], M = [CHORTEN[0], base() + CH.mast, CHORTEN[1]], a = top(POLE, 3.75), b = top(POST, 3.65), c = top(POLE2, 4.7), d = top(ANCHOR, .85), e = top(EDGE, 1.55);
+      const ends = [[M, b], [b, a], [[M[0], M[1] - .03, M[2]], c], [[M[0], M[1] - .06, M[2]], d], [e, [a[0], a[1] - .12, a[2]]]], COL = [[.045, .15, .43], [.68, .65, .60], [.50, .035, .035], [.055, .26, .10], [.78, .49, .045]];
       ends.forEach(([p, q], k) => { SA.set([...p, sag[k]], k * 4); SB.set([...q, 0], k * 4); const l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), dx = q[0] - p[0], dz = q[2] - p[2], h = Math.hypot(dx, dz); let sx = dz / h, sz = -dx / h; if (sx * wd[0] + sz * wd[1] < 0) { sx = -sx; sz = -sz; } SC[k * 4 + 2] = sx; SC[k * 4 + 3] = sz; ph[k * 6 + 4] = l; ph[k * 6 + 5] = sx * wd[0] + sz * wd[1];
-        const s = k == 3 ? .85 : 1, step = .345 * s, n = Math.floor((l - .5) / step); for (let i = 0; i < n && count < NF; i++) { const f = count++, c = COL[i % 5], e = .04 + .22 * R() * R(), v = .85 + .3 * R(); S.set([k, (l / 2 + (i - (n - 1) / 2) * step) / l, s * (.96 + .07 * R()), R()], f * 4); for (let j = 0; j < 3; j++) swarm.D[f * 4 + j] = mix(c[j] * v, .40, e); swarm.D[f * 4 + 3] = S[f * 4 + 3]; swarm.C[f * 4] = R() * TAU; } });
+        const s = k > 2 ? .85 : 1, step = .345 * s, n = Math.floor((l - .5) / step); for (let i = 0; i < n && count < NF; i++) { const f = count++, c = COL[i % 5], e = .04 + .22 * R() * R(), v = .85 + .3 * R(); S.set([k, (l / 2 + (i - (n - 1) / 2) * step) / l, s * (.96 + .07 * R()), R()], f * 4); for (let j = 0; j < 3; j++) swarm.D[f * 4 + j] = mix(c[j] * v, .40, e); swarm.D[f * 4 + 3] = S[f * 4 + 3]; swarm.C[f * 4] = R() * TAU; } });
       casting.geometry.instanceCount = count;
       const P = []; const N = 28, p = sheet(N, 3, true, (s, v) => [s, 0, v * TAU]); for (let k = 0; k < NS; k++) { const c = copy(p); for (let v = 1; v < c.p.length; v += 3) c.p[v] = k; c.n = new Float32Array(c.p.length); P.push(c); } line.geometry = merge(P);
       // poles
-      const wood = [.24, .18, .125], pole = (x, z, h, r) => fill(tube({ pts: [[x, G(x, z) - .2, z, r], [x + .02, G(x, z) + h * .5, z - .015, r * .85], [x, G(x, z) + h + .06, z, r * .6]], seg: [5, 7] }), WOOD, wood); props.put([pole(...POLE, 3.75, .034), pole(...POST, 3.65, .032), pole(...POLE2, 3.7, .034), fill(tube({ pts: [[M[0], base() + CH.top - .1, M[2], .017], [M[0] + .01, base() + CH.top + .3, M[2], .015], [M[0], M[1] + .05, M[2], .012]], seg: [6, 7] }), WOOD, wood), fill(tube({ pts: [[d[0], d[1] - 1, d[2], .02], [d[0], d[1] + .04, d[2], .016]], seg: [3, 6] }), WOOD, wood)]);
+      const wood = [.24, .18, .125], pole = (x, z, h, r) => fill(tube({ pts: [[x, G(x, z) - .2, z, r], [x + .02, G(x, z) + h * .5, z - .015, r * .85], [x, G(x, z) + h + .06, z, r * .6]], seg: [5, 7] }), WOOD, wood); props.put([pole(...POLE, 3.75, .034), pole(...POST, 3.65, .032), pole(...POLE2, 4.7, .040), pole(...EDGE, 1.5, .022), fill(tube({ pts: [[M[0], base() + CH.top - .1, M[2], .017], [M[0] + .01, base() + CH.top + .3, M[2], .015], [M[0], M[1] + .05, M[2], .012]], seg: [6, 7] }), WOOD, wood), fill(tube({ pts: [[d[0], d[1] - 1, d[2], .02], [d[0], d[1] + .04, d[2], .016]], seg: [3, 6] }), WOOD, wood)]);
       EV.flags[0] = 0; EV.flags[1] = SA[1]; EV.flags[2] = 1.6; EV.chorten[0] = CHORTEN[0]; EV.chorten[1] = base() + 1.2; EV.chorten[2] = CHORTEN[1];
     }, () => { // axe, rope, lamp
-      const [x, z] = AXE, y = G(x, z), set = (P, rot, move, s = 1) => { for (const p of P) { place(p, { scale: s, rot }); place(p, { move }); } props.put(P.map((p) => trim(p, EYE, low))); }; EV.axe.splice(0, 3, x, y + .4, z);
-      set(axe(), [.10, -2.0, .16], [x, y + .02, z]); drift.put([upward(scoop(G, x, z, .022, .022, 0, wd, 5, .5, 9, .17))]); set(coil(R), [.05, .5, .04], [x + .10, G(x + .1, z + .22) - .008, z + .22]); const L = out(CH.lamp[0], 0, CH.lamp[2]); set(lampPart(), [0, 0, 0], [L[0], base() + CH.dome + .125, L[2]]); LP[0] = L[0]; LP[1] = base() + CH.dome + .125 + .098; LP[2] = L[2]; EV.lamp.splice(0, 3, LP[0], LP[1], LP[2]); focus.set([LP[0], LP[1], LP[2]]);
+      const [x, z] = AXE, y = G(x, z), set = (P, rot, move, s = 1) => { for (const p of P) { place(p, { scale: s, rot }); place(p, { move }); } props.put(P.map((p) => trim(p, low))); }; EV.axe.splice(0, 3, x, y + .4, z);
+      set(axe(), [.10, -2.0, .16], [x, y + .02, z]); drift.put([upward(scoop(SN, x, z, .022, .022, 0, wd, 5, .5, 9, .17))]); set(coil(R), [.05, .5, .04], [x + .10, G(x + .1, z + .22) - .008, z + .22]); const L = out(CH.lamp[0], 0, CH.lamp[2]); set(lampPart(), [0, 0, 0], [L[0], base() + CH.dome + .125, L[2]]); LP[0] = L[0]; LP[1] = base() + CH.dome + .125 + .098; LP[2] = L[2]; EV.lamp.splice(0, 3, LP[0], LP[1], LP[2]); focus.set([LP[0], LP[1], LP[2]]);
     });
-  const plant = (P, x, z, y = 0, a = 0) => { const h = G(x, z) + y; props.put(P.map((p) => { place(p, { rot: [0, a, 0], move: [x, h, z] }); const id = p.q[2]; return id == CUSH || id == WOOL ? trim(p, EYE, low) : p; })); };
-  jobs.push(() => plant(cushion(R, .15, 3), -1.42, 2.62, .015), () => { plant(cushion(R, .09, 2), -1.30, 2.36, .012, 2); plant(cushion(R, .12, 2), 1.50, 2.86, .03, 1); }, () => { plant(lotus(R, .20), 1.73, 2.60, -.02, 1); plant(lotus(R, .14), 1.59, 2.52, -.02, 3); plant(lotus(R, .16), -1.62, 3.0, -.03, 2);
+  const plant = (P, x, z, y = 0, a = 0) => { const h = SN(x, z) + y - .012; props.put(P.map((p) => { place(p, { rot: [0, a, 0], move: [x, h, z] }); const id = p.q[2]; return id == CUSH || id == WOOL ? trim(p, low) : p; })); };
+  jobs.push(() => plant(cushion(R, .15, 3), -1.42, 2.62, .015), () => { plant(cushion(R, .09, 2), -1.30, 2.36, .012, 2); plant(cushion(R, .12, 2), 1.50, 2.86, .03, 1); plant(cushion(R, .11, 2), 1.02, -2.7, .015, 3); }, () => { plant(cushion(R, .13, 2), -1.02, 4.55, .015, 4); plant(cushion(R, .10, 2), -.98, 8.0, .012, 5); plant(lotus(R, .17), .92, -2.95, -.02, 4); plant(lotus(R, .18), -1.12, 4.8, -.02, 5); }, () => { plant(lotus(R, .20), 1.73, 2.60, -.02, 1); plant(lotus(R, .14), 1.59, 2.52, -.02, 3); plant(lotus(R, .16), -1.62, 3.0, -.03, 2);
       EV.cushion.splice(0, 3, -1.42, G(-1.42, 2.62) + .06, 2.62); EV.wool.splice(0, 3, 1.73, G(1.73, 2.60) + .1, 2.60); EV.mani.splice(0, 3, -1.98, G(-1.98, 2.18) + .15, 2.18);
     }, () => { // icicles under the overhangs of the right hand stones
       const P = []; for (const k of [1, 2]) { const p = shapes[k], N = normals(p), used = []; for (let v = 0; v < V0(p) && used.length < 9; v++) { const x = p.p[v * 3], y = p.p[v * 3 + 1], z = p.p[v * 3 + 2], ny = N[v * 3 + 1], f = N[v * 3] * -x + N[v * 3 + 2] * -z; if (ny > .02 || ny < -.55 || f < .2 || y - G(x, z) < .15 || used.some((u) => Math.hypot(u[0] - x, u[1] - z) < .045)) continue; used.push([x, z]); const l = Math.min(y - G(x, z) - .03, .05 + .17 * R() * R()), r = .005 + l * .042, bx = x - N[v * 3] * .012, bz = z - N[v * 3 + 2] * .012; P.push(closed(fill(tube({ pts: [[bx, y + .035, bz, r * 1.7], [bx, y - l * .25, bz, r], [bx + .002, y - l * .7, bz, r * .55], [bx, y - l, bz, .0012]], seg: [5, 5], ridge: (t) => 1 + .12 * Math.sin(t * 26) }), ICE, WHITE))); } } props.put(P);
@@ -426,8 +429,11 @@ export function create(ctx) {
 
   const flame = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_FLAME, fs: F_FLAME, blend: 'add', uniforms: uL }), ORD.ADD), feet = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_FOOT, fs: F_FOOT, blend: 'mix', side: 'both' }), ORD.WATER + 1); feet.material.polygonOffset = true; feet.material.polygonOffsetFactor = -3; feet.material.polygonOffsetUnits = -8; objects.push(flame, feet);
   jobs.push(() => { ctx.addSolid && ctx.addSolid(CHORTEN[0], -.6, CHORTEN[1], 1.3); flame.geometry = merge([sheet(1, 1, false, (a, b) => [b * 2 - 1, a * 2 - 1, 0])]);
-    const P = []; for (let k = 0; k < 15; k++) { const z0 = 1.35 + k * .56 + (R() - .5) * .06, m = k & 1 ? 1 : -1, x0 = .10 - .155 * z0 + m * .115 + .12 * Math.sin(z0 * .9), a = -.155 + m * .12 + (R() - .5) * .12, ca = Math.cos(a), sa = Math.sin(a); if (z0 > 8.9) break;
-      P.push(upward(fill(sheet(4, 3, false, (v, u) => { const px = (u - .5) * .36, py = (v * 2 - 1) * .27, x = x0 + px * ca + py * sa, z = z0 + py * ca - px * sa; return [x, G(x, z) + .010, z, u, v * 2 - 1, 0]; }), 0, [sa * .5 + .5, ca * .5 + .5, 0]))); } feet.geometry = merge(P); });
+    // someone went before: his steps lead along the way to the edge, where he stood still, feet side by side
+    const P = [], print = (x0, z0, a) => { const ca = Math.cos(a), sa = Math.sin(a); P.push(upward(fill(sheet(4, 3, false, (v, u) => { const px = (u - .5) * .36, py = (v * 2 - 1) * .27, x = x0 + px * ca + py * sa, z = z0 + py * ca - px * sa; return [x, SN(x, z) + .006, z, u, v * 2 - 1, 0]; }), 0, [sa * .5 + .5, ca * .5 + .5, 0]))); };
+    const W4 = WAY[4], end = W4[24], wayX = (z) => { let i = 0; while (i < 23 && W4[i + 1][2] <= z) i++; const p = W4[i], q = W4[i + 1], d = q[2] - p[2]; return d > 1e-3 ? mix(p[0], q[0], cl((z - p[2]) / d, 0, 1)) : p[0]; };
+    for (let k = 0, z = W4[0][2] + .3; z < end[2] - .35; k++, z += .5 + .07 * R()) { const m = k & 1 ? 1 : -1, y = Math.atan2(wayX(z + .3) - wayX(z - .3), .6); print(wayX(z) + m * (.10 + .03 * R()), z, y + m * .13 + (R() - .5) * .12); }
+    print(end[0] - .13, end[2] + .02, -.12); print(end[0] + .14, end[2] - .03, .16); feet.geometry = merge(P); });
 
   const EV = { chorten: [0, 0, 0], lamp: [0, 0, 0], flags: [0, 0, 0], axe: [0, 0, 0], mani: [0, 0, 0], cushion: [0, 0, 0], wool: [0, 0, 0] }, focus = new Float32Array(3), A = swarm.A, Q = swarm.Q, C = swarm.C, X = SB2.array;
   function update(dt, time, cam) {
@@ -448,9 +454,10 @@ export function create(ctx) {
       C[j] += TAU * .23 * u / .34 * (.92 + .16 * sd) * dt; if (C[j] > 1256.637) C[j] -= 1256.637; C[j + 1] = W[w + 4]; C[j + 2] = W[w + 2]; C[j + 3] = W[w + 3]; Q[j + 3] = W[w + 5];
     }
     for (let j = 0, i = 0; j < count * 4; j += 4, i += 16) for (let c = 0; c < 4; c++) { X[i + c] = A[j + c]; X[i + 4 + c] = Q[j + c]; X[i + 8 + c] = C[j + c]; X[i + 12 + c] = swarm.D[j + c]; } SB2.needsUpdate = true;
-    swarm.commit(cam); temple.o.visible = inView(cam, CHORTEN[0], -.6, CHORTEN[1], 1.9); let front = false, back = false; for (let k = 0; k < ST.length; k++) { const s = ST[k]; if (k < 9 ? !front : !back) { if (inView(cam, s[0], -1.4, s[1], k < 9 ? .9 : 1.1)) if (k < 9) front = true; else back = true; } } ahead.o.visible = front; behind.o.visible = back; flame.visible = inView(cam, LP[0], LP[1], LP[2], .3); feet.visible = low1 && inView(cam, -.4, -1.7, 4.8, 4);
+    swarm.commit(cam); temple.o.visible = inView(cam, CHORTEN[0], -.6, CHORTEN[1], 1.9); let front = false, back = false; for (let k = 0; k < ST.length; k++) { const s = ST[k]; if (k < 9 ? !front : !back) { if (inView(cam, s[0], -1.4, s[1], k < 9 ? .9 : 1.1)) if (k < 9) front = true; else back = true; } } ahead.o.visible = front; behind.o.visible = back; flame.visible = inView(cam, LP[0], LP[1], LP[2], .3); feet.visible = low1 && cam[4] < .75;
   }
   let low1 = true;
   return { objects, jobs, update, dive: 4, focus, places: EV, setQuality(q) { low1 = q >= .4; drift.o.visible = q >= .3; swarm.dist[0] = q < .5 ? 3 : 9; swarm.dist[1] = q < .5 ? 20 : 38.5; } };
 }
-const SUN = [Math.sin(SUN_AZ * Math.PI / 180), Math.cos(SUN_AZ * Math.PI / 180)], POST = [2.6, -2.4], ANCHOR = [-10.6, 11.2], AXE = [1.02, 2.35]; // the pole behind the viewer, the cairn below the crest, the ice axe (x, z)
+export const POST = [2.6, -2.4], POLE2 = [-5.4, -6.0], ANCHOR = [-10.6, 11.2], EDGE = [1.7, 11.2]; // the poles behind the viewer, the cairn below the crest, the cairn at the edge (x, z)
+const SUN = [Math.sin(SUN_AZ * Math.PI / 180), Math.cos(SUN_AZ * Math.PI / 180)], AXE = [1.02, 2.35]; // the ice axe

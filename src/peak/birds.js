@@ -22,7 +22,8 @@
 import { BufferAttribute } from 'three';
 import { ORD } from '../ocean/core.js';
 import { loft, fin, ball, tube, merge, normals, n as num, smooth } from '../ocean/mesh.js';
-import { ground as siteGround, CHORTEN, POLE, POLE2 } from './site.js';
+import { ground as siteGround, CHORTEN, POLE } from './site.js';
+import { POST, POLE2, EDGE } from './camp.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sat = (x) => cl(x, 0, 1), ss = smooth;
 // ids of the parts
@@ -267,7 +268,7 @@ export const TRACK = [[-5, 1.5, 25], [4, .7, 16.5], [16, .5, 13.5], [30, 1.2, 15
 export const FAR = [[-86, 26, 110], [-45, 28, 89], [-2, 30, 100], [11, 32, 140], [-18, 34, 172], [-61, 34, 164], [-78, 32, 126], [-32, 30, 97], [22, 27, 110], [63, 24, 143], [49, 24, 189], [9, 25, 199], [-45, 26, 178], [-105, 26, 148]];
 export const PASS = 37; // seconds after arrival when the vulture is nearest
 
-const POST = [2.6, -2.4]; // the pole behind the viewer (camp.js)
+
 const N = 40, NEAR7 = 7, FLY = 0, LAND = 1, SIT = 2, UP = 3;
 export function create(ctx) {
   const W = ctx.water, floor = (x, z) => (ctx.ground || siteGround)(x, z), rnd = ctx.rnd, range = ctx.range, wd = W.windDir, WIND = 5.5, objects = [], jobs = [], focus = new Float32Array(3);
@@ -298,7 +299,7 @@ export function create(ctx) {
   const SNOW = '223347523655567887664233843444455679ba877651334444456789abba877754334666679aabbbb98778865567777899aaaa98888876667898889aaaa999898764778999899aba988888764377899aa99aaa97677776447788998889889867887665667887666778998887766677789677665567887666667869a59976334566545555777c73aa86323454344565779b4597531223433345557766478431011122234434';
   const snow = ctx.snow || ((x, z) => { const u = cl((x + 1.8) / .3, 0, 20.99), w = cl((z - 4.2) / .3, 0, 13.99), i = u | 0, j = w | 0, a = u - i, b = w - j, o = j * 22 + i, g = (q) => { const c = SNOW.charCodeAt(q); return c < 58 ? c - 51 : c - 90; }; return floor(x, z) + .01 * ((g(o) * (1 - a) + g(o + 1) * a) * (1 - b) + (g(o + 22) * (1 - a) + g(o + 23) * a) * b); });
   const SPOT = [1.7, 5.1, -.5, 5.3, 2.6, 7.3], LEGH = .098, top = floor(CHORTEN[0], CHORTEN[1]) + 3.2; // where they come down, and how high they stand
-  const wires = new Float32Array([[CHORTEN, POST], [POST, POLE], [CHORTEN, POLE2], [CHORTEN], [POST], [POLE], [POLE2]].flatMap(([a, b]) => [a[0], b ? 2 : -1.6, a[1], ...(b ? [b[0], 1.8, b[1]] : [a[0], a == CHORTEN ? top : 2.1, a[1]])])); // strings of flags and their posts: two ends each
+  const wires = new Float32Array([[CHORTEN, POST], [POST, POLE], [CHORTEN, POLE2], [EDGE, POLE], [CHORTEN], [POST], [POLE], [POLE2]].flatMap(([a, b]) => [a[0], b ? 2 : -1.6, a[1], ...(b ? [b[0], 1.8, b[1]] : [a[0], a == CHORTEN ? top : 2.1, a[1]])])); // strings of flags and their posts: two ends each
   for (let i = 0; i < N; i++) {
     const k = i * 4, j = i * 3, a = i * 2.4; A[k] = 5 + Math.cos(a) * range(2, 9); A[k + 1] = range(1, 7); A[k + 2] = 22 + Math.sin(a) * range(2, 9); A[k + 3] = range(.93, 1.07); v[j] = Math.sin(a) * 10; v[j + 2] = -Math.cos(a) * 10; up[j + 1] = 1; sd[i] = range(0, 100); mt[i] = range(1, 9); C[k] = range(0, 6); C[k + 1] = 0; C[k + 3] = 1; D[k + 3] = 0; D[k] = D[k + 1] = D[k + 2] = 0; tm[i] = 3;
   }
@@ -327,7 +328,7 @@ export function create(ctx) {
     if (mood[i] == 1) { if (h + (vy + wy) * .9 < 3) mt[i] = 0; L = .18; fold = .74; ay -= 5; } else if (mood[i] == 2) { ay += 13; fold = .12; }
     // keep clear of the ground, the viewer, the flags and the vulture
     const gx = x + (vx + wx) * 1.1, gz = z + (vz + wz) * 1.1, g1 = floor(gx, gz), h2 = Math.min(h, y + (vy + wy) * .8 - g1); if (h2 < 2.6 && st[i] == FLY) { const f = Math.min(4, 2.6 - h2) * 5; ay += Math.min(16, f * 1.6); ax -= cl((floor(gx + 1, gz) - g1) * f, -14, 14); az -= cl((floor(gx, gz + 1) - g1) * f, -14, 14); if (mood[i] == 1) mt[i] = 0; L = 1; }
-    for (let q = -1; q < 7; q++) {
+    for (let q = -1; q < 8; q++) {
       const fx = x + (vx + wx) * .45, fy = y + (vy + wy) * .45, fz = z + (vz + wz) * .45, r0 = q < 0 ? 5.2 : 2.3; let ex = fx - cam[0], ey = fy - cam[1], ez = fz - cam[2];
       if (q >= 0) { const o = q * 6, sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((fx - wires[o]) * sx + (fy - wires[o + 1]) * sy + (fz - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); ex = fx - wires[o] - sx * f; ey = fy - wires[o + 1] - sy * f; ez = fz - wires[o + 2] - sz * f; }
       const r = Math.hypot(ex, ey, ez) + .01; if (r < r0) { const g = (q < 0 ? 50 : 34) * (1 - r / r0) / r; ax += ex * g; ay += ey * g + 3 * (1 - r / r0); az += ez * g; }
@@ -358,7 +359,7 @@ export function create(ctx) {
     const k = i * 4, j = i * 3, s = slot[i], b = s * 18, x = SPOT[s * 2] + .5 * Math.sin(tl[s] * 9), z = SPOT[s * 2 + 1] + .4 * Math.cos(tl[s] * 7), y = snow(x, z) + LEGH * A[k + 3], dx = x - A[k], dy = y - A[k + 1], dz = z - A[k + 2], d = Math.hypot(dx, dy, dz), w = W.wind(A[k], A[k + 2], W.age), vx = v[j] + wd[0] * w, vy = v[j + 1] + lift(A[k], A[k + 1], A[k + 2]), vz = v[j + 2] + wd[1] * w, s0 = Math.hypot(vx, vy, vz);
     if (d < 7 || d > 24 || dy > -.4 || (vx * dx + vy * dy + vz * dz) < d * s0 * .45 || mood[i]) return;
     const T = 1.75 * d / s0, l = Math.hypot(dx, dz); pl[b] = A[k]; pl[b + 1] = A[k + 1]; pl[b + 2] = A[k + 2]; pl[b + 3] = vx; pl[b + 4] = vy; pl[b + 5] = vz; pl[b + 6] = x; pl[b + 7] = y; pl[b + 8] = z; pl[b + 9] = dx / l * .5; pl[b + 10] = -.25; pl[b + 11] = dz / l * .5; pl[b + 12] = T;
-    for (let q = 1; q < 12; q++) { path(i, q / 12); if (tmp[1] < floor(tmp[0], tmp[2]) + .09 + .8 * (1 - q / 12)) return; for (let o = 0; o < 42; o += 6) { const sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((tmp[0] - wires[o]) * sx + (tmp[1] - wires[o + 1]) * sy + (tmp[2] - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); if (Math.hypot(tmp[0] - wires[o] - sx * f, tmp[1] - wires[o + 1] - sy * f, tmp[2] - wires[o + 2] - sz * f) < .9) return; } }
+    for (let q = 1; q < 12; q++) { path(i, q / 12); if (tmp[1] < floor(tmp[0], tmp[2]) + .09 + .8 * (1 - q / 12)) return; for (let o = 0; o < 48; o += 6) { const sx = wires[o + 3] - wires[o], sy = wires[o + 4] - wires[o + 1], sz = wires[o + 5] - wires[o + 2], f = cl(((tmp[0] - wires[o]) * sx + (tmp[1] - wires[o + 1]) * sy + (tmp[2] - wires[o + 2]) * sz) / (sx * sx + sy * sy + sz * sz), 0, 1); if (Math.hypot(tmp[0] - wires[o] - sx * f, tmp[1] - wires[o + 1] - sy * f, tmp[2] - wires[o + 2] - sz * f) < .9) return; } }
     st[i] = LAND; tl[s] = 0; tt[s] = T;
   }
   function land(i, t, dt) {
