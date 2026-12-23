@@ -727,14 +727,14 @@ export function create(ctx, only) {
   if (deep && want('squid')) {
     const n = 10, mat = ctx.mat({ vs: SQ_V, fs: SOFT + SQ_F, blend: 'mix', swarm: true }); mat.depthWrite = true;
     const herd = new Herd(ctx, n, mat, ORD.MIX), m = new Movers(ctx, n, { L: SQUID.L * 2, U: SQUID.U, turn: SQUID.turn, acc: .6, ease: .3, bank: .25, pitchMax: .8 }), ph = new Float32Array(n), fp = new Float32Array(n), vel = new Float32Array(n), id = new Int32Array(n), focus = foci.squid = new Float32Array(3); dbg.squid = m; keepM(m); keep(ph, fp, vel); add(herd.mesh); herds.push([herd, 10]); jobs.push(() => herd.setGeo(squidGeo(), squidGeo(1)));
-    for (let i = 0; i < n; i++) { const g = i >= 8, k = i * 4; m.place(i, -2.2 + range(-.4, .4), range(-.3, .4), (g ? 1.4 : .5) + range(-.4, .4), 1, 0, range(-.3, .3), g ? 3.1 : range(.85, 1.15)); ph[i] = rnd(); herd.D[k] = SQUID.L * m.A[k + 3]; herd.D[k + 1] = g ? 1 : 0; herd.D[k + 2] = 0; id[i] = beacon(g ? .12 : .05, 9); } cue.squid = id[0];
+    for (let i = 0; i < n; i++) { const g = i >= 8, k = i * 4; m.place(i, (g ? -2.2 : -1.1) + range(-.4, .4), range(-.3, .4), (g ? 1.4 : 2.9) + range(-.4, .4), 1, 0, range(-.3, .3), g ? 3.1 : range(.85, 1.15)); ph[i] = rnd(); herd.D[k] = SQUID.L * m.A[k + 3]; herd.D[k + 1] = g ? 1 : 0; herd.D[k + 2] = 0; id[i] = beacon(g ? .12 : .05, 9); } cue.squid = id[0];
     ups.push((dt, time, cam) => {
       const A = m.A;
       for (let i = 0; i < n; i++) {
         const k = i * 4, g = i >= 8, a = age(id[i]), sc = A[k + 3], hv = Math.sin(time * .19 + (g ? 2 + i : 0) + i * .13), go = a < 2.5 ? 1 : sm(-.1, .5, hv); // 0 hovering .. 1 travelling
         const sq = ph[i] = (ph[i] + dt * SQUID.hz * (.65 + .5 * go) / Math.sqrt(sc)) % 1, c = sq < .28 ? sm(0, .28, sq) : 1 - sm(.28, .9, sq), jet = sq < .28 ? Math.sin(Math.PI * sq / .28) : 0;
         vel[i] = Math.max(.012, vel[i] + dt * ((a < 2.5 ? 2.2 : 1) * jet * go * 1.15 * SQUID.U * 4.2 * SQUID.hz - vel[i] * 1.15 - vel[i] * vel[i] * 2.2));
-        m.clear(i); m.wander(i, time * .8, .05); const tt = time * .05 + (g ? -2.6 : -1.75); m.seek(i, Math.sin(tt) * 2.5 + (i % 3 - 1) * .30, .12 + .25 * Math.sin(time * .11 + (g ? 2 : 0)) + (i % 4) * .13 - .2, (g ? 2.6 : 1.6) + Math.cos(tt) * 1.8 + (i % 5 - 2) * .19, .10, .5);
+        m.clear(i); m.wander(i, time * .8, .05); const tt = time * .05 + (g ? -2.6 : -1.2); m.seek(i, Math.sin(tt) * (g ? 2.5 : 1.5) + (i % 3 - 1) * .26, .12 + .25 * Math.sin(time * .11 + (g ? 2 : 0)) + (i % 4) * .13 - .2, (g ? 2.6 + Math.cos(tt) * 1.8 : 2.75 + Math.min(time, 90) * .022) + (i % 5 - 2) * .17, .10, .5);
         for (let j = 0; j < n; j++) if (j != i) { const b = j * 4, x = A[k] - A[b], y = A[k + 1] - A[b + 1], z = A[k + 2] - A[b + 2], d2 = x * x + y * y + z * z, r = .11 * (sc + A[b + 3]); if (d2 < r * r) { const e = .45 * (1 - Math.sqrt(d2) / r) / (Math.sqrt(d2) + .01); m.push(i, x * e, y * e, z * e); } }
         m.avoidWorld(i, cam, .3, .8 + .1 * sc); m.u[i] = m.goal[i] = vel[i]; m.step(i, dt);
         fp[i] = (fp[i] + dt * TAU * (1.9 - .9 * go) / Math.sqrt(sc)) % TAU; const Lm = SQUID.L * sc;
