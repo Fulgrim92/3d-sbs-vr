@@ -74,7 +74,7 @@ const n2 = (x, z) => n3(x, 7.3, z);
 
 // ---- the lie of the land
 // two lips: the old one to the left, and one right behind the arch that swings round and runs away ahead on the right, so that the wall is seen from its side
-export const edge = (x, z) => { const a = -.88 * x + .47 * z - 6.6, b = (z - 12.35 - 1.05 * Math.max(0, x - 2.3)) * .72, h = Math.max(1.4 - Math.abs(a - b), 0) / 1.4; return Math.max(a, b) + h * h * .35 + (1.1 * n2(x * .22 + 5, z * .22) + .35 * n2(x * .8, z * .8)) * (b > a ? .7 : 1); };
+export const edge = (x, z) => { const a = -.88 * x + .47 * z - 6.6, b = (z - 12.35 - 2.1 * Math.max(0, x - 2.1)) * mix(.8, .46, smooth(1.4, 2.8, x)), h = Math.max(1.4 - Math.abs(a - b), 0) / 1.4; return Math.max(a, b) + h * h * .35 + (1.1 * n2(x * .22 + 5, z * .22) + .35 * n2(x * .8, z * .8)) * (b > a ? .7 : 1); };
 const lane = (z) => .25 + .85 * Math.sin(z * .27 + .2) - .85 * Math.sin(.2);
 // metres from the sand to the side, negative on the sand
 function bank(x, z) {
@@ -104,7 +104,7 @@ const LUMPS = [
   [2.7, -1.0, -5.2, 1.0, 1.0, .9, .45], [3.0, -.2, -5.4, 1.15, .6, 1.0, .35],              // stacked head, back right
   [-6.2, -1.1, -1.2, 1.1, 1.0, 1.2, .5], [-9.0, -1.0, -10.5, 2.4, 2.0, 2.2, .8], [8.5, .8, 11, 2.2, 1.9, 2.4, .9], [11, 1.2, -6, 2.6, 1.8, 2.4, .9], [2, -.4, -14, 2.8, 1.8, 2.0, .9], [15, 2, 3, 2.6, 2.2, 3.2, 1.0],
   // at the way out: a head on the left lip, a shelf and a buttress on the wall to the right, and two stacks that stand in the blue
-  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [4.5, -1.2, 13.9, 1.6, .55, 1.3, .5], [7.6, -2.6, 18.2, 1.9, 2.6, 1.8, .9], [-6.2, -9, 21.5, 2.9, 6.5, 2.6, 1.6], [-6.9, -3.6, 21.2, 1.7, 2.6, 1.6, 1.0], [-5.6, -1.1, 21.7, .9, 1.7, 1.0, .8], [1.8, -14.5, 32, 4.4, 8.5, 3.8, 2], [.6, -6.8, 31.5, 2.0, 2.9, 1.9, 1.2]
+  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [3.7, -1.3, 15.0, 1.1, .5, 1.5, .5], [5.2, -3.6, 18.6, 1.5, 2.2, 1.7, .8], [4.0, -4.2, 14.6, 1.2, .6, 1.6, .5], [-5.6, -16, 20.5, 3.9, 12.5, 3.4, 1.8], [-6.0, -4.2, 20.4, 1.9, 3.0, 1.8, 1.4], [2.2, -21, 31, 5.6, 14, 4.8, 2], [1.0, -8.2, 30.6, 2.4, 3.4, 2.2, 1.6]
 ];
 // the arch spans the channel 8 to 11 m out, deep enough to be a short tunnel: points x, y, z, radius. Holes in its roof lie along the sun's rays: x, y, z, radius
 const ARCH = [[-2.75, -2.0, 9.3, 1.05], [-2.45, -.5, 9.4, .86], [-1.6, .75, 9.6, .72], [-.25, 1.4, 9.7, .62], [1.4, 1.3, 9.7, .68], [2.65, .45, 9.7, .92], [3.2, -.9, 9.8, 1.25], [3.5, -2.0, 9.9, 1.4]], DEEP = .56;
@@ -233,7 +233,7 @@ const P = {
   table(R, k) {
     const s = new Soup(), ph = R() * 9, na = [40, 28, 20][k], out = (a) => 1 + .10 * Math.sin(a * 3 + ph) + .06 * Math.sin(a * 5 + ph * 2) + .05 * Math.sin(a * 8 + ph * 3), tilt = .06, up = (x, z, r) => .42 + .085 * r * r + .02 * Math.sin(x * 5 + ph) * Math.cos(z * 4) + tilt * x;
     s.sheet([4, 3, 2][k], na, L.pores, -1, (u, v, o) => { const a = v * TAU, r = Math.pow(u, .8) * out(a), x = Math.cos(a) * r, z = Math.sin(a) * r; o[0] = x; o[1] = up(x, z, r); o[2] = z; o[3] = x; o[4] = z; o[5] = .22 + .18 * n3(x * 4 + ph, 2, z * 4) + .75 * smooth(.80, 1.02, u); o[6] = k < 2 ? .58 + .34 * u : .85; }, true);
-    s.sheet([4, 3, 2][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, w = smooth(0, 1, u), r = mix(.10, 1, Math.pow(u, 1.25)) * mix(1, out(a), u) * 1.0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = mix(-.12, up(x, z, r) - .035 * (1 - u * .8), Math.pow(cl(u * 3, 0, 1), .7)); o[0] = x; o[1] = h; o[2] = z; o[3] = x * 2; o[4] = z * 2; o[5] = .25 + .55 * smooth(.55, 1, u); o[6] = .55 + .35 * u; }, true);
+    s.sheet([4, 3, 2][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, w = Math.sin(a * na / 4), r = mix(.10, 1, Math.pow(u, 1.25)) * mix(1, out(a), u), x = Math.cos(a) * r, z = Math.sin(a) * r, h = mix(-.12, up(x, z, r) - .035 * (1 - u * .8), Math.pow(cl(u * 3, 0, 1), .7)); o[0] = x; o[1] = h - .03 * w * Math.sin(u * 3); o[2] = z; o[3] = x * 2; o[4] = z * 2; o[5] = .35 + .2 * w + .45 * smooth(.55, 1, u); o[6] = .62 + .16 * w + .2 * u; }, true);
     // twigs in a sunflower pattern, the outermost ones lean out
     const n = [420, 130, 0][k], h = [.036, .046, 0][k];
     for (let i = 0; i < n; i++) {
@@ -289,7 +289,7 @@ const P = {
   // barrel sponge: a fluted vase with a dark cavity. Height 1, radius .42
   barrel(R, k) {
     const s = new Soup(), na = [44, 28, 14][k], ph = R() * 9, rad = (h) => .27 + .17 * Math.sin(Math.min(1, h * 1.12) * 2.25), rib = (a, h) => 1 + (.10 * (1 - 1.7 * Math.abs(Math.sin(a * 5.5 + Math.sin(h * 4 + ph) * .3))) + .04 * Math.sin(a * 3 + ph + h * 3)) * smooth(0, .3, h);
-    s.sheet([7, 5, 3][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, h = u, r = rad(h) * rib(a, h) * (1 - .06 * smooth(.93, 1, u)); o[0] = Math.cos(a) * r; o[1] = h - .06 + .03 * Math.sin(a * 2 + ph) * u; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = h; o[5] = cl(.45 + (rib(a, h) - 1) * 5, 0, 1) * .8 + .2 * u; o[6] = mix(.6, 1, smooth(0, .4, u)) * cl(.75 + (rib(a, h) - 1) * 3.5, .3, 1); }, true);
+    s.sheet([7, 5, 3][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, h = u, r = rad(h) * rib(a, h) * (1 - .06 * smooth(.93, 1, u)); o[0] = Math.cos(a) * r; o[1] = h - .06 + .03 * Math.sin(a * 2 + ph) * u; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = h; o[5] = cl(.45 + (rib(a, h) - 1) * 5, 0, 1) * .8 + .2 * u; o[6] = mix(.6, 1, smooth(0, .4, u)) * cl(.85 + (rib(a, h) - 1) * 2.5, .5, 1); }, true);
     s.sheet([5, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const a = v * TAU, q = 1 - u, r = mix(rad(1) * rib(a, 1) * .94, .1, Math.pow(u, 1.4)); o[0] = Math.cos(a) * r; o[1] = .94 - u * .62 + .03 * Math.sin(a * 2 + ph) * q; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = u * .6; o[5] = .5 * q; o[6] = mix(.75, .06, smooth(0, .7, u)); }, true);
     return s.done();
   },
@@ -299,7 +299,7 @@ const P = {
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + R(), q = i ? .06 + .05 * R() : 0, h = (.5 - .28 * i / n) * (.85 + .3 * R()), lx = Math.cos(a) * (.05 + .22 * R()), lz = Math.sin(a) * (.05 + .22 * R()), r = .030 + .012 * R(), w = R() * 9, ax = (t) => Math.cos(a) * q + lx * t * t, az = (t) => Math.sin(a) * q + lz * t * t;
       s.sheet([7, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (.8 + .35 * u + .10 * Math.sin(u * 11 + w) + (k ? 0 : .16 * n3(Math.cos(e) * 1.4 + w, u * 7, Math.sin(e) * 1.4))) * (1 - .22 * smooth(.9, 1, u)); o[0] = ax(u) + Math.cos(e) * m; o[1] = h * u - .03; o[2] = az(u) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * h * 2; o[5] = smooth(.55, 1, u); o[6] = mix(.4, 1, smooth(0, .5, u)); }, true);
-      if (k < 2) s.sheet(3, na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (1.15 + .10 * Math.sin(11 + w)) * mix(.80, .5, smooth(0, .5, u)); const t = 1 - u * .5; o[0] = ax(t) + Math.cos(e) * m; o[1] = h * t - .03; o[2] = az(t) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * .3; o[5] = 1 - u; o[6] = mix(.8, .05, smooth(0, .6, u)); }, true);
+      if (k < 2) s.sheet(3, na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (1.15 + .10 * Math.sin(11 + w)) * mix(.80, .5, smooth(0, .5, u)); const t = 1 - u * .5; o[0] = ax(t) + Math.cos(e) * m; o[1] = h * t - .03; o[2] = az(t) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * .3; o[5] = .55 * (1 - u) * (1 - u); o[6] = mix(.6, .03, smooth(0, .5, u)); }, true);
     }
     return s.done();
   },
@@ -421,7 +421,7 @@ const K = {
   plates: { soft: 0, wp: 1, vars: 3, r: [.55, 1.15], w: .5, up: .55, slope: [.1, .95], tile: 4.2, pal: [[0x84602a, 0xdcb468, 0xf6e0b0], [0x84402e, 0xdc9478, 0xf6c8b0], [0x54407e, 0xa894d0, 0xd8ccf0], [0x4a6446, 0x9cb888, 0xd4e2bc]] },
   bush: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .2, up: .5, slope: [.2, 1], tile: 6.5, pal: [[0x86365a, 0xe092ae, 0xf8d0dc], [0x765426, 0xdcbc80, 0xf6e6c0], [0x5c6430, 0xb4b878, 0xe2e4b4], [0x5a3c82, 0xb490d8, 0xe4d0f4]] },
   finger: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .24, up: .12, sink: .01, slope: [.35, 1], tile: 5.5, pal: [[0x3c5e44, 0x98bc94, 0xd6e8c8], [0x44467e, 0x98a4d6, 0xd0d8f2], [0x84522a, 0xe6bc88, 0xf8e6c8], [0x8c3c50, 0xe4a0a8, 0xf8d6d6], [0x625a2a, 0xd4cc84, 0xf2eec4], [0x5e3a7c, 0xc09cd6, 0xe8d4f2]] },
-  barrel: { soft: 0, wp: 1, sink: .14, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 6, pal: [[0x6c2c3c, 0xc07684, 0xe8b4b4], [0x6a3c2c, 0xc08a66, 0xe6c4a4]] },
+  barrel: { soft: 0, wp: 1, sink: .22, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 6, pal: [[0x84404e, 0xd08c98, 0xf0c4c0], [0x865440, 0xd4a280, 0xf0d4b8]] },
   tubes: { soft: 0, vars: 2, r: [.7, 1.4], w: .2, up: .6, slope: [-.2, 1], tile: 3, pal: [[0xa87420, 0xeec458, 0xfae6a8], [0x5a3a88, 0xa888d4, 0xd8c8f0], [0x98401c, 0xe88848, 0xf8bc90]] },
   clam: { soft: 0, vars: 1, r: [.2, .3], w: .55, up: .6, slope: [.6, 1], tile: 2.4, pal: [[0x8a8270, 0xe6dfcc, 0x1c5cd0], [0x7c7460, 0xe0d8c4, 0x148a7a], [0x8a8270, 0xe6dfcc, 0x5a3cc8]] },
   star: { soft: 0, wp: 1, vars: 2, r: [.10, .14], w: 1, up: 0, slope: [.5, 1], tile: 14, pal: [[0x2a4eb0, 0x4a7cd8, 0x9cbcf0], [0x9c2a18, 0xdc5c38, 0xf8b088]] },
@@ -465,7 +465,7 @@ vec2 pat(vec2 u){
   if(K==4){ // one side of a feather: shaft at u.x = 0, side branches slanting to the tip
     float s=fract((u.y-u.x*.07)*16.),d=abs(s-.5)*2.,b=smoothstep(.62,.30,d+.25*u.x),e=smoothstep(1.,.86,u.x+.10*h2(vec2(floor((u.y-u.x*.07)*16.),3.)).x);float h=max(b*e,smoothstep(.10,.04,u.x));return vec2(h,h);}
   if(K==5){float w=vn(u*7.,vec2(7))-.5,v=vn(u*16.+3.,vec2(16))-.5;vec4 c=cells(u+.02*vec2(w,v),vec2(18,24),.8);float ln=.5+.5*cos((u.y*8.+w*1.6+v*.5)*6.2832);return vec2(.5+.35*w+.3*(1.-c.x),smoothstep(.36,.20,c.x)*.8+.45*smoothstep(.75,.97,ln));}
-  if(K==6){vec4 c=cells(u,vec2(16,16),.9),d=cells(u,vec2(48),.9);float k=smoothstep(0.,.5,c.y-c.x);return vec2(.25+.5*k*(1.-.45*smoothstep(.22,.08,c.x))+.25*d.x,k*.7);}
+  if(K==6){vec4 c=cells(u,vec2(16,16),.9),d=cells(u,vec2(48),.9);float k=smoothstep(0.,.5,c.y-c.x);vec4 v=cells(u,vec2(5),.9);float w=smoothstep(.10,.16,v.x);return vec2((.25+.5*k*(1.-.45*smoothstep(.22,.08,c.x))+.25*d.x)*(.12+.88*w)+.25*smoothstep(.26,.17,v.x)*w,k*.7*w);}
   if(K==8){ // old reef rock: short turf, bored holes, plates of crust with scalloped edges; a = how readily a place is overgrown by crust
     float w=vn(u*8.,vec2(8))-.5,v=vn(u*8.+vec2(0,4.),vec2(8))-.5;vec2 q=u+.05*vec2(w,v)+.012*vec2(vn(u*34.,vec2(34))-.5,vn(u*34.+9.,vec2(34))-.5);vec4 c=cells(q,vec2(7),.95),d=cells(q,vec2(31),.95);
     float e=smoothstep(0.,.30,c.y-c.x),a=.08+.66*c.w+.26*e,f=vn(u*vec2(96,64),vec2(96,64)),g=vn(u*19.+2.,vec2(19)),r=1.-a;
@@ -492,7 +492,8 @@ float net(vec3 P,float D,float calm){
 vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float gloss,float tl,vec3 em,float ao,float sh,float D,float calm){
   float nv=max(dot(N,V),0.),f=1.-nv,fr=f*f*f*f,up=N.y*.5+.5,nl=dot(N,wL);
   vec3 dk=exp(wK*clamp(P.y,-30.,wSurf)*.8),amb=mix(wDown,wUp,up*up*(3.-2.*up))*dk;
-  vec3 S0=sunAt(P),S=S0*(net(P,D,calm)*sh*mix(1.45,2.55,calm)),col=alb*amb*(ao*(.16+.60*ao));
+  // (on a wall that the sun only grazes the net would be drawn out into long threads)
+  vec3 S0=sunAt(P),S=S0*(mix(1.,net(P,D,calm),smoothstep(.12,.55,abs(nl)))*sh*mix(1.45,2.55,calm)),col=alb*amb*(ao*(.16+.60*ao));
   // sunlight thrown back by sand and rock reaches the undersides, tinted by what it touched
   col+=alb*S0*vec3(.125,.100,.074)*((1.-up)*(1.-up)*.8+.2)*(.10+.9*ao*ao);
   col+=S*alb*(max(nl*.9+.1,0.)*(1.-.5*tl)+tl*mix(vec3(1),sqrt(alb+.02),.6)*(.22+.55*max(-nl,0.)+.6*pow(max(-dot(V,wL),0.),4.)))*.55*(.4+.6*ao);
@@ -511,11 +512,11 @@ vec3 bump(vec3 N,vec3 P,vec2 w,vec2 s){
   vec3 a=dFdx(P),b=dFdy(P);vec2 c=dFdx(w),d=dFdy(w);vec3 e=cross(b,N),f=cross(N,a);vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y;
   float m=max(dot(T,T),dot(B,B)),g=dot(cross(a,b),N)<0.?-1.:1.;return nrm(N-g*(T*s.x+B*s.y)/sqrt(m+1e-20));}`;
 
-// while a stretch of reef changes to a finer or simpler model both are drawn, each on its own share of the pixels: x = how far, y = 1 the old one, -1 the new one
+// while a stretch of reef changes to a finer or simpler model both are drawn, each on its own share of the pixels, dealt out anew every frame so that the eye sees a soft blend: x = how far, y = 1 the old one, -1 the new one
 const FADE = /*glsl*/`
 #ifdef FADE
 uniform vec2 uX;
-#define FADED if((ign(gl_FragCoord.xy)-uX.x)*uX.y<0.)discard;
+#define FADED if((ign(gl_FragCoord.xy+floor(mod(uTime*60.,64.))*5.588)-uX.x)*uX.y<0.)discard;
 #else
 #define FADED
 #endif
@@ -583,11 +584,13 @@ void main(){
   sa=mix(sa,mix(vec3(.62,.50,.42),vec3(.30,.17,.15),step(.5,t.a)),smoothstep(.1,.4,t.a)*.6*(1.-.6*r)*sand);
   vec3 sn=nrm(mix(n,rn,.7)-dir*cos(q1)*(1.+.45*cos(q))*.40*f+(y.brb-.5)*.16);
   // old reef rock: short brown turf with dust in its hollows, plates of pink and mauve crust with pale growing edges, and patches of whatever lives here (k)
-  float e=z.r*.8+z.g*.35+(y.b-.5)*.35,cv=t.a+(e-.56)*1.5,pk=smoothstep(.50,.55,cv),lv=smoothstep(.60,.66,(1.-t.a)*.55+y.g*.45+(z.a-.5)*1.1);
+  float e=z.r*.8+z.g*.35+(y.b-.5)*.35,cv=t.a+(e-.60)*1.5,pk=smoothstep(.50,.55,cv),lv=.8*smoothstep(.66,.71,(1.-t.a)*.55+y.g*.45+(z.a-.5)*1.1);
   vec3 b=c.rgb*c.rgb,ro=b*(.30+1.15*t.r)*(.72+.56*y.r);
-  ro=mix(ro,vec3(.34,.275,.185)*(.6+.6*y.r),.45*smoothstep(.35,.9,n.y)*smoothstep(.55,.25,t.r));
-  ro=mix(ro,mix(vec3(.330,.135,.150),vec3(.225,.135,.235),smoothstep(.40,.60,z.b))*(.62+.62*t.r)*(1.+.75*smoothstep(.62,.52,cv)),pk*.9);
+  ro=mix(ro,vec3(.30,.235,.150)*(.5+.6*y.r),.36*smoothstep(.35,.9,n.y)*smoothstep(.55,.25,t.r));
+  ro=mix(ro,mix(vec3(.270,.078,.090),vec3(.150,.072,.150),smoothstep(.40,.60,z.b))*(.50+.85*t.r)*(1.+1.1*smoothstep(.60,.52,cv)),pk*.88);
   ro=mix(ro,k.rgb*k.rgb*(.45+.95*t.r),lv*(1.-pk*.8));
+  // the eye mixes the small patches of a far slope into one quiet olive brown
+  ro=mix(ro,mix(vec3(dot(ro,vec3(.33,.5,.17)))*vec3(1.12,1.,.78),b*.7,.35),.30+.45*smoothstep(2.,11.,D));
   rn=nrm(rn+(y.brb-.5)*.5);
   vec3 a=mix(ro,sa,sand);n=nrm(mix(rn,sn,sand));
   o=vec4(lit(a,P,n,V,mix(.10,.10,sand),0.,vec3(0),c.a*mix(.40+.85*t.r,1.,sand),w.y,D,1.-sand),1);
@@ -613,9 +616,9 @@ const V_BEAM = /*glsl*/`uniform vec4 B[${HOLES.length}];out vec3 q;out vec3 c;
 void main(){vec4 b=B[gl_InstanceID];float x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/8.;
   vec3 m=b.xyz+wL*mix(-3.7,.9,y),e=eyeP(),s=nrm(cross(wL,m-e));vec3 P=m+s*x*b.w*(1.5-.25*y);vec3 v=P-e;float D=length(v);
   q=vec3(x,y,0.);q.z=dot(P.xz-wL.xz/wL.y*P.y,vec2(.8,.6))*.55+uTime*.006;
-  c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.17*smoothstep(.55,1.7,length(cross(wL,m-e))));gl_Position=proj(P);}`;
+  c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.16*smoothstep(.6,2.4,length(cross(wL,m-e))));gl_Position=proj(P);}`;
 const F_BEAM = /*glsl*/`in vec3 q;in vec3 c;
-void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*smoothstep(0.,.35,q.y)*smoothstep(1.,.72,q.y)*clamp(k*1.5-.35,.15,2.2)),0);}`;
+void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*x*smoothstep(0.,.55,q.y)*smoothstep(1.,.72,q.y)*clamp(k*2.2-1.,.10,2.4)),0);}`;
 
 export function create(ctx) {
   const R = rng(ctx.seed * 6151 + 11), objects = [], jobs = [], focus = new Float32Array([anemones[0], anemones[1], anemones[2]]), rr = ctx.rr; ctx.ground = ground; canReady = false;
@@ -685,7 +688,7 @@ export function create(ctx) {
     if (q == 4) for (let v = 0; v < rock.n; v++) { const k = 1 / (Math.hypot(rockN[v * 3], rockN[v * 3 + 1], rockN[v * 3 + 2]) || 1); rockN[v * 3] *= k; rockN[v * 3 + 1] *= k; rockN[v * 3 + 2] *= k; for (let j = 0; j < 3; j++) rock.N[v * 4 + j] = Math.round(rockN[v * 3 + j] * 127); rock.N[v * 4 + 3] = 127; }
   });
   for (let q = 0; q < 4; q++) jobs.push(() => { // rock colours: turf over limestone; what creeps over it: corals in the light, sponges in vivid colours where no light reaches; far away the mottled tints of growth too small to model
-    const turf = [0x7d6a48, 0x6c6238, 0x86704e, 0x5e6440].map(hx), crust = [0x8a6a34, 0x6a7440, 0x946478, 0xa06c48, 0x5c7880, 0x74783e].map(hx), shade = [0xc4501c, 0x9c2436, 0xd89a2c, 0x6c3a86, 0xd0683c, 0xb03458].map(hx), live = [0x7a6430, 0x4c5a80, 0x5c7a44, 0x94607a, 0x8a6a3c].map(hx);
+    const turf = [0x6e5836, 0x5a5228, 0x745c3a, 0x4c5430].map(hx), crust = [0x8a6a34, 0x6a7440, 0x946478, 0xa06c48, 0x5c7880, 0x74783e].map(hx), shade = [0xc4501c, 0x9c2436, 0xd89a2c, 0x6c3a86, 0xd0683c, 0xb03458].map(hx), live = [0x7a6430, 0x4c5a80, 0x5c7a44, 0x94607a, 0x8a6a3c].map(hx);
     const blend = (T, f, j) => { f = cl(f * T.length - .5, 0, T.length - 1.001); const i = Math.floor(f); return mix(T[i][j], T[i + 1][j], smooth(.3, .7, f - i)); };
     for (let v = Math.floor(rock.n * q / 4); v < Math.floor(rock.n * (q + 1) / 4); v++) {
       const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], w = near(x, null, z), ny = rockN[v * 3 + 1], sb = seabed(x, z), a = n3(x * .5, y * .5 + 20, z * .5) * .5 + .5, b = n3(x * .42 + 70, y * .42, z * .42) * .5 + .5, far = smooth(5, 12, w) * .7, g = .85 + .4 * n3(x * 1.3, y * 1.3 + 4, z * 1.3), dim = smooth(.15, -.35, ny);
@@ -760,7 +763,7 @@ export function create(ctx) {
   const seat = (x, y, z, s) => { let a = 0, m = 0; for (let i = 0; i < 9; i++) { const q = i * 2.39996, e = .19 * s * Math.sqrt((i + .5) / 9), h = Math.max(-.05, probe(x, y, z, Math.cos(q) * e, Math.sin(q) * e, .3)); a += h / 9; if (h > m) m = h; } return cl(.7 * m + .3 * a, 0, .08 * s); };
   // a living crust: a lobed sheet with knobs and hollows of its own, dark between them, thinning out at a pale rim that is still growing
   function crust(x, y, z, n, size, pal) {
-    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * 8); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 28 : 20, E = 5, rg = [0, .30, .58, .80, .93, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .012 : pal > 7 ? .022 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .30 : .02;
+    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * 8); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 28 : 20, E = 5, rg = [0, .30, .58, .80, .93, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .026 : pal > 7 ? .022 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .17 : .02;
     const out = (a) => size * (1 + w3 * Math.sin(a * 2 + ph * 3) + .07 * Math.sin(a * 3 + ph) + .04 * Math.sin(a * 5 + ph * 2.3) + .16 * n3(Math.cos(a) * 2.2 + a0, Math.sin(a) * 2.2, ph) + .08 * n3(Math.cos(a) * 5 + a0, Math.sin(a) * 5, ph));
     for (let i = 0; i <= E; i++) { H.push([]); for (let j = 0; j < nv; j++) { const a = j / nv * TAU, r = rg[i] * out(a); H[i].push(!i && j ? H[0][0] : probe(x, y, z, Math.cos(a) * r, Math.sin(a) * r, Math.min(.35, size * .8))); } }
     // where the rock falls away the sheet hangs over a little and no more
@@ -775,7 +778,7 @@ export function create(ctx) {
     const yaw = R() * TAU; frame(n, 0, yaw); const pts = [], pitch = .040 * big, a0 = R() * 9; for (let i = 0; i < count; i++) { const r = Math.sqrt(i + .3) * pitch * .56 * (1 + .18 * Math.sin(i * 2.39996 * 2 + a0)), a = i * 2.39996 + (R() - .5) * .35, px = Math.cos(a) * r, pz = Math.sin(a) * r, h = probe(x, y, z, px, pz, .25); if (h > -.2) pts.push([px, h, pz, big * (.0165 + .008 * R()), R() * 6, (R() - .5) * .7, (R() - .5) * .7]); }
     const make = (m, st, g) => { const s = new Soup(); for (let i = 0; i < pts.length; i += st) { const p = pts[i], v0 = s.count, r = p[3] * g, h = .016 + .4 * r, d = nr(p[5], 1, p[6]); s.v(p[0], p[1] + h * .62, p[2], d[0], d[1], d[2], p[0] * 60, p[2] * 60, 1, .85, .012, L.skin);
       for (let j = 0; j < m; j++) { const a = p[4] + j / m * TAU, c = Math.cos(a), e = Math.sin(a), q = r * (j & 1 && m > 6 ? .72 : 1); s.v(p[0] + c * q, p[1] + h - (c * d[0] + e * d[2]) * r, p[2] + e * q, d[0] - c * .45, d[1], d[2] - e * .45, p[0] * 60 + c, p[2] * 60 + e, 0, j & 1 && m > 6 ? .6 : 1, .018, L.skin); s.i.push(v0, v0 + 1 + (j + 1) % m, v0 + 1 + j); } } return s.done(); };
-    return stamp('mat', x, y, z, n, 1, { yaw, pal, own: [make(10, 1, 1.05), make(4, 2, 1.45), null] });
+    return stamp('mat', x, y, z, n, 1, { yaw, pal, own: [make(10, 1, 1.05), make(6, 2, 1.4), null] });
   }
   const norm = (x, y, z) => { const e = .06; return nr(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)); };
   // hang: a colony under whatever lies above height y0; set (below): on top of whatever lies below it

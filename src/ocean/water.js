@@ -37,7 +37,7 @@ export const DIVES = [
     kd: [.16, .048, .036],          // daylight lost per metre of depth
     sea: [.030, .270, .490],        // colour and strength of the light the water scatters, level with the viewer
     g: .46,                         // how strongly it scatters forward (brighter towards the sun)
-    mood: [.25, .60, .42],          // how much more light comes from above than from below, on top of kd (natural log per unit of height of the look)
+    mood: [.30, .92, .50],          // how much more light comes from above than from below, on top of kd (natural log per unit of height of the look)
     sun: [2.62, 2.12, 1.86],        // sunlight on a surface level with the viewer (already partly white balanced, as a film crew would)
     up: [.29, .42, .50], down: [.29, .29, .25], // light of the water from above, and bounced from the bottom
     elev: 58, azim: 35,             // sun above the horizon and round from +z towards +x, in air
