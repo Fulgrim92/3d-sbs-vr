@@ -717,8 +717,8 @@ function manta(ctx, objects, jobs, focus, riders) {
   // swims towards the arch a last pass outside, right before him as he comes out (72 to 77); then slow rounds in the blue off the edge, where he comes to rest
   const P = [[9.3, 3.1, -1], [9.4, 3.2, 2.8], [9.2, 3.4, 7.6], [8, 3.6, 12.4], [5, 3.7, 15.6], [2.3, 3.6, 14.4], [1.1, 3.25, 11.6], [.85, 2.45, 9.0], [.7, 1.45, 6.9]], r = MANTA.loop, i0 = P.length; // i0 = start of the first loop
   for (let i = 0; i < 24; i++) { const a = i / 8 * TAU; P.push([.55 + i * .025, 1.1 + r * (1 - Math.cos(a)), 5.05 - r * Math.sin(a)]); }
-  P.push([1.15, 1.18, 4.15], [1.15, 1.95, 2.85], [1.1, 2.85, 1.1], [.9, 3.2, -1.0], [-.7, 3.2, -3.0], [-3.2, 3.1, -3.6], [-5.8, 3.1, -2.2], [-7.4, 3.1, 1.0], [-7.8, 3.0, 5], [-7.2, 1.9, 9], [-5.0, .8, 12.6]);
-  const i1 = P.length, NR = 10; for (let i = 0; i < NR + 8; i++) { const a = i / NR * TAU - .1; P.push([-1.0 + 3.6 * Math.sin(a), 1.65 - 1.3 * Math.cos(a), 19.3 - 3.9 * Math.cos(a)]); } // the rounds
+  P.push([1.15, 1.18, 4.15], [1.15, 1.95, 2.85], [1.1, 2.85, 1.1], [.9, 3.2, -1.0], [-.7, 3.2, -3.0], [-3.2, 3.1, -3.6], [-5.8, 3.1, -2.2], [-7.4, 3.1, 1.0], [-7.8, 3.0, 5], [-7.4, 1.9, 9], [-5.7, 1.2, 12.9]);
+  const i1 = P.length, NR = 10; for (let i = 0; i < NR + 8; i++) { const a = i / NR * TAU - .1; P.push([-2.3 + 3.6 * Math.sin(a), 2.1 - .8 * Math.cos(a), 19.8 - 3.8 * Math.cos(a)]); } // the rounds
   const track = new Track(P, i1, NR), M = new Rider(swarm, 0, { L: MANTA.L, U: MANTA.U, St: 0, sweep: 1, bank: 5.5, lift: .5, tau: .10, tauK: .45, bendMax: .75 }, .1); riders.push(M);
   jobs.push(() => clearCourse(ctx, track, 1.3, 1.2, 1.9)); const S = solid(ctx, .9); let u = 0, v = MANTA.U, clock = 0, beat = 1, feed = 0;
   // from the right flank of the reef round to the arch first, so the somersaults come half a minute into the scene
