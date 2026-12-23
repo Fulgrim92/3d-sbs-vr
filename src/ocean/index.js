@@ -91,6 +91,7 @@ export const SCENES = [
       ['Vent crab', 'Bythograea thermydron', 'One of the top hunters of the vents. It has been seen eating mussels.', arr(a.crabs.A, a.crabs.n, .07, 4.5)],
       ['Yeti crab', 'Kiwa hirsuta', 'Dense bristles full of bacteria cover its claws. What they do for the crab is still largely unknown.', arr(a.yetis.A, a.yetis.n, .06, 5.5)],
       ['Vent eelpout', 'Thermarces cerberus', 'Picks limpets and amphipods from among the tube worms.', arr(a.fish.A, a.fish.n, .13, 5)],
+      ['Vent shrimp', 'Alvinocaris lusca', 'Lives only around vents, where it picks its food off the rock.', arr(a.shrimps.A, a.shrimps.n, .05, 3)],
       ['Giant tube worm', 'Riftia pachyptila', 'Its red gills carry oxygen and sulphide to the bacteria inside it.', { ...spots(a.thickets.map((p) => [p[0], g(p[0], p[1]) + .7, p[1]]), .55, 8), last: true }],
       ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } },
   { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 92, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
