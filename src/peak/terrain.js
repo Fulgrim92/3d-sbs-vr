@@ -26,10 +26,10 @@ import { offWay } from '../ocean/path.js';
 import { ball } from '../ocean/mesh.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const NC = 640, NS = 16, NR = 46, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .4, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
+const NC = 640, NS = 16, NR = 38, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .4, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
 const DEEP = -980; // below this the clouds hide everything
 const TW = 3072, TH = 448, MW = 2048, MH = 1280, R0 = 32;
-const MC = 320, MR = 52, MS = 10, MZ = 4, M0 = 33, M1 = 2560, LM = Math.log(M1 / M0), XW = 1536, XH = 640; // middle land: columns, rings, sectors, centre, radii, size of its maps
+const MC = 256, MR = 40, MS = 8, MZ = 4, M0 = 33, M1 = 2560, LM = Math.log(M1 / M0), XW = 1536, XH = 640; // middle land: columns, rings, sectors, centre, radii, size of its maps
 const colAz = (c) => { const x = c / NC * TAU; return TH0 + x - KW * Math.sin(x); };
 
 // ---- the ridges. Each peak is drawn in its own frame: metres to the right as the viewer sees it, metres towards the viewer, metres above the eye
@@ -98,7 +98,7 @@ void main(){
 
 // ---- the ground close by: old snow carved by the wind, with beds of tilted rock breaking through
 const NW = 1024, NH = 1536, NA = [16, 22], NB = [.6, .52], NZ = 2.25, ZA = -5.6, ZB = 10.1, WA = -1.15; // its map: size, and the stretch that makes it finest along the way; ends of the way; wind
-const QE = 56, QK = 46, QC = 2 * QE + 2 * QK, QR = 42, QN = 8, RN = 36; // its mesh: rings round the whole way, not round a point. Columns along each side, round each end, rings, sectors, width
+const QE = 50, QK = 42, QC = 2 * QE + 2 * QK, QR = 40, QN = 8, RN = 36; // its mesh: rings round the whole way, not round a point. Columns along each side, round each end, rings, sectors, width
 const vec = (a) => `vec2(${a.map((x) => x.toFixed(4)).join()})`;
 const NEARH = GROUND + /*glsl*/`
 const vec2 WD=vec2(${Math.sin(WA).toFixed(5)},${Math.cos(WA).toFixed(5)});
@@ -191,7 +191,7 @@ const F_MAP = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(${MW},${M
 const PROF = 640; // samples along each column when the rows are chosen; four to a texel
 const F_PROF = MOUNT + /*glsl*/`void main(){vec2 d=dirOf(gl_FragCoord.x-.5);float k=floor(gl_FragCoord.y)*4.;vec4 v;for(int i=0;i<4;i++)v[i]=mh(d*${RP}.*exp((k+float(i)+.5)/${PROF}.*${LP.toFixed(6)}),0.);o=v;}`;
 // the crags that stand out of the clouds ahead of the lip: a torn wall of rock, on a fine mesh of its own. p = metres to the right, metres towards the viewer
-const CRAG = { az: 14, dist: 1700, nx: 88, nz: 46, dx: 9.5, dz: 9.5, line: [[-420, -40, -900], [-330, -20, -640], [-262, 0, -478], [-218, 8, -540], [-150, 0, -392], [-104, -6, -428], [-52, 4, -262], [0, 0, -196], [34, -4, -268], [88, 0, -300], [128, 6, -388], [186, 0, -372], [240, -10, -520], [330, 10, -590], [420, 20, -900]] };
+const CRAG = { az: 14, dist: 1700, nx: 76, nz: 38, dx: 11, dz: 11.5, line: [[-420, -40, -900], [-330, -20, -640], [-262, 0, -478], [-218, 8, -540], [-150, 0, -392], [-104, -6, -428], [-52, 4, -262], [0, 0, -196], [34, -4, -268], [88, 0, -300], [128, 6, -388], [186, 0, -372], [240, -10, -520], [330, 10, -590], [420, 20, -900]] };
 const F_CRAG = MOUNT + /*glsl*/`
 const vec3 CL[${CRAG.line.length}]=vec3[](${CRAG.line.map((a) => `vec3(${a.map((x) => x.toFixed(1)).join()})`).join()});
 float crag(vec2 p,float px){
@@ -205,7 +205,7 @@ vec2 loc(vec2 p){const vec2 d=vec2(${Math.sin(CRAG.az * RAD).toFixed(5)},${Math.
 `;
 const F_CPT = F_CRAG + /*glsl*/`void main(){vec2 p=(floor(gl_FragCoord.xy)*.5-vec2(${CRAG.nx / 2},${CRAG.nz / 2}))*vec2(${CRAG.dx},${CRAG.dz});o=vec4(crag(p,5.),0,0,1);}`;
 const F_SHO = F_CRAG + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(1024.,512.);float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;vec2 p=vec2(sin(a),cos(a))*r;o=vec4((max(mh(p,1.),crag(loc(p),20.))-(${(CLOUD - 300).toFixed(1)}))/800.,0,0,1);}`;
-const F_PTX = MOUNT + /*glsl*/`void main(){vec2 i=floor(gl_FragCoord.xy),p=mid(vec2(i.x*${XW / MC},.5+i.y*${((XH - 1) / (MR - 1)).toFixed(6)}));o=vec4(mount(p,max(length(p)*.012,.8)),0,0,1);}`;
+const F_PTX = MOUNT + /*glsl*/`void main(){vec2 i=floor(gl_FragCoord.xy),p=mid(vec2(i.x*${(XW / MC).toFixed(4)},.5+i.y*${((XH - 1) / (MR - 1)).toFixed(6)}));o=vec4(mount(p,max(length(p)*.012,.8)),0,0,1);}`;
 const F_PTS = MOUNT + /*glsl*/`void main(){ivec2 i=ivec2(gl_FragCoord.xy);float r=texelFetch(tD,i,0).r;o=vec4(mount(dirOf(float(i.x))*r,r*.004),0,0,1);}`;
 // the rest is baked twice: for the far land and for the middle land. f = the function that places a texel, W H = size of the map
 const F_HGT = (f) => MOUNT + /*glsl*/`void main(){vec2 p=${f}(gl_FragCoord.xy);o=vec4(mount(p,length(p)*.0021),gIce,gRok,gNear);}`;
@@ -239,6 +239,7 @@ const V_FAR = GLSL_SEA + /*glsl*/`in vec2 T;out vec3 P;out vec2 t;out vec4 f;fla
 void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;f=vec4(haze(.3*(sunAt(vec3(P.x,CLOUD_Y,P.z))*.55*sat(L_SUN.y*9.+.3)+ambient(vec3(0,.8,0))),P),(P.y-seaTop(P.xz,500.))/(110.+.012*length(P.xz)));gl_Position=proj(P);}`;
 const F_FAR = /*glsl*/`in vec3 P;in vec2 t;in vec4 f;flat in float e;uniform sampler2D t1,t2;
 void main(){
+  if(f.w<-.22){o=vec4(f.rgb,1);return;} // under the clouds
   vec4 a=texture(t1,t);vec2 b=texture(t2,t).rg;vec3 N,V=normalize(eyeP()-P);N.xz=a.xy*2.-1.;
 #if MID
   // fine relief from the noise volume, so that it is never stretched, however steep the wall

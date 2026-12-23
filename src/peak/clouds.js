@@ -214,13 +214,13 @@ export function create(ctx) {
   jobs.push(() => { tex.needsUpdate = true; tC.value = tex; });
 
   // the sea
-  const SP = 148, STEP = 3.4 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
+  const SP = 132, STEP = 3.4 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
   const rings = (sea, SP, RG, STEP) => jobs.push(() => { const R = []; for (let j = 0; j <= RG; j++) R.push(250 * Math.pow(58000 / 250, Math.pow(j / RG, .92))); R.reverse();
     const p = new Float32Array((SP + 1) * (RG + 1) * 3), I = new Uint16Array(SP * RG * 6); let k = 0, q = 0;
     for (let j = 0; j <= RG; j++) for (let i = 0; i <= SP; i++) { p[k++] = (i - SP / 2) * STEP; p[k++] = R[j]; p[k++] = Math.abs(R[Math.min(RG, j + 1)] - R[Math.max(0, j - 1)]) / 2; }
     for (let j = 0; j < RG; j++) for (let i = 0; i < SP; i++) { const v = j * (SP + 1) + i; I.set([v, v + 1, v + SP + 1, v + SP + 1, v + 1, v + SP + 2], q); q += 6; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = sea.geometry.boundingSphere; sea.geometry = g; });
-  rings(sea, SP, 62, STEP); rings(mist, SP / 2, 30, STEP * 2);
+  rings(sea, SP, 54, STEP); rings(mist, SP / 2, 26, STEP * 2);
 
   // little helper: triangles from lists of numbers
   const fill = (o, p, q, c, I) => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); if (q) g.setAttribute('part', new BufferAttribute(new Float32Array(q), 4)); if (c) g.setAttribute('color', new BufferAttribute(new Float32Array(c), 4)); if (I) g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = o.geometry.boundingSphere; o.geometry = g; };
