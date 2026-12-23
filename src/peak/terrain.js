@@ -285,12 +285,12 @@ void main(){
   vec3 V=eyeP()-P;float d=length(V),w=pix(d);V/=d;
   vec2 z0=vec2(P.x,P.z-${NZ});vec4 m=texture(n1,z0/(${vec(NA)}+${vec(NB)}*abs(z0))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
   vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r;vec2 u=m.xy*2.-1.,U=dot(u,u)<.52?P.xz:abs(u.x)>abs(u.y)?P.zy:P.xy;r=textureGrad(tr,U*.53,vec2(w*.6,0),vec2(0,w*.6));
-  float k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*.22);
+  float sp=smoothstep(.30,.62,dot(u,u)),k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*mix(.22,.6,sp));
   vec2 f=a.xy+b.xy*.7-.85;vec3 N;N.xz=m.xy*2.-1.;
   // snow detail lies in the wind's axes
   f=vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})*f.x+vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})*f.y;
   N.xz+=mix(f*mix(.35,.8,r.z),(r.xy-.5)*2.4,k);N.y=sqrt(max(.04,1.-dot(N.xz,N.xz)));N=normalize(N);
-  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5)),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.55+.9*sq(1.-abs(fract(dot(P,vec3(2.05,2.6,1.21))+r.z*.7)*2.-1.)));
+  vec3 sn=vec3(.86,.88,.92)*(.90+.10*a.z+.06*(b.z-.5))*mix(vec3(1),vec3(.66,.73,.80),sp*(.35+.65*smoothstep(.35,.65,r.z))),rk=mix(vec3(.045,.044,.049),vec3(.165,.152,.145),r.z)*(.55+.9*sq(1.-abs(fract(dot(P,vec3(2.05,2.6,1.21))+r.z*.7)*2.-1.)));
   rk=mix(rk,mix(vec3(.42,.27,.07),vec3(.30,.33,.20),smoothstep(.4,.6,a.w)),r.a*.4*smoothstep(.6,.95,N.y));
   float hz=m.b*26.-6.;gSun=smoothstep(-.4,.4,e-hz);gAO=1.-.5*sat((hz-1.)/19.)*k-.35*sat((hz-1.)/19.);gWrap=.18*(1.-k);
   vec3 em=vec3(0);

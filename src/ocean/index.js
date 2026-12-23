@@ -95,7 +95,7 @@ export const SCENES = [
       ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } },
   { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 92, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
     says: [[15, 'First Light', 'The highest summits catch the sun first. Its light has crossed so much air that mostly red is left.'], [27, 'Snow Leopard', 'Few people ever see one in the wild. This one is coming down the slope on your left.'], [40, 'Bearded Vulture', 'Its wings can span more than two and a half metres. It rides the wind that rises over the ridge and hardly ever needs to beat them.']],
-    pan: [[0, 0, 3], [15, -4, 7], [20, -10, 6], [26, -58, 9], [31, -62, 6], [37, 16, 3], [41, 44, 1], [47, 40, 1], [54, -4, 8], [58, -20, 2], [63, -60, -7], [74, -61, -7], [82, -4, 7], [92, 0, 6]],
+    pan: [[0, 0, 3], [15, -4, 7], [20, -10, 6], [26, -58, 9], [31, -62, 6], [37, 16, 3], [41, 44, 1], [47, 40, 1], [54, -4, 8], [58, -20, 2], [63, -60, -7], [74.5, -61, -7], [81, -14, 2], [86, -2, -7], [92, -1, -6]],
     drift(t, V) { V[0] += .03 * Math.sin(t * .37); V[1] += .008 * Math.sin(t * .8); },
     who(M, c) { const p = M[2].places, b = M[3], a = M[4]; return [
       ['Snow leopard', 'Panthera uncia', 'It cannot roar. The long thick tail helps it balance, and wraps round it like a scarf when it rests.', one(a.leo.head, .5, 26)],
