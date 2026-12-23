@@ -641,7 +641,7 @@ void main(){
   int k=gl_VertexID%42,t=k/3,m=k%3;float id=float(gl_VertexID/42),b=step(150.,id);vec3 h=h31(id*1.91+5.),g=h31(id*2.37+81.);
   // where in the ring: angle, distance from the axis, height
   float R=2.0+3.6*sqrt(h.x),v=.50+.05*g.z,d=b>.5?-1.:1.,y=(h.y-.5)*3.6*(1.-.45*h.x),a=h.z*6.2832+d*uTime*v/R;
-  vec3 C=b>.5?vec3(24.,-4.,31.):vec3(-19.,-3.,23.5);C.y+=.7*sin(uTime*.071+b*2.);
+  vec3 C=b>.5?vec3(33.,-3.,6.):vec3(-19.,-3.,23.5);C.y+=.7*sin(uTime*.071+b*2.);
   float w=.35*sin(uTime*.23+g.x*6.28);vec3 X=vec3(cos(a),0.,sin(a)),F=nrm(vec3(-X.z,(.10*d*cos(uTime*.23+g.x*6.28)),X.x)*vec3(d,1,d)),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S);
   vec3 P=C+X*(R+.25*sin(a*2.+g.y*6.))+vec3(0,y+w,0);
   // each flank is a fan of six faces round its fullest point, then a forked tail; the rear half swings from side to side
@@ -703,7 +703,7 @@ function company(ctx, objects, jobs) {
   });
   objects.push(jacks, rays, salps);
   // only the school in view is drawn, and fewer of its fish on weak phones
-  let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -19, -3, 23.5, 7), b = inView(cam, 24, -4, 31, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
+  let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -19, -3, 23.5, 7), b = inView(cam, 33, -3, 6, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
 }
 
 const SHOW = [[0, 4.6, .8, 23, 3.0, 1.25, 0], [16, 4.0, .6, 16.4, 3.0, 1.3, 0], [30, 2.9, .3, 10.2, 2.9, 1.05, 0], [40, 2.2, 0, 5.6, 2.9, 1.1, .1], [50, .7, -.1, 1.2, 3.4, 1.2, .9], [57, -.2, .1, -.1, 3.5, 1.25, 1], [64, .1, 0, .2, 3.5, 1.2, 1], [80, 2.6, -2.6, 1.6, 3.0, 1.0, 0], [110, 5, -3, 4, 3, 1, 0]];

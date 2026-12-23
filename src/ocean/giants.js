@@ -5,7 +5,7 @@
 // bank and body bend are then derived from the movement that really happened, so nothing slides or snaps, and beat rate follows from
 // the speed: f = St u / (sweep L). Whales, dolphins and turtle beat for a while and then glide, losing speed to drag (du/dt = -k u^2).
 import { ORD, inView } from './core.js';
-import { fin, tube, ball, loft, sheet, curve, mirror, place, merge, push, normals, smooth, n } from './mesh.js';
+import { fin, tube, ball, loft, sheet, curve, mirror, place, merge, push, normals, smooth, join, n } from './mesh.js';
 
 // ---- numbers, one table per species
 const HUMP = {
@@ -166,22 +166,28 @@ function stud(P, prof, r, around, id, s) {
   a.n = N; return a;
 }
 // brow and lids: a patch of skin laid over the socket, with folds; the eyeball shows through its almond-shaped opening
-const LID = [[0, .021, .15, .020], [.10, .030, .75, .026], [.24, .027, 1, .023], [.34, .014, .5, .020], [.44, .021, 1, .017], [.58, .017, .95, .013], [.68, .009, .72, .009], [.80, .008, 1, .004], [1, -.012, 1, -.012]]; // way out, height above the skin (m), light, height at the corners
+const LID = [[0, .021, .15, .020], [.10, .030, .75, .026], [.24, .027, 1, .023], [.34, .016, .6, .019], [.44, .019, 1, .015], [.58, .013, .96, .011], [.68, .009, .88, .008], [.82, .004, 1, .002], [1, -.012, 1, -.012]]; // way out, height above the skin (m), light, height at the corners
 function lids(k) {
   const f = curve(LID), o = [], T = k > .7 ? LID.map((r) => r[0]) : [0, .16, .34, .5, 1], e = onWhale(EYE.s, EYE.a), da = .02 / Math.hypot(...onWhale(EYE.s, EYE.a + .02).p.map((x, i) => x - e.p[i]));
-  return sheet(T.length - 1, k > .7 ? 26 : 14, true, (t, v, i) => {
+  const B = [], p = sheet(T.length - 1, k > .7 ? 26 : 14, true, (t, v, i) => {
     const w = T[i], c = Math.cos(v * TAU), q = -Math.sin(v * TAU), y = q * (.033 + .125 * w) * (1 + .12 * q), z = c * (.058 + .150 * w) - .03 * w; f(w, o);
-    const s = EYE.s - z / HUMP.L, a = EYE.a + y * da, P = onWhale(s, a), g = Math.pow(Math.abs(q), 1.4) * (q > 0 ? 1 : .7), h = (o[2] + (o[0] - o[2]) * g) * (w > .9 ? 1 : .6 + .5 * g); return [P.p[0] + P.n[0] * h, P.p[1] + P.n[1] * h, P.p[2] + P.n[2] * h, s, fold(a), w < .05 ? o[1] : 1 + (o[1] - 1) * (.25 + .75 * g)];
-  }, 6);
+    const s = EYE.s - z / HUMP.L, a = EYE.a + y * da, P = onWhale(s, a); B.push(P.n, smooth(.42, .85, w)); const g = Math.pow(Math.abs(q), 1.4) * (q > 0 ? 1 : .7), h = (o[2] + (o[0] - o[2]) * g) * (w > .9 ? 1 : .6 + .5 * g); return [P.p[0] + P.n[0] * h, P.p[1] + P.n[1] * h, P.p[2] + P.n[2] * h, s, fold(a), w < .05 ? o[1] : 1 + (o[1] - 1) * (.25 + .75 * g)];
+  }, 6), N = normals(p); // towards its edge the patch takes the light of the skin under it, so no rim shows
+  for (let v = 0; v < N.length; v++) { const b = v / 3 | 0, f = B[b * 2 + 1]; N[v] += (B[b * 2][v % 3] - N[v]) * f; } return p;
 }
 const KNOB = [[1.55, -.05, 1, 0], [1.05, .10, .35, .25], [.68, .36, .1, .7], [.34, .52, .2, 1], [0, .56, 1, 1]], KNOB2 = [KNOB[0], KNOB[2], KNOB[4]], SHELL = [[1.05, -.2, 0, .5], [.92, .35, 0, .8], [.60, .74, .4, 1], [.42, .66, .5, .35], [0, .30, 1, .05]], SHELL2 = [SHELL[0], SHELL[2], SHELL[4]];
-const ARM = [[-.12, .20, -.26], [0, .27, -.34], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
+const ARM = [[-.12, .02, -.22], [0, .20, -.33], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
 function whaleArm(k, rnd) {
-  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .105 : .062) * (.8 + .4 * rnd())]);
+  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .115 : .070) * (.8 + .4 * rnd())]);
   const X = (t) => .42 + t * (len + .53), T = (t) => (X(t) - .95) / len; // the root starts well inside the body
-  const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .021); q[1] = 0; q[2] = HZ(.31) + z; return q; };
-  const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .022 * Math.sin(t * 61) * Math.sin(t * 23 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
-  return fin({ lead, trail, thick: .30, tip: .28, seg: [n(58, k, 12), n(7, k, 3)], len: HUMP.L, at: .31, id: 3, flex: 1 });
+  const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .027); q[1] = 0; q[2] = HZ(.31) + z; return q; };
+  const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .014 * Math.sin(t * 43) * Math.sin(t * 17 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
+  const arm = fin({ lead, trail, thick: .235, tip: .26, seg: [n(58, k, 12), n(7, k, 3)], len: HUMP.L, at: .31, id: 3, flex: 1 });
+  if (k < .7) return arm;
+  // barnacles sit on the knobs; part.y = -1 tells the shader, part.w stays the place along the flipper
+  const o2 = [arm]; for (const [c, h] of bumps.slice(0, 8)) for (let i = 0; i < 3 + 5 * rnd(); i++) { const t = (c + (rnd() - .5) * .024) * len / (len + .53) + .53 / (len + .53), a = (rnd() - .5) * 2.6, q = lead(t).slice(), z = Math.cos(a), y = Math.sin(a); q[1] += y * .028; q[2] -= .046 - .034 * z;
+    const b = stud({ p: q, n: [.1, y, z], a: 0 }, SHELL, .014 + .020 * rnd(), 6, 3, .31); for (let v = 0; v < b.q.length; v += 4) { b.q[v + 1] = -1; b.q[v + 3] = t; } o2.push(b); }
+  const all = join(o2); all.n = []; for (const b of o2) for (const x of normals(b)) all.n.push(x); return all;
 }
 function whaleFluke(k, rnd) {
   const L = HUMP.L, a = curve([[0, .905], [.12, .922], [.35, .944], [.62, .966], [.85, .988], [1, 1.006]]), b = curve([[0, .978], [.05, .990], [.16, 1.0], [.40, .996], [.70, .995], [.90, 1.003], [1, 1.0085]]), o = [], q0 = rnd() * 6;
@@ -189,6 +195,8 @@ function whaleFluke(k, rnd) {
   const trail = (t, q = []) => { q[0] = t * .163 * L; q[1] = 0; q[2] = HZ(b(t, o)[0]) + (.035 * Math.sin(t * 74 + q0) * Math.sin(t * 31 + q0 * 2) + .018 * Math.sin(t * 131)) * smooth(.06, .2, t) * (1 - smooth(.88, 1, t)); return q; };
   return fin({ lead, trail, thick: .17, tip: .22, seg: [n(46, k, 10), n(9, k, 3)], len: L, id: 2, flex: 1 });
 }
+// the other side, with the light on it carried over
+const twin = (part, id) => { const m = mirror(part, id); m.n = normals(part).map((x, i) => i % 3 ? x : -x); return m; };
 const EYE = { s: .212, a: .27, r: .066 }; // the visible opening is about 10 cm wide (estimate)
 function whaleExtras(k, rnd) {
   const L = HUMP.L, P = [], r1 = [], near = k > .7;
@@ -196,7 +204,7 @@ function whaleExtras(k, rnd) {
   P.push(fin({ id: 1, len: L, thick: .16, tip: .3, seg: [n(12, k, 4), n(8, k, 3)], flex: 0, lead: [[0, .062 * L, HZ(.590)], [0, .083 * L, HZ(.626)], [0, .0955 * L, HZ(.656)], [0, .100 * L, HZ(.678)]], trail: [[0, .055 * L, HZ(.70)], [0, .074 * L, HZ(.678)], [0, .090 * L, HZ(.680)], [0, .099 * L, HZ(.688)]] }));
   if (k < .4) return P;
   const e = onWhale(EYE.s, EYE.a), eye = ball({ r: EYE.r, sub: near ? 3 : 2, id: 5, at: [e.p[0] - e.n[0] * .036, e.p[1] - e.n[1] * .036, e.p[2] - e.n[2] * .036], s: EYE.s }); P.push(eye, mirror(eye));
-  const lid = lids(k); P.push(lid, mirror(lid));
+  const lid = lids(k); P.push(lid, twin(lid));
   // tubercles: a row down the middle of the snout, two rows along each edge of the upper jaw, clusters on the lower lip and chin. Each holds a hair
   const knob = (s, a, r) => { const q = onWhale(s, a); q.a = fold(a); P.push(stud(q, near ? KNOB : KNOB2, r, near ? 9 : 5, 7, s)); };
   for (let i = 0; i < 9; i++) knob(.018 + i * .0148, Math.PI / 2 + (rnd() - .5) * .08, .064 + .022 * rnd());
@@ -216,7 +224,7 @@ function whaleExtras(k, rnd) {
 function whaleParts(k, rnd) { // the coarse animal is built first, which also warms up the code for the fine one
   // cut into slices so no job takes long
   const P = []; let a, f;
-  return { P, jobs: [() => { P.push(whaleBody(k)); }, () => { normals(P[0]); }, () => { a = whaleArm(k, rnd); P.push(a, mirror(a, 4)); }, () => { f = whaleFluke(k, rnd); P.push(f, mirror(f)); }, () => { for (const x of P) normals(x); }, () => { P.push(...whaleExtras(k, rnd)); }, () => { for (const x of P) normals(x); }] };
+  return { P, jobs: [() => { P.push(whaleBody(k)); }, () => { normals(P[0]); }, () => { a = whaleArm(k, rnd); P.push(a, twin(a, 4)); }, () => { f = whaleFluke(k, rnd); P.push(f, mirror(f)); }, () => { for (const x of P) normals(x); }, () => { P.push(...whaleExtras(k, rnd)); }, () => { for (const x of P) normals(x); }] };
 }
 
 const RAKE = /*glsl*/`// here and there a set of parallel scratches, slightly curved. u in cells, z cells per metre
@@ -247,7 +255,8 @@ ${RAKE}void main(){
   float sc=calf>.5?.386:1.,sd=M.x>0.?1.:-1.;
   vec4 a=noid(M*sc+off,.11,D),b=noid(M*sc+off*2.,.9,D),f=noid(M*sc+off,5.,D);
   vec3 dark=mix(vec3(.022,.030,.039),vec3(.075,.090,.104),b.r*.7+f.b*.3),pale=mix(vec3(.52,.55,.55),vec3(.80,.81,.78),f.r);
-  pale*=mix(1.22,.66,smoothstep(-.7,.8,N.y)); // a film crew would hold back the sunlit white and lift the shaded belly
+  float ov=smoothstep(.25,.85,-V.y); // 1 = seen from right below: then she is a dark shape with a burning edge
+  pale*=mix(mix(1.30,.55,ov),.66,smoothstep(-.7,.8,N.y)); // a film crew would hold back the sunlit white and lift the shaded belly
   dark*=.55+.95*a.b;dark=mix(dark,dark*1.25+vec3(.020,.017,.012),smoothstep(.45,.75,f.g*.5+b.g*.5)); // clouded, slightly brown where the skin is about to peel
   if(calf>.5){dark=dark*1.35+vec3(.02,.024,.028);pale*=.88;}
   float white=0.,mot=(a.r-.5)*1.7+(b.r-.5)*.8+(f.b-.5)*.30;
@@ -261,7 +270,7 @@ ${RAKE}void main(){
       // throat grooves from the chin to the navel: broad soft ridges with narrow folds between
       float u=(1.+an)*12.,i=floor(u),x=fract(u)-.5,e=.50+.07*h11(i+3.)-.02*i/12.,nv=dot(n,V),k=smoothstep(.0,-.05,an+.05+.34*smoothstep(.20,.36,s))*smoothstep(.012,.05,s)*smoothstep(e,e-.05,s);
       // seen edge-on or from afar the folds are finer than a pixel: let them go before they glitter
-      k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)));
+      k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)))*(1.-.65*ov);
       float v=exp(-sq((.5-abs(x))/.13));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.35*abs(x)));gAO*=1.-.72*k*v;
       white*=1.-.35*k*v;c=vec3(0);dark=mix(dark,dark*.8+vec3(.03,.02,.018),k*v);
       // mouth line, blowholes
@@ -276,17 +285,21 @@ ${RAKE}void main(){
     white*=1.-.5*smoothstep(.55,.62,b.b);tl=.08;
   }else if(id==3||id==4){
     // flippers: white below, above white with a dark shoulder and blotches; knobs often scraped pale
-    white=smoothstep(.30,.48,q.w*.9+mot*.7+.16);tl=.06;white=max(white,.8*smoothstep(.10,.0,q.y)*smoothstep(.35,.6,b.g));
+    white=smoothstep(.30,.48,q.w*.9+mot*.7+.16)*smoothstep(.17,.34,q.w+mot*.14);tl=.06;white=max(white,.8*smoothstep(.10,.0,q.y)*smoothstep(.35,.6,b.g));dark*=1.-.3*smoothstep(.2,.0,q.w);
+    pale*=.62+.30*b.g+.12*smoothstep(.4,.6,f.b)-.18*smoothstep(.5,1.,q.y);
   }
   // scratches, tooth rakes and round scars left by barnacles
   vec2 sk=vec2(M.z,(id==0||id==6?q.y*2.1:M.x*1.0))*sc;float px=pix(D),old=(1.-calf*.8)*(id==0?smoothstep(.06,.12,s):id==7?0.:1.);
   float ln=(rake(sk*.62+t.w*7.+sd*3.,.62,px,51.)+.8*rake(sk*.37+t.w*3.-sd*5.+.5,.37,px,87.))*old;
-  vec2 cu=sk*2.1,ci=floor(cu);vec3 h=h31(dot(ci,vec2(1.,57.))+t.w*9.+sd*33.);float cr=length(fract(cu)-.25-.5*h.xy),rr=.05+.10*h.z*h.z;
-  float ring=step(.80,h.x)*(.4+.6*h.y)*(1.-smoothstep(.014,.034+px*2.,abs(cr-rr)))*min(old,1.-calf)*(1.-smoothstep(.008,.03,px));
+  vec2 cu=sk*2.1,ci=floor(cu);vec3 h=h31(dot(ci,vec2(1.,57.))+t.w*9.+sd*33.);float cr=length(fract(cu)-.25-.5*h.xy),rr=.035+.10*h.z*h.z;
+  // most rings are broken, some have healed to a pale spot
+  float ring=step(.76,h.x)*(.25+.55*h.y)*max((1.-smoothstep(.010+.02*h.y,.030+.03*h.y+px*2.,abs(cr-rr)))*smoothstep(.30,.62,f.g+.35*b.r-.1),.55*step(.92,h.x)*(1.-smoothstep(rr*.4,rr,cr)))*min(old,1.-calf)*(1.-smoothstep(.008,.03,px));
   c=mix(dark,pale,white);c=mix(c,mix(vec3(.34,.36,.37),vec3(.10,.10,.11),white),max(min(ln,1.)*.6,ring*.55));
-  // sloughing skin: fine flecks, plus soft bumps
+  // sloughing skin: fine flecks, plus soft bumps; from close by also the grain of the skin itself
+  if(px<.012){vec4 e=noid(M*sc+off,23.,D);float w=smoothstep(.012,.004,px);c*=1.+w*(.75*e.g+.5*e.a-.62);n=nrm(n+(vec3(e.r,e.b,e.g)-.5)*.22*w);}
   c*=.80+.40*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.16+(vec3(f.r,f.b,f.g)-.5)*.16*(1.-smoothstep(.01,.05,pix(D))));
-  if(id==8){c=mix(vec3(.10,.09,.08),vec3(.60,.58,.50),q.w)*(.6+.6*f.g);g=.15;gAO=.4+.6*q.w;}
+  float bar=float(id>2&&id<5&&q.y<-.5);
+  if(id==8||bar>.5){float w=bar>.5?.8:q.w;c=mix(vec3(.10,.09,.08),vec3(.60,.58,.50),w)*(.6+.6*f.g);g=.15;gAO=.4+.6*w;}
   else if(id==5){
     // the eye: lids close over a dark brown iris with a wide pupil that turns towards what it watches
     vec3 e=nrm(M-vec3(sd*EX,EY,EZ)),l=lk.x*sd>0.?lk:vec3(.95*sd,-.05,.25);float up=e.y*1.05+.18*e.z*e.z,op=t.x;
@@ -298,7 +311,9 @@ ${RAKE}void main(){
   }
   // a second, finer net of sunlight dances over the back
   if(N.y>-.05&&px<.045)c*=1.+.80*(min(textureLod(tC,cuv(P)*2.6+.3,max(log2(max(.045,px)*665./wTile),0.)).r,3.2)-1.)*smoothstep(-.05,.65,N.y)*exp(-D*.055);
-  gCau=1.7;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,vec3(0)),1);
+  // wet skin catches the bright sky on every edge that is turned up; from below only the edge is lit
+  float nv=1.-sat(dot(N,V)/length(N));vec3 sh=wUp*(.34*nv*nv*smoothstep(-.1,.8,N.y)+.9*ov*sq(sq(nv)));
+  gCau=id==3||id==4?1.:1.7;gRim=1.15+.5*ov;gVeil=1.+.35*ov;o=vec4(shade(c,P,n,V,g,tl,sh),1);
 }`;
 // ================================================================ dolphins
 const DOLPH = {
