@@ -494,7 +494,8 @@ vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float gloss,float tl,vec3 em,float ao,flo
   float nv=max(dot(N,V),0.),f=1.-nv,fr=f*f*f*f,up=N.y*.5+.5,nl=dot(N,wL);
   vec3 dk=exp(wK*clamp(P.y,-30.,wSurf)*.8),amb=mix(wDown,wUp,up*up*(3.-2.*up))*dk;
   // (on a wall that the sun only grazes the net would be drawn out into long threads)
-  vec3 S0=sunAt(P),S=S0*(mix(1.,net(P,D,calm),smoothstep(.12,.55,abs(nl)))*sh*mix(1.45,2.55,calm)),col=alb*amb*(ao*(.16+.60*ao));
+  vec3 S0=sunAt(P),S=vec3(0),col=alb*amb*(ao*(.16+.60*ao));
+  if(sh>.004)S=S0*(mix(1.,net(P,D,calm),smoothstep(.12,.55,abs(nl)))*sh*mix(1.45,2.55,calm));
   // sunlight thrown back by sand and rock reaches the undersides, tinted by what it touched
   col+=alb*S0*vec3(.125,.100,.074)*((1.-up)*(1.-up)*.8+.2)*(.10+.9*ao*ao);
   col+=S*alb*(max(nl*.9+.1,0.)*(1.-.5*tl)+tl*mix(vec3(1),sqrt(alb+.02),.6)*(.22+.55*max(-nl,0.)+.6*pow(max(-dot(V,wL),0.),4.)))*.55*(.4+.6*ao);
@@ -639,7 +640,7 @@ export function create(ctx) {
   // set for the stretches that are just changing their level of detail
   const uL = new Float32Array([1, 2.3, 1.15, .74]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } }, X0 = new Float32Array([0, 1]), X1 = new Float32Array([0, -1]);
   const make = (j, x) => { const u = x ? { ...uniforms, uX: { value: x } } : uniforms, defs = x ? '#define FADE' : ''; return ctx.mat(j == 0 ? { vs: V_HARD, fs: F_HARD, uniforms: u, defs } : j == 1 ? { vs: V_SOFT, fs: F_SOFT, uniforms: u, defs, blend: 'cut' } : { vs: V_ROCK, fs: F_ROCK, uniforms: u }); };
-  const parts = bags.map((bag, j) => { const pool = (n, x) => { const m = make(j, x), L = []; for (let i = 0; i < n; i++) { const o = ctx.mesh(ctx.empty(), m, [ORD.SOLID, ORD.CUT, ORD.SOLID + 2][j]); o.visible = false; objects.push(o); L.push(o); } return L; };
+  const parts = bags.map((bag, j) => { const pool = (n, x) => { const m = make(j, x), L = []; for (let i = 0; i < n; i++) { const o = ctx.mesh(ctx.empty(), m, [ORD.SOLID, ORD.CUT, ORD.CUT + 1][j]); o.visible = false; objects.push(o); L.push(o); } return L; };
     return { bag, at: [0, 1, 2].map(() => new Uint32Array(NS + 1)), main: pool([16, 14, 8][j]), old: j < 2 ? pool(5, X0) : null, fresh: j < 2 ? pool(5, X1) : null, ready: false }; });
   { const g = new InstancedBufferGeometry(), I = []; for (let i = 0; i < 8; i++) { const v = i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.instanceCount = HOLES.length; objects.push(ctx.mesh(g, ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add', uniforms: { B: { value: new Float32Array(HOLES.flat()) } } }), ORD.SHAFT + 1)); }
 
