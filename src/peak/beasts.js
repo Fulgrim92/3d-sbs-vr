@@ -352,18 +352,27 @@ void main(){
 #if WHO==2
   if(id==3){vec3 b=vec3(position.x<0.?-.026:.026,1.05,.538);M=b+(M-b)*k.x;}
 #elif WHO==1
-  h=(float(gl_InstanceID)+1.)/K.x;float l=part.w*.034*h;M+=N*l+G*l*h*.7;if(id==1||id==2)M=vec3(0);
+  h=(float(gl_InstanceID)+1.)/K.x;float l=id==6?0.:part.w*.034*h;M+=N*l+G*l*h*.7;if(id==1||id==2)M=vec3(0);
 #endif
   vec4 w=bW/dot(bW,vec4(1));pp=nn=gg=vec3(0);bone(bI.x,r,w.x);bone(bI.y,r,w.y);bone(bI.z,r,w.z);bone(bI.w,r,w.w);
-  P=pp;N=nn;G=gg;e=color.r;gl_Position=proj(P);
+  P=pp;N=nn;G=gg;e=color.r;
+#if WHO==1
+  if(id==6){float w=.0007*(1.-.75*abs(part.y)),x=max(w,pix(distance(P,uC.xyz))*.55);e=gl_InstanceID>0?0.:min(w/x,1.)*.62;vec3 V=eyeP()-P;P+=nrm(cross(nn,V))*part.x*x;N=nrm(V);} // a whisker: never thinner than a pixel, but fainter
+#endif
+  gl_Position=proj(P);
 }`;
 const F_SKIN = /*glsl*/`uniform sampler2D tC;
 in vec3 P,N,M,G;in vec4 q;in float e,h;flat in vec4 k,ks;
 void main(){
   vec3 V=normalize(eyeP()-P),n=nrm(N),g=nrm(G);float D=distance(P,uC.xyz);int id=partId(q);
-  vec4 t=texture(tC,q.xy);vec3 a=t.rgb*t.rgb;float gl=0.,fur=1.;gAO=.22+.78*e;gWrap=.36;
-  // single hairs, as long as a pixel is small enough to show them
+  // single hairs, as long as a pixel is small enough to show them; they fray the edges of the painted spots
   vec3 hp=id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.16);vec4 z=noid(hp,14.,D),y=noid(hp,3.3,D);
+#if WHO==2
+  vec4 t=texture(tC,q.xy);
+#else
+  vec4 t=texture(tC,q.xy+(id==0||id==5?(z.rg-.5)*.011+(y.rg-.5)*.006:vec2(0)));
+#endif
+  vec3 a=t.rgb*t.rgb;float gl=0.,fur=1.;gAO=.22+.78*e;gWrap=.36;
 #if WHO==2
   a=mix(a,vec3(.030,.027,.026),t.a*k.y)*ks.rgb;
 #endif
@@ -372,6 +381,9 @@ void main(){
 #endif
 #if WHO!=2
   a*=vec3(.88,.885,.90);
+#endif
+#if WHO==1
+  if(id==6){o=vec4(shade(vec3(.85),P,N,V,0.,.8,vec3(0))*e,e);return;}
 #endif
   if(id==1){float r=q.y; // ear: pale hollow, dark rim; the leopard's back of the ear is black with a grey patch
 #if WHO==2
@@ -383,7 +395,10 @@ void main(){
     float r=length(q.xy),b=smoothstep(-.04,.04,q.y-1.+k.z*2.);a=mix(mix(vec3(.004),mix(vec3(.31,.36,.29),vec3(.17,.215,.185),smoothstep(.35,.8,r)),smoothstep(.42,.48,r)),vec3(.01),smoothstep(.80,.92,r));
     a=mix(a,vec3(.030,.026,.024),b);gl=1.-b;fur=0.;gAO=.8;}
   else if(id==3){a=mix(vec3(.16,.135,.105),vec3(.075,.065,.055),q.x)*(.8+.4*z.r);a*=1.-.22*smoothstep(.55,.95,sin(q.x*70.))*(1.-q.x);gl=.35;fur=0.;gWrap=.1;gAO=.9;}
-  if(fur>0.){a*=1.+(z.r-.5)*.7+(y.b-.5)*.45;n=nrm(n+((z.rgb-.5)*.55+(y.rgb-.5)*(WHO==2?.25:.45)));}
+#if WHO==0
+  if(fur>0.&&D<9.){float x=noid(hp+.4,37.,D).r-.5;a*=1.+x*.9*smoothstep(9.,6.,D);z.g+=x*.5;}
+#endif
+  if(fur>0.){a*=1.+(z.r-.5)*.8+(y.b-.5)*.45;n=nrm(n+((z.rgb-.5)*.55+(y.rgb-.5)*(WHO==2?.25:.45)));}
   n=nrm(n+V*max(0.,.12-dot(n,V)));
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.04),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.);
@@ -415,8 +430,8 @@ const F_ROCK = /*glsl*/`in vec3 P,N;in vec2 e;void main(){float D=distance(P,uC.
 const LEDGE = { x: -2.62, z: 9.32, ax: -.88, az: -.47, s: .80 }; // the rock at the edge: centre, long axis, size
 const lx = (a, c) => LEDGE.x + LEDGE.ax * a - LEDGE.az * c, lz = (a, c) => LEDGE.z + LEDGE.az * a + LEDGE.ax * c; // a along, c towards the viewer
 const DAY = [
-  ['place', -21.9, 13.2, 2.2], ['wait', 15.2], ['show'], ['go', -19.9, 11.0, 1.1], ['go', -18.9, 8.4, 1.0], ['go', -16.4, 7.0, 1.2], ['go', -13.4, 5.9, 1.2], ['go', -11.0, 5.3, 1.1, 1], ['tail', .55, .8], ['look', 'eye', 4.2, -.42, .05], ['tail', .3, .25],
-  ['go', -8.6, 8.1, 1.05], ['go', -6.5, 9.55, 1], ['go', lx(1.75, -.72), lz(1.75, -.72), .95], ['go', lx(1.0, -.12), lz(1.0, -.12), .85], ['go', lx(-.22, .02), lz(-.22, .02), .75, 1], ['look', 'sun', .8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'sun', 1.6, .2, 0], ['look', 'eye', 7, .15, 0], ['yawn'], ['look', 'sun', 2.6, .22, 0], ['look', 'eye', 1.6, .1, 0],
+  ['place', -21.9, 13.2, 2.2], ['wait', 15.2], ['show'], ['go', -19.9, 11.0, 1.1], ['go', -18.9, 8.4, 1.0], ['go', -16.4, 7.0, 1.2], ['go', -12.6, 5.6, 1.2], ['go', -8.9, 4.7, 1.15, 1], ['tail', .55, .8], ['look', 'eye', 3.8, -.42, .05], ['tail', .3, .25],
+  ['go', -8.0, 7.4, 1.05], ['go', -6.6, 9.5, 1.05], ['go', lx(1.75, -.72), lz(1.75, -.72), .95], ['go', lx(1.0, -.12), lz(1.0, -.12), .85], ['go', lx(-.22, .02), lz(-.22, .02), .75, 1], ['look', 'sun', .8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'sun', 1.6, .2, 0], ['look', 'eye', 7, .15, 0], ['yawn'], ['look', 'sun', 2.6, .22, 0], ['look', 'eye', 1.6, .1, 0],
   ['sit', 0], ['tail', .35, .3], ['go', -1.75, 8.75, .55], ['go', -2.35, 7.35, .8], ['go', -2.95, 5.7, .95], ['go', -4.2, 4.3, .95], ['go', -7.0, 3.9, 1.05], ['go', -9.6, 5.4, 1.05], ['go', -12.0, 8.9, 1, 1], ['look', 'eye', 7, -.3, .04], ['go', -15.4, 9.0, 1], ['go', -19.0, 8.0, .95, 1], ['look', 'far', 4, .1, 0], ['look', 'eye', 5, -.2, .03], ['go', -20.6, 10.0, .95], ['go', -22.6, 12.6, 1, 1], ['hide'], ['wait', 34], ['again'],
   ['place', -21.4, 2.2, 1.6], ['show'], ['go', -19, 3.2, 1], ['go', -15.4, 3.4, 1.1], ['go', -12.2, 3.0, 1], ['go', -10.2, 3.1, .85, 1], ['look', 'herd', 2, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'eye', 6, .15, 0], ['look', 'sun', 3, .2, 0], ['lie', 1], ['look', 'eye', 9, .2, 0], ['yawn'], ['look', 'far', 6, .22, 0], ['look', 'herd', 9, .22, 0], ['look', 'eye', 10, .1, 0], ['look', 'sun', 11, .25, 0], ['doze', 12], ['look', 'eye', 8, .2, 0], ['look', 'herd', 12, .2, 0], ['yawn'], ['look', 'far', 9, .2, 0], ['look', 'eye', 7, .15, 0],
   ['lie', 0], ['look', 'far', 3, .1, 0], ['sit', 0], ['tail', .35, .3], ['go', -11.4, .4, .9], ['go', -15.5, -1.4, .95], ['go', -18.9, -1.3, .9, 1], ['look', 'eye', 6, -.3, .04], ['go', -21.4, -1.5, .95], ['go', -25, -2.4, 1, 1], ['hide'], ['wait', 34]];
@@ -447,6 +462,9 @@ export function create(ctx) {
   for (let k = 0; k < 4; k++) jobs.push(() => { spots = seedSpots(GL, rnd); if (k == 3) seedSpots.o = null; });
   const pL = parts(), pS = parts(); for (const G of GL) jobs.push(() => addLoft(LEO, pL, G)); for (const G of GS) jobs.push(() => addLoft(SHEEP, pS, G));
   jobs.push(() => { const A = pack(pL, [-1, 1].flatMap((m) => [ear(LEO, m, .027, .025, unit([.42, .90, -.10]), unit([.42, -.08, .90]), .013, .10, m < 0 ? EARL : EARR), eyeball(LEO, m)])); cat.geometry = finish(A); gCat = A; });
+  jobs.unshift(() => { // whiskers: ribbons that only the blended pass draws; the normal is their direction
+    for (const m of [-1, 1]) for (let i = 0; i < 9; i++) { const br = i > 6, r = br ? [.034, .612, .592 - .01 * (i - 7)] : [.034 - .004 * (i % 3), .548 - .0055 * (i >> 1), .664 - .009 * (i % 3)], d = unit(br ? [.45, .9, .25] : [1, .22 - .11 * (i >> 1), -.42 + .14 * (i % 2)]), len = br ? .05 : .085 + .014 * (i * 7 % 3), v0 = pL.P.length / 3;
+      for (let k = 0; k < 5; k++) { const u = k / 4, y = -.35 * len * u * u; for (const s of [-1, 1]) { pL.P.push(m * (r[0] + d[0] * len * u), r[1] + d[1] * len * u + y, r[2] + d[2] * len * u - .25 * len * u * u); pL.N.push(m * d[0], d[1] - .7 * u, d[2] - .5 * u, 0); pL.Q.push(s, u, 6, 0); pL.O.push(1, 0, 0, 0); pL.BI.push(HEAD, 0, 0, 0); pL.BW.push(1, 0, 0, 0); } if (k < 4) { const a = v0 + k * 2; pL.J.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } } } });
   jobs.push(() => { hair.geometry = finish(gCat, K[0], 1); gHair = hair.geometry; });
   jobs.push(() => {
     const horn = (m) => { const h = tube({ pts: [[.024, 1.03, .540, .033], [.040, 1.085, .540, .035], [.095, 1.150, .525, .033], [.180, 1.165, .480, .029], [.255, 1.125, .410, .023], [.300, 1.075, .330, .016], [.318, 1.060, .250, .009], [.318, 1.075, .195, .004]].map((p) => [p[0] * m, p[1], p[2], p[3]]), seg: [8, 5] }); h.id = ID.HORN; h.bone = HEAD; return h; };

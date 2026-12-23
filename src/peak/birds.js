@@ -265,9 +265,9 @@ function pose(Q, k) {
   Q[k] = x; Q[k + 1] = y; Q[k + 2] = z; Q[k + 3] = w;
 }
 // the pair: long passes to and fro along the lip, one low over the viewer's camp; and wide circles far out over the abyss
-export const TRACK = [[-5, 1.5, 25], [4, .7, 16.5], [16, .5, 13.5], [30, 1.2, 15], [53, 2.4, 13.6], [92, 3.5, 24.6], [85.6, 4, 63], [52, 4, 82], [18, 3.4, 73], [10.4, 3.4, 45], [-17, 5, 35], [-44.5, 6.5, 46], [-59, 6, 69.5], [-51, 6, 92], [-16.5, 5.5, 78], [-5, 4.5, 60], [-3.1, 3, 43], [-2.8, 1.8, 29], [-2, .6, 16], [-1.4, -.1, 8.6], [.6, -.35, 3.9], [4.8, -.25, 3], [9.5, .2, 1.9], [16, 1, 1.6], [26, 2, 4], [48.4, 3, 9.5], [92, 3.5, 19], [88.4, 4, 56], [58.4, 3.6, 77.6], [24, 3, 73], [8.7, 4, 45.6], [-23, 5.5, 42], [-47.4, 6, 59], [-53, 6, 83.5], [-40, 5, 97], [-12, 4, 79], [-7, 3, 58], [-7, 2, 40]];
+export const TRACK = [[-6, 1.3, 25], [.5, -.3, 15.4], [11, -.6, 13.2], [28, .8, 14.6], [53, 2.4, 13.6], [92, 3.5, 24.6], [85.6, 4, 63], [52, 4, 82], [18, 3.4, 73], [10.4, 3.4, 45], [-17, 5, 35], [-44.5, 6.5, 46], [-59, 6, 69.5], [-51, 6, 92], [-16.5, 5.5, 78], [-5, 4.5, 60], [-3.6, 3, 43], [-3.4, 1.8, 29], [-2.6, .6, 16], [-1.6, .05, 9.4], [1.2, -.25, 5.4], [5.4, -.25, 3.2], [9.8, .2, 1.9], [16, 1, 1.6], [26, 2, 4], [48.4, 3, 9.5], [92, 3.5, 19], [88.4, 4, 56], [58.4, 3.6, 77.6], [24, 3, 73], [8.7, 4, 45.6], [-23, 5.5, 42], [-47.4, 6, 59], [-53, 6, 83.5], [-40, 5, 97], [-12, 4, 79], [-7, 3, 58], [-7, 2, 40]];
 export const FAR = [[-86, 26, 110], [-45, 28, 89], [-2, 30, 100], [11, 32, 140], [-18, 34, 172], [-61, 34, 164], [-78, 32, 126], [-32, 30, 97], [22, 27, 110], [63, 24, 143], [49, 24, 189], [9, 25, 199], [-45, 26, 178], [-105, 26, 148]];
-export const PASS = 37; // seconds after arrival when the vulture is nearest
+export const PASS = 41.4; // seconds after arrival when the vulture is nearest
 
 
 const N = 40, NEAR7 = 7, FLY = 0, LAND = 1, SIT = 2, UP = 3;
@@ -296,10 +296,8 @@ export function create(ctx) {
   const mc = (cast) => ctx.mat({ vs: V_BIRD, fs: F_CHOUGH, swarm: true, side: 'both', defs: D_C, cast }), far = mc(), fl = ctx.swarm({ n: N, radius: .45, dist: [8, 21], cap: [4, 9], mat: [mc(true), far, far] }), gc = [];
   for (const k of [1, .5, .2]) jobs.push(() => { gc.push(chough(k)); if (gc.length == 3) fl.setGeo(gc); }); objects.push(...fl.objects);
   const A = fl.A, Q = fl.Q, C = fl.C, D = fl.D, v = new Float32Array(N * 3), up = new Float32Array(N * 3), near = new Int16Array(N * NEAR7), nd = new Float32Array(NEAR7), st = new Uint8Array(N), tm = new Float32Array(N), sd = new Float32Array(N), mood = new Uint8Array(N), mt = new Float32Array(N), pl = new Float32Array(3 * 18), tl = new Float32Array(3), tt = new Float32Array(3), slot = new Int8Array(N).fill(-1), hd = new Float32Array(3), goal = new Float32Array(6), hop = new Float32Array(3);
-  // the snow the terrain draws lies a few centimetres above site.js ground(): its ridges round the landing places, read off once on a grid of .3 m (cm + 3, as hex digits)
-  const SNOW = '223347523655567887664233843444455679ba877651334444456789abba877754334666679aabbbb98778865567777899aaaa98888876667898889aaaa999898764778999899aba988888764377899aa99aaa97677776447788998889889867887665667887666778998887766677789677665567887666667869a59976334566545555777c73aa86323454344565779b4597531223433345557766478431011122234434';
-  const snow = ctx.snow || ((x, z) => { const u = cl((x + 1.8) / .3, 0, 20.99), w = cl((z - 4.2) / .3, 0, 13.99), i = u | 0, j = w | 0, a = u - i, b = w - j, o = j * 22 + i, g = (q) => { const c = SNOW.charCodeAt(q); return c < 58 ? c - 51 : c - 90; }; return floor(x, z) + .01 * ((g(o) * (1 - a) + g(o + 1) * a) * (1 - b) + (g(o + 22) * (1 - a) + g(o + 23) * a) * b); });
-  const SPOT = [1.7, 5.1, -.5, 5.3, 2.6, 7.3], LEGH = .098, top = floor(CHORTEN[0], CHORTEN[1]) + 3.2; // where they come down, and how high they stand
+  const snow = ctx.snow || floor;
+  const SPOT = [2.3, 5.9, 2.4, 1.1, 2.6, 7.4], LEGH = .098, top = floor(CHORTEN[0], CHORTEN[1]) + 3.2; // where they come down, and how high they stand
   const wires = new Float32Array([[CHORTEN, POST], [POST, POLE], [CHORTEN, POLE2], [EDGE, POLE], [CHORTEN], [POST], [POLE], [POLE2]].flatMap(([a, b]) => [a[0], b ? 2 : -1.6, a[1], ...(b ? [b[0], 1.8, b[1]] : [a[0], a == CHORTEN ? top : 2.1, a[1]])])); // strings of flags and their posts: two ends each
   for (let i = 0; i < N; i++) {
     const k = i * 4, j = i * 3, a = i * 2.4; A[k] = 5 + Math.cos(a) * range(2, 9); A[k + 1] = range(1, 7); A[k + 2] = 22 + Math.sin(a) * range(2, 9); A[k + 3] = range(.93, 1.07); v[j] = Math.sin(a) * 10; v[j + 2] = -Math.cos(a) * 10; up[j + 1] = 1; sd[i] = range(0, 100); mt[i] = range(1, 9); C[k] = range(0, 6); C[k + 1] = 0; C[k + 3] = 1; D[k + 3] = 0; D[k] = D[k + 1] = D[k + 2] = 0; tm[i] = 3;
@@ -382,7 +380,7 @@ export function create(ctx) {
     if (u >= 1) { st[i] = SIT; tm[i] = 14 + rnd() * 26; v[j] = fx; v[j + 1] = 0; v[j + 2] = fz; goal[s * 2] = A[k]; goal[s * 2 + 1] = A[k + 2]; tl[s] = 1; hop[s] = 0; }
   }
   // on the ground: a few steps, a hop, a peck, a look round; the head follows the vulture when it comes by
-  function sit(i, t, dt) {
+  function sit(i, t, dt, cam) {
     const k = i * 4, j = i * 3, s = slot[i], e = 1 - Math.exp(-dt * 9), e2 = 1 - Math.exp(-dt * 5); tm[i] -= dt; tl[s] -= dt; let dx = goal[s * 2] - A[k], dz = goal[s * 2 + 1] - A[k + 2]; const d = hyp2(dx, dz);
     if (tl[s] <= 0 && d < .05) { tl[s] = 1.2 + rnd() * 3; if (rnd() < .7) { const a = rnd() * TAU, r = .15 + rnd() * .45; goal[s * 2] = SPOT[s * 2] + Math.cos(a) * r; goal[s * 2 + 1] = SPOT[s * 2 + 1] + Math.sin(a) * r; hd[s] = rnd(); } }
     const go = d > .04 ? 1 : 0; let yaw = Math.atan2(v[j], v[j + 2]), to = go ? Math.atan2(dx, dz) - yaw : 0; to -= Math.round(to / TAU) * TAU; yaw += cl(to, -4 * dt, 4 * dt); v[j] = Math.sin(yaw); v[j + 2] = Math.cos(yaw);
@@ -393,15 +391,15 @@ export function create(ctx) {
     const w = t * .9 + i * 3.3, peck = !go && w % 5 > 3.4 ? Math.max(0, Math.sin(w * 9)) : 0, lx = vul.A[0] - A[k], ly = vul.A[1] - A[k + 1], lz = vul.A[2] - A[k + 2], see = hyp3(lx, ly, lz) < 17; let ty = Math.sin(Math.floor(w * 1.4) * 5.1) * 1.1, tp = .12 * Math.sin(Math.floor(w * 1.4) * 3.7); if (see) { ty = Math.atan2(lx, lz) - yaw; ty = cl(ty - Math.round(ty / TAU) * TAU, -1.5, 1.5); tp = cl(Math.atan2(ly, hyp2(lx, lz)), -.2, 1); } else if (go) ty = tp = 0; else if (peck > 0) { ty = .2; tp = -1.15 * peck; }
     const pit = .15 - .30 * peck; tp -= .10; D[k] += (ty - D[k]) * e * 1.3; D[k + 1] += (tp - D[k + 1]) * e; D[k + 2] *= 1 - e; D[k + 3] += (1 - D[k + 3]) * e;
     up[j] = 0; up[j + 1] = 1; up[j + 2] = 0; hp[s] += (pit - hp[s]) * e; U[0] = v[j]; U[1] = 0; U[2] = v[j + 2]; U[3] = 0; U[4] = 1; U[5] = 0; U[6] = hp[s]; pose(Q, k);
-    const near = hyp3(lx, ly, lz); if (near < 7.5) tm[i] = 0; // up and away when the great bird comes close
-    if (tm[i] <= 0 && (!see || near < 7.5)) { st[i] = UP; tm[i] = 1; v[j] = v[j] * 4.5 - wd[0] * 1; v[j + 1] = 3.4; v[j + 2] = v[j + 2] * 4.5 - wd[1] * 1; C[k + 1] = 1; C[k] = 5.5; C[k + 2] = .5; mood[i] = 0; mt[i] = 3; }
+    const near = hyp3(lx, ly, lz), him = hyp2(cam[0] - A[k], cam[2] - A[k + 2]); if (near < 7.5 || him < 1.45) tm[i] = 0; // up and away when the great bird comes close, or the viewer
+    if (tm[i] <= 0 && (!see || near < 7.5 || him < 1.45)) { st[i] = UP; tm[i] = 1; v[j] = v[j] * 4.5 - wd[0] * 1; v[j + 1] = 3.4; v[j + 2] = v[j + 2] * 4.5 - wd[1] * 1; C[k + 1] = 1; C[k] = 5.5; C[k + 2] = .5; mood[i] = 0; mt[i] = 3; }
   }
   const hp = new Float32Array(3).fill(.3);
 
   // ---- geese
   const GN = 24, gs = ctx.swarm({ n: GN, radius: 1.2, order: ORD.MIX, mat: ctx.mat({ vs: V_GOOSE, fs: 'in vec4 c;void main(){o=c;}', swarm: true, side: 'both', blend: 'mix', defs: D_G }) }), skein = new Float32Array(4), g0 = new Float64Array(4), g1 = new Float64Array(4); jobs.push(() => gs.setGeo([goose()])); objects.push(...gs.objects);
-  const GA = 72 * Math.PI / 180, gx = Math.sin(GA), gz = Math.cos(GA), GV = 18.5, gwx = gx * GV, gwz = gz * GV, AT = 57, GD = 128, GP = 176, HZG = 4.5; // way over the ground, airspeed, the moment and distance in front of the peak, seconds until the next skein
-  const lead = (o) => { const t = o[3], g = (GV + wd[0] * WIND * gx + wd[1] * WIND * gz) * t, w = 5 * Math.sin(t * .21) + 1.6 * Math.sin(t * .53 + 1); o[0] = -.191 * GD + gx * g + gz * w; o[1] = 39 + 3.2 * Math.sin(t * .17) + 1.1 * Math.sin(t * .47) + t * .10; o[2] = .982 * GD + gz * g - gx * w; };
+  const GA = 72 * Math.PI / 180, gx = Math.sin(GA), gz = Math.cos(GA), GV = 18.5, gwx = gx * GV, gwz = gz * GV, AT = 14, GD = 78, GP = 176, HZG = 4.5; // way over the ground, airspeed, the moment and distance in front of the peak, seconds until the next skein
+  const lead = (o) => { const t = o[3], g = (GV + wd[0] * WIND * gx + wd[1] * WIND * gz) * t, w = 5 * Math.sin(t * .21) + 1.6 * Math.sin(t * .53 + 1); o[0] = -.191 * GD + gx * g + gz * w; o[1] = 25 + 2.4 * Math.sin(t * .17) + .9 * Math.sin(t * .47) + t * .10; o[2] = .982 * GD + gz * g - gx * w; };
   function geese(age, cam) {
     const t = age < GP - 20 ? age - AT : (age - AT) % GP, on = t > -27 && t < 52; skein[3] = on ? 1 : 0; for (let i = 0; i < GN; i++) gs.A[i * 4 + 3] = on ? 1.1 : 0; if (!on) return;
     const B = gs.A, Cg = gs.C, Dg = gs.D; skein[0] = skein[1] = skein[2] = 0;
@@ -424,7 +422,7 @@ export function create(ctx) {
       if (!vul.ready || !tr[1] || !fl.ready) return; const t = W.age; dt = Math.min(dt, .05); if (t < was) last[0] = last[1] = 0; was = t; turnNo++;
       soar(0, t, dt, cam); soar(1, t, dt, cam); focus[0] = vul.A[0]; focus[1] = vul.A[1]; focus[2] = vul.A[2]; vul.commit(cam); fl.cap[0] = vul.cnt[0] ? caps >> 1 : caps; fl.cap[1] = vul.cnt[0] ? mid >> 1 : mid; // the triangles go where they are seen
       if (turnNo < 5) for (let i = 0; i < N; i++) sorted(i);
-      if (dt > 0) for (let i = 0; i < N; i++) { const s = st[i]; if (s == SIT) sit(i, t, dt); else if (s == LAND) land(i, t, dt); else fly(i, t, dt, cam); } fl.commit(cam);
+      if (dt > 0) for (let i = 0; i < N; i++) { const s = st[i]; if (s == SIT) sit(i, t, dt, cam); else if (s == LAND) land(i, t, dt); else fly(i, t, dt, cam); } fl.commit(cam);
       geese(t, cam); gs.commit(cam);
     } };
 }
