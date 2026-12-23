@@ -1,16 +1,17 @@
-// Coral Garden (dive 0): the living reef round the viewer. A sand channel runs from the viewer through a rock arch to the edge of
-// the drop-off (front left); reef spurs, an overhang, bommies and about twenty kinds of growth stand on both sides.
+// Coral Garden (dive 0): the living reef along the viewer's way (path.js). A sand channel runs between two spurs and through a rock arch, a short
+// tunnel overgrown with soft corals, to the edge of the drop-off, where a wall falls away on the right and two stacks stand in the blue.
 //
 // Low growth fills the rock between the big colonies: creeping heads laid over the rock's own triangles, carpets of button polyps, and drifts of
-// small colonies of one colour on the slopes next to the viewer. Every growth form is a guess at a typical shape, not a measured specimen.
+// small colonies of one colour on both banks. Every growth form is a guess at a typical shape, not a measured specimen.
 //
-// How it is made. field(x, y, z) is one signed distance for all the rock (sand floor, spurs, wall, bommies, ledge, arch). A
-// surface-net mesher turns it into triangles on a polar grid that is fine near the viewer and coarse far away. Each growth form is a
-// small set of prototypes at three levels of detail; colonies are stamped onto the rock in world space with the detail their
-// distance needs (the viewer only drifts a few metres). Sunlight and sky light are then baked per vertex by marching through a
-// voxel copy of the reef, so tables, ledges and the arch throw real soft shadows. Everything ends up in three materials
-// (rock, hard, soft), each a near and a far ring; indices are ordered by compass sector, so only the part in view is drawn.
-// Every colony is stored with its next simpler model too, and there are up to three lists of indices (full, middle, light) for setQuality.
+// How it is made. field(x, y, z) is one signed distance for all the rock (sand floor, spurs, wall, bommies, ledge, arch). A surface-net mesher
+// turns it into triangles on a grid of confocal ellipses that is fine all along the way and coarse far from it. Each growth form is a small set of
+// prototypes at three levels of detail; colonies are stamped onto the rock in world space, by hand (put, set), in drifts, or along rays shot from a
+// point on the way (shoot), and never closer to it than half a metre. Sunlight and sky light are then baked per vertex by marching through a voxel
+// copy of the reef, so tables, ledges and the arch throw real soft shadows. Everything ends up in three materials (rock, hard, soft).
+// The reef is cut into stretches (XB, ZB). Each shows the level its distance from the viewer asks for; when some change, old and new are drawn
+// together for a second and share the pixels. A level that nobody on the way can ever see is not stored. setQuality shortens the distances.
+// The two shafts under the arch run from real holes in its roof (HOLES) along the sun's rays.
 //
 // EXPORTS for the other modules of this dive
 //   ground(x, z)     height of the sea bed with everything that grows on it, smoothed (what a swimmer must stay above). = ctx.ground
