@@ -22,11 +22,14 @@ import { Mesh, Scene, Camera, BufferGeometry, BufferAttribute, RawShaderMaterial
 import { ORD, rng, fix } from '../ocean/core.js';
 import { ground, PEAK } from './site.js';
 import { SUN_AZ } from './air.js';
+import { offWay } from '../ocean/path.js';
 import { ball } from '../ocean/mesh.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const NC = 640, NS = 16, NF = 4, NR = 50, R0 = 32, RM = 260, R1 = 62000, LR = Math.log(R1 / RM), KW = .3, TH0 = PEAK.az * RAD; // columns, sectors, hidden first rows, rows, radii
-const TW = 3072, TH = 448, MW = 2048, MH = 1024;
+const NC = 640, NS = 16, NR = 46, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .3, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
+const DEEP = -1100; // below this the clouds hide everything
+const TW = 3072, TH = 448, MW = 2048, MH = 1280, R0 = 32;
+const MC = 320, MR = 52, MS = 10, MZ = 4, M0 = 33, M1 = 2560, LM = Math.log(M1 / M0), XW = 1536, XH = 640; // middle land: columns, rings, sectors, centre, radii, size of its maps
 const colAz = (c) => { const x = c / NC * TAU; return TH0 + x - KW * Math.sin(x); };
 
 // ---- the ridges. Each peak is drawn in its own frame: metres to the right as the viewer sees it, metres towards the viewer, metres above the eye
@@ -82,9 +85,35 @@ float site(vec2 p){float x=p.x,z=p.y,r=length(p),y=-1.65+(.10*sin(x*.52+1.3)*sin
   float q=x-10.5-1.3*sin(z*.31)-.5*sin(z*.83);if(q>0.)y-=drop(q,1.5)-1.38*(drop(q-5.,1.)-drop(q-11.,1.));
   return y;}
 `;
+// ---- the ground close by: old snow carved by the wind, with beds of tilted rock breaking through
+const NW = 1024, NH = 1536, NA = [16, 22], NB = [.6, .52], NZ = 2.25, ZA = -5.6, ZB = 10.1, WA = -1.15; // its map: size, and the stretch that makes it finest along the way; ends of the way; wind
+const QE = 56, QK = 46, QC = 2 * QE + 2 * QK, QR = 42, QN = 8, RN = 36; // its mesh: rings round the whole way, not round a point. Columns along each side, round each end, rings, sectors, width
+const vec = (a) => `vec2(${a.map((x) => x.toFixed(4)).join()})`;
+const NEARH = GROUND + /*glsl*/`
+const vec2 WD=vec2(${Math.sin(WA).toFixed(5)},${Math.cos(WA).toFixed(5)});
+vec2 h2(vec2 i){return texelFetch(tR,ivec2(i*vec2(37.,17.)+vec2(11.,i.x*3.))&255,0).rg;}
+// height and how far the rock stands out of the snow (metres, below 0 under it)
+vec2 near(vec2 p,float px){
+  float g=site(p),r=length(p),e=.35,sl=length(vec2(site(p+vec2(e,0))-g,site(p+vec2(0,e))-g))/e;
+  vec2 w=vec2(dot(p,WD),dot(p,vec2(-WD.y,WD.x)));
+  // sastrugi: long low ridges along the wind, blunt and undercut at the end that faces it
+  float pt=sm(-.35,.35,ns(p*.21+3.)+.5*ns(p*.5)),s=0.,a=1.;vec2 q=vec2(w.x*.42,w.y*1.55)+vec2(.5,.35)*vec2(ns(w*.6+9.),ns(w*.5+20.));
+  for(int i=0;i<4;i++){float v=sat(.6/exp2(float(i))/px*.5-.6);vec3 n=nd(q-vec2(s*.55,0.)+float(i)*13.);s+=v*a*(.55-abs(n.x)*1.3);q=mat2(.98,.17,-.17,.98)*q*2.03;a*=.45;}
+  float bed=.022*ns(w*vec2(.35,.9)+5.)+.05*ns(p*.33+8.),sn=g+.02+(.072*s*(.35+.65*pt)+bed)*sm(.5,1.6,r)+.0012*sin(w.x*23.+3.*ns(w*1.4))*(1.-pt)*sat(.27/px*.5-.6);
+  // rock: thin beds standing on edge, each broken off at its own height
+  vec2 c=mat2(.86,.51,-.51,.86)*p;float u=c.x/.42+.9*ns(c*vec2(.5,.35)+4.),k=floor(u),f=u-k,v=c.y/1.3+h2(vec2(k,3.)).x*7.+.3*ns(c*1.7),j=floor(v),fv=v-j;vec2 h=h2(vec2(k,j)),hn=h2(vec2(k+1.,floor(c.y/1.3+h2(vec2(k+1.,3.)).x*7.)));
+  float bv=min(.05+px*4.,.6),t=mix(h.x,mix(h.x,hn.x,.5),sm(1.-bv,1.,f))-.35*sm(.06+bv,0.,min(fv,1.-fv))*h.y,roc=.21*t+.10*f*(h.y-.35)+.03*(.4-abs(ns(p*3.1)))+.016*(.4-abs(ns(p*7.3+4.)))*sat(.14/px*.5-.5);
+  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),edge=sm(.45,1.1,sl),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)+.34*edge*sm(-.8,.4,o)+left*(.55*sm(.0,.75,ns(p/5.2+41.)+.4*ns(p/1.7+6.)+.25*o)-.13);
+  b-=.3*sm(2.6,1.5,r)+.3*sm(1.5,.6,length(p-vec2(-4.6,7.4)));
+  float path=abs(p.x+17.5+2.5*sin((p.y-4.)*.25));b-=.2*sm(1.1,.5,path)*step(0.,p.y);
+  roc+=b;roc=mix(min(roc,.09+max(roc-.09,0.)*.25),roc,sm(12.,15.,r))+g; // close by it must agree with site.js, where things stand
+  float m=roc-sn;return vec2(max(roc,sn)+.012*exp(-abs(m)*40.),m);}
+vec2 unw(vec2 t){t=t*2.-1.;return ${vec(NA)}*t/(1.-${vec(NB)}*abs(t))+vec2(0,${NZ});}
+vec2 wrp(vec2 p){p.y-=${NZ};return p/(${vec(NA)}+${vec(NB)}*abs(p))*.5+.5;}
+`;
 // the mountains: height at p, px = size of the smallest thing worth adding. gIce = blue ice, gRok = how rocky a part is
-const MOUNT = GROUND + /*glsl*/`
-float gIce,gRok,gFl;
+const MOUNT = NEARH + /*glsl*/`
+float gIce,gRok,gFl,gNear=0.;
 float fall(float d){return .55*d+1.9*d/(1.+d/900.);}
 // far ranges: ridged noise whose slopes smooth out what lies on them, as erosion does
 float ranges(vec2 p,float px){
@@ -129,84 +158,74 @@ float mount(vec2 p,float px){
   float az=atan(p.x,p.y),tp=mix(-430.,R*tan(.0175*(2.9+1.2*sin(az*3.+2.)+.7*sin(az*7.)))*(1.-.0*R)*mix(1.,.06,sm(.75,.95,az)*(1.-sm(1.5,1.72,az))),sm(9000.,19000.,R)),g=ranges(p,px);
   g=-1500.+(tp+1500.)*g*1.12;
   float u=sat((h-g)/160.*.5+.5);h=mix(g,h,u)+160.*u*(1.-u)*.6;
-  return R<240.?mix(site(p),h,sm(45.,240.,R)):h;}
+  if(R<240.){vec2 n=near(p,px);gNear=n.y;h=mix(n.x,h,sm(45.,240.,R));}return h;}
 vec2 polar(vec2 p){return vec2(atan(p.x,p.y)/TAU,log(length(p)/${RM}.)/${LR.toFixed(6)});}
-float mh(vec2 p,float lod){return textureLod(tM,polar(p),lod).r;}
+float mh(vec2 p,float lod){vec2 h=textureLod(tM,polar(p),lod).rg;return h.x+h.y;} // coarse and fine part, so that half floats are exact enough
 float rad(float c,float v){float i=floor(c),j=min(floor(v),${NR - 2}.),f=c-i,g=v-j;int a=int(i)%${NC},b=(a+1)%${NC},k=int(j);
   return mix(mix(texelFetch(tD,ivec2(a,k),0).r,texelFetch(tD,ivec2(b,k),0).r,f),mix(texelFetch(tD,ivec2(a,k+1),0).r,texelFetch(tD,ivec2(b,k+1),0).r,f),g);}
-// place of a texel of the far textures
+// place of a texel of the far maps, and of the middle ones
 vec2 far(vec2 x){float c=mod(x.x/${TW}.*${NC}.,${NC}.);return dirOf(c)*rad(c,clamp((x.y-.5)/${TH - 1}.,0.,1.)*${NR - 1}.);}
+vec2 mid(vec2 x){float c=x.x/${XW}.*${MC}.,v=clamp((x.y-.5)/${XH - 1}.,0.,1.)*${MR - 1}.,i=floor(c),j=min(floor(v),${MR - 2}.);vec2 a=vec2(i,i+1.)*${(TAU / MC).toFixed(7)};
+  return mix(vec2(sin(a.x),cos(a.x)),vec2(sin(a.y),cos(a.y)),c-i)*mix(${M0}.*exp(j*${(LM / (MR - 1)).toFixed(6)}),${M0}.*exp((j+1.)*${(LM / (MR - 1)).toFixed(6)}),v-j)+vec2(0,${MZ});}
 `;
 const V_FULL = 'void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}';
-const F_MAP = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(${MW},${MH});float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;o=vec4(mount(vec2(sin(a),cos(a))*r,r*.0032),0,0,1);}`;
-const PROF = 512; // samples along each column when the rows are chosen; four to a texel
-const F_PROF = MOUNT + /*glsl*/`void main(){vec2 d=dirOf(gl_FragCoord.x-.5);float k=floor(gl_FragCoord.y)*4.;vec4 v;for(int i=0;i<4;i++)v[i]=mh(d*${RM}.*exp((k+float(i)+.5)/${PROF}.*${LR.toFixed(6)}),0.);o=v;}`;
+const F_MAP = MOUNT + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/vec2(${MW},${MH});float r=${RM}.*exp(u.y*${LR.toFixed(6)}),a=u.x*TAU;float h=mount(vec2(sin(a),cos(a))*r,r*.0032),c=round(h/64.)*64.;o=vec4(c,h-c,0,1);}`;
+const PROF = 640; // samples along each column when the rows are chosen; four to a texel
+const F_PROF = MOUNT + /*glsl*/`void main(){vec2 d=dirOf(gl_FragCoord.x-.5);float k=floor(gl_FragCoord.y)*4.;vec4 v;for(int i=0;i<4;i++)v[i]=mh(d*${RP}.*exp((k+float(i)+.5)/${PROF}.*${LP.toFixed(6)}),0.);o=v;}`;
+const F_PTX = MOUNT + /*glsl*/`void main(){vec2 i=floor(gl_FragCoord.xy),p=mid(vec2(i.x*${XW / MC},.5+i.y*${((XH - 1) / (MR - 1)).toFixed(6)}));o=vec4(mount(p,max(length(p)*.012,.8)),0,0,1);}`;
 const F_PTS = MOUNT + /*glsl*/`void main(){ivec2 i=ivec2(gl_FragCoord.xy);float r=texelFetch(tD,i,0).r;o=vec4(mount(dirOf(float(i.x))*r,r*.004),0,0,1);}`;
-const F_HGT = MOUNT + /*glsl*/`void main(){vec2 p=far(gl_FragCoord.xy);o=vec4(mount(p,length(p)*.0021),gIce,gRok,1);}`;
+// the rest is baked twice: for the far land and for the middle land. f = the function that places a texel, W H = size of the map
+const F_HGT = (f) => MOUNT + /*glsl*/`void main(){vec2 p=${f}(gl_FragCoord.xy);o=vec4(mount(p,length(p)*.0021),gIce,gRok,gNear);}`;
 // normal, open sky, then the angle at which the land towards the sun hides it
-const F_NRM = MOUNT + /*glsl*/`
-vec3 at(ivec2 i){vec2 x=vec2(i)+.5;vec2 p=far(x);return vec3(p.x,texelFetch(tH,ivec2((i.x+${TW})%${TW},clamp(i.y,0,${TH - 1})),0).r,p.y);}
+const F_NRM = (f, W, H) => MOUNT + /*glsl*/`
+vec3 at(ivec2 i){vec2 x=vec2(i)+.5;vec2 p=${f}(x);return vec3(p.x,texelFetch(tH,ivec2((i.x+${W})%${W},clamp(i.y,0,${H - 1})),0).r,p.y);}
 void main(){
   ivec2 i=ivec2(gl_FragCoord.xy),e=ivec2(1,0);vec3 P=at(i),N=normalize(cross(at(i+e.yx)-at(i-e.yx),at(i+e.xy)-at(i-e.xy)));if(N.y<0.)N=-N;
-  float R=length(P.xz),s=0.;
-  for(int k=0;k<16;k++){float a=(float(k)+.5)*2.39996,q=R*.004+(k<8?90.:420.)*(.6+.4*fract(float(k)*.618)),g=mh(P.xz+q*vec2(sin(a),cos(a)),log2(1.+q*.25/(R*.004)))-P.y;g=max(g/q,0.);s+=g/sqrt(1.+g*g);}
+  float R=length(P.xz),s=0.,b=min(R*.06,1.);
+  for(int k=0;k<16;k++){float a=(float(k)+.5)*2.39996,q=R*.004+b*(k<8?90.:420.)*(.6+.4*fract(float(k)*.618)),g=mh(P.xz+q*vec2(sin(a),cos(a)),log2(1.+q*.25/(R*.004)))-P.y;g=max(g/q,0.);s+=g/sqrt(1.+g*g);}
   o=vec4(N.xz*.5+.5,1.-sat(s/16.)*.95,0);}`;
-const F_HZ = MOUNT + /*glsl*/`
+const F_HZ = (f, s0) => MOUNT + /*glsl*/`
 void main(){
-  vec2 p=far(gl_FragCoord.xy);float h=texelFetch(tH,ivec2(gl_FragCoord.xy),0).r,R=length(p),s=max(R*.004,12.)*K.x,m=-1.;
-  for(int i=0;i<14;i++){vec2 q=p+K.yz*s;float t=mh(q,max(0.,log2(s*.05/(length(q)*.0045))));m=max(m,(t-h-s*s*7.8e-8)/s);s*=1.17;}
+  vec2 p=${f}(gl_FragCoord.xy);float h=texelFetch(tH,ivec2(gl_FragCoord.xy),0).r,R=length(p),s=max(R*.004,${s0})*K.x,m=-1.;
+  for(int i=0;i<14;i++){vec2 q=p+K.yz*s;float t=mh(q,max(0.,log2(s*.05/(length(q)*.0045))));m=max(m,(t-h-s*s*7.8e-8)/s);s*=K.w;}
   o=vec4(0,0,0,(atan(m)*57.2958+6.)/26.);}`;
-const F_MAT = MOUNT + /*glsl*/`
+// r = snow cover, kept as a slope through .5 so that its edge can be drawn sharp at any size; g = tone
+const F_MAT = (f, W, H) => MOUNT + /*glsl*/`
 void main(){
-  vec2 p=far(gl_FragCoord.xy);vec4 H=texelFetch(tH,ivec2(gl_FragCoord.xy),0),n=texelFetch(tD,ivec2(0),0);float R=length(p),y=H.r;
+  vec2 p=${f}(gl_FragCoord.xy);vec4 H=texelFetch(tH,ivec2(gl_FragCoord.xy),0);float R=length(p),y=H.r;
   vec3 N;vec4 T=texelFetch(tM,ivec2(gl_FragCoord.xy),0);N.xz=T.xy*2.-1.;N.y=sqrt(max(0.,1.-dot(N.xz,N.xz)));
-  ivec2 I=ivec2(gl_FragCoord.xy);float av=0.;for(int k=0;k<8;k++){float a=float(k)*.7854;ivec2 j=I+ivec2(round(vec2(cos(a),sin(a))*(k%2==0?2.:4.)));av+=texelFetch(tH,ivec2((j.x+${TW})%${TW},clamp(j.y,0,${TH - 1})),0).r;}
+  ivec2 I=ivec2(gl_FragCoord.xy);float av=0.;for(int k=0;k<8;k++){float a=float(k)*.7854;ivec2 j=I+ivec2(round(vec2(cos(a),sin(a))*(k%2==0?2.:4.)));av+=texelFetch(tH,ivec2((j.x+${W})%${W},clamp(j.y,0,${H - 1})),0).r;}
   float cav=clamp((av*.125-y)/(R*.0035),-1.,1.); // hollows hold snow and shade, edges are blown bare
   float hi=sm(-900.,900.,y),lim=mix(.70,.39,hi)+.16*(H.b-.4)+.05*ns(p/170.)+.05*ns(p/60.+8.)-.13*cav-.10*(1.-sm(4000.,6000.,R));
-  float sn=max(sm(lim-.05,lim+.05,N.y+.10*(1.-T.z)-.03),H.g);
+  float q=(N.y+.10*(1.-T.z)-.03-lim)*4.+.5;q=max(R<120.?mix(.5-H.a*4.,q,sm(45.,110.,R)):q,H.g);float sn=sat(q);
   float b=y+.20*p.x-.12*p.y+90.*ns(p/1100.+33.);float tone=.5+.22*sin(b*TAU/270.+.6)+.13*sin(b*TAU/97.)+.12*sin(b*TAU/41.+ns(p/300.)*3.)+.15*ns(p/90.)-.32*cav;
-  o=vec4(sn,mix(tone,H.g,sn),0,1);}`;
+  o=vec4(sn,mix(tone,H.g,sm(.4,.6,sn)),0,1);}`;
 
 const V_FAR = /*glsl*/`in vec2 T;out vec3 P;out vec2 t;flat out float e;void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;gl_Position=proj(P);}`;
 const F_FAR = /*glsl*/`in vec3 P;in vec2 t;flat in float e;uniform sampler2D t1,t2;
 void main(){
-  vec4 a=texture(t1,t);vec2 b=texture(t2,t).rg;vec3 N,V=normalize(eyeP()-P);N.xz=a.xy*2.-1.;N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
-  gAO=a.z;gShadow=0.;gSun=smoothstep(-.32,.32,e-(a.w*26.-6.));gWrap=.22*b.x;gRim=.3;
+  vec4 a=texture(t1,t);vec2 b=texture(t2,t).rg;vec3 N,V=normalize(eyeP()-P);N.xz=a.xy*2.-1.;
+#if MID
+  // fine relief from the noise volume, so that it is never stretched, however steep the wall
+  float d=length(P-eyeP());vec4 n=noid(P*vec3(1.,.55,1.),.04,d);b.x+=(n.a-.5)*.5+(n.r-.5)*.5;b.y=sat(b.y+(n.a-.45)*.9+(n.b-.5)*.5);N.xz+=(n.rb-.5)*mix(.9,.25,sat(b.x));
+#endif
+  float w=clamp(fwidth(b.x)*.8,.05,.5),k=smoothstep(.5-w,.5+w,b.x);
+  N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
+  gAO=a.z;gShadow=0.;gSun=smoothstep(-.32,.32,e-(a.w*26.-6.));gWrap=.22*k;gRim=.3;
   vec3 r=mix(vec3(.045,.044,.048),vec3(.195,.17,.15),b.y),s=mix(vec3(.86,.88,.92),vec3(.42,.62,.74),b.y);
-  o=vec4(shade(mix(r,s,b.x),P,N,V,0.,0.,vec3(0)),1);
+  o=vec4(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),1);
 }`;
 
-// ---- the ground close by: old snow carved by the wind, with beds of tilted rock breaking through
-const NW = 1024, NA = 14, NB = .5625, QC = 192, QR = 42, QN = 6, RN = 36, WA = -1.15; // map size and stretch (finest in the middle), near mesh, wind
-const NEARH = GROUND + /*glsl*/`
-const vec2 WD=vec2(${Math.sin(WA).toFixed(5)},${Math.cos(WA).toFixed(5)});
-vec2 h2(vec2 i){return texelFetch(tR,ivec2(i*vec2(37.,17.)+vec2(11.,i.x*3.))&255,0).rg;}
-// height and how far the rock stands out of the snow (metres, below 0 under it)
-vec2 near(vec2 p,float px){
-  float g=site(p),r=length(p),e=.35,sl=length(vec2(site(p+vec2(e,0))-g,site(p+vec2(0,e))-g))/e;
-  vec2 w=vec2(dot(p,WD),dot(p,vec2(-WD.y,WD.x)));
-  // sastrugi: long low ridges along the wind, blunt and undercut at the end that faces it
-  float pt=sm(-.35,.35,ns(p*.21+3.)+.5*ns(p*.5)),s=0.,a=1.;vec2 q=vec2(w.x*.42,w.y*1.55)+vec2(.5,.35)*vec2(ns(w*.6+9.),ns(w*.5+20.));
-  for(int i=0;i<4;i++){float v=sat(.6/exp2(float(i))/px*.5-.6);vec3 n=nd(q-vec2(s*.55,0.)+float(i)*13.);s+=v*a*(.55-abs(n.x)*1.3);q=mat2(.98,.17,-.17,.98)*q*2.03;a*=.45;}
-  float bed=.022*ns(w*vec2(.35,.9)+5.)+.05*ns(p*.33+8.),sn=g+.02+(.072*s*(.35+.65*pt)+bed)*sm(.5,1.6,r)+.0012*sin(w.x*23.+3.*ns(w*1.4))*(1.-pt)*sat(.27/px*.5-.6);
-  // rock: thin beds standing on edge, each broken off at its own height
-  vec2 c=mat2(.86,.51,-.51,.86)*p;float u=c.x/.42+.9*ns(c*vec2(.5,.35)+4.),k=floor(u),f=u-k,v=c.y/1.3+h2(vec2(k,3.)).x*7.+.3*ns(c*1.7),j=floor(v),fv=v-j;vec2 h=h2(vec2(k,j)),hn=h2(vec2(k+1.,floor(c.y/1.3+h2(vec2(k+1.,3.)).x*7.)));
-  float bv=min(.05+px*4.,.6),t=mix(h.x,mix(h.x,hn.x,.5),sm(1.-bv,1.,f))-.35*sm(.06+bv,0.,min(fv,1.-fv))*h.y,roc=.21*t+.10*f*(h.y-.35)+.03*(.4-abs(ns(p*3.1)))+.016*(.4-abs(ns(p*7.3+4.)))*sat(.14/px*.5-.5);
-  float o=ns(p/2.7+17.)+.55*ns(p/1.1+2.),edge=sm(.45,1.1,sl),left=sm(8.,15.,-p.x)*sm(-9.,2.,p.y),b=-.23+.17*sm(.25,1.05,o)+.34*edge*sm(-.8,.4,o)+left*(.55*sm(.0,.75,ns(p/5.2+41.)+.4*ns(p/1.7+6.)+.25*o)-.13);
-  b-=.3*sm(2.6,1.5,r)+.3*sm(1.5,.6,length(p-vec2(-4.6,7.4)));
-  float path=abs(p.x+17.5+2.5*sin((p.y-4.)*.25));b-=.2*sm(1.1,.5,path)*step(0.,p.y);
-  roc+=b;roc=mix(min(roc,.09+max(roc-.09,0.)*.25),roc,sm(12.,15.,r))+g; // close by it must agree with site.js, where things stand
-  float m=roc-sn;return vec2(max(roc,sn)+.012*exp(-abs(m)*40.),m);}
-vec2 unw(vec2 t){t=t*2.-1.;return ${NA}.*t/(1.-${NB}*abs(t));}
-`;
-const F_NH = NEARH + /*glsl*/`void main(){vec2 u=gl_FragCoord.xy/${NW}.,p=unw(u),q=unw(u+1./${NW}.);o=vec4(near(p,max(q.x-p.x,q.y-p.y)),0,1);}`;
-const F_NP = NEARH + /*glsl*/`void main(){float r=texelFetch(tD,ivec2(gl_FragCoord.y,0),0).r,a=(gl_FragCoord.x-.5)/${QC}.*TAU;o=vec4(near(vec2(sin(a),cos(a))*r,max(.02,r*.034)),0,1);}`;
+// heights are kept as the difference from the smooth plan, which half floats hold to a third of a millimetre
+const F_NH = NEARH + /*glsl*/`void main(){vec2 s=vec2(${NW},${NH}),u=gl_FragCoord.xy/s,p=unw(u),q=unw(u+1./s);vec2 h=near(p,max(q.x-p.x,q.y-p.y));o=vec4(h.x-site(p),h.y,0,1);}`;
+const F_NP = NEARH + /*glsl*/`void main(){vec4 q=texelFetch(tD,ivec2(gl_FragCoord.xy),0);o=vec4(near(q.xy,q.z),0,1);}`;
 const F_NN = NEARH + /*glsl*/`
-vec3 at(ivec2 i){vec2 p=unw((vec2(i)+.5)/${NW}.);return vec3(p.x,texelFetch(tH,clamp(i,ivec2(0),ivec2(${NW - 1})),0).r,p.y);}
+vec3 at(ivec2 i){vec2 p=unw((vec2(i)+.5)/vec2(${NW},${NH}));return vec3(p.x,site(p)+texelFetch(tH,clamp(i,ivec2(0),ivec2(${NW - 1},${NH - 1})),0).r,p.y);}
 void main(){ivec2 i=ivec2(gl_FragCoord.xy),e=ivec2(1,0);vec3 N=normalize(cross(at(i+e.yx)-at(i-e.yx),at(i+e.xy)-at(i-e.xy)));o=vec4(N.xz*.5+.5,(K.x+6.)/26.,.5+texelFetch(tH,i,0).g*5.);}`;
+// horizon towards the sun: every step looks at a height averaged over about its own length, which keeps the edges of the shadows whole
 const F_NZ = NEARH + /*glsl*/`
-void main(){vec2 p=unw(gl_FragCoord.xy/${NW}.);float h=texelFetch(tH,ivec2(gl_FragCoord.xy),0).r,s=K.x,m=-1.;
-  for(int i=0;i<14;i++){vec2 q=p+K.yz*s,t=q/(${NA}.+${NB}*abs(q));if(max(abs(t.x),abs(t.y))<1.){float g=texelFetch(tH,ivec2((t*.5+.5)*${NW}.),0).r;m=max(m,(g-h)/s);}s*=1.2;}
+void main(){vec2 u=gl_FragCoord.xy/vec2(${NW},${NH}),p=unw(u),r=(unw(u+1./vec2(${NW},${NH}))-p);float h=site(p)+texelFetch(tH,ivec2(gl_FragCoord.xy),0).r,s=K.x,m=-1.;
+  for(int i=0;i<14;i++){vec2 q=p+K.yz*s,t=wrp(q);if(max(abs(t.x-.5),abs(t.y-.5))<.499){vec2 a=(unw(t+1./vec2(${NW},${NH}))-q);float g=site(q)+textureLod(tH,t,max(0.,log2(s*(K.w-1.)*.7/max(a.x,a.y)))).r;m=max(m,(g-h)/s);}s*=K.w;}
   o=vec4(0,0,(atan(m-.012)*57.2958+6.)/26.,0);}`;
 // two tiles of fine detail: wind crust with its grains, and rock with cracks, tones and lichen
 const TILE = 512, NTILE = /*glsl*/`
@@ -227,7 +246,7 @@ const V_NEAR = /*glsl*/`out vec3 P;flat out float e;void main(){P=position;e=asi
 const F_NEAR = /*glsl*/`in vec3 P;flat in float e;uniform sampler2D n1,ts,tr;uniform float Q;
 void main(){
   vec3 V=eyeP()-P;float d=length(V),w=pix(d);V/=d;
-  vec4 m=texture(n1,P.xz/(${NA}.+${NB}*abs(P.xz))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
+  vec2 z0=vec2(P.x,P.z-${NZ});vec4 m=texture(n1,z0/(${vec(NA)}+${vec(NB)}*abs(z0))*.5+.5);vec2 q=vec2(dot(P.xz,vec2(${Math.sin(WA).toFixed(4)},${Math.cos(WA).toFixed(4)})),dot(P.xz,vec2(${(-Math.cos(WA)).toFixed(4)},${Math.sin(WA).toFixed(4)})));
   vec4 a=texture(ts,q*.667),b=Q>.5?texture(ts,mat2(.8,.6,-.6,.8)*q*3.1):vec4(.5),r=texture(tr,P.xz*.53);
   float k=smoothstep(.5-.04-w*2.,.5+.04+w*2.,m.a+(r.z-.5)*.22);
   vec2 f=a.xy+b.xy*.7-.85;vec3 N;N.xz=m.xy*2.-1.;
@@ -254,7 +273,7 @@ function stones(R, st, most) { // place them where the wind keeps the ground bar
   for (let tries = 0; st.i < most && tries < 900; tries++) {
     const zone = R(); let x, z, r = .05 + .16 * R() * R();
     if (zone < .34) { x = -20.6 - 2.2 * R(); z = 3 + 27 * R(); r = .25 + .5 * R(); } else if (zone < .60) { x = -9 + 21 * R(); z = 10.4 + 2.4 * R() + Math.max(0, -x - 5) * 1.35; r = .10 + .38 * R() * R(); } else if (zone < .72) { x = 10.6 + 1.6 * R(); z = -9 + 18 * R(); r = .10 + .32 * R() * R(); } else if (zone < .82) { x = -14 + 30 * R(); z = -14 - 9 * R(); r = .2 + .6 * R() * R(); } else { const a = R() * TAU, d = 2.6 + 7 * R(); x = Math.sin(a) * d; z = Math.cos(a) * d; }
-    if (Math.hypot(x + 4.6, z - 7.4) < 1.7 || Math.hypot(x - 5.6, z - 5.2) < .7 || Math.hypot(x + 7.2, z + 3.4) < .7 || Math.hypot(x, z) < 2.4 + r) continue; st.i++;
+    if (Math.hypot(x + 4.6, z - 7.4) < 1.7 || Math.hypot(x - 5.6, z - 5.2) < .7 || Math.hypot(x + 7.2, z + 3.4) < .7 || offWay(4, x, z) < .62 + r * 1.35) continue; st.i++;
     const cut = []; for (let k = 0; k < 9; k++) { const a = R() * TAU, y = R() * 2 - 1, s = Math.sqrt(1 - y * y); cut.push([s * Math.cos(a), y, s * Math.sin(a), (.46 + .5 * R())]); }
     const b = ball({ sub: r > .08 ? 1 : 0, disp: (X, Y, Z) => { let m = 1.05; for (const c of cut) { const d = X * c[0] + Y * c[1] + Z * c[2]; if (d > .05) m = Math.min(m, c[3] / d); } return m; } }), sx = r * (.8 + .7 * R()), sy = r * (.55 + .5 * R()), sz = r * (.8 + .7 * R()), a = R() * TAU, C = Math.cos(a), S = Math.sin(a), tx = (R() - .5) * .7, g = ground(x, z), id = R(), q = new Float32Array(b.p.length);
     for (let k = 0; k < q.length; k += 3) { const X = b.p[k] * sx, Y = b.p[k + 1] * sy + X * tx, Z = b.p[k + 2] * sz; q[k] = x + X * C + Z * S; q[k + 1] = g + sy * .2 + Y; q[k + 2] = z - X * S + Z * C; }
@@ -263,6 +282,10 @@ function stones(R, st, most) { // place them where the wind keeps the ground bar
   }
   if (most < 62) return; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setAttribute('T', new BufferAttribute(new Float32Array(T), 4)); const I = new Uint16Array(p.length / 3); for (let k = 0; k < I.length; k++) I[k] = k; g.setIndex(new BufferAttribute(I, 1)); return g;
 }
+
+// a piece of land is out of sight when all its corners lie beyond one edge of the view (both seen from above)
+const hull = (p) => new Float32Array(p.flat());
+function inWedge(a, c, x0, z0, x1, z1) { let l = 0, r = 0; for (let i = 0; i < a.length; i += 2) { const x = a[i] - c[0], z = a[i + 1] - c[2]; if (x * z0 - z * x0 > -.3) l = 1; if (z * x1 - x * z1 > -.3) r = 1; if (l && r) return true; } return false; }
 
 export function create(ctx) {
   const rr = ctx.rr, objects = [], jobs = []; ctx.ground = ground;
@@ -302,74 +325,97 @@ export function create(ctx) {
     for (let q = 0; q < lines.length; q++) { const l = lines[q], o = q * 4; if (near4[o] > 1e8 || near4[o + 2] <= best) continue; for (let k = l.a; k < l.b; k++) if (dd[k] < near4[o] + reach * 2) { (K = K || []).push([k, (dd[k] - near4[o]) * 1.2 + top - near4[o + 1]]); n++; } }
     if (n > 16) { K.sort((a, b) => a[1] - b[1]); K.length = 16; K.sort((a, b) => a[0] - b[0]); } if (K) for (let i = 0; i < K.length; i++) CI[at + i] = K[i][0];
   } });
-  jobs.push(() => { u.tI.value = tex(CI, 1024, 128, RGBAFormat, UnsignedByteType); M = target(MW, MH, RedFormat, HalfFloatType, true); mats.map = pass(F_MAP); mats.prof = pass(F_PROF); mats.pts = pass(F_PTS); mats.hgt = pass(F_HGT); });
-  tiles(() => mats.map, () => M, 16, 4, MW, MH);
+  jobs.push(() => { u.tI.value = tex(CI, 1024, 128, RGBAFormat, UnsignedByteType); M = target(MW, MH, RGFormat, HalfFloatType, true); mats.map = pass(F_MAP); mats.prof = pass(F_PROF); mats.pts = pass(F_PTS); mats.hgt = pass(F_HGT('far')); mats.xhgt = pass(F_HGT('mid')); });
+  tiles(() => mats.map, () => M, 16, 5, MW, MH);
   let pr = new Float32Array(NC * PROF), W = new Float32Array(NC * PROF);
   gpu(() => { u.tM.value = M.texture; prof = target(NC, PROF / 4, RGBAFormat, FloatType); draw(mats.prof, prof, 0, 0, NC, PROF / 4); });
   fetch(() => prof, NC, PROF / 4, (b) => { for (let c = 0; c < NC; c++) for (let k = 0; k < PROF; k++) pr[c * PROF + k] = b[((k >> 2) * NC + c) * 4 + (k & 3)]; });
-  const rk = (k) => RM * Math.exp((k + .5) / PROF * LR);
+  const rk = (k) => RP * Math.exp((k + .5) / PROF * LP);
   for (let c0 = 0; c0 < NC; c0 += 80) jobs.push(() => { // how much of the picture every stretch of a column fills
-    for (let c = c0; c < c0 + 80; c++) { let top = -.16, s = 0; const o = c * PROF;
+    for (let c = c0; c < c0 + 80; c++) { let top = -.27, s = 0; const o = c * PROF;
       for (let k = 1; k < PROF; k++) { const h = pr[o + k], a = Math.atan2(h, rk(k)), up = Math.max(0, a - top); W[o + k] = (h > -720 ? 1 : .1) * Math.min(up, .02) + (up > 0 ? .0006 : .00012) + (top > a && pr[o + k - 1] / rk(k - 1) >= Math.tan(top) - 1e-5 && pr[o + k - 1] > -720 ? .010 : 0); top = Math.max(top, a); }
-      for (let k = 0; k < PROF; k++) s += W[o + k]; for (let k = 0; k < PROF; k++) W[o + k] /= s; }
+      for (let k = 0; k < PROF; k++) { if (rk(k) < RF * 1.07) W[o + k] = 0; s += W[o + k]; } for (let k = 0; k < PROF; k++) W[o + k] /= s; }
   });
   for (let n = 0; n < 4; n++) jobs.push(() => { const t = new Float32Array(NC); for (let k = (n & 1) * PROF / 2; k < ((n & 1) + 1) * PROF / 2; k++) { let s = 0; for (let c = 0; c < NC; c++) t[c] = W[c * PROF + k]; for (let j = -5; j < 4; j++) s += t[(j + NC) % NC]; for (let c = 0; c < NC; c++) { s += t[(c + 4) % NC] - t[(c + NC - 5) % NC]; W[c * PROF + k] = Math.max(s, 0) / 9; } } });
   for (let c0 = 0; c0 < NC; c0 += 80) jobs.push(() => {
-    const N = NR - NF; for (let c = c0; c < c0 + 80; c++) { const o = c * PROF; let k = 0, s = W[o]; for (let j = 0; j < N; j++) { const want = j / (N - 1) * .9999; while (s < want && k < PROF - 1) s += W[o + ++k]; rows[(NF + j) * NC + c] = rk(k + (W[o + k] > 0 ? cl(1 - (s - want) / W[o + k], 0, 1) - 1 : 0)); }
-      for (let j = 0; j < NF; j++) rows[j * NC + c] = R0 * Math.pow(rows[NF * NC + c] / R0, j / NF);
+    const N = NR - 1; for (let c = c0; c < c0 + 80; c++) { const o = c * PROF; let k = 0, s = W[o]; for (let j = 0; j < N; j++) { const want = Math.max(j / (N - 1) * .9999, 1e-6); while (s < want && k < PROF - 1) s += W[o + ++k]; rows[(1 + j) * NC + c] = rk(k + (W[o + k] > 0 ? cl(1 - (s - want) / W[o + k], 0, 1) - 1 : 0)); }
+      rows[c] = RF;
       // rows next to a skyline move onto it
-      let top = -1; for (let j = NF + 1; j < NR - 1; j++) { const g = (r) => Math.log(r / RM) / LR * PROF - .5, r = rows[j * NC + c], a = Math.ceil(g((rows[(j - 1) * NC + c] + r) / 2)), b = Math.floor(g((r + rows[(j + 1) * NC + c]) / 2)); let best = -9, at = 0; for (let k = Math.max(a, 0); k <= b; k++) { const e = pr[o + k] / rk(k); if (e > best) { best = e; at = k; } } if (at > a && at < b && best > top) rows[j * NC + c] = rk(at); top = Math.max(top, best); }
+      let top = -1; for (let j = 2; j < NR - 1; j++) { const g = (r) => Math.log(r / RP) / LP * PROF - .5, r = rows[j * NC + c], a = Math.ceil(g((rows[(j - 1) * NC + c] + r) / 2)), b = Math.floor(g((r + rows[(j + 1) * NC + c]) / 2)); let best = -9, at = 0; for (let k = Math.max(a, 0); k <= b; k++) { const e = pr[o + k] / rk(k); if (e > best) { best = e; at = k; } } if (at > a && at < b && best > top) rows[j * NC + c] = rk(at); top = Math.max(top, best); }
       // behind a skyline one row goes to where the land comes into sight again, so that nothing hidden is stretched over the picture
-      top = -1; for (let k = 1, j = NF + 1; k < PROF - 1; k++) { const e = pr[o + k] / rk(k); if (e > top) { top = e; if (pr[o + k + 1] / rk(k + 1) < e) { let m = k + 1; while (m < PROF && pr[o + m] / rk(m) < e) m++; if (m < PROF - 2 && m > k + 2) { while (j < NR - 2 && rows[(j + 1) * NC + c] < rk(m)) j++; if (rows[j * NC + c] > rk(k) * 1.0005) rows[j * NC + c] = rk(m) * .9995; else if (j < NR - 2 && rows[(j + 2) * NC + c] > rk(m)) rows[(j + 1) * NC + c] = rk(m) * .9995; } k = m - 1; } } }
+      top = -1; for (let k = 1, j = 2; k < PROF - 1; k++) { const e = pr[o + k] / rk(k); if (e > top) { top = e; if (pr[o + k + 1] / rk(k + 1) < e) { let m = k + 1; while (m < PROF && pr[o + m] / rk(m) < e) m++; if (m < PROF - 2 && m > k + 2) { while (j < NR - 2 && rows[(j + 1) * NC + c] < rk(m)) j++; if (rows[j * NC + c] > rk(k) * 1.0005) rows[j * NC + c] = rk(m) * .9995; else if (j < NR - 2 && rows[(j + 2) * NC + c] > rk(m)) rows[(j + 1) * NC + c] = rk(m) * .9995; } k = m - 1; } } }
     }
   });
   gpu(() => {
     const c = Math.round((SUN_AZ * RAD - TH0 + KW * Math.sin(SUN_AZ * RAD - TH0)) / TAU * NC), o = c * PROF; for (let k = 0; k < PROF; k++) edge = Math.max(edge, Math.atan2(pr[o + k], rk(k)) / RAD); // where the sun comes up, about
     D = u.tD.value = tex(rows, NC, NR, RedFormat, FloatType); prof = target(NC, NR, RGBAFormat, FloatType); draw(mats.pts, prof, 0, 0, NC, NR);
   });
-  const geos = [], later = [], mid = new Float32Array(NS * 2); let lite = ctx.quality < .5 ? 1 : 0; for (let s = 0; s < NS; s++) { const a = colAz(s * NC / NS), b = colAz((s + 1) * NC / NS); mid[s * 2] = (a + b) / 2; mid[s * 2 + 1] = (b - a) / 2; const m = ctx.mesh(ctx.empty(), (mats.far = mats.far || ctx.mat({ vs: V_FAR, fs: F_FAR, uniforms: { t1: { value: null }, t2: { value: null } } })), ORD.SOLID + 2); objects.push(m); }
+  const geos = [], later = [], mid = new Float32Array(NS * 2); let lite = ctx.quality < .5 ? 1 : 0; for (let s = 0; s < NS; s++) { const a = colAz(s * NC / NS), b = colAz((s + 1) * NC / NS); mid[s * 2] = (a + b) / 2; mid[s * 2 + 1] = (b - a) / 2; const m = ctx.mesh(ctx.empty(), (mats.far = mats.far || ctx.mat({ vs: V_FAR, fs: F_FAR, defs: '#define MID 0', uniforms: { t1: { value: null }, t2: { value: null } } })), ORD.SOLID + 2); objects.push(m); }
   fetch(() => prof, NC, NR, (b) => {
     const w = NC + 1, P = new Float32Array(w * NR * 3), T = new Float32Array(w * NR * 2);
-    for (let j = 0; j < NR; j++) for (let c = 0; c <= NC; c++) { const k = j * NC + c % NC, r = rows[k], a = colAz(c), o = j * w + c; P[o * 3] = Math.sin(a) * r; P[o * 3 + 1] = b[k * 4] - (j ? 0 : 1.5); P[o * 3 + 2] = Math.cos(a) * r; T[o * 2] = c / NC; T[o * 2 + 1] = (j / (NR - 1) * (TH - 1) + .5) / TH; }
+    for (let j = 0; j < NR; j++) for (let c = 0; c <= NC; c++) { const k = j * NC + c % NC, r = rows[k], a = colAz(c), o = j * w + c; P[o * 3] = Math.sin(a) * r; P[o * 3 + 1] = b[k * 4] - (j ? 0 : 45); P[o * 3 + 2] = Math.cos(a) * r; T[o * 2] = c / NC; T[o * 2 + 1] = (j / (NR - 1) * (TH - 1) + .5) / TH; }
     const pa = new BufferAttribute(P, 3), ta = new BufferAttribute(T, 2), n = NC / NS;
     later.push(pa, ta, w, n);
-    HT = target(TW, TH, RGBAFormat, HalfFloatType);
+    HT = target(TW, TH, RGBAFormat, FloatType);
   });
   for (let s0 = 0; s0 < NS; s0 += 4) jobs.push(() => { const [pa, ta, w, n] = later; for (let s = s0; s < s0 + 4; s++) { geos.push([1, 2].map((e) => { const I = new Uint16Array(n / e * (NR - 1) * 6); let k = 0; for (let j = 0; j < NR - 1; j++) for (let i = 0; i < n; i += e) { const v = j * w + s * n + i; I[k++] = v; I[k++] = v + w; I[k++] = v + e; I[k++] = v + e; I[k++] = v + w; I[k++] = v + w + e; }
       const g = new BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('T', ta); g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = objects[s].geometry.boundingSphere; return g; })); objects[s].geometry = geos[s][lite]; }
   });
-  HT = null; tiles(() => mats.hgt, () => HT, 16, 2, TW, TH);
-  jobs.push(() => { u.tH.value = HT.texture; T1 = target(TW, TH, RGBAFormat, UnsignedByteType, true); T2 = target(TW, TH, RGFormat, UnsignedByteType, true); mats.nrm = pass(F_NRM); mats.hz = pass(F_HZ, null, true); mats.mat = pass(F_MAT); mats.mat.uniforms.tM = { value: T1.texture }; });
-  tiles(() => mats.nrm, () => T1, 8, 2, TW, TH);
-  for (let k = 0; k < 3; k++) { const a = SUN_AZ * RAD; tiles(() => mats.hz, () => T1, 8, 2, TW, TH, () => { const K = mats.hz.uniforms.K.value; K[0] = Math.pow(1.17, 14 * k); K[1] = Math.sin(a); K[2] = Math.cos(a); }); }
-  tiles(() => mats.mat, () => T2, 8, 2, TW, TH);
-  jobs.push(() => { mats.far.uniforms.t1.value = T1.texture; mats.far.uniforms.t2.value = T2.texture; HT.dispose(); M.dispose(); later.length = 0; G = CI = pr = W = null; });
+  const relief = (hgt, f, W, H, s0, F, use) => { let A, B; // height, normal and open sky, horizon, snow and rock of the far or the middle land
+    tiles(() => mats[hgt], () => HT, W / 192, 2, W, H);
+    jobs.push(() => { u.tH.value = HT.texture; A = target(W, H, RGBAFormat, UnsignedByteType, true); B = target(W, H, RGFormat, UnsignedByteType, true); mats.nrm = pass(F_NRM(f, W, H)); mats.hz = pass(F_HZ(f, s0), null, true); mats.mat = pass(F_MAT(f, W, H)); mats.mat.uniforms.tM = { value: A.texture }; });
+    const n = W / 384, m = H > 500 ? 3 : 2; tiles(() => mats.nrm, () => A, n, m, W, H);
+    for (let k = 0; k < (F > 1.18 ? 4 : 3); k++) tiles(() => mats.hz, () => A, n, m, W, H, () => { const K = mats.hz.uniforms.K.value; K[0] = Math.pow(F, 14 * k); K[1] = Math.sin(SUN_AZ * RAD); K[2] = Math.cos(SUN_AZ * RAD); K[3] = F; });
+    tiles(() => mats.mat, () => B, n, m, W, H); jobs.push(() => { use(A.texture, B.texture); HT.dispose(); for (const k of ['nrm', 'hz', 'mat']) mats[k].dispose(); });
+  };
+  relief('hgt', 'far', TW, TH, '12.', 1.17, (a, b) => { const x = mats.far.uniforms; x.t1.value = a; x.t2.value = b; });
+  // ---- the middle land, from the edge of the ground close by to where the far land takes over: even rings, so nothing is left out wherever the viewer stands
+  const midAt = (c, j) => { const r = M0 * Math.exp(j * LM / (MR - 1)), a = c / MC * TAU; return [Math.sin(a) * r, Math.cos(a) * r + MZ]; }, away = (x, z) => Math.hypot(x, z - cl(z, ZA, ZB));
+  mats.mid = ctx.mat({ vs: V_FAR, fs: F_FAR, defs: '#define MID 1', uniforms: { t1: { value: null }, t2: { value: null } } }); const land = []; for (let s = 0; s < MS; s++) { const m = ctx.mesh(ctx.empty(), mats.mid, ORD.SOLID + 2); land.push(m); objects.push(m); m.userData.at = hull([0, .5, 1].flatMap((f) => [0, MR - 1].map((j) => midAt((s + f) * MC / MS, j).map((x, i) => (i ? (x - MZ) * (j ? 1.1 : 1) + MZ : x * (j ? 1.1 : 1)))))); }
+  gpu(() => { HT = target(XW, XH, RGBAFormat, FloatType); });
+  relief('xhgt', 'mid', XW, XH, '.3', 1.2, (a, b) => { const x = mats.mid.uniforms; x.t1.value = a; x.t2.value = b; });
+  gpu(() => { mats.xpts = pass(F_PTX); prof = target(MC, MR, RGBAFormat, FloatType); draw(mats.xpts, prof, 0, 0, MC, MR); });
+  fetch(() => prof, MC, MR, (b) => {
+    const w = MC + 1, P = new Float32Array(w * MR * 3), T = new Float32Array(w * MR * 2), n = MC / MS;
+    for (let j = 0; j < MR; j++) for (let c = 0; c <= MC; c++) { const o = j * w + c, [x, z] = midAt(c, j), h = b[(j * MC + c % MC) * 4]; P[o * 3] = x; P[o * 3 + 1] = h - 1.6 * (1 - sm(RN - 2.5, RN + 1, away(x, z))); P[o * 3 + 2] = z; T[o * 2] = c / MC; T[o * 2 + 1] = (j / (MR - 1) * (XH - 1) + .5) / XH; }
+    const pa = new BufferAttribute(P, 3), ta = new BufferAttribute(T, 2);
+    for (let s = 0; s < MS; s++) { const I = []; for (let j = 0; j < MR - 1; j++) for (let i = 0; i < n; i++) { const v = j * w + s * n + i, y = (k) => P[k * 3 + 1]; for (const t of [[v, v + w, v + 1], [v + 1, v + w, v + w + 1]]) if (Math.max(y(t[0]), y(t[1]), y(t[2])) > DEEP) I.push(...t); }
+      const g = new BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('T', ta); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = land[s].geometry.boundingSphere; land[s].geometry = g; }
+  });
+  jobs.push(() => { M.dispose(); later.length = 0; G = CI = pr = W = null; });
   // ---- the ground close by. ctx.snow(x, z) = the surface as it is drawn, with its drifts and slabs (ctx.ground is the smooth plan of it)
+  // columns: up the right side, round the far end, down the left side, round the near end
+  const nr = new Float32Array(QR), SL = ZB - ZA, nearAt = (c, d) => { c %= QC; if (c < QE) return [d, ZA + c / QE * SL]; c -= QE; if (c <= QK) { const a = Math.PI / 2 - c / QK * Math.PI; return [Math.sin(a) * d, ZB + Math.cos(a) * d]; } c -= QK; if (c < QE) return [-d, ZB - c / QE * SL]; c -= QE; const a = -Math.PI / 2 - c / QK * Math.PI; return [Math.sin(a) * d, ZA + Math.cos(a) * d]; };
   let top = null; ctx.snow = (x, z) => {
-    const r = Math.sqrt(x * x + z * z); if (!top || r >= RN * .99) return ground(x, z);
-    let a = Math.atan2(x, z) / TAU * QC; if (a < 0) a += QC; const t = Math.log(r / RN * (Math.exp(3.7) - 1) + 1) / 3.7 * (QR - 1), j = Math.min(QR - 2, t | 0), i = Math.min(QC - 1, a | 0), k = (i + 1) % QC, f = a - i, g = (r - nr[j]) / (nr[j + 1] - nr[j]), o = j * QC, p = o + QC;
+    const e = z > ZB ? z - ZB : z < ZA ? z - ZA : 0, d = Math.sqrt(x * x + e * e); if (!top || d >= RN * .99) return ground(x, z);
+    let a = e > 0 ? QE + (1 - 2 * Math.atan2(x, e) / Math.PI) * QK / 2 : e < 0 ? QE * 2 + QK + (1 + 2 * Math.atan2(x, -e) / Math.PI) * QK / 2 : x >= 0 ? (z - ZA) / SL * QE : QE + QK + (ZB - z) / SL * QE;
+    const t = Math.log(d / RN * (Math.exp(3.7) - 1) + 1) / 3.7 * (QR - 1), j = Math.min(QR - 2, t | 0), i = Math.min(QC - 1, a | 0), k = (i + 1) % QC, f = a - i, g = (d - nr[j]) / (nr[j + 1] - nr[j]), o = j * QC, p = o + QC;
     return (top[o + i] * (1 - f) + top[o + k] * f) * (1 - g) + (top[p + i] * (1 - f) + top[p + k] * f) * g;
   };
-  let NH, N1, S1, S2; const nr = new Float32Array(QR), nmesh = [], K3 = (m, a, k, f) => { const K = m.uniforms.K.value; K[0] = Math.pow(f, 14 * k); K[1] = Math.sin(a); K[2] = Math.cos(a); }; for (let j = 0; j < QR; j++) nr[j] = RN * (Math.exp(3.7 * j / (QR - 1)) - 1) / (Math.exp(3.7) - 1);
+  let HN, N1, S1, S2; const nmesh = []; for (let j = 0; j < QR; j++) nr[j] = RN * (Math.exp(3.7 * j / (QR - 1)) - 1) / (Math.exp(3.7) - 1);
   mats.near = ctx.mat({ vs: V_NEAR, fs: F_NEAR, uniforms: { n1: { value: null }, ts: { value: null }, tr: { value: null }, Q: { value: lite ? 0 : 1 } } }); mats.rock = ctx.mat({ vs: V_ROCK, fs: F_ROCK, uniforms: { tr: mats.near.uniforms.tr }, cast: true });
-  for (let s = 0; s < QN; s++) { const m = ctx.mesh(ctx.empty(), mats.near, ORD.SOLID + 1); nmesh.push(m); objects.push(m); } const rocks = ctx.mesh(ctx.empty(), mats.rock, ORD.SOLID); objects.push(rocks);
-  gpu(() => { NH = target(NW, NW, RGFormat, FloatType); N1 = target(NW, NW, RGBAFormat, UnsignedByteType, true); N1.texture.wrapS = ClampToEdgeWrapping; S1 = target(TILE, TILE, RGBAFormat, UnsignedByteType, true); S2 = target(TILE, TILE, RGBAFormat, UnsignedByteType, true); S1.texture.wrapT = S2.texture.wrapT = RepeatWrapping;
-    for (const [k, f] of Object.entries({ nh: F_NH, np: F_NP, nn: F_NN, ts: F_TS, tr: F_TR })) mats[k] = pass(f); mats.nz = pass(F_NZ, null, true); u.tD.value = tex(nr, QR, 1, RedFormat, FloatType); prof = target(QC, QR, RGBAFormat, FloatType); draw(mats.np, prof, 0, 0, QC, QR); });
+  for (let s = 0; s < QN; s++) { const m = ctx.mesh(ctx.empty(), mats.near, ORD.SOLID + 1); nmesh.push(m); objects.push(m); m.userData.at = hull([0, .25, .5, .75, 1].flatMap((f) => [0, RN].map((d) => nearAt((s + f) * QC / QN, d * 1.04)))); } const rocks = ctx.mesh(ctx.empty(), mats.rock, ORD.SOLID); objects.push(rocks);
+  gpu(() => { HN = target(NW, NH, RGFormat, HalfFloatType, true); HN.texture.wrapS = ClampToEdgeWrapping; N1 = target(NW, NH, RGBAFormat, UnsignedByteType, true); N1.texture.wrapS = ClampToEdgeWrapping; S1 = target(TILE, TILE, RGBAFormat, UnsignedByteType, true); S2 = target(TILE, TILE, RGBAFormat, UnsignedByteType, true); S1.texture.wrapT = S2.texture.wrapT = RepeatWrapping;
+    for (const [k, f] of Object.entries({ nh: F_NH, np: F_NP, nn: F_NN, ts: F_TS, tr: F_TR })) mats[k] = pass(f); mats.nz = pass(F_NZ, null, true);
+    const p = new Float32Array(QC * QR * 4); for (let j = 0; j < QR; j++) for (let c = 0; c < QC; c++) { const [x, z] = nearAt(c, nr[j]); p.set([x, z, Math.max(.02, (nr[j] + .9) * .034), 0], (j * QC + c) * 4); }
+    u.tD.value = tex(p, QC, QR, RGBAFormat, FloatType); prof = target(QC, QR, RGBAFormat, FloatType); draw(mats.np, prof, 0, 0, QC, QR); });
   fetch(() => prof, QC, QR, (b) => {
     top = new Float32Array(QC * QR); for (let i = 0; i < top.length; i++) top[i] = b[i * 4];
-    const w = QC + 1, P = new Float32Array(w * QR * 3), n = QC / QN; u.tH.value = NH.texture;
-    for (let j = 0; j < QR; j++) for (let c = 0; c <= QC; c++) { const o = (j * w + c) * 3, a = c / QC * TAU; P[o] = Math.sin(a) * nr[j]; P[o + 1] = b[(j * QC + c % QC) * 4]; P[o + 2] = Math.cos(a) * nr[j]; }
-    const pa = new BufferAttribute(P, 3); for (let s = 0; s < QN; s++) { const I = new Uint16Array(n * (2 * QR - 3) * 3); let k = 0; for (let j = 0; j < QR - 1; j++) for (let i = 0; i < n; i++) { const v = j * w + s * n + i; if (j) { I[k++] = v; I[k++] = v + w; I[k++] = v + 1; } I[k++] = v + 1; I[k++] = v + w; I[k++] = v + w + 1; }
-      const g = new BufferGeometry(); g.setAttribute('position', pa); g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = nmesh[s].geometry.boundingSphere; nmesh[s].geometry = g; }
+    const w = QC + 1, P = new Float32Array(w * QR * 3), n = QC / QN; u.tH.value = HN.texture;
+    for (let j = 0; j < QR; j++) for (let c = 0; c <= QC; c++) { const o = (j * w + c) * 3, [x, z] = nearAt(c, nr[j]); P[o] = x; P[o + 1] = b[(j * QC + c % QC) * 4]; P[o + 2] = z; }
+    const pa = new BufferAttribute(P, 3); for (let s = 0; s < QN; s++) { const I = []; for (let j = 0; j < QR - 1; j++) for (let i = 0; i < n; i++) { const v = j * w + s * n + i, c = s * n + i; if (j || c < QE || (c >= QE + QK && c < 2 * QE + QK)) I.push(v, v + 1, v + w); I.push(v + 1, v + w + 1, v + w); }
+      const g = new BufferGeometry(); g.setAttribute('position', pa); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = nmesh[s].geometry.boundingSphere; nmesh[s].geometry = g; }
   });
   const SR = rng(41), st = { p: [], N: [], T: [], i: 0 }; for (const m of [21, 42]) jobs.push(() => stones(SR, st, m)); jobs.push(() => { const g = stones(SR, st, 62); g.boundingSphere = rocks.geometry.boundingSphere; rocks.geometry = g; });
-  tiles(() => mats.nh, () => NH, 4, 4, NW, NW); tiles(() => mats.nn, () => N1, 2, 4, NW, NW, () => { mats.nn.uniforms.K.value[0] = edge; }); for (let k = 0; k < 3; k++) tiles(() => mats.nz, () => N1, 2, 4, NW, NW, () => { K3(mats.nz, SUN_AZ * RAD, k, 1.2); mats.nz.uniforms.K.value[0] *= .035; });
+  tiles(() => mats.nh, () => HN, 4, 6, NW, NH); tiles(() => mats.nn, () => N1, 2, 6, NW, NH, () => { mats.nn.uniforms.K.value[0] = edge; });
+  for (let k = 0; k < 4; k++) tiles(() => mats.nz, () => N1, 2, 6, NW, NH, () => { const K = mats.nz.uniforms.K.value; K[0] = .035 * Math.pow(1.13, 14 * k); K[1] = Math.sin(SUN_AZ * RAD); K[2] = Math.cos(SUN_AZ * RAD); K[3] = 1.13; });
   tiles(() => mats.ts, () => S1, 2, 2, TILE, TILE); tiles(() => mats.tr, () => S2, 2, 2, TILE, TILE);
-  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; NH.dispose(); for (const k in mats) if (k != 'far' && k != 'near' && k != 'rock') mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
+  jobs.push(() => { const n = mats.near.uniforms; n.n1.value = N1.texture; n.ts.value = S1.texture; n.tr.value = S2.texture; HN.dispose(); for (const k in mats) if (!['far', 'near', 'rock', 'mid'].includes(k)) mats[k].dispose(); for (const k of ['tR', 'tG', 'tI', 'tD']) if (u[k].value) u[k].value.dispose(); });
   return { objects, jobs, dive: 4, setQuality(q) { mats.near.uniforms.Q.value = q >= .5 ? 1 : 0; lite = q < .5 ? 1 : 0; for (let s = 0; s < NS; s++) if (geos[s]) objects[s].geometry = geos[s][lite]; }, update(dt, time, c) {
     // seen in the round view of the headset: a cone of 51 degrees. Looking down, the far land shrinks to a narrow strip at the top
     const l = Math.hypot(c[3], c[5]), az = Math.atan2(c[3], c[5]), w = c[4] < 0 ? (l > .61 ? Math.acos(.61 / l) + .03 : -9) : .98, wn = c[4] < -.6 ? 9 : c[4] < -.25 ? 1.35 : .92;
     for (let s = 0; s < NS; s++) { let d = az - mid[s * 2]; d -= Math.round(d / TAU) * TAU; objects[s].visible = Math.abs(d) < mid[s * 2 + 1] + w; }
-    for (let s = 0; s < QN; s++) { let d = az - (s + .5) * TAU / QN; d -= Math.round(d / TAU) * TAU; nmesh[s].visible = Math.abs(d) < Math.PI / QN + wn; }
+    const x1 = Math.sin(az + wn), z1 = Math.cos(az + wn), x0 = Math.sin(az - wn), z0 = Math.cos(az - wn); // the two edges of the view, seen from above
+    for (let s = 0; s < QN; s++) nmesh[s].visible = wn > 3 || inWedge(nmesh[s].userData.at, c, x0, z0, x1, z1); for (let s = 0; s < MS; s++) land[s].visible = wn > 3 || inWedge(land[s].userData.at, c, x0, z0, x1, z1);
   } };
 }
