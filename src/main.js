@@ -47,7 +47,7 @@ if (/cap|hook/.test(location.search)) { // cap = the test script drives every fr
   window.__rr = rr;
   window.__lens = (v) => { if (v) ({ sh = sh, lk = lk, depth = depth, swap = swap } = v); label(); return { sh, lk, lg, lx0, ly0, lp }; };
   window.__goto = (i, t) => {
-    cur = prev = i; tr = 1; sf = fade = 1; dol = 1; time = t || 0; zoom = 1; oaz = oel = 0; yaw = pit = tyaw = tpit = 0; hideCap(); tyv = mode ? .52 : .75; ov = i == SKY ? 1 : 0; pend = -1;
+    cur = prev = i; tr = 1; sf = fade = 1; dol = 1; time = t || 0; T0.fill(0); zoom = 1; oaz = oel = 0; yaw = pit = tyaw = tpit = 0; hideCap(); tyv = mode ? .52 : .75; ov = i == SKY ? 1 : 0; pend = -1;
     const k = diveOf(i); if (k >= 0) { arrive(k); for (let j = 0; j < (t || 0) * 30; j++) __quiet(k); sayI = SCENES[k].says.length; }
     showCap(); label();
   };
@@ -369,9 +369,9 @@ basis(9, .35, 1, .15); basis(18, .3, 1, -.2); basis(27, -.877, .45, -.227);
 // ---- tour: centre xyz, basis, radius, azimuth, elevation, orbit rate, look radius, look azimuth offset, look elevation, focus distance, exposure
 const T = new Float32Array([
   420, 0, 60, 3, 6.45, 1.571, 1.2, 0, 1e5, -3.1416, -.2, 2.6, .8,
-  420, 0, 60, 0, 17, 4.2, .3, .03, 0, 0, 0, 13, 1,
+  420, 0, 60, 0, 17, 6.35, .3, -.031, 0, 0, 0, 13, 1,
   ...new Array(NDIVE * 13).fill(0), // the dives have their own cameras (ocean/index.js)
-  407, 3, 49, 0, 4.3, 2.9, .5, .004, 17.3, -2.2, -.17, 3, 1.1,
+  407, 3, 49, 0, 4.3, 3.2, .5, -.006, 17.3, -2.2, -.17, 3, 1.1,
   0, 0, 0, 0, 100, .5, .2, .02, 0, 0, 0, 78, .5,
   -260, 25, 880, 1, 105, 1.6, .3, .02, 0, 0, 0, 86, 1.2,
   -260, 25, 880, 1, 43, .54, .03, -.012, 37, .95, -.02, 5, 1.2,
@@ -383,6 +383,7 @@ const diveOf = (i) => (i >= DV && i < DV + NDIVE ? i - DV : -1);
 // movie pacing for the automatic tour: seconds per shot, and whether the move to the NEXT shot is a continuous glide (1) or a fade-through-black cut (0)
 const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
 let lid = 1, trT = 5, sf = 1, dol = 1, din = 1, tsc = 1; // din = how far out a shot in space begins
+const T0 = new Float32Array(20); // when each stop was reached: its orbit starts from there, so every shot is seen as it was composed
 const FLY = 1.7; // space is wide: every orbit runs this much faster than a comfortable walk round a model would
 // head tracking state: latest sensor angles, smoothed orientation, reference orientation, roll, calibration timers
 let ha = 0, hb = 0, hg = 0, hasO = false, head = true, href = false, hroll = 0, still = 0, armed = false;
@@ -467,7 +468,7 @@ function diveCam(k, o) {
 }
 function stopCam(i, o) {
   const dv = diveOf(i); if (dv >= 0) { diveCam(dv, o); return; }
-  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * FLY * time + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
+  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * FLY * (time - T0[i]) + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
   od(b, az, Math.max(-1.45, Math.min(1.45, T[k + 6] + oel)));
   const px = T[k] + dx * r, py = T[k + 1] + dy * r, pz = T[k + 2] + dz * r;
   od(b, az + T[k + 9], T[k + 10]);
@@ -511,7 +512,7 @@ function go(n, film) {
   if (film != 2 && (diveOf(n) >= 0 || diveOf(cur) >= 0)) { if (n != cur || pend >= 0) leave(n, diveOf(n) >= 0 && cur < 2 ? 2 : 1.4); return; }
   pend = -1;
   // film = 2: hard cut made while the picture is black; 1: slow cinematic glide; otherwise a quick manual move
-  prev = cur; cur = n; tr = 0; ph = 0; tyaw = tpit = 0;
+  if (n != cur) T0[n] = time; prev = cur; cur = n; tr = 0; ph = 0; tyaw = tpit = 0;
   trT = film == 1 ? 10 : 5; din = film == 2 ? 1.6 : 1;
   if (film == 2) { prev = cur; tr = 1; oaz = oel = 0; zoom = 1; dol = 1.6; href = false; gmOff = fadeT < 2; if (diveOf(cur) >= 0) arrive(diveOf(cur)); label(); } // the cut happens in the dark: the next scene starts wherever the viewer is facing
   hideCap();
@@ -810,7 +811,14 @@ function frame(now) {
   tr = Math.min(1, tr + dt / trT);
   const s = tr * tr * tr * (tr * (tr * 6 - 15) + 10), s1 = 1 - s;
   stopCam(prev, 0); stopCam(cur, 11);
-  const px = S[0] * s1 + S[11] * s, py = S[1] * s1 + S[12] * s, pz = S[2] * s1 + S[13] * s;
+  let px = S[0] * s1 + S[11] * s, py = S[1] * s1 + S[12] * s, pz = S[2] * s1 + S[13] * s;
+  if (tr < 1 && dv < 0) { // round a body, not through it: from one direction to the other on an arc, while the distance changes
+    const a = prev * 13, b = cur * 13, X = T[b], Y = T[b + 1], Z = T[b + 2];
+    if (T[a] == X && T[a + 1] == Y && T[a + 2] == Z) {
+      const ax = S[0] - X, ay = S[1] - Y, az = S[2] - Z, bx = S[11] - X, by = S[12] - Y, bz = S[13] - Z, la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz), w = Math.acos(Math.max(-.999, Math.min(.9999, (ax * bx + ay * by + az * bz) / (la * lb)))), q = 1 / Math.sin(w), u = Math.sin(s1 * w) * q / la, v = Math.sin(s * w) * q / lb;
+      let ex = ax * u + bx * v, ey = ay * u + by * v, ez = az * u + bz * v; const r = Math.exp(Math.log(la) * s1 + Math.log(lb) * s) / Math.hypot(ex, ey, ez); px = X + ex * r; py = Y + ey * r; pz = Z + ez * r;
+    }
+  }
   let fx = S[3] * s1 + S[14] * s, fy = S[4] * s1 + S[15] * s, fz = S[5] * s1 + S[16] * s;
   let ux = S[6] * s1 + S[17] * s, uy = S[7] * s1 + S[18] * s, uz = S[8] * s1 + S[19] * s;
   const D = Math.exp(Math.log(S[9]) * s1 + Math.log(S[20]) * s), ex = S[10] * s1 + S[21] * s;
