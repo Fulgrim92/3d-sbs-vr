@@ -448,9 +448,9 @@ float net(vec3 P,float D,float calm){
 vec3 lit(vec3 alb,vec3 P,vec3 N,vec3 V,float gloss,float tl,vec3 em,float ao,float sh,float D,float calm){
   float nv=max(dot(N,V),0.),f=1.-nv,fr=f*f*f*f,up=N.y*.5+.5,nl=dot(N,wL);
   vec3 dk=exp(wK*clamp(P.y,-30.,wSurf)*.8),amb=mix(wDown,wUp,up*up*(3.-2.*up))*dk;
-  vec3 S0=sunAt(P),S=S0*(net(P,D,calm)*sh*mix(1.45,1.8,calm)),col=alb*amb*(ao*(.55+.5*ao));
+  vec3 S0=sunAt(P),S=S0*(net(P,D,calm)*sh*mix(1.5,2.25,calm)),col=alb*amb*(ao*(.26+.66*ao));
   // sunlight thrown back by sand and rock reaches the undersides, tinted by what it touched
-  col+=alb*S0*vec3(.155,.135,.105)*((1.-up)*(1.-up)*.8+.2)*(.35+.65*ao);
+  col+=alb*S0*vec3(.155,.135,.105)*((1.-up)*(1.-up)*.8+.2)*(.10+.9*ao*ao);
   col+=S*alb*(max(nl*.9+.1,0.)*(1.-.5*tl)+tl*mix(vec3(1),sqrt(alb+.02),.6)*(.22+.55*max(-nl,0.)+.6*pow(max(-dot(V,wL),0.),4.)))*.55*(.4+.6*ao);
   col+=S*(pow(max(dot(N,nrm(wL+V)),0.),exp2(3.+6.5*gloss))*gloss*(.08+.3*gloss)*step(0.,nl));
   col+=(waterLight(-V)*mix(.35,.17,calm)+S*.03)*fr*wRim*(.25+.6*up)*ao*(.6+.4*gloss);
@@ -473,15 +473,15 @@ const F_HARD = LIT + PAT + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in fl
 void main(){
   float D=distance(P,uC.xyz);vec3 V=nrm(eyeP()-P),n=nrm(N);vec4 t;float man=ly>4.5&&ly<5.5?1.:0.,L=ly,gl=.16;
   if(ly>7.5){L=ly-8.;t=wpat(n,P,w.x,L,D,1.2);}
-  else{t=texture(tK,vec3(w.xy,ly));n=bump(n,P,w.xy,(t.gb*2.-1.)*(1.4-man));}
-  vec3 a=c.rgb*c.rgb*mix(.55,1.12,t.r),q=k.rgb*k.rgb,em;
+  else{t=texture(tK,vec3(w.xy,ly));n=bump(n,P,w.xy,(t.gb*2.-1.)*(1.9-man*1.5));}
+  vec3 a=c.rgb*c.rgb*mix(.30,1.22,t.r),q=k.rgb*k.rgb,em;
   a=mix(a,q*(L<1.5?.85:.75),t.a*k.a);
   // fluorescent pigments give back part of the blue light as green, cyan or red
   em=q*t.a*k.a*wUp*c.a*(L<1.5?.30:.08)+a*a*wUp*(.10*c.a);
   if(man>.5){ // clam mantle: stacked plates in its cells reflect one colour, which slides towards violet at a slant
     float x=dot(n,V),h=x*1.4+t.r*2.2+k.a*5.;vec3 ir=.5+.5*cos(6.2832*(vec3(.02,.33,.60)+h*.5));gl=.7;
     a=mix(q*.35,mix(q,ir,.35),t.a)*mix(.45,1.05,t.r);em=mix(q,ir*ir,.4)*wUp*c.a*(.04+.20*t.a);}
-  o=vec4(lit(a,P,n,V,gl,man*.3,em,c.a*mix(.72,1.,t.r),w.z,D,1.),1);
+  o=vec4(lit(a,P,n,V,gl,man*.3,em,c.a*mix(.45,1.,t.r),w.z,D,1.),1);
 }`;
 
 const f1 = (x) => { const s = x.toFixed(5); return s; };
@@ -508,7 +508,7 @@ void main(){
   if(lace>.5){al=sat((t.a-.34)*2.4+.5);}
   if(al<.12)discard;
   vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);n=bump(n,P,w.xy,(t.gb*2.-1.)*(lace>.5?.8:1.1));
-  vec3 a=c.rgb*c.rgb*mix(.62,1.1,t.r);if(L<2.5)a=mix(a,k.rgb*k.rgb,t.a*.7);
+  vec3 a=c.rgb*c.rgb*mix(.42,1.18,t.r);if(L<2.5)a=mix(a,k.rgb*k.rgb,t.a*.7);
   o=vec4(lit(a,P,n,V,.26,tl,a*wUp*.14*c.a,c.a,w.z,distance(P,uC.xyz),1.),al);
 }`;
 
@@ -523,10 +523,10 @@ void main(){
   // old reef rock: pink and mauve coralline algae in small crisp patches, brown turf in the hollows, everything knobbly and bored through
   float cr=z.r*.75+z.g*.3+(y.b-.5)*.30,e1=smoothstep(.46,.66,cr);
   vec3 b=c.rgb*c.rgb,cu=k.rgb*k.rgb,rn=n;vec4 t=vec4(.5,.5,.5,.4);
-  if(fine)t=wpat(rn,P,1.7,8.,D,1.5*(1.-sand));
+  if(fine)t=wpat(rn,P,1.7,8.,D,2.3*(1.-sand));
   float pit=smoothstep(.12,.55,t.r)*(.35+.65*smoothstep(.22,.52,y.g)),pk=t.a*smoothstep(.36,.58,y.b*.5+z.a*.5);
-  vec3 ro=mix(b,cu,e1*.75)*(.30+.65*y.r+.30*t.r);ro=mix(ro,mix(vec3(.34,.095,.125),vec3(.25,.13,.22),smoothstep(.4,.6,z.b))*(.7+.6*t.r),.75*pk);
-  ro=mix(vec3(.060,.052,.022)*(.6+.8*y.r),ro,mix(.18,1.,pit)+.2*sat(-n.y))*(.70+.5*z.b);
+  vec3 ro=mix(b,cu,e1*.75)*(.30+.65*y.r+.30*t.r);ro=mix(ro,mix(vec3(.40,.075,.12),vec3(.25,.11,.25),smoothstep(.4,.6,z.b))*(.55+.85*t.r),.85*pk);
+  ro=mix(vec3(.045,.040,.016)*(.5+.9*y.r),ro,mix(.08,1.,pit)+.2*sat(-n.y))*(.70+.5*z.b);
   rn=nrm(rn+(y.brb-.5)*.6);
   a=mix(ro,sa,sand);n=nrm(mix(rn,sn,sand));
   o=vec4(lit(a,P,n,V,mix(.12,.10,sand),0.,vec3(0),c.a*mix(.45+.55*pit,1.,sand),w.y,D,1.-sand),1);

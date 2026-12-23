@@ -48,7 +48,7 @@ void main(){
   vec3 d=dirOf();
   vec3 gp=normalize(vec3(-.5,.8,-.186)),co=normalize(vec3(-.2,.1,.97));
   float lb=dot(d,gp),l=dot(d,co);
-  float w1=fb(d*2.3+3.,5),w2=fb(d*6.+w1*1.6,6),w3=fb(d*17.+w2*2.,5);
+  float w1=fb(d*2.3+3.,5),w2=fb(d*6.+w1*1.6,6),w3=fb(d*17.+w2*2.,6);
   float b=lb+.035*w1,ab=abs(b);
   float wd=.075+.085*smoothstep(-.3,1.,l);
   float band=exp(-pow(ab/wd,1.25)),wide=exp(-ab/(wd*2.6));
@@ -59,9 +59,9 @@ void main(){
   float f1=rg(q+9.,6),f2=rg(d*9.+w2*1.4+31.,5);
   float rift=exp(-pow(abs(b+.018+.03*w2)/(.022+.03*smoothstep(-.2,1.,l)),2.));
   float dust=smoothstep(.45,.98,f1*(.42+.6*band)+rift*.55*(.75+w2))*smoothstep(.05,.5,wide)+smoothstep(.55,.9,f2)*band*.5;
-  float tr=exp(-3.*dust);
-  vec3 ext=pow(vec3(tr),vec3(.9,1.,1.14));
-  vec3 warm=vec3(1,.80,.60),cool=vec3(.60,.74,1.);
+  float tr=exp(-3.3*dust);
+  vec3 ext=pow(vec3(tr),vec3(.80,1.,1.25));
+  vec3 warm=vec3(1,.74,.50),cool=vec3(.50,.70,1.10);
   float side=.3+.85*smoothstep(-.9,1.,l);
   vec3 c=mix(cool,warm,smoothstep(-.1,.85,l+w1*.3)*(.35+.65*band))*(band*(.34+cloud*cloud)*.145+wide*.017)*side*ext;
   c+=vec3(1,.74,.46)*core*(.4+.6*cloud)*.26*ext;
@@ -70,7 +70,7 @@ void main(){
   c+=mix(cool,warm,.5+.5*gn(d*60.))*gr*band*side*tr*(.04+.14*cloud);
   // glowing hydrogen along the plane
   float h2=pow(sat(.5+.75*gn(d*9.+5.)),5.)*pow(sat(.62+w3),2.);
-  c+=vec3(1,.16,.26)*h2*band*.34*sat(tr*1.5);
+  c+=vec3(1,.15,.28)*h2*band*.62*sat(tr*1.5);
   c+=vec3(.5,.09,.16)*smoothstep(.1,.55,fb(d*2.3+4.,6))*.010+vec3(.05,.11,.32)*smoothstep(.05,.55,fb(d*1.9+11.,6))*.014;
   o=vec4(c+vec3(.0011,.0014,.0024),1);
 }`;
@@ -222,15 +222,15 @@ void main(){
 export const GALAXY = HEAD + /*glsl*/`
 void main(){
   vec2 p=n*1.12;float r=length(p),th=atan(p.y,p.x);
-  float w=fb(vec3(p*2.4,1.),6),w2=fb(vec3(p*7.,4.),6),w3=fb(vec3(p*21.,7.),5);
+  float w=fb(vec3(p*2.4,1.),6),w2=fb(vec3(p*7.,4.),6),w3=fb(vec3(p*21.,7.),6);
   float ph=th-log(r+.04)*3.4+w*.55;
   float arm=pow(.5+.5*cos(ph*2.),2.4),arm2=pow(.5+.5*cos(ph*2.+1.9+w),5.)*.45*smoothstep(.3,.6,r);
   float disc=exp(-r*3.1)*smoothstep(1.1,.72,r);
   float old=disc*(.34+.6*arm)*(1.+.35*w2);
   float yng=(arm*1.25+arm2)*exp(-r*1.5)*smoothstep(.07,.26,r)*smoothstep(1.08,.65,r)*sat(.5+1.2*w2+.9*w3);
   // dust runs along the inner edge of each arm and feathers outwards
-  float lane=pow(.5+.5*cos(ph*2.+.95+w2*.7),7.),fil=rg(vec3(p*6.+w*1.4,2.),6);
-  float dust=(lane*.95+smoothstep(.42,.8,fil)*.6*(arm+.35))*smoothstep(.05,.15,r)*smoothstep(1.,.5,r)*(.65+.8*w2);
+  float lane=pow(.5+.5*cos(ph*2.+.95+w2*.9+w3*.35),9.),fil=rg(vec3(p*6.+w*1.4,2.),7);
+  float dust=(lane*.95+smoothstep(.42,.8,fil)*.6*(arm+.35))*smoothstep(.05,.15,r)*smoothstep(1.,.5,r)*(.65+.8*w2+.5*w3);
   float h2=pow(sat(.5+.85*gn(vec3(p*46.,3.))),9.)*sat(.6+w2*1.5)*arm*smoothstep(.15,.3,r)*smoothstep(1.,.7,r)*2.6;
   o=vec4(sqrt(sat(old)),sqrt(sat(yng)),sat(dust),sqrt(sat(h2)));
 }`;

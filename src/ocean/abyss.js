@@ -273,11 +273,11 @@ void main(){
   s+=(z.xy-.5)*mix(.5,1.3,smoothstep(.45,.1,up));vec3 n=nrm(vec3(m.x-s.x*m.y,m.y,m.z-s.y*m.y));
   // black glass on the backs, pale mud settled in the hollows, stains and mats near the vents
   float mud=smoothstep(.50,.14,up+(b.r-.5)*.6)*(.35+.65*smoothstep(.35,.75,c.b+b.g-.4))*smoothstep(.45,.85,n.y);
-  float x=c.g+(b.r-.5)*1.1+(z.a-.5)*.22+(b.g-.5)*.4,mat=smoothstep(.62,.86,x)*smoothstep(.5,.8,m.y),core=smoothstep(.98,1.22,x),rust=smoothstep(.40,.95,c.r+(b.b-.5)*1.1);
-  vec3 k=mix(vec3(.030,.036,.048),vec3(.115,.108,.114),b.b*.55+g.w*.45);
+  float x=c.g+(b.r-.5)*1.1+(z.a-.5)*.62+(b.g-.5)*.4+(up-.5)*.25,mat=smoothstep(.62,1.12,x)*smoothstep(.5,.8,m.y),core=smoothstep(.98,1.22,x),rust=smoothstep(.40,.95,c.r+(b.b-.5)*1.1);
+  vec3 k=mix(vec3(.040,.048,.064),vec3(.200,.186,.190),b.b*.55+g.w*.45);
   k=mix(k,vec3(.26,.215,.16)*(.75+.4*b.r),mud);
   k=mix(k,mix(vec3(.23,.075,.014),vec3(.38,.20,.05),b.r),rust*(.30+.55*(1.-up)));
-  k*=.60+.75*z.b;k=mix(k,mix(vec3(.40,.43,.41),vec3(.52,.21,.045),core)*(.35+1.0*z.a),mat*.75);
+  k*=.42+1.05*z.b;k=mix(k,mix(vec3(.40,.43,.41),vec3(.52,.21,.045),core)*(.18+1.0*z.a*z.a),mat*.8);
   // warm light deep down in the open crack
   float deep=smoothstep(-2.55,-3.25,P.y);vec3 em=vec3(.95,.27,.05)*deep*deep*smoothstep(.30,.75,b.g+.25*sin(uTime*.23+P.x*1.7))*.30;
   o=vec4(lit(k,P,n,V,mix(.56,.10,max(max(mud,mat),rust*.7)),0.,c.a*mix(.28,1.,smoothstep(.0,.42,up)),.6,em),1);
@@ -292,7 +292,7 @@ void main(){
   vec3 T=nrm(vec3(-m.z,.0001,m.x)),B=cross(T,m);float h=g.b,under=id==1?smoothstep(.50,.44,q.y*24./FLV):0.;
   // black sulphide, rust where it has met the sea water for long, pale anhydrite round young mouths
   float iron=smoothstep(.42,.72,c.r+(a.r-.5)*.8+(h-.5)*.25),young=smoothstep(.04,.26,hot)*(1.-smoothstep(.3,.5,hot));
-  vec3 k=mix(vec3(.016,.016,.019),vec3(.115,.108,.108),h*h);k=mix(k,mix(vec3(.085,.030,.010),vec3(.36,.155,.042),h),iron*.85);k=mix(k,vec3(.30,.285,.26)*(.35+.9*h),young*.75);
+  vec3 k=mix(vec3(.014,.014,.017),vec3(.190,.176,.170),h*h);k=mix(k,mix(vec3(.085,.030,.010),vec3(.46,.20,.055),h),iron*.85);k=mix(k,vec3(.30,.285,.26)*(.35+.9*h),young*.75);
   // mats of thread-like bacteria: a soft skin, orange in the middle where most sulphide seeps out, white at the edge
   float x=c.g+(a.g-.5)*.9+(g.a-.5)*.20+(h-.4)*.25+m.y*.18,mat=smoothstep(.56,.74,x),core=smoothstep(.86,1.04,x)*(1.-under);
   k=mix(k,mix(vec3(.42,.43,.40),vec3(.54,.21,.040),core)*(.55+.65*g.a),mat*.92);
@@ -352,14 +352,14 @@ void main(){
     k*=t.rgb*(.93+.08*r)*mix(.75,1.05,z);ao=smoothstep(-.05,.85,q.x)*.88+.12;if(q.w>.5){k*=.10;ao=.15;n=facing(n,V);}n=nrm(n+vec3(0,.12*r,0));
   }else if(id==1){ // gills: leaves of fused threads full of blood, dark between the leaves, their free ends catch the light
     float w=q.y*.5+.5,f=sin(q.x*96.+w*7.+t.w*50.);f*=1.-smoothstep(.5,1.6,px*600.);
-    k=mix(vec3(.085,.0008,.004),vec3(.82,.022,.026),smoothstep(.0,.80,w));k=mix(k,vec3(.95,.27,.20),smoothstep(.72,1.05,w)*(.20+.30*f+.25*q.x));
+    k=mix(vec3(.060,.0006,.004),vec3(.86,.020,.024),smoothstep(.0,.80,w));k=mix(k,vec3(.95,.27,.20),smoothstep(.72,1.05,w)*(.20+.30*f+.25*q.x));
     k*=(.86+.24*f)*mix(vec3(1),t.rgb,.8)*mix(vec3(.72,.60,.70),vec3(1.12),fract(t.w*11.7));
     ao=mix(.22,1.,w)*smoothstep(-.10,.35,q.x+w*.2);tl=.62;gl=.22;rim=1.8;e=vec3(.020,.0006,.0010)*w;
   }else{k=mix(vec3(.42,.06,.05),vec3(.80,.52,.45),smoothstep(.10,.80,q.x));tl=.5;gl=.55;ao=.45+.45*q.x;}
   o=vec4(lit(k,P,n,V,gl,tl,ao,rim,e),1);
   #ifdef FRINGE
   // free ends of the threads: a comb close by, a soft edge from further off
-  if(id==1){float w=q.y*.5+.5,x=smoothstep(.42,1.0,w),y=abs(fract(q.x*34.+w*1.5+.6*sin(w*9.+t.w*20.))-.5)*2.;y=mix(y,.5,smoothstep(.25,.8,px*220.));o.a=1.-x*smoothstep(.15,.85,y+x*.35)*.92;if(o.a<.12)discard;}
+  if(id==1){float w=q.y*.5+.5,x=smoothstep(.22,1.0,w),y=abs(fract(q.x*34.+w*1.5+.6*sin(w*9.+t.w*20.))-.5)*2.;y=mix(y,.5,smoothstep(.25,.8,px*220.));o.a=1.-x*smoothstep(.15,.85,y+x*.35)*.92;if(o.a<.12)discard;}
   #endif
 }`;
 function worm(k) { // k = detail
@@ -371,7 +371,7 @@ function worm(k) { // k = detail
   for (const s of [1, -1]) for (let i = 0; i < side; i++) {
     const a0 = (side > 2 ? .26 : .5) + (i + .5) / side * 2.6, grow = .74 + .46 * hs(i, s + 5, 9), up = [], tip = .90 + .16 * hs(i, s + 2, 4);
     const g = sheet(nu, nw, false, (u, v, a, b) => {
-      const w = b / nw, th = hs(i * 7 + s, a, 3) - .5, edge = b == nw, out = w * (edge ? 1 + ((a & 1) ? .09 : -.09) + .26 * th : 1), an = a0 + .62 * w * w * (i ? 1 : -.4) + .22 * Math.sin(u * 5 + i * 2.4 + s) * w, r = .0075 + H * (hi ? .25 : .225) * wide(u, o)[0] * grow * out;
+      const w = b / nw, th = hs(i * 7 + s, a, 3) - .5, edge = b == nw, out = w * (edge ? 1 + ((a & 1) ? .09 : -.09) + .26 * th : 1), an = a0 + .82 * w * w * (i ? 1 : -.4) + .22 * Math.sin(u * 5 + i * 2.4 + s) * w, r = .0075 + H * (hi ? .37 : .33) * wide(u, o)[0] * grow * out;
       up.push(s * Math.sin(an) * .8, .45, Math.cos(an) * .8); return [s * Math.sin(an) * r, H * (.02 + (.74 * u + out * .28 * (.3 + .7 * u)) * tip + (edge ? .035 * th : 0)), Math.cos(an) * r * .74, u, w * 2 - 1, w]; }, 1);
     const N = normals(g).slice(); for (let v = 0; v < N.length; v += 3) { const f = Math.sign(N[v] * up[v] + N[v + 1] * up[v + 1] + N[v + 2] * up[v + 2]) || 1; let l = 0; for (let j = 0; j < 3; j++) { N[v + j] = N[v + j] * f * .55 + up[v + j] * .75; l += N[v + j] ** 2; } l = 1 / Math.sqrt(l); for (let j = 0; j < 3; j++) N[v + j] *= l; } g.n = N; P.push(g); } // rounded normals make the bundle read as one soft body
   if (k > .3) { const st = curve([[0, .0065, 0], [.35, .0075, .32], [.75, .0100, .74], [.92, .0092, .88], [1, .002, .91]]), sa = hi ? 9 : 4;

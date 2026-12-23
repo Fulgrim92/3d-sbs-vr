@@ -76,18 +76,18 @@ void main(){
     vec3 w=vec3(tn(p*2.1+tm*.0012,2.1).r,tn(p*2.1+.4-tm*.0011,2.1).r,tn(p*2.1+.7,2.1).b)-.5;
     vec3 q=p+w*.05;
     float g1=tn(q*3.6+vec3(0,tm*.0024,0),3.6).a,g2=tn(q*8.3-vec3(tm*.003,0,0),8.3).a;
-    float gr=smoothstep(.62,.12,g1)*.55+smoothstep(.6,.1,g2)*.45;           // bright cells, dark lanes
+    float g3=tn(q*19.+vec3(0,0,tm*.004),19.).a;float gr=smoothstep(.62,.12,g1)*.42+smoothstep(.6,.1,g2)*.36+smoothstep(.6,.08,g3)*.30;           // bright cells, dark lanes
     float big=tn(p*.62+w*.12+.21,.62).r,act=tn(p*.83+w*.22+.63,.83).b;
     float lat=abs(p.y),belt=smoothstep(.72,.45,lat);
     float sc=tn(p*.47+w*.03+.37,.47).a+(g2-.4)*.07,sz=smoothstep(.50,.66,act)*belt;
     float spot=smoothstep(.0,.05,sz*.40-sc),um=smoothstep(.0,.03,sz*.24-sc);spot=max(spot,um);
     float fila=smoothstep(.035,.0,abs(tn(p*.9+w*.45+.1,.9).b-.5))*smoothstep(.5,.62,big);
     float fac=smoothstep(.54,.66,act)*(1.-spot)*belt;
-    float t=.24+.36*gr+.5*(big-.5)+fac*.42*(1.3-mu);
+    float net=smoothstep(.10,.0,abs(tn(p*3.1+w*.3+.9,3.1).b-.5));float t=.20+.44*gr+.55*(big-.5)+fac*(.30+.5*net)*(1.3-mu)+net*.07;
     t*=1.-.42*spot-.36*um;t*=1.-.42*fila;
-    float ld=.28+.72*pow(mu,.55);
+    float ld=.16+.84*pow(mu,.62);
     t*=ld;
-    vec3 k=mix(vec3(.42,.03,.002),vec3(1,.24,.022),smoothstep(.04,.34,t));k=mix(k,vec3(1,.60,.17),smoothstep(.3,.66,t));k=mix(k,vec3(1,.93,.74),smoothstep(.6,1.,t));
+    vec3 k=mix(vec3(.42,.03,.002),vec3(1,.27,.03),smoothstep(.04,.30,t));k=mix(k,vec3(1,.64,.24),smoothstep(.26,.58,t));k=mix(k,vec3(1,.95,.82),smoothstep(.52,.86,t));
     c=mix(c,k*(.35+t*5.)+vec3(1,.25,.05)*pow(1.-mu,5.)*1.4,h.w);al=h.w;
   }
   o=vec4(c,al);
@@ -121,14 +121,21 @@ void main(){
   vec3 V=exp(-(bR*od.x+bM*od.y+bO*oz)),col=S*SUN*vec3(.9,1.14,1.06)*(hit?mix(.62,1.,smoothstep(25.,35.9,h.y)):1.);
   float cover=hit?h.w:0.;
   // map lookups stay outside the branch so their filtering is well defined at the limb
-  vec3 p=normalize(k+rd*h.x),m=ry(p,rot);vec4 A=texture(tA,m),B=texture(tB,m);
-  float px=max(h.x,1e-3)*uP.w*uF.w/6.,lc0=log2(max(px*660./sqrt(max(dot(p,-rd),.05)),1.));lb=log2(px*64.);
+  vec3 p=normalize(k+rd*h.x),m=ry(p,rot);
+  float px=max(h.x,1e-3)*uP.w*uF.w/6.;lb=log2(px*64.);
+  // close by, fine noise bends the map lookup, so coasts and biomes break up into bays and islets instead of blurring
+  float near=smoothstep(.0022,.0006,px),nr2=smoothstep(.0007,.0002,px);vec3 d1=vec3(0),d2=vec3(0);
+  if(near>0.){d1=tn(m*27.,27.).rbr-.5;d2=tn(m*83.,83.).brb-.5;}
+  vec3 mw=m+(d1*.0045+d2*.0022)*near;vec4 A=texture(tA,mw),B=texture(tB,mw);
+  float lc0=log2(max(px*660./sqrt(max(dot(p,-rd),.05)),1.));
   if(hit){
     float ndl=dot(p,l);vec3 lm=ry(l,rot),vm=ry(-rd,rot);
-    vec3 alb=A.rgb*A.rgb;float sea=A.a;
-    float near=smoothstep(.0016,.0004,px),nr2=smoothstep(.0006,.00015,px);
+    vec3 alb=A.rgb*A.rgb;float sea=mix(A.a,smoothstep(.36,.64,A.a+(d2.x+d1.y*.5)*.5*A.a*(1.-A.a)*4.),near);
+    // a thin pale line of surf and sand where land meets sea
+    float shore=smoothstep(.02,.4,A.a)*smoothstep(.98,.6,A.a)*near;alb=mix(alb,vec3(.40,.37,.27),shore*.16*(1.-sea));
+    alb=mix(vec3(dot(alb,vec3(.3,.6,.1))),alb,1.18);
     vec3 N=normalize(m+(B.rgb-.5)/1.4);
-    if(near>0.){vec3 dt=tn(m*27.,27.).rbr-.5+(tn(m*83.,83.).brb-.5)*.7+(tn(m*230.,230.).rbr-.5)*.6*nr2;N=normalize(N+dt*near*.22*(1.-sea));alb*=1.+dt.x*.55*near*(1.-sea*.8);}
+    if(near>0.){vec3 dt=d1+d2*.8+(tn(m*230.,230.).rbr-.5)*.6*nr2;N=normalize(N+(B.rgb-.5)*.6*near+dt*near*.30*(1.-sea));alb*=1.+(dt.x*.5+dt.y*.3)*near*(1.-sea*.85);}
     vec3 T=air(ndl,.0)*WB;
     // cloud deck floats above the ground, so it parallaxes in stereo
     vec4 hc=sph(ro,rd,TE,6.035);
@@ -138,7 +145,7 @@ void main(){
     float c1=textureLod(tC,mc+lc*.010,lc0).r,c2=textureLod(tC,mc+lc*.026,lc0).r;
     float lit=clamp(1.+(cl.r-c1)*2.2+(cl.r-c2)*1.1,.22,1.6);cl.r=smoothstep(.06,.78,cl.r);
     float ci=cl.g*cl.g*(1.5-cl.g*.5)*(1.-cl.r);
-    if(near>0.){float e=tn(mc*43.,43.).g-.42+.6*(tn(mc*131.,131.).g-.42)+.45*(tn(mc*370.,370.).g-.42)*nr2;cl.r=sat(cl.r+e*near*1.5*cl.r*(1.15-cl.r)*2.);}
+    if(near>0.){float e=tn(mc*43.,43.).g-.42+.6*(tn(mc*131.,131.).g-.42)+.45*(tn(mc*370.,370.).g-.42)*nr2;cl.r=sat(cl.r+e*near*2.4*cl.r*(1.12-cl.r)*2.);cl.r=mix(cl.r,smoothstep(.10,.80,cl.r),near);}
     float sh=1.-.72*textureLod(tC,ry(p,rot+tm*.0035)+lc*.03/max(ndl,.2),lc0).r;
     float df=max(dot(N,lm),0.)*smoothstep(-.02,.12,ndl);
     vec3 amb=vec3(.10,.17,.32)*smoothstep(-.22,.35,ndl)*.55+vec3(.0040,.0062,.0120);
@@ -157,10 +164,10 @@ void main(){
     vec3 cc=Tc*(max(ndl,0.)*.85+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.29)+amb*1.3;
     float night=smoothstep(.04,-.12,ndl);
     float cd=sat(cl.r*1.12);
-    vec3 lights=mix(vec3(1,.50,.17),vec3(1,.78,.48),B.a)*(B.a*B.a*6.5+B.a*.75)*night;
+    vec3 lights=mix(vec3(1,.50,.17),vec3(1,.78,.48),B.a)*(B.a*B.a*B.a*7.+B.a*.22)*night;
     gc+=lights;
     gc=mix(gc,cc,cd*.96);gc=mix(gc,cc*1.08+amb*.4,ci*.8);
-    gc+=lights*cd*.10;
+    gc+=lights*cd*.05;
     col+=gc*pow(V,vec3(.6,.66,.72))*cover;
   }else{
     // airglow line above the night limb
@@ -182,10 +189,10 @@ void main(){ // K = tint + map turn, G = second light direction + strength, L = 
   vec3 N=normalize(m+dn);N=ry(N.zxy,-K.w);
   float nl=dot(N,L.xyz),g=dot(p,L.xyz),nv=max(dot(N,-rd),.05);
   // Lommel-Seeliger: flat, chalky full-phase look with crisp relief near the terminator
-  float f=max(nl,0.)/(max(nl,0.)+nv)*smoothstep(-.06,.05,g);
+  nl=.5*(nl+sqrt(nl*nl+.006));float f=nl/(nl+nv)*smoothstep(-.10,.10,g);
   float back=max(dot(rd,-L.xyz),0.);f*=1.+.5*pow(back,12.);
-  vec3 a=K.rgb*t.a;
-  vec3 c=a*(f*L.w+G.w*max(dot(N,G.xyz),0.)*vec3(.4,.6,1.)+.0015);
+  vec3 a=K.rgb*mix(vec3(1.06,1.,.93),vec3(.94,.99,1.05),sat(1.6-t.a*2.4))*t.a*(.35+1.05*t.a);
+  vec3 c=a*(f*L.w+G.w*max(dot(N,G.xyz),0.)*vec3(.4,.6,1.)+.0015+.045*max(g,0.)*L.w);
   o=vec4(c,1)*h.w;
 }`;
 
@@ -237,12 +244,18 @@ void main(){
   vec4 R=textureLod(tR,vec2(x,.5),log2(max(fw/22.*2048.,1.)));
   float T=R.a*1.7;
   float a=atan(dot(p,GC),dot(p,GB))-uC.w*.03/pow(r/30.,1.5);
-  // close by, the sheet breaks into clumps and wakes
-  float nr=smoothstep(26.,2.,tr);
-  if(nr>0.){vec3 g=vec3(r*.55,a*r*.13,.2);
-    float k1=tn(g,.55).r-.5,k2=tn(g*3.7+vec3(a*r*.21,0,.3),2.).b-.5,k3=tn(g*13.+.6,13.).r-.5;
-    float k4=tn(vec3(r*2.3+a*r*.4,a*r*1.3-r*.5,k1*1.7+k2*1.3),2.6).g-.42,cl=smoothstep(16.,2.,tr);k3=tn(vec3(r*5.7-a*r*1.1,a*r*3.1+r,k2*2.1+k1),6.2).r-.5;
-    T*=mix(1.,.3,cl)*max(1.+nr*(k1*1.5+k2*1.9)+cl*(k3*1.1+k4*1.5),.12);R.rgb*=(1.+nr*(k2*.5+k1*.4)+cl*(k4+k3)*.45)*mix(vec3(1),vec3(.72,.76,.84),cl);}
+  float nr=smoothstep(30.,3.,tr);
+  if(nr>0.){
+    float ar=a*r,fr=log2(fw*64.),lg=log2(tr*uP.w*uF.w/max(abs(dn),.03)*64.);
+    // grooves: only the radius matters, so they stay crisp along the orbit
+    lb=fr;vec2 g0=tn(vec3(r*1.9,.63,.41),3.).rb-.5;float g1=g0.x,g2=g0.y,g3=tn(vec3(r*11.,.12,.77),11.).r-.5;
+    // wakes and grain: footprint of the long side of the pixel, so nothing smears towards the viewer
+    lb=lg;vec2 w=vec2(r+ar*.35,ar-r*.35);
+    vec2 k0=tn(vec3(w.x*.75,w.y*.31,.6),1.1).rb-.5;float k1=k0.x,k2=k0.y,k3=0.,k4=0.;if(tr<14.){vec2 k9=tn(vec3(w*6.5+k2,.35),9.).ga-.42;k3=k9.x*smoothstep(14.,8.,tr);k4=-k9.y*smoothstep(14.,8.,tr);}
+    float gv=(g1*.7+g2*1.1+g3*1.)*nr,wk=(k1*.6+k2*.55)*nr,gn=(k3*.30+k4*.28)*nr;
+    T*=max(1.+gv*2.6+wk*1.3+gn*1.6,.10)*mix(1.,.62,nr);
+    R.rgb=mix(R.rgb,vec3(dot(R.rgb,vec3(.33))),nr*.35)*max(1.+gv*.9+wk*.3+gn*.9,.25)*mix(vec3(1),mix(vec3(1.02,.98,.92),vec3(.95,.99,1.04),sat(.5+g1*2.)),nr);
+  }
   float al=1.-exp(-T*1.5/max(abs(dn),.09));
   vec4 s=sph(p+GI,l,GI,22.);float sd=sqrt(s.y);
   float shd=s.z>0.?smoothstep(21.6,22.5,sd):1.;
@@ -277,10 +290,10 @@ void main(){
   vec3 e=pw-eyeP();float el=length(e);vec3 rd=e/el,o3=GI-eyeP();float bb=dot(o3,rd);
   float hid=bb>0.&&bb<el&&dot(o3,o3)-bb*bb<484.?0.:1.;
   float fd=smoothstep(.15,.4,v.z/uP.y)*hid*ed;
-  float al=min(rx*rx/(rp*rp)*2.2,1.)*fd*smoothstep(.04,.3,dens);
+  float al=min(rx*rx/(rp*rp)*1.5,1.)*mix(.55,1.,smoothstep(.8,2.5,rx))*fd*smoothstep(.04,.3,dens);
   if(v.z<=0.||al<.004){gl_Position=vec4(2,2,0,1);return;}
   vec3 lv=toView(l);
-  c=vec4(mix(vec3(.95,.8,.62),vec3(.82,.9,1.),rf())*(.45+.9*rf())*(sh*.98+.02)*mix(.45,1.,smoothstep(40.,8.,v.z)),al);
+  c=vec4(mix(vec3(.95,.8,.62),vec3(.82,.9,1.),rf())*(.30+.62*rf())*(sh*.98+.02)*mix(.4,1.,smoothstep(30.,6.,v.z)),al);
   s=vec4(lv,rp);
   gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
 }`;
@@ -340,24 +353,25 @@ const vec3 SC=vec3(1,.66,.88)*350.;
 vec3 fld(vec3 q){
   float r=length(q);
   vec4 a=tn(q*.31+.13,.31);vec3 w=a.rbr-.5;
-  float s=.92-r*1.02+w.x*1.5;if(s<=-.3)return vec3(0,0,9);
-  vec4 b=tn(q*.78+w*.5+.41,.78),c=tn(q*2.3+w*.9+b.rgb*.2,2.3);s+=(b.g-.42)*.9+(c.g-.42)*.45;if(s<=0.)return vec3(0,0,9);
+  // the cloud thins out towards its edge instead of ending there
+  float s=1.06-r+w.x*1.5;if(s<=.02)return vec3(0,0,9);s=min(s,1.);
+  vec4 b=tn(q*.78+w*.5+.41,.78),c=tn(q*2.1+w*.9+b.rgb*.5,2.1),e=tn(q*5.3+c.rgb*.5+w,5.3);
   vec3 cc=q-vec3(-.06,.05,.02);float rc=length(cc);
-  // glowing sheets seen edge-on read as filaments
-  float f1=1.-abs(b.r*2.-1.),f2=1.-abs(c.r*2.-1.);f1*=f1*f1*f1;f2*=f2*f2;
-  float cav=smoothstep(.02,.40,rc+(b.b-.5)*.8+(c.b-.5)*.2);
-  float gas=sat(s*1.7)*(.10+.95*f1+.62*f2*(.3+f1)+.25*c.g)*mix(.35,1.,cav);
-  // dust: billowing walls round the cavity
-  float du=sat((b.b-.5)*5.+(c.g-.42)*3.4+(a.b-.5)*2.4+.12)*sat(s*3.)*smoothstep(.12,.48,rc+(b.r-.5)*.5);
+  // glowing sheets seen edge-on read as filaments, from broad to thread-thin
+  float f1=1.-abs(b.r*2.-1.),f2=1.-abs(c.r*2.-1.),f3=1.-abs(e.b*2.-1.);f1*=f1*f1;f1*=f1;f2*=f2*f2;f2*=f2;f3*=f3*f3;
+  float cav=smoothstep(.02,.34,rc+(b.b-.5)*.8+(c.b-.5)*.3);
+  float gas=s*s*(.035+.85*f1+1.15*f2*(.18+f1)+1.1*f3*(.05+f2*.8+f1*.5)+.10*c.g)*mix(.4,1.,cav);
+  // dust: billowing walls and pillars round the cavity
+  float du=sat((b.b-.5)*6.5+(c.g-.42)*4.6+(e.g-.42)*3.+(a.b-.5)*2.4-.02)*smoothstep(.05,.45,s)*smoothstep(.10,.42,rc+(b.r-.5)*.6);
   return vec3(gas,du,rc*rc);
 }
 void main(){
   vec3 rd=ray(),ro=(eyeP()-NB)/SC,d=rd/SC;float dl=length(d);d/=dl;
   float b=dot(ro,d),c=dot(ro,ro)-1.25*1.25,h=b*b-c;if(h<=0.)discard;h=sqrt(h);
   float t0=max(-b-h,0.),t1=-b+h;if(t1<=0.)discard;
-  const int NS=32;float dt=(t1-t0)/float(NS);
+  const int NS=28;float dt=(t1-t0)/float(NS);
   // never sample detail finer than the ray step can resolve
-  lb=max(log2(4.*uP.w*uF.w*max(t0,.2)*64.)-.5,log2(dt*64.)-1.7);
+  lb=max(log2(4.*uP.w*uF.w*max(t0,.2)*64.)-.5,log2(dt*64.)-3.);
   ivec2 g=ivec2(gl_FragCoord.xy)&3;int by=((g.x^g.y)&1)*8+(g.y&1)*4+(((g.x>>1)^(g.y>>1))&1)*2+((g.y>>1)&1);
   float t=t0+dt*(float(by)+.5)/16.;
   vec3 S=vec3(0),T=vec3(1);
@@ -365,10 +379,10 @@ void main(){
     vec3 f=fld(ro+d*t);
     if(f.x+f.y<.004)continue;
     float il=1./(f.z*4.5+.07),rim=f.y*(1.-f.y)*4.;
-    // oxygen glows nearest the stars, hydrogen in the shell, sulphur at the rim; dust edges light up where starlight hits
-    float o3=exp(-f.z*5.),ha=smoothstep(.03,.38,f.z);
-    vec3 em=vec3(.01,.62,.66)*(exp(-f.z*3.)*il*.85+o3*.9)+vec3(1.,.07,.11)*ha*il*.40+vec3(.10,.16,.80)*exp(-f.z*2.4)*.75+vec3(.9,.09,.035)*smoothstep(.2,.8,f.z)*.17;
-    vec3 e=em*f.x*(1.-f.y*.85)*2.6+vec3(1.,.40,.24)*rim*il*.11;
+    // oxygen glows nearest the stars, hydrogen in the shell, sulphur in the outskirts; dust edges light up gold where starlight hits
+    float o3=exp(-f.z*3.2),ha=smoothstep(.02,.34,f.z),ou=smoothstep(.18,.75,f.z);
+    vec3 em=vec3(.03,.50,.62)*(o3*o3*il*.45+o3*1.15)+vec3(.06,.30,1.)*exp(-f.z*1.5)*.85+mix(vec3(1.,.08,.22),vec3(1.,.10,.09),ou)*ha*(il*.55+.14);
+    vec3 e=em*f.x*(.25+f.x*1.9)*(1.-f.y*.85)*6.2+vec3(1.,.55,.25)*rim*rim*il*.30;
     T*=exp(-(vec3(.8,1.15,1.6)*f.y*13.+vec3(.25)*f.x)*dt*.5);
     S+=T*e*dt;
     T*=exp(-(vec3(.8,1.15,1.6)*f.y*13.+vec3(.25)*f.x)*dt*.5);
@@ -376,14 +390,17 @@ void main(){
   }
   o=vec4(S,1.-dot(T,vec3(.4,.35,.25)));
 }`;
-export const F_NEBC = RAY + /*glsl*/`uniform sampler2D tV;uniform vec4 Z;
+export const F_NEBC = RAY + TN + /*glsl*/`uniform sampler2D tV;uniform vec4 Z;
 // Z: eye index, eye width, height of the gas image (texels), softness. The 4x4 average cancels the 4x4 step dither.
 void main(){
   vec2 ts=vec2(textureSize(tV,0)),lo=vec2(Z.x*Z.y+1.,1.),hi=vec2((Z.x+1.)*Z.y-1.,Z.z-1.),c=vec2(Z.x*Z.y,0)+(n*.5+.5)*Z.yz;
+  // wisps finer than the gas image holds, laid through the middle of the cloud
+  vec3 rd=ray(),k=NB-eyeP();float kd=dot(k,rd);vec3 p=(rd*kd-k)/350.;lb=log2(kd*uP.w*uF.w/350.*64.);float w1=tn(p*3.1+.2,3.1).r-.5;vec3 wv=vec3(w1,w1*.7,-w1);
+  float wa=1.-abs(tn(p*5.+wv*1.4,5.).r*2.-1.),wi=kd>0.?.80+.42*wa*wa*wa:1.;
   // exact four-texel box: weights (1-f),1,1,1,f on each axis, fetched as three bilinear taps
   vec2 u=c-1.,i=floor(u),f=u-i,w0=2.-f,w2=1.+f,p0=i-.5+1./w0,p1=i+1.5,p2=i+2.5+f/w2;
   #define T(x,y) texture(tV,clamp(vec2(x,y),lo,hi)/ts)
-  o=((T(p0.x,p0.y)*w0.x+T(p1.x,p0.y)+T(p2.x,p0.y)*w2.x)*w0.y+T(p0.x,p1.y)*w0.x+T(p1.x,p1.y)+T(p2.x,p1.y)*w2.x+(T(p0.x,p2.y)*w0.x+T(p1.x,p2.y)+T(p2.x,p2.y)*w2.x)*w2.y)*.0625;
+  o=((T(p0.x,p0.y)*w0.x+T(p1.x,p0.y)+T(p2.x,p0.y)*w2.x)*w0.y+T(p0.x,p1.y)*w0.x+T(p1.x,p1.y)+T(p2.x,p1.y)*w2.x+(T(p0.x,p2.y)*w0.x+T(p1.x,p2.y)+T(p2.x,p2.y)*w2.x)*w2.y)*.0625;o.rgb*=mix(1.,wi,smoothstep(.02,.25,o.a+dot(o.rgb,vec3(.3))));
 }`;
 const POINT_OUT = /*glsl*/`
 flat out vec4 c;out float pr;
@@ -398,7 +415,7 @@ void main(){
   float m=pow(rf()+.0012,-.85)*(k<.35?.9:.35),t=rf();
   vec3 cl=mix(mix(vec3(1.,.72,.45),vec3(1.,.95,.9),smoothstep(0.,.5,t)),vec3(.6,.74,1.),smoothstep(k<.35?.0:.45,k<.35?.4:.95,t));
   vec3 v=toView(pw-uC.xyz)-vec3(uR.w,0,0);
-  float sc=760./max(v.z,1.),fl=min(m*.12*sc*sc,k<.35?26.:14.);
+  float sc=760./max(v.z,1.),fl=min(m*.12*sc*sc*(k<.35?.8:.45),k<.35?20.:11.);
   // reddened by dust in front of it
   vec3 dv=normalize(uC.xyz-pw)/(vec3(1,.66,.88)*350.);float ds=0.;
   for(int i=1;i<5;i++){vec3 p=q+normalize(dv)*.13*float(i);vec3 w=tn(p*.31+.13,.31).rbr-.5;ds+=sat((tn(p*.78+w*.34+.41,.78).b-.47)*3.6-.1)*smoothstep(1.05,.45,length(p));}
@@ -406,8 +423,10 @@ void main(){
   float rp=1.25+.55*log2(1.+fl);
   put(v,rp*step(.02,fl),vec4(cl*min(fl*1.6/(rp*rp)*1.6,9.)*smoothstep(.2,.45,v.z/uP.y),1));
 }`;
-export const F_PT = COMMON + /*glsl*/`flat in vec4 c;in float pr;out vec4 o;
-void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(c.rgb*max(exp(-d*4.5)-.011,0.),0);}`;
+const STAR = /*glsl*/`float star(float d,float r){float f=1.-d;return exp(-d*r*r*2.1)*(.75+.45*r)*smoothstep(1.,.7,d)+.10*f*f*f*step(1.7,r);}
+`;
+export const F_PT = COMMON + STAR + /*glsl*/`flat in vec4 c;in float pr;out vec4 o;
+void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(c.rgb*star(d,pr),0);}`;
 
 // ---- spiral galaxy: a thick luminous disc split by its dust plane, plus individual stars
 export const F_GAL = RAY + /*glsl*/`uniform sampler2D tX;
@@ -426,8 +445,8 @@ void main(){
     vec2 p=(ro+d*t).xz;float r=length(p);if(r>1.1)continue;
     float a=uC.w*.0026;float ca=cos(a),sa=sin(a);p=vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa);
     vec4 g=texture(tX,p/2.24+.5);g.rga*=g.rga;
-    vec3 em=vec3(1.,.70,.42)*g.r*.95+vec3(.36,.58,1.)*g.g*.85+vec3(1.,.16,.34)*g.a*1.1;
-    if(i==1)du=g.b*1.9;
+    vec3 em=mix(vec3(1.,.66,.36),vec3(.95,.82,.70),smoothstep(.1,.6,r))*g.r*.95+vec3(.30,.55,1.)*g.g*(.8+.7*g.g)+vec3(1.,.14,.36)*g.a*1.5;
+    if(i==1)du=g.b*(1.5+g.b*1.5);
     dc+=em*(i==0?1.:i==1?exp(-du*.5):exp(-du))*.42;
   }
   vec3 ex=exp(-vec3(.62,.95,1.35)*du/pow(mu,.35));
@@ -444,12 +463,12 @@ void main(){
   a+=uC.w*.0026;p=vec2(cos(a),sin(a))*r;
   vec3 pw=GX+(XB*p.x+XC*p.y+XA*y)*520.;
   float t=rf(),h=rf();
-  vec3 cl=mix(vec3(.5,.68,1.),vec3(1.,.82,.62),smoothstep(.35,.75,t));float m=.10*pow(rf()+.004,-.62);
+  vec3 cl=mix(vec3(.5,.68,1.),vec3(1.,.82,.62),smoothstep(.35,.75,t));float m=.045*pow(rf()+.002,-.70);
   if(h<g.a*.35){cl=vec3(1.,.2,.42);m*=2.4;}
   vec3 v=toView(pw-uC.xyz)-vec3(uR.w,0,0);
   float sc=1050./max(v.z,1.);m*=sc*sc*exp(-g.b*1.3*step(y*dot(uC.xyz-GX,XA),0.));
   float rp=1.05+.5*log2(1.+m);
-  put(v,k<w&&r<1.05&&m>.012?rp:0.,vec4(cl*m*1.5/(rp*rp),1));
+  put(v,k<w&&r<1.05&&m>.012?rp:0.,vec4(cl*m*1.25/(rp*rp),1));
 }`;
 
 // ---- stars at infinity
@@ -469,14 +488,14 @@ void main(){
 export const V_CAT = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;out vec2 q;flat out vec4 c;
 void main(){
   q=cor();vec3 v=toView(a.xyz);
-  float rp=1.25+.72*log2(1.+a.w*1.1);vec3 k=b.rgb;k=mix(vec3(dot(k,vec3(.33))),k,1.35);k=max(k,0.)*min(a.w*2.4/(rp*rp)*1.7,16.);float soft=0.;
+  float rp=1.25+.72*log2(1.+a.w*1.1);vec3 k=b.rgb;k=mix(vec3(dot(k,vec3(.33))),k,1.35);k=max(k,0.)*min(a.w*2.4/(rp*rp)*1.7,16.);float soft=-rp;
   if(b.w>0.){rp=max(b.w/(uF.w*uP.w),2.5);k=b.rgb*a.w;soft=1.;}
   c=vec4(k,soft);
   gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
   if(v.z<=0.)gl_Position=vec4(2,2,0,1);
 }`;
-export const F_CAT = COMMON + /*glsl*/`in vec2 q;flat in vec4 c;out vec4 o;
-void main(){float d=dot(q,q),k=1.-min(d,1.);o=vec4(c.rgb*mix(max(exp(-d*4.5)-.011,0.),k*k,c.a),0);}`;
+export const F_CAT = COMMON + STAR + /*glsl*/`in vec2 q;flat in vec4 c;out vec4 o;
+void main(){float d=dot(q,q),k=1.-min(d,1.);o=vec4(c.rgb*(c.a>0.?k*k:star(min(d,1.),-c.a)),0);}`;
 // constellation lines as thin antialiased quads that stop short of their stars
 export const V_LINE = COMMON + QUAD + /*glsl*/`in vec3 a;in vec3 b;out vec2 q;flat out float len;
 vec4 cl(vec3 d){vec3 v=toView(d);return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);}
@@ -527,6 +546,7 @@ vec3 film(vec3 c){
   c=mix(b,a,.45+.4*smoothstep(1.,6.,m));
   float l=dot(c,vec3(.2126,.7152,.0722));return max(mix(vec3(l),c,1.06),0.);
 }
+float lu(vec3 c){float l=dot(c,vec3(.25,.65,.1));return l/(1.+l);}
 vec2 at(vec2 q){float s=1.-2.*e;return vec2(e*A.x,0)+clamp(vec2(q.x/G.x+s*G.z,q.y/G.y)*.5+.5,0.,1.)*A.xy;}
 void main(){
   eyes();
@@ -542,12 +562,18 @@ void main(){
   }
   vec3 h=S(0.,0.);
   if(K.w>0.){
+    // brightness of the pixel and its four neighbours, squeezed into 0..1 so stars and suns do not dominate
+    float l=lu(h),a=lu(S(-1.,0.)),b=lu(S(1.,0.)),d=lu(S(0.,-1.)),f=lu(S(0.,1.)),l0=l;
+    float mn=min(l,min(min(a,b),min(d,f))),mx=max(l,max(max(a,b),max(d,f)));
+    // on a clear edge average along it: stair-steps melt, the edge itself stays sharp
+    vec2 g=vec2(b-a,f-d);float gl=length(g),k=smoothstep(.05,.22,gl);
+    if(k>0.){vec2 v=vec2(-g.y,g.x)/gl;l=mix(l,(lu(S(v.x,v.y))+lu(S(-v.x,-v.y))+l)*.3333,k*.85);}
+    // sharpen, but never beyond what the neighbours already show: no bright or dark rims
+    float w=-J.z*.2*sqrt(clamp(min(mn,1.-mx)/max(mx,1e-4),0.,1.));
+    l=clamp((l+w*(a+b+d+f))/(1.+4.*w),mn,mx);
     // the lens bends blue more than red: show each colour where it will line up again behind the lens
-    float l0=dot(h,vec3(.2,.7,.1));
     h.r=texture(t,clamp(at(q*(1.-J.x)),lo,hi)*ts).r;h.b=texture(t,clamp(at(q*(1.+J.y)),lo,hi)*ts).b;
-    // win back the crispness lost by resampling, limited so bright stars get no dark rings
-    vec3 bl=(S(-1.,0.)+S(1.,0.)+S(0.,-1.)+S(0.,1.))*.25;
-    h*=clamp(1.+J.z*(l0-dot(bl,vec3(.2,.7,.1)))/(l0+.02),.75,1.35);
+    h*=clamp(l*(1.-l0)/max(l0*(1.-l),1e-5),.4,2.5);
   }
   vec2 bs=1./vec2(textureSize(tB,0));
   vec3 b=texture(tB,clamp(vec2(e*D.x,0)+L*D.xy,vec2(e*D.x+.5,.5),vec2((e+1.)*D.x-.5,D.y-.5))*bs).rgb;

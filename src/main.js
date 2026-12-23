@@ -113,7 +113,7 @@ const tT = { value: flat(128, 32, BK.AIR, { type: HalfFloatType }) };
 const tA = { value: cube(1024, BK.TERRA_A) }, tB = { value: cube(1024, BK.TERRA_B) }, tC = { value: cube(1024, BK.CLOUD, { format: RGFormat }) };
 const tM = { value: cube(1024, BK.MOON) }, tG = { value: cube(1024, BK.GIANT) };
 const tR = { value: flat(2048, 1, BK.RING, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
-const tX = { value: flat(1024, 1024, BK.GALAXY, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
+const tX = { value: flat(2048, 2048, BK.GALAXY, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
 
 // ---- real sky catalogue (already rotated into the scene frame)
 const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
@@ -220,7 +220,7 @@ const mRock = put(new Mesh(quads(NRK, { a: rkA, b: rkB }), mat(SH.V_ROCKS, SH.F_
 const Z = vec(0, 1, 1, 0), tV = { value: null };
 const NBB = body(2300, 500, -1700, 440);
 const mNeb = put(new Mesh(gQuad, mat(SH.V_BODY, SH.F_NEB, { U, tN, B: NBB }, 0)));
-const mNebC = put(new Mesh(gQuad, mat(SH.V_BODY, SH.F_NEBC, { U, tV, Z, B: NBB })), 9);
+const mNebC = put(new Mesh(gQuad, mat(SH.V_BODY, SH.F_NEBC, { U, tN, tV, Z, B: NBB })), 9);
 const mNebS = put(new Points(geo(2200), mat(SH.V_NSTAR, SH.F_PT, { U, tN }, 2)), 9);
 const mGal = put(new Mesh(gQuad, mat(SH.V_BODY, SH.F_GAL, { U, tX, B: body(-3600, 1900, 3800, 585) })), 9);
 const mGalS = put(new Points(geo(50000), mat(SH.V_GSTAR, SH.F_PT, { U, tX }, 2)), 9);
@@ -259,7 +259,7 @@ function boulders(px, py, pz) {
 }
 
 // ---- post chain: scene -> quarter-size bright pass -> 3 halvings -> back up -> tone map
-const NBL = 4, BL = [], VD = 4;
+const NBL = 4, BL = [], VD = 3;
 const quadPass = (fs, u, blend = 0) => put(new Mesh(gTri, mat(SH.V_POST, fs, u, blend)));
 const pA = [], pB = vec(1, 0, 0, 0);
 for (let i = 0; i < NBL * 2; i++) pA.push(vec(1, 1, 1, 1));
@@ -964,7 +964,7 @@ function frame(now) {
   a = fD.value; a[0] = pA[0].value[2]; a[1] = pA[0].value[3];
   a = fG.value; a[0] = lx0; a[1] = ly0; a[2] = lp; a[3] = sh;
   a = fK.value; a[0] = lg * asp; a[1] = lg; a[2] = lk; a[3] = mode ? 0 : EDGE;
-  fJ.value[0] = CAR; fJ.value[1] = CAB; fJ.value[2] = .45 + .5 * Math.max(0, 1 - scale);
+  fJ.value[0] = CAR; fJ.value[1] = CAB; fJ.value[2] = .8;
   rr.setRenderTarget(null); rr.render(fin, cam);
 }
 // bind a target with viewport and scissor on one eye; a full clear first lets a tiled GPU skip loading old contents

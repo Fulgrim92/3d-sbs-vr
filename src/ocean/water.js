@@ -33,7 +33,7 @@ import { ORD, fix } from './core.js';
 export const DIVES = [
   { // 0 Coral Garden
     depth: 8,                       // the surface is this far above the viewer
-    c: [.18, .056, .050],           // light lost along the line of sight (red eased from .26: a film crew's white balance)
+    c: [.17, .046, .041],           // light lost along the line of sight (red eased from .26: a film crew's white balance)
     kd: [.16, .048, .036],          // daylight lost per metre of depth
     sea: [.040, .330, .475],        // colour and strength of the light the water scatters, level with the viewer
     g: .52,                         // how strongly it scatters forward (brighter towards the sun)
@@ -133,11 +133,12 @@ vec3 haze(vec3 col,vec3 P){
 }
 vec3 glow(vec3 e,vec3 P){return e*exp(-wC*distance(P,eyeP()));}
 vec3 shade(vec3 alb,vec3 P,vec3 N,vec3 V,float gloss,float tl,vec3 em){
-  float nv=sat(dot(N,V)),fr=sq(sq(1.-nv)),F=.03+.97*fr*(1.-nv),shin=exp2(3.+6.5*gloss),up=N.y*.5+.5;
+  float nv=sat(dot(N,V)),fr=sq(sq(1.-nv)),F=.03+.97*fr*(1.-nv)*(1.-.45*fr),shin=exp2(3.+6.5*gloss),up=N.y*.5+.5;
   vec3 R=reflect(-V,N),col,spec;
   vec3 amb=mix(wDown,wUp,up*up*(3.-2.*up))*exp(wK*clamp(P.y,-30.,wSurf)*.8);
   vec3 body=alb*(1.-.85*gMir);
   col=body*amb*gAO;
+  fr*=1.15/(1.+2.4*fr);
   #if SUNLIT
   float nl=dot(N,wL),lit=max(nl,0.)*(1.-.5*tl)+tl*(.22+.45*max(-nl,0.)),nh=max(dot(N,nrm(wL+V)),0.);
   // where the sun only grazes a surface its rays are spread out, and so is their pattern
@@ -226,11 +227,11 @@ void main(){
     s*=W[11].w;
     vec3 N=normalize(vec3(-s.x,1.,-s.y));float ci=min(dot(d,N),1.),k2=1.-1.7769*(1.-ci*ci);
     float ct=sqrt(max(k2,0.));vec3 r=normalize(1.333*d+(ct-1.333*ci)*N);
-    float g=1.-min(ct,1.),F=.02+.98*sq(sq(g))*g,in1=smoothstep(-.015-.04*min(px,1.),.035+.1*min(px,1.),k2);
-    vec3 m=reflect(d,-N);vec3 mir=waterLight(normalize(vec3(m.x,-abs(m.y),m.z)))*.95+wDown*.12;
+    float g=1.-min(ct,1.),F=.02+.98*g*g*sqrt(g),in1=smoothstep(-.05-.06*min(px,1.),.16+.2*min(px,1.),k2);
+    vec3 m=reflect(d,-N);vec3 mir=waterLight(normalize(vec3(m.x,-abs(m.y),m.z)))*(.62+.75*sat(.5+(s.x*wL.x+s.y*wL.z)*3.5))+wDown*.10;
     // every ripple is a small lens for the sky behind it
     float lens=textureLod(tC,(q-.4*s)/7.,max(l+.6,1.2)).r;
-    col+=mix(mir,skyL(r)*(1.-F)*(.72+.28*min(lens,3.))+mir*F,in1)*exp(-wC*D);
+    col+=mix(mir,skyL(r)*(1.-F)*(.55+.45*min(lens,3.5))+mir*F,in1)*exp(-wC*D);
   }
   #endif
   o=vec4(max(col*(1.+(ign(gl_FragCoord.xy)-.5)*.045),0.),1);
