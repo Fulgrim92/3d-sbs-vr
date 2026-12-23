@@ -66,9 +66,9 @@ export const SCENES = [
       ['Common dolphin', 'Delphinus delphis', 'Beats its tail for a while, then glides: that saves strength.', { n: 5, r: .9, far: 18, at(i, o) { const q = R[2 + i]; o[0] = q.x; o[1] = q.y; o[2] = q.z; return i < 3 || c.quality > .5; } }],
       ['Sailfish', 'Istiophorus platypterus', 'They take turns: one at a time slips its bill into the school.', arr(s.A, s.n, .8, 11)],
       ['Sardines', 'Sardinella aurita', 'A turn runs through a school faster than any of its fish can swim.', { n: 1, r: 1.5, far: 12, last: true, at(i, o) { const b = c.baitBall; o[0] = b[0]; o[1] = b[1]; o[2] = b[2]; return true; } }]]; } },
-  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 78, yaw: 4, sink: .35, mods: [abyss, glow, school],
-    says: [[23, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [48, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
-    pan: [[0, 0, 0], [10, 12, -6], [22, -20, -5], [34, -18, -2], [48, 14, 15], [62, 12, 15], [80, 5, 11]],
+  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 80, yaw: 2, sink: .35, mods: [abyss, glow, school],
+    says: [[17, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [35, 'Comb Jellies', 'Eight rows of beating plates carry them along. The rainbow is only lamplight, split by the plates. The blue light is their own.'], [50, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
+    pan: [[0, 0, -2], [6, 14, -2], [11, 10, 0], [17, 0, 4], [30, -4, 4], [37, 6, 0], [44, 6, 2], [51, 12, 10], [62, 8, 12], [80, 0, 14]],
     drift(t, V) { V[0] += .10 * Math.sin(t * .11); V[1] += .07 * Math.sin(t * .17); },
     who(M) { const f = M[1].foci, d = M[1].dbg, t = M[2]._t, q = d.squid; return [
       ['Atolla jelly', 'Atolla wyvillei', 'Touched, it sends rings of blue light racing round its bell.', arr(d.atolla.m.A, 3, .16, 5)],
