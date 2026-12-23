@@ -59,18 +59,23 @@ void main(){
   float dn=sqrt(h.y)/30.;vec3 qn=normalize(ro+rd*h.z);
   vec3 c=vec3(0);float al=0.;
   if(h.z>0.){
-    // corona: streamers fanned by slow noise, plus prominences hugging the limb
-    float hgt=max(dn-1.,0.);
-    float s1=tn(qn*.55+vec3(0,tm*.0022,0),.55).r,s2=tn(qn*1.35+vec3(dn*.05-tm*.005),1.35).b,s3=tn(qn*4.6+vec3(dn*.025,-tm*.004,dn*.025),4.6).b;
-    // fine rays: helmets and open fans, drawn out along the magnetic field
-    float ry1=1.-abs(s3*2.-1.),st=pow(sat(.02+1.05*s1),2.8)*(.12+1.7*s2*s2*1.5)*(.62+.75*ry1*ry1);
-    float edge=1./(1.+max(uP.w*uF.w*h.z/30.,0.)*8.);
-    c=vec3(1,.50,.18)*exp(-hgt*7.)*(.22+st*2.)*.85+vec3(1,.80,.56)*(pow(max(dn,1.),-4.0)*(.05+st*1.5)+exp(-hgt*3.)*.05)*.75;
-    c*=smoothstep(4.9,2.,dn);
-    float pm=smoothstep(.52,.8,tn(qn*1.1+vec3(4.7,tm*.002,.3),1.1).r);
-    float lp=tn(qn*2.6+vec3(0,hgt*1.6-tm*.005,hgt*2.),2.6).b,lf=tn(qn*8.+vec3(hgt*5.,tm*.01,0),8.).b;
-    float arc=smoothstep(.17,.0,abs(lp-.5+.4*(lf-.5)))*exp(-hgt*hgt*170.)*pm;
-    c+=vec3(1,.2,.06)*(arc*3.4+exp(-hgt*70.)*(.6+1.4*lf)*1.1);
+    // corona: only the way round the limb counts, so streamers run out straight; farther out the field lines lean towards the equator
+    float hgt=max(dn-1.,0.);vec3 cx=normalize(ro),a=normalize(qn-cx*dot(qn,cx));float ya=a.y;
+    a.y*=1.+1.1*(1.-exp(-hgt*.9));a=normalize(a);
+    float s1=tn(a*.62+vec3(0,tm*.0016,0),.62).r;vec4 s2=tn(a*1.9+vec3(tm*.002),1.9),s3=tn(a*7.3-vec3(tm*.003,0,hgt*.03),7.3);
+    // wide helmets that narrow to rays, fine threads laid through them, short plumes at the poles
+    float w=s1*1.1+s2.b*.75+(s3.b-.5)*.26-.46*(1.-exp(-hgt*1.6))-.16,st=w*w*w*(w>0.?1.:0.)*(.72+.55*s3.r);
+    float lr=log(max(dn,1.)),pl=smoothstep(.55,.95,abs(ya))*exp(-lr*4.2)*(.10+.5*s3.b*s3.b);
+    c=vec3(1,.80,.58)*(st*exp(-lr*3.1)*.80+pl*.45)+vec3(1,.52,.20)*exp(-lr*10.)*(.24+st*.5);
+    c*=smoothstep(4.9,2.2,dn);
+    if(hgt<.32){
+      // prominences: glowing gas hung on arches of the magnetic field, one or none in every twelfth of the limb
+      float q=atan(ya,dot(a,normalize(cross(vec3(0,1,0),cx))))*1.9099,id=floor(q),k=fract(sin(id*78.23+3.3)*437.58),R=.05+.12*k*k;
+      float lf=tn(vec3(q*2.3,hgt*9.-tm*.010,id*.37),5.).b;vec2 e=vec2((fract(q)-.5)*.5236,hgt+R*.18);e.x+=e.y*(k-.5)*.9;
+      float r=length(e*vec2(1.,.72+.5*k))/R+(lf-.5)*.42,ar=exp(-pow((r-1.)*9.,2.))+.30*exp(-pow((r-.72)*10.,2.));
+      ar*=step(.42,fract(k*7.1))*smoothstep(.02,.11,.5-abs(fract(q)-.5))*(.25+1.7*lf);
+      c=c*(1.-.6*sat(ar))+vec3(1,.20,.055)*(ar*4.2+exp(-hgt*75.)*(.7+1.5*lf));
+    }
   }
   if(h.w>0.){
     vec3 p=normalize(ro+rd*h.x);float mu=max(dot(p,-rd),0.);
@@ -84,7 +89,7 @@ void main(){
     float spot=smoothstep(.0,.05,sz*.40-sc),um=smoothstep(.0,.03,sz*.24-sc);spot=max(spot,um);
     float fila=smoothstep(.035,.0,abs(tn(p*.9+w*.45+.1,.9).b-.5))*smoothstep(.5,.62,big);
     float fac=smoothstep(.54,.66,act)*(1.-spot)*belt;
-    float net=smoothstep(.10,.0,abs(tn(p*3.1+w*.3+.9,3.1).b-.5));float t=.13+.50*gr*(.75+.5*big)+.42*(big-.5)+fac*(.26+.62*net*net)*(1.25-mu*.7)+net*.06;
+    float net=smoothstep(.10,.0,abs(tn(p*3.1+w*.3+.9,3.1).b-.5));float t=.13+.50*gr*(.75+.5*big)+.42*(big-.5)+fac*(.28+.46*net*net)*(1.25-mu*.7)+net*.06;
     t*=1.-.42*spot-.36*um;t*=1.-.42*fila;
     float ld=.13+.87*pow(mu,.72);
     t*=ld;
