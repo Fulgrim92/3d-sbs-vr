@@ -552,8 +552,8 @@ const COURSE = {
   giant: [[0, 2.3, 1.5, 3.75], [20, 1.7, 1.35, 3.6], [44, 1.0, 1.15, 3.7], [66, .5, 1.1, 3.8], [90, -.4, 1.1, 3.9]],
   // the first glass medusa opens the scene, then sinks out of the giant's way
   glass: [[0, .45, .15, 2.3], [10, .35, .1, 2.3], [38, .3, -1.1, 2.2], [90, .1, -1.2, 2.2]],
-  // over the vents the dumbo octopus passes the middle from right to left
-  dumbo: [[0, 1.05, -.5, 2.65], [15, 1.9, -.05, 2.05], [28, 1.65, .3, 2.7], [48, .62, .16, 2.4], [58, .28, .18, 2.38], [72, -.4, .28, 2.35], [90, -1.0, .4, 2.3]]
+  // over the vents the dumbo octopus comes out of the dark behind the great chimney, crosses in front of the viewer and leaves to the left
+  dumbo: [[0, .1, 1.9, 10.6], [20, -.5, 1.5, 8.7], [36, -.15, 1.05, 7.0], [46, .10, .72, 6.1], [54, -.40, .72, 5.85], [66, -1.55, 1.05, 6.6], [80, -2.3, 1.6, 8.2], [100, -2.0, 2.1, 10.4]]
 };
 export function create(ctx, only) {
   const objects = [], jobs = [], foci = {}, want = (k) => !only || only.includes(k), deep = ctx.dive == 2, w = ctx.water, rnd = ctx.rnd, range = ctx.range;

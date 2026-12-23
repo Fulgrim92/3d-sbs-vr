@@ -10,7 +10,7 @@
 // Mats: orange threads over the hottest seep in the middle, white ones round it, the "fried egg" of Guaymas Basin (search summary only).
 // White mats and rust on grey sulphide: Bastille chimneys, Endeavour (Lin et al. 2016, search summary only).
 // Room for the camera: stay within about 1.4 m of the origin sideways and between y = -.9 and y = 2.5.
-import { InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, BufferGeometry, Sphere, WebGLRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, RepeatWrapping } from 'three';
+import { InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, BufferGeometry, Sphere, WebGLRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD, Movers, inView, fix } from './core.js';
 import { loft, fin, ball, tube, sheet, curve, mirror, merge, join, normals, place, n as lod, smooth } from './mesh.js';
 
@@ -73,17 +73,18 @@ function fit(s, far0, far1) { for (let l = 0; l < s.levels - 1; l++) { const far
 
 // ---- where things stand: x, z of the chimney groups and worm thickets
 const SITES = [ // x, z, height of the mound under it, mound radius
-  [2.3, 7.6, .75, 2.6], [-4.3, 5.6, .5, 2.0], [-1.55, 4.1, .22, 1.1], [3.3, 2.5, .12, .9], [-6.4, -4.4, .5, 2.2], [5.6, -5.6, .6, 2.2], [-.2, -9.6, .8, 2.6], [-2.75, -4.9, .2, 1.1], [-12, 8, .9, 3], [11.5, 4.5, .9, 3], [7.3, -.7, .5, 1.9], [-7.4, .3, .5, 1.9]];
-const THICKETS = [[.75, 3.4, .74, 116], [-3.1, 1.2, .74, 104], [2.55, -2.8, .66, 86], [.1, 6.4, .72, 70], [3.45, 1.35, .46, 56], [-1.5, -4.35, .58, 72], // x, z, radius, worms. Crabs and fish live at the first six
-  [-.12, 2.32, .24, 13], [-2.02, .22, .22, 12], [3.35, -.62, .40, 36], [-4.55, -.25, .44, 40], [1.05, -4.75, .38, 32]];
+  [2.3, 7.6, .75, 2.6], [-4.3, 5.6, .5, 2.0], [-1.55, 4.1, .22, 1.1], [1.6, 1.75, .12, .9], [-6.4, -4.4, .5, 2.2], [5.6, -5.6, .6, 2.2], [-.2, -9.6, .8, 2.6], [-2.75, -4.9, .2, 1.1], [-12, 8, .9, 3], [11.5, 4.5, .9, 3], [7.3, -.7, .5, 1.9], [-7.4, .3, .5, 1.9]];
+const THICKETS = [[.80, 3.55, .72, 112], [-2.75, 1.7, .74, 104], [2.55, -2.8, .66, 86], [.0, 6.55, .70, 72], [3.3, 3.7, .46, 56], [-1.5, -4.35, .58, 72], // x, z, radius, worms. Crabs and fish live at the first six
+  [.30, 2.25, .24, 13], [-1.95, -.1, .22, 12], [2.35, .1, .40, 36], [-4.55, -.25, .44, 40], [1.05, -4.75, .38, 32]];
 // light of the vents: x, y, z, reach (m), strength. An estimate for the film: a real vent is lit by nothing but its faint heat glow
-const GLOWS = [[-1.55, .3, 3.9, 2.6, 1.5], [2.1, 1.9, 6.1, 4.6, 2.4], [-4.0, 2.4, 5.0, 4.2, 2.3], [-2.6, .3, -4.6, 3.2, 1.7], [5.0, .1, -4.6, 3.6, 2.1], [-5.7, .4, -3.9, 3.6, 2.0], [6.3, .5, -.6, 3.4, 2.1], [-6.4, .5, .7, 3.4, 2.1], [.6, -2.75, -2.25, 1.9, 2.0], [-2.9, -2.7, -1.75, 1.9, 1.8], [3.3, -.35, 2.0, 1.6, .9], [.4, .9, -8.6, 4.2, 2.2]];
+const GLOWS = [[-1.55, .3, 3.9, 2.6, 1.5], [1.7, 3.6, 6.4, 4.4, 2.2], [-4.0, 2.4, 5.0, 4.2, 2.3], [-2.6, .3, -4.6, 3.2, 1.7], [5.0, .1, -4.6, 3.6, 2.1], [-5.7, .4, -3.9, 3.6, 2.0], [6.3, .5, -.6, 3.4, 2.1], [-6.4, .5, .7, 3.4, 2.1], [.6, -2.75, -2.25, 1.9, 2.0], [-2.9, -2.7, -1.75, 1.9, 1.8], [1.6, -.5, 1.2, 1.6, .9], [.4, .9, -8.6, 4.2, 2.2], [1.95, .8, 6.35, 1.3, .8]];
 // other vent fields far out in the dark, seen only as light in the water behind the chimneys: degrees round from +z, height above the horizon, width, strength, warmth
 const FAR = [[24, 5, 24, 1, .8], [-20, 3, 17, .7, .5], [68, 3, 15, .75, .9], [106, 6, 22, 1, .6], [151, 4, 17, .85, .9], [196, 7, 25, 1, .5], [241, 3, 16, .8, .9], [284, 6, 22, 1, .7]];
 
 // ---- sea bed: heaped pillows, crossed by a fissure behind the viewer
 const fissure = (x) => -2.05 - .22 * x + .42 * Math.sin(x * .7 + .4) + .16 * Math.sin(x * 1.9 + 1);
 let crease = 0;
+const REACH = 6.5; // the pillows repeat every 13 m, as the relief map does
 function broad(x, z) { // the lie of the land without the pillows
   let y = -1.95 + .16 * Math.sin(x * .41 + 1.2) * Math.cos(z * .36) + .10 * Math.sin(x * .9 - z * .7 + 2);
   for (let i = 0; i < SITES.length; i++) { const s = SITES[i], a = x - s[0], b = z - s[1]; y += s[2] * Math.exp(-(a * a + b * b) / (s[3] * s[3])); }
@@ -93,10 +94,10 @@ function broad(x, z) { // the lie of the land without the pillows
 function raw(x, z) {
   let y = broad(x, z);
   // pillows: domes on a jittered grid, each a little stretched, the highest one wins (the same sum as in F_RELIEF)
-  const c = .82, X = Math.floor(x / c), Z = Math.floor(z / c); let top = 0;
+  const c = REACH / 8, X = Math.floor(x / c), Z = Math.floor(z / c); let top = 0;
   for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) {
-    const h = hs(X + i, 5, Z + j), g = hs(X + i, 9, Z + j), dx = x - (X + i + .5 + (h - .5) * .8) * c, dz = z - (Z + j + .5 + (g - .5) * .8) * c, a = h * 40 + g * 11, ca = Math.cos(a), sa = Math.sin(a);
-    const u = (dx * ca + dz * sa) / (.52 + .30 * g), v = (dz * ca - dx * sa) / (.36 + .18 * h), q = 1 - u * u - v * v; if (q > 0) { const t = (1 - (1 - q) ** 1.7) * q ** .12 * (.14 + .17 * hs(X + i, 3, Z + j)); if (t > top) top = t; }
+    const a1 = X + i & 15, b1 = Z + j & 15, h = hs(a1, 5, b1), g = hs(a1, 9, b1), dx = x - (X + i + .5 + (h - .5) * .8) * c, dz = z - (Z + j + .5 + (g - .5) * .8) * c, a = h * 40 + g * 11, ca = Math.cos(a), sa = Math.sin(a);
+    const u = (dx * ca + dz * sa) / (.52 + .30 * g), v = (dz * ca - dx * sa) / (.36 + .18 * h), q = 1 - u * u - v * v; if (q > 0) { const t = (1 - (1 - q) ** 1.7) * q ** .12 * (.14 + .17 * hs(a1, 3, b1)); if (t > top) top = t; }
   }
   y += top; crease = top;
   const f = Math.abs(z - fissure(x)) / 1.02, w = .30 + .13 * Math.sin(x * 1.3) + .08 * Math.sin(x * 3.1 + 2), e = smooth(w + .16, w - .10, f + top * .35) * smooth(9, 6, Math.abs(x)); // open crack
@@ -104,16 +105,18 @@ function raw(x, z) {
   return y;
 }
 // the mesh and ground() share one table, so feet stand on what you see
-const RINGS = 58, SPOKES = 100, R0 = .5, R1 = 34, GROW = Math.pow(R1 / R0, 1 / (RINGS - 1)), LG = 1 / Math.log(GROW);
+// rings are ellipses round the viewer's way (foci at its two ends), so the net is fine all along it and coarse far off
+const RINGS = 58, SPOKES = 116, R1 = 34, ZC = 2, FS = 3.7, DM = Math.asinh(R1 / FS) / (RINGS - 1);
+const ex = (i, a) => FS * Math.sinh(i * DM) * Math.cos(a), ez = (i, a) => ZC + FS * Math.cosh(i * DM) * Math.sin(a);
 let H = null, CR = null;
 function table() {
   H = new Float32Array(RINGS * SPOKES); CR = new Float32Array(RINGS * SPOKES);
-  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SPOKES; j++) { const r = R0 * Math.pow(GROW, i), a = j / SPOKES * TAU; H[i * SPOKES + j] = raw(r * Math.cos(a), r * Math.sin(a)); CR[i * SPOKES + j] = crease; }
+  for (let i = 0; i < RINGS; i++) for (let j = 0; j < SPOKES; j++) { const a = j / SPOKES * TAU; H[i * SPOKES + j] = raw(ex(i, a), ez(i, a)); CR[i * SPOKES + j] = crease; }
 }
 const GI = new Float64Array(3); // in and out through an array, so calling it every frame leaves nothing on the heap
 function look() {
-  const x = GI[0], z = GI[1], r = Math.sqrt(x * x + z * z); let i = 0, t = 0; if (r > R0) { const f = Math.log(r / R0) * LG; i = Math.min(RINGS - 2, Math.floor(f)); const a = R0 * Math.pow(GROW, i); t = Math.min(1, (r - a) / (a * (GROW - 1))); }
-  let v = Math.atan2(z, x) / TAU * SPOKES; if (v < 0) v += SPOKES; let j = Math.floor(v); v -= j; j %= SPOKES; const k = (j + 1) % SPOKES, a = i * SPOKES, b = a + SPOKES;
+  const x = GI[0], z = GI[1] - ZC, d1 = Math.sqrt(x * x + (z + FS) * (z + FS)), d2 = Math.sqrt(x * x + (z - FS) * (z - FS)), c = Math.max(1, (d1 + d2) / (2 * FS)), f = Math.log(c + Math.sqrt(c * c - 1)) / DM, i = Math.min(RINGS - 2, Math.floor(f)), t = Math.min(1, f - i);
+  let v = Math.asin(cl((d1 - d2) / (2 * FS), -1, 1)); if (x < 0) v = Math.PI - v; v *= SPOKES / TAU; if (v < 0) v += SPOKES; let j = Math.floor(v); v -= j; j %= SPOKES; const k = (j + 1) % SPOKES, a = i * SPOKES, b = a + SPOKES;
   GI[2] = (H[a + j] * (1 - v) + H[a + k] * v) * (1 - t) + (H[b + j] * (1 - v) + H[b + k] * v) * t;
 }
 export function ground(x, z) { if (!H) table(); GI[0] = x; GI[1] = z; look(); return GI[2]; }
@@ -121,19 +124,18 @@ export function ground(x, z) { if (!H) table(); GI[0] = x; GI[1] = z; look(); re
 function slab(x, z) { const f = Math.abs(z - fissure(x)) / 1.02, w = .30 + .13 * Math.sin(x * 1.3) + .08 * Math.sin(x * 3.1 + 2); return broad(x, z) - smooth(w + .16, w - .10, f) * smooth(9, 6, Math.abs(x)) * 1.25; }
 function groundMesh() {
   if (!H) table();
-  const p = [0, 0, 0], q = [0, 0, 0, 0], c = [], N = [0, 1, 0], I = []; for (let j = 0; j < SPOKES; j++) p[1] += H[j] / SPOKES;
+  const p = [], q = [], c = [], N = [], I = [];
   const tint = (x, y, z, cr) => { // rust, white mats, sediment, light reaching the spot
     let near = 0; for (let i = 0; i < SITES.length; i++) { const s = SITES[i]; near = Math.max(near, Math.exp(-((x - s[0]) ** 2 + (z - s[1]) ** 2) / (s[3] * s[3] * .8))); }
     let worm = 0; for (const s of THICKETS) worm = Math.max(worm, Math.exp(-((x - s[0]) ** 2 + (z - s[1]) ** 2) / (s[2] * s[2] * 2.2)));
     const m = fb(x * 1.1, 2, z * 1.1), fi = Math.abs(z - fissure(x)); c.push(cl(near * .9 + m * .5 - .1, 0, 1), cl(Math.max(worm, near * .7, Math.exp(-fi * fi * 5) * .45) * (1 + 1.4 * vn(x * 2.3, 8, z * 2.3)) - .2, 0, 1), cl(.35 + .7 * fb(x * .5, 5, z * .5) - near, 0, 1), .22 + .78 * smooth(.0, .15, cr)); };
-  tint(0, 0, 0, .1);
   return (i0, i1) => {
   for (let i = i0; i < i1; i++) for (let j = 0; j < SPOKES; j++) {
-    const r = R0 * Math.pow(GROW, i), a = j / SPOKES * TAU, x = r * Math.cos(a), z = r * Math.sin(a), e = Math.max(.035, r * .012), k = i * SPOKES + j; p.push(x, H[k], z); q.push(r / R1, 0, 0, 0);
+    const a = j / SPOKES * TAU, x = ex(i, a), z = ez(i, a), e = Math.max(.035, i * .0024), k = i * SPOKES + j; p.push(x, H[k], z); q.push(0, 0, 0, 0);
     const nx = (slab(x - e, z) - slab(x + e, z)) / (2 * e), nz = (slab(x, z - e) - slab(x, z + e)) / (2 * e), l = 1 / Math.hypot(nx, 1, nz); N.push(nx * l, l, nz * l); tint(x, H[k], z, CR[k]);
   }
   if (i1) return null;
-  const at = (i, j) => 1 + i * SPOKES + j % SPOKES; for (let j = 0; j < SPOKES; j++) I.push(0, at(0, j + 1), at(0, j));
+  const at = (i, j) => i * SPOKES + j % SPOKES;
   for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < SPOKES; j++) { const a = at(i, j), b = at(i, j + 1), d = at(i + 1, j), e = at(i + 1, j + 1); if ((i + j) & 1) I.push(a, b, d, b, e, d); else I.push(a, e, d, a, b, e); }
   return { p, q, i: I, c, n: Float32Array.from(N) };
   };
@@ -142,21 +144,23 @@ function groundMesh() {
 // ---- chimneys. part.w = heat (glowing inside, shimmering), part.x, part.y * 24 = place on the crust map, part.z = id (0 crust, 1 flange, 2 beehive)
 // + 8 * how often the map goes round. The map keeps its proportions: it shrinks with the column, as the knobs do. color: r rust, g mats, a light that gets in
 const lerp3 = (a, b, t) => { a[0] += (b[0] - a[0]) * t; a[1] += (b[1] - a[1]) * t; a[2] += (b[2] - a[2]) * t; };
-const TILE = .55, FLANGE_V = 3; // metres of rock per map; maps from the wall under a flange over its lip to the top
+const TILE = .55; // metres of rock per map
 function crust(x, y, z, bump, k, seep) { // where rust and mats lie
   return [cl(.40 + .75 * fb(x * 1.1 + 9, y * .7 + k, z * 1.1), 0, 1), cl(.21 + .62 * fb(x * 1.25 + 2, y * .85 - k, z * 1.25) + bump * .10 + seep, 0, 1), 0]; }
 const round = (r) => Math.max(2, Math.round(TAU * r / TILE));
 const LAST = [0, 0, 0]; // where the last column ended
 function column({ x, z, y = ground(x, z) - .35, h, r, lean = [0, 0], seg = [40, 24], k = 1, rough = 1, mouth = .035, open = true, seep = 0, id = 0, ribs = 0 }) {
-  const R = curve(r), nu = seg[0], nv = seg[1], ex = open ? 4 : 0, o = [], c = [], wrap = round(R(.45, o)[0]); let vv = rnd01(k) * 2, row = -1;
+  const R = curve(r), nk = Math.round(k * 10), nu = seg[0], nv = seg[1], ex = open ? 4 : 0, o = [], c = [], wrap = round(R(.45, o)[0]); let vv = rnd01(k) * 2, row = -1;
   const part = sheet(nu + ex, nv, false, (u, v, i, j) => {
     const t = Math.min(1, i / nu), a = j == nv ? 0 : v * TAU, ca = Math.cos(a), sa = Math.sin(a), yy = y + h * t; R(t, o); let rad = o[0]; if (i != row) { row = i; if (i) vv += (i <= nu ? h / nu : .03) / Math.max(rad, .03) * wrap / TAU; }
     const bend = t ** 1.6, wx = vn(yy * .9, k * 3.1, 1) * .16 * rad ** .5 * t, wz = vn(yy * .9, k * 5.3, 8) * .16 * rad ** .5 * t, cx = x + lean[0] * bend + wx, cz = z + lean[1] * bend + wz;
     let bump = 0, ny = yy, heat = 0, ao = 1; const m = smooth(1, .93, t) * rough;
-    if (ribs) { const w = Math.sin(t * ribs * TAU * .5 + ca * .6); bump = .5 * w; rad *= 1 + .05 * w + .05 * vn(ca * 2, yy * 5, sa * 2 + k); ao = .62 + .38 * w; }
+    if (ribs) { const w = Math.sin(t * ribs * TAU * .5 + ca * .6); bump = .5 * w; rad *= 1 + (.030 + .022 * vn(ca * 3, yy * 6, sa * 3)) * w + .09 * vn(ca * 1.7, yy * 4, sa * 1.7 + k); ao = .62 + .38 * w; }
     else {
-      const s = 1 / Math.max(rad, .12), big = vn(ca * 1.2 + k * 7, yy * 1.3 * Math.min(s, 2), sa * 1.2), flute = vn(ca * 3.3 + k, yy * .55, sa * 3.3), led = 1 - Math.abs(vn(ca * .9 + 3, yy * 3.1 + k * 2, sa * .9)), knob = fb((cx + ca * rad) * 4.6, yy * 4.6, (cz + sa * rad) * 4.6);
-      const d = big * .30 + flute * .17 + led ** 4 * .26 - .09 + knob * .26; bump = cl(d * 3, -1, 1); rad *= 1 + d * m; ny += knob * .10 * rad * m; ao = smooth(-.75, .35, bump) * .75 + .25;
+      const s = 1 / Math.max(rad, .12), big = vn(ca * 1.2 + k * 7, yy * 1.3 * Math.min(s, 2), sa * 1.2), led = 1 - Math.abs(vn(ca * .9 + 3, yy * 2.6 + k * 2, sa * .9)), knob = vn((cx + ca * rad) * 5, yy * 4, (cz + sa * rad) * 5) * .7 + vn((cx + ca * rad) * 11, yy * 8, (cz + sa * rad) * 11) * .3;
+      // the column is a bundle of pipes grown into one another; each swells, wanders and ends at its own heights
+      let pipe = 0; const np = 7; for (let e = 0; e < np; e++) { const w = .42 + .22 * hs(e, 1, nk), at = e / np * TAU + hs(e, 2, nk) * .7 + .35 * vn(yy * .8, e * 3.7, k), x = Math.abs(((a - at) / TAU + 100.5) % 1 - .5) * TAU / w; if (x < 1) pipe = Math.max(pipe, Math.sqrt(1 - x * x) * (.62 + .60 * smooth(-.9, .7, vn(yy * 1.15 * Math.min(s, 2.2) + e * 5, e, k)))); }
+      const d = big * .16 + pipe * .36 - .24 + led ** 6 * .13 + knob * .13; bump = cl(d * 3, -1, 1); rad *= 1 + d * m; ny += knob * .08 * rad * m; ao = smooth(-.05, .75, pipe + knob * .3) * .8 + .2;
     }
     if (i == nu) { LAST[0] = cx; LAST[1] = yy; LAST[2] = cz; }
     if (i > nu - 1 && open) { const e = i - nu; rad = [o[0], mouth * 1.12, mouth, mouth * .85, mouth * .3][e]; ny = y + h + [0, .006, -.03, -.09, -.16][e]; heat = [.12, .45, .8, 1, 1][e]; ao = 1; }
@@ -167,39 +171,56 @@ function column({ x, z, y = ground(x, z) - .35, h, r, lean = [0, 0], seg = [40, 
   part.c = c; return part;
 }
 const rnd01 = (k) => hs(Math.round(k * 100), 7, 3);
-// a shelf that traps a mirror of hot water under it. a0 = the way it faces
-function flange(x, z, y, R, w, a0, k, seg = [8, 24]) {
-  const prof = [[-.1, -1.05], [.20, -.66], [.52, -.42], [.80, -.40], [.99, -.26], [1.04, .0], [.90, .17], [.45, .24], [-.1, .40]], c = [];
-  const f = curve(prof.map((p, i) => [i / 8, p[0], p[1]])), o = [], part = sheet(seg[0], seg[1], false, (u, v, i, j) => {
-    f(u, o); const a = j == seg[1] ? 0 : v * TAU, g = smooth(-.05, .8, Math.cos(a - a0)), e = .74 + .66 * vn(Math.cos(a) * 1.9 + k * 3, u * .6, Math.sin(a) * 1.9) + .20 * vn(Math.cos(a) * 5 + k, u, Math.sin(a) * 5), rad = R * .62 + g * (w * o[0] * e + R * .30), un = u < .45, drip = un && u > .2 ? -.42 * w * Math.max(0, vn(a * 5, k, 1)) : 0;
-    const X = x + Math.cos(a) * rad, Z = z + Math.sin(a) * rad, Y = y + o[1] * w * .8 * (.75 + .4 * e) + drip + w * g * .10 * o[0] + .05 * vn(X * 3, k, Z * 3), col = crust(X, Y * 3, Z, un ? -.3 : .2, k, smooth(.45, .6, u) * .30); c.push(col[0], col[1], 0, un ? .7 : 1);
-    return [X, Y, Z, v, u * FLANGE_V / 24, un ? .35 * g : 0]; }, 1 + 8 * round(R + w * .6)); part.c = c; return part;
+// a shelf that grows out of the wall and holds hot water, lighter than the sea, under it: a pool turned upside down, its surface a mirror seen from below.
+// y = height of that surface, R = radius of the column there, w = how far the shelf reaches, a0 = the way it faces. id 1 rock (map unrolled from above), 3 mirror
+const LIP = [[.80, .03], [.86, -.012], [.92, -.042], [.975, -.022], [1, .022], [.99, .07], [.945, .112], [.87, .128], [.74, .118], [.56, .112], [.34, .135], [.08, .215]];
+function flange(x, z, y, R, w, a0, k, seg = 44) {
+  const nr = LIP.length - 1, c = [], S = [], last = [];
+  const reach = (a) => { const g = smooth(-.25, .75, Math.cos(a - a0)), ca = Math.cos(a), sa = Math.sin(a); return R * .72 + g * (R * .22 + w * (.86 + .30 * vn(ca * 1.6 + k * 3, k, sa * 1.6) + .13 * vn(ca * 4.6 + k, 2, sa * 4.6))); };
+  const rock = sheet(nr, seg, false, (u, v, i, j) => { i = nr - i; // from the wall outwards and over the lip
+    const a = j == seg ? 0 : v * TAU, ca = Math.cos(a), sa = Math.sin(a), rr = reach(a), low = i < 5, L = LIP[i], th = .85 + .5 * vn(ca * 2.4 + k, 5, sa * 2.4), out = smooth(.45, .9, L[0]);
+    const rad = R * .5 + (rr - R * .5) * L[0] * (1 + (i > 2 && i < 7 ? .03 * vn(ca * 7 + k, i * .7, sa * 7) : 0)), drip = i > 0 && i < 4 ? (i == 2 ? 1 : .45) * (.02 + .16 * Math.max(0, vn(ca * 6.5 + k * 2, 9, sa * 6.5)) ** 1.6) * smooth(.1, .4, rr - R) : 0;
+    const X = x + ca * rad, Z = z + sa * rad, Y = y + L[1] * th - drip + (low ? 0 : .045 * vn(X * 3.1, k, Z * 3.1) + .02 * vn(X * 9, k, Z * 9)) * (1.2 - out * .5);
+    if (i == nr) S[j] = rad; else { const q = last[j]; S[j] += Math.hypot(X - q[0], Y - q[1], Z - q[2]) * (i == 0 ? .3 : 1); } last[j] = [X, Y, Z];
+    const col = crust(X, Y * 2, Z, low ? -.4 : .1, k, low ? -.25 : .16 * smooth(.95, .7, L[0])); c.push(col[0], col[1], 0, i < 2 ? .35 : low ? .75 : .62 + .38 * smooth(.1, .6, L[0]));
+    return [X, Y, Z, .5 + ca * S[j] / TILE / 16, (sa * S[j] / TILE + k % 3) / 24, 0]; }, 1);
+  rock.c = c; rock.i = rock.i.map((_, m, I) => I[m % 3 == 1 ? m + 1 : m % 3 == 2 ? m - 1 : m]);
+  const d = [], pool = sheet(2, seg, false, (u, v, i, j) => { const a = j == seg ? 0 : v * TAU, ca = Math.cos(a), sa = Math.sin(a), r1 = R * .5 + (reach(a) - R * .5) * .885 * u; d.push(ca * .5 + .5, sa * .5 + .5, 0, 1); return [x + ca * r1, y, z + sa * r1, cl((r1 - R * .85) / .95, 0, 1), 0, 0]; }, 3); pool.c = d;
+  return join([rock, pool]);
 }
 
 // ---- relief map of the lava, drawn once: slope x, slope z, height above the hollows, variety
-const REACH = 9, RELIEF = 1024;
+const RELIEF = 1024;
 const F_RELIEF = /*glsl*/`precision highp float;precision highp int;in vec2 n;out vec4 o;
 float hs(int x,int y,int z){uint h=(uint(x)*374761393u)^(uint(y)*668265263u)^(uint(z)*1440662683u);h=(h^(h>>13))*1274126177u;return float(h^(h>>16))/4294967296.;}
-float vn(vec2 p,int k){ivec2 i=ivec2(floor(p));vec2 f=fract(p);f=f*f*(3.-2.*f);return 2.*mix(mix(hs(i.x,k,i.y),hs(i.x+1,k,i.y),f.x),mix(hs(i.x,k,i.y+1),hs(i.x+1,k,i.y+1),f.x),f.y)-1.;}
-float fb(vec2 p,int k){return vn(p,k)*.5+vn(p*2.03+3.1,k)*.27+vn(p*4.1+7.7,k)*.15+vn(p*8.3+1.7,k)*.08;}
-vec2 layer(vec2 p,float c,float S,int o,vec2 best){
-  ivec2 C=ivec2(floor(p/c));float top=best.x,id=best.y;vec2 q=p+.035*vec2(fb(p*3.,21),fb(p*3.,22));
-  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ivec2 e=C+ivec2(i,j);float h=hs(e.x,5+o,e.y),g=hs(e.x,9+o,e.y);
-    vec2 d=q-(vec2(e)+.5+(vec2(h,g)-.5)*.8)*c;float a=h*40.+g*11.,ca=cos(a),sa=sin(a),r1=(.52+.30*g)*S,r2=(.36+.18*h)*S,u=(d.x*ca+d.y*sa)/r1,v=(d.y*ca-d.x*sa)/r2,w=1.-u*u-v*v;
+int wr(int a,int m){return m>0?((a%m)+m)%m:a;}
+// m = lattice cells after which the noise repeats (0: never)
+float vn(vec2 p,int k,int m){ivec2 i=ivec2(floor(p)),a=ivec2(wr(i.x,m),wr(i.y,m)),b=ivec2(wr(i.x+1,m),wr(i.y+1,m));vec2 f=fract(p);f=f*f*(3.-2.*f);return 2.*mix(mix(hs(a.x,k,a.y),hs(b.x,k,a.y),f.x),mix(hs(a.x,k,b.y),hs(b.x,k,b.y),f.x),f.y)-1.;}
+float fb(vec2 p,int k,int m){return vn(p,k,m)*.5+vn(p*2.+3.1,k,m*2)*.27+vn(p*4.+7.7,k,m*4)*.15+vn(p*8.+1.7,k,m*8)*.08;}
+float fb(vec2 p,int k){return fb(p,k,0);}
+vec2 layer(vec2 p,int M,float S,int o,vec2 best){
+  float c=2.*float(REACHM)/float(M);ivec2 C=ivec2(floor(p/c));float top=best.x,id=best.y;vec2 q=p+.035*vec2(fb(p*3.,21,39),fb(p*3.,22,39));
+  for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ivec2 e0=C+ivec2(i,j),e=ivec2(wr(e0.x,M),wr(e0.y,M));float h=hs(e.x,5+o,e.y),g=hs(e.x,9+o,e.y);
+    vec2 d=q-(vec2(e0)+.5+(vec2(h,g)-.5)*.8)*c;float a=h*40.+g*11.,ca=cos(a),sa=sin(a),r1=(.52+.30*g)*S,r2=(.36+.18*h)*S,u=(d.x*ca+d.y*sa)/r1,v=(d.y*ca-d.x*sa)/r2,w=1.-u*u-v*v;
     if(w>0.){float H=(.14+.17*hs(e.x,3+o,e.y))*S,t=(1.-pow(1.-w,1.7))*pow(w,.12)*H;if(o>0)t+=.012;
       // skin of the pillow: ripples across the way it flowed, a split along its back, small buds
       float edge=smoothstep(0.,.25,w),rip=sin((u+.35*v*v)*(17.+9.*h)+fb(d*7.+h*9.,31)*2.5);
-      t+=S*edge*(.0075*rip+.018*fb(d*6.+g*20.,32)-.030*exp(-sq2(v+.18*fb(d*4.,33))*260.)*step(.45,g)*smoothstep(.75,.45,abs(u)));
+      t+=S*edge*(.0085*rip+.020*fb(d*6.+g*20.,32)+.006*fb(d*31.+g*9.,34)-.034*exp(-sq2(v+.18*fb(d*4.,33))*260.)*step(.45,g)*smoothstep(.75,.45,abs(u))
+        -.012*smoothstep(.10,.0,abs(fract(u*2.3+.5*fb(d*3.+h*7.,35)+g)-.5))*step(.3,h)); // cooling cracks across
       if(t>top){top=t;id=h;}}}
   return vec2(top,id);
 }
 vec2 pillow(vec2 p){
   // smaller buds squeezed out between the big ones, then rubble and glass splinters at the bottom
-  vec2 h=layer(p,.82,1.,0,vec2(0));h=layer(p+7.,.31,.36,20,h);float lo=smoothstep(.07,.0,h.x);
-  return vec2(h.x+lo*(.020*fb(p*9.,41)+.014*fb(p*24.,42))+.0030*fb(p*26.,43),h.y);
+  vec2 h=layer(p,16,1.,0,vec2(0));h=layer(p,42,.36,20,h);float lo=smoothstep(.09,.0,h.x);
+  // rubble: angular chips heaped where the pillows meet
+  if(lo>0.){vec2 r=p*13.;ivec2 c=ivec2(floor(r));float t=0.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ivec2 e0=c+ivec2(i,j),e=ivec2(wr(e0.x,169),wr(e0.y,169));float a=hs(e.x,51,e.y),b=hs(e.x,52,e.y);
+    vec2 d=r-vec2(e0)-.5-.7*(vec2(a,b)-.5);float g=a*30.;d=vec2(d.x*cos(g)+d.y*sin(g),d.y*cos(g)-d.x*sin(g));t=max(t,min((.34+.34*b-max(abs(d.x)*(1.+a),abs(d.y)))*3.,1.)*(.4+.6*a));}
+    h.x+=lo*.028*max(t,0.);}
+  return vec2(h.x+lo*(.016*fb(p*9.,41,117)+.010*fb(p*24.,42,312))+.0030*fb(p*26.,43,338),h.y);
 }
 void main(){vec2 p=n*float(REACHM);const float e=.018;vec2 h=pillow(p);float x=pillow(p+vec2(e,0)).x,z=pillow(p+vec2(0,e)).x;
-  o=vec4(clamp(vec2(x-h.x,z-h.x)/e/5.+.5,0.,1.),clamp(h.x*3.2,0.,1.),h.y);}`.replace('REACHM', REACH + '.').replace('float hs(', 'float sq2(float x){return x*x;}\nfloat hs(');
+  o=vec4(clamp(vec2(x-h.x,z-h.x)/e/5.+.5,0.,1.),clamp(h.x*3.2,0.,1.),h.y);}`.replace(/REACHM/g, REACH).replace('float hs(', 'float sq2(float x){return x*x;}\nfloat hs(');
 // crust of a sulphide chimney, one tile that repeats: slope across, slope up, height of the knobs, fine threads for the mats
 const F_CRUST = /*glsl*/`precision highp float;precision highp int;precision highp sampler3D;uniform sampler3D tN;in vec2 n;out vec4 o;
 float hs(ivec2 c,int m,int k){c=((c%m)+m)%m;uint h=(uint(c.x)*374761393u)^(uint(k)*668265263u)^(uint(c.y)*1440662683u);h=(h^(h>>13))*1274126177u;return float(h^(h>>16))/4294967296.;}
@@ -207,21 +228,24 @@ float vn(vec2 p,float k){return textureLod(tN,vec3(p,k*.137),0.).r;} // the app'
 // knobs: the highest of jittered domes, m to a tile
 float knob(vec2 p,int m,int k,float r0){p*=float(m);ivec2 c=ivec2(floor(p));float t=0.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ivec2 e=c+ivec2(i,j);
   vec2 d=p-vec2(e)-.5-.7*(vec2(hs(e,m,k),hs(e,m,k+1))-.5);float r=r0*(.55+.6*hs(e,m,k+2));t=max(t,sqrt(max(1.-dot(d,d)/(r*r),0.))*(.45+.55*hs(e,m,k+3)));}return t;}
+float rg(float x){x=1.-abs(x*2.-1.);return x*x;}
 float crust(vec2 p){
-  vec2 w=p+.030*(vec2(vn(p*1.,1.),vn(p*1.,2.))-.5)+.012*(vec2(vn(p*3.,3.),vn(p*3.,4.))-.5);
-  float a=0.,b=0.,c=0.;for(int i=0;i<3;i++){float v=knob(w,i==0?4:i==1?9:21,10+10*i,.78);if(i==0)a=v;else if(i==1)b=v;else c=v;}
-  float run=vn(vec2(w.x*4.,w.y),40.);
-  // ledges where the crust has flaked, runs of mineral downwards
-  float led=smoothstep(.40,.47,vn(p*1.,50.)*.7+vn(p*2.,51.)*.3)*.16;
-  return a*.34+b*.27*(.45+.55*a)+c*.16*(.5+.5*b)+led+run*.05;
+  vec2 w=p+.050*(vec2(vn(p*1.,1.),vn(p*1.,2.))-.5)+.016*(vec2(vn(p*4.,3.),vn(p*4.,4.))-.5);
+  // clusters of knobs, only where mineral has grown freely; the rest is crumbly, porous and drawn out downwards
+  float s0=vn(p*1.,50.)*.65+vn(p*2.,51.)*.35,grow=smoothstep(.40,.60,s0),b=knob(w,7,20,.80),c=knob(w+.02*b,17,30,.80),e=knob(w,41,40,.75);
+  float run=rg(vn(vec2(w.x*3.,w.y*2.),40.))*.6+rg(vn(vec2(w.x*6.,w.y*3.),41.))*.4,crumb=vn(w*3.,42.)*.45+rg(vn(w*6.,43.))*.30+vn(w*13.,44.)*.25;
+  float h=mix(run*.34+crumb*.42,b*.30+c*.24*(.4+.6*b)+.16,grow)+e*.085*(.4+.6*c)+.05*vn(w*24.,45.);
+  // ledges where the crust has flaked off, vent holes
+  float t=vn(p*2.,52.)*.6+vn(p*5.,53.)*.4;h+=smoothstep(.44,.47,t)*.10+smoothstep(.58,.61,t)*.09;
+  return h-.26*smoothstep(.86,.97,knob(p+.5,5,60,.30))*(1.-grow);
 }
-void main(){vec2 p=n*.5+.5;const float e=.0028;float h=0.,x=0.,y=0.;
+void main(){vec2 p=n*.5+.5;const float e=.0016;float h=0.,x=0.,y=0.;
   for(int i=0;i<3;i++){float v=crust(p+vec2(i==1?e:0.,i==2?e:0.));if(i==0)h=v;else if(i==1)x=v;else y=v;} // one copy of crust() compiles faster than three
  
   vec2 r=p*1.+.05*(vec2(vn(p*2.,60.),vn(p*2.,61.))-.5);float t=vn(r*3.,62.)*.36+vn(r*6.,63.)*.30+(1.-abs(vn(r*10.,64.)*2.-1.))*.34;
   o=vec4(clamp(vec2(x-h,y-h)/e/26.+.5,0.,1.),clamp(h*1.12,0.,1.),smoothstep(.18,.82,t));}`;
-function bake(ctx, size, fs, strips, tile, put) { // a list of jobs: the map is drawn in strips so no single frame has to wait for it
-  const rr = ctx.rr, wrap = tile ? RepeatWrapping : ClampToEdgeWrapping, t = new WebGLRenderTarget(size, size, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: wrap, wrapT: wrap, generateMipmaps: true, anisotropy: tile ? 2 : 4, depthBuffer: false });
+function bake(ctx, size, fs, strips, put) { // a list of jobs: the map is drawn in strips so no single frame has to wait for it
+  const rr = ctx.rr, wrap = RepeatWrapping, t = new WebGLRenderTarget(size, size, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: wrap, wrapT: wrap, generateMipmaps: true, anisotropy: 4, depthBuffer: false });
   const tri = new BufferGeometry(), cam = new Camera(), out = []; tri.setDrawRange(0, 3); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; t.scissorTest = true; t.texture.mipmapsAutoUpdate = false;
   const m = fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: 'precision highp float;out vec2 n;void main(){n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(n,0,1);}', fragmentShader: fs, uniforms: { tN: ctx.tN }, depthTest: false, depthWrite: false, blending: NoBlending })), 0);
   // the driver prepares the program in the background; the first strip waits for it
@@ -243,15 +267,28 @@ const GLSL_FAR = /*glsl*/`uniform vec4 HL[HL_N];
 vec3 farGlow(vec3 d){vec3 c=vec3(0);for(int i=0;i<HL_N/2;i++){vec4 a=HL[i*2],b=HL[i*2+1];float x=(dot(d,a.xyz)-1.)*a.w;vec3 w=d-a.xyz;w.y*=2.2;
   c+=b.r*(vec3(.0030,.0180,.0255)*exp(x)+vec3(.040,.017,.007)*b.g*exp(-dot(w+vec3(0,.12,0),w+vec3(0,.12,0))*a.w*4.));}return c;}
 `.replace(/HL_N/g, NH * 2);
+// chimneys as upright cylinders that keep the lamp's light off what stands behind them: x, z, radius, top
+const SHADE = [[2.3, 7.6, .95, 4.4], [1.45, 7.0, .3, 3.2], [-4.4, 5.7, .6, 3.6], [-3.75, 5.35, .4, 1.4], [-1.58, 4.1, .42, -.1], [-1.55, 4.1, .16, .7], [1.6, 1.75, .36, .5], [-6.4, -4.4, .75, 3.6], [5.6, -5.6, .8, 3], [7.4, -.7, .75, 2.6], [-7.5, .5, .9, 2.2], [-2.75, -4.9, .5, 0]];
 const V_LITE = GLSL_FAR + /*glsl*/`uniform vec4 VL[VL_N];out vec4 vA;out vec3 vE,vG,vD,vB;
+#ifdef SHADOW
+uniform vec4 OC[OC_N];
+// soft shadows of the chimneys, worked out at the corners of the mesh
+float open(vec3 P){vec3 L=W[8].xyz-P;float l2=dot(L.xz,L.xz)+1e-4,s=1.;
+  for(int i=0;i<OC_N;i++){vec4 c=OC[i];vec2 q=c.xy-P.xz;float qq=dot(q,q);if(qq<c.z*c.z*2.2)continue;
+    float t=clamp(dot(q,L.xz)/l2,0.,1.),d=length(q-L.xz*t),w=.06+.16*t*sqrt(l2);s=min(s,max(smoothstep(c.z-w,c.z+w,d),smoothstep(c.w-.1,c.w+.5,P.y+L.y*t)));}
+  return .06+.94*s;}
+#endif
 void lite(vec3 P){
   vec3 v=P-eyeP();float D=sqrt(dot(v,v)+1e-8);vec3 d=v/D,g=vec3(0),m=vec3(0,.001,0);
   vA=vec4(waterLight(d)*(1.-exp(-rate(d)*D))+lampBeam(d,D),D);vE=lampOn(P);
   for(int i=0;i<VL_N/2;i++){vec4 a=VL[i*2];vec3 l=a.xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6),w=smoothstep(a.w*2.,a.w*.4,r)/(1.+r2*10./(a.w*a.w));
     if(w>0.){vec3 e=VL[i*2+1].rgb*exp(-wC*r)*w;g+=e;m+=l/r*e.r;}}
   vG=g;vD=m;vB=farGlow(d);
+  #ifdef SHADOW
+  vE*=open(P);
+  #endif
 }
-`.replace(/VL_N/g, NG * 2);
+`.replace(/VL_N/g, NG * 2).replace(/OC_N/g, SHADE.length);
 const F_LITE = /*glsl*/`in vec4 vA;in vec3 vE,vG,vD,vB;uniform vec4 Y; // Y: current x, z (m/s), most plume steps, detail 0..1
 // tl = light through thin things, ao = 1 open, 0 hidden, rim = light round the edges
 vec3 lit(vec3 alb,vec3 P,vec3 n,vec3 V,float gl,float tl,float ao,float rim,vec3 em){
@@ -267,14 +304,14 @@ vec3 lit(vec3 alb,vec3 P,vec3 n,vec3 V,float gl,float tl,float ao,float rim,vec3
 const V_STILL = V_LITE + /*glsl*/`out vec3 P,N;out vec4 c,q;void main(){P=position;N=normal;c=color;q=part;lite(P);gl_Position=proj(P);}`;
 const F_GROUND = F_LITE + /*glsl*/`uniform sampler2D tG,tK;in vec3 P,N;in vec4 c,q;
 void main(){
-  vec3 V=nrm(eyeP()-P),m=nrm(N);float D=vA.w,in1=smoothstep(8.8,7.6,max(abs(P.x),abs(P.z)));
-  vec4 g=texture(tG,P.xz/18.+.5),z=texture(tK,P.xz*1.45),b=vec4(z.a,g.w*.5+.25,z.b,.5);if(Y.w>.5)b=noid(P,.93,D);
-  vec2 s=(g.xy-.5)*5.*in1;float up=mix(c.a,g.z,in1);
-  s+=(z.xy-.5)*mix(.5,1.3,smoothstep(.45,.1,up));vec3 n=nrm(vec3(m.x-s.x*m.y,m.y,m.z-s.y*m.y));
+  vec3 V=nrm(eyeP()-P),m=nrm(N);float D=vA.w;
+  vec4 g=texture(tG,P.xz/13.+.5),z=texture(tK,P.zx*1.7),b=vec4(z.a,g.w*.5+.25,z.b,.5);if(Y.w>.5)b=noid(P,.93,D);
+  vec2 s=(g.xy-.5)*5.;float up=g.z;
+  s+=(z.yx-.5)*mix(.8,2.0,smoothstep(.45,.1,up));vec3 n=nrm(vec3(m.x-s.x*m.y,m.y,m.z-s.y*m.y));
   // black glass on the backs, pale mud settled in the hollows, stains and mats near the vents
   float mud=smoothstep(.50,.14,up+(b.r-.5)*.6)*(.35+.65*smoothstep(.35,.75,c.b+b.g-.4))*smoothstep(.45,.85,n.y);
   float x=c.g+(b.r-.5)*1.1+(z.a-.5)*.62+(b.g-.5)*.4+(up-.5)*.25,mat=smoothstep(.62,1.12,x)*smoothstep(.5,.8,m.y),core=smoothstep(.98,1.22,x),rust=smoothstep(.40,.95,c.r+(b.b-.5)*1.1);
-  vec3 k=mix(vec3(.040,.048,.064),vec3(.200,.186,.190),b.b*.55+g.w*.45);
+  vec3 k=mix(vec3(.026,.029,.037),vec3(.150,.140,.142),b.b*.55+g.w*.45);
   k=mix(k,vec3(.26,.215,.16)*(.75+.4*b.r),mud);
   k=mix(k,mix(vec3(.23,.075,.014),vec3(.38,.20,.05),b.r),rust*(.30+.55*(1.-up)));
   k*=.42+1.05*z.b;k=mix(k,mix(vec3(.40,.43,.41),vec3(.52,.21,.045),core)*(.18+1.0*z.a*z.a),mat*.8);
@@ -283,27 +320,43 @@ void main(){
   o=vec4(lit(k,P,n,V,mix(.56,.10,max(max(mud,mat),rust*.7)),0.,c.a*mix(.28,1.,smoothstep(.0,.42,up)),.6,em),1);
 }`;
 // chimney rock: one read of the crust map wound round the column, one of soft noise for the broad patches
-const F_STACK = F_LITE + /*glsl*/`uniform sampler2D tK;in vec3 P,N;in vec4 c,q;
+const F_STACK = () => F_LITE + 'uniform sampler2D tK;in vec3 P,N;in vec4 c,q;' + F_POOL + /*glsl*/`
 void main(){
-  int z=partId(q),id=z&7;float hot=q.w,D=vA.w;vec3 V=nrm(eyeP()-P),m=nrm(N),em=vec3(0);vec2 uv=vec2(q.x*float(z>>3),q.y*24.);
+  int z=partId(q),id=z&7;float hot=q.w,D=vA.w;vec3 V=nrm(eyeP()-P),m=nrm(N),em=vec3(0);vec2 uv=id==1?vec2(q.x*16.-8.,q.y*24.):vec2(q.x*float(z>>3),q.y*24.);
+  if(id==3){o=vec4(mirror(P,V,q.x,1.-c.rg*2.),1);return;}
   // hot water in front of the rock bends the picture of it
   if(hot>.03)uv+=(noi(P*1.9-vec3(0,uTime*.42,0),0.).rb-.5)*.09*smoothstep(.03,.30,hot);
   vec4 g=texture(tK,uv),a=vec4(.5);if(Y.w>.5)a=noid(P*vec3(1.,.6,1.),.55,D);
-  vec3 T=nrm(vec3(-m.z,.0001,m.x)),B=cross(T,m);float h=g.b,under=id==1?smoothstep(.50,.44,q.y*24./FLV):0.;
+  vec3 T=nrm(vec3(-m.z,.0001,m.x)),B=cross(T,m);float h=g.b;if(id==1){T=vec3(1,0,0);B=vec3(0,0,1);}
   // black sulphide, rust where it has met the sea water for long, pale anhydrite round young mouths
-  float iron=smoothstep(.42,.72,c.r+(a.r-.5)*.8+(h-.5)*.25),young=smoothstep(.04,.26,hot)*(1.-smoothstep(.3,.5,hot));
-  vec3 k=mix(vec3(.014,.014,.017),vec3(.190,.176,.170),h*h);k=mix(k,mix(vec3(.085,.030,.010),vec3(.46,.20,.055),h),iron*.85);k=mix(k,vec3(.30,.285,.26)*(.35+.9*h),young*.75);
+  float iron=smoothstep(.42,.80,c.r+(a.r-.5)*.8+(h-.5)*.35),young=smoothstep(.04,.26,hot)*(1.-smoothstep(.3,.5,hot));
+  vec3 k=mix(vec3(.016,.015,.017),vec3(.170,.150,.138),h*h);k=mix(k,mix(vec3(.050,.017,.008),mix(vec3(.26,.095,.030),vec3(.34,.19,.075),a.b),h),iron*.85);k=mix(k,vec3(.30,.285,.26)*(.25+1.0*h),young*.75);
   // mats of thread-like bacteria: a soft skin, orange in the middle where most sulphide seeps out, white at the edge
-  float x=c.g+(a.g-.5)*.9+(g.a-.5)*.20+(h-.4)*.25+m.y*.18,mat=smoothstep(.56,.74,x),core=smoothstep(.86,1.04,x)*(1.-under);
-  k=mix(k,mix(vec3(.42,.43,.40),vec3(.54,.21,.040),core)*(.55+.65*g.a),mat*.92);
-  vec2 s=(g.xy-.5)*mix(2.9,1.1,mat);vec3 n=nrm(m-T*s.x-B*s.y);
-  float ao=c.a*mix(.22,1.1,smoothstep(.12,.72,h+mat*.3)),gl=mix(.42,.12,max(mat,iron*.6));
-  if(under>0.){ // the mirror of hot water caught under a shelf
-    float w=noi(P*vec3(1.1,.6,1.1)+vec3(uTime*.03,0,uTime*.02),0.).r;n=nrm(mix(n,vec3((w-.5)*.6,-1.,(a.r-.5)*.6),under*.8));gl=mix(gl,1.,under);k=mix(k,vec3(.085,.080,.075),under*.8);em+=vec3(.80,.26,.055)*under*smoothstep(.40,.95,w)*.30;}
+  float x=c.g+(a.g-.5)*.9+(g.a-.5)*.55+(h-.4)*.35+m.y*.18,mat=smoothstep(.58,.90,x),core=smoothstep(.92,1.20,x);
+  k=mix(k,mix(vec3(.36,.37,.35),vec3(.36,.150,.035),core)*(.28+1.0*g.a),mat*.85);
+  vec2 s=(g.xy-.5)*mix(id==1?2.:3.2,1.6,mat);vec3 e=T*s.x+B*s.y;if(id==1)e-=(m+vec3(0,1,0))*(dot(e,m)/(1.15+m.y));vec3 n=nrm(m-e); // over a lip the slopes turn with the surface
+  float ao=c.a*mix(.16,1.12,smoothstep(.10,.70,h+mat*.2)),gl=mix(.46,.12,max(mat,iron*.6));
   // the throat glows: heat light, far too faint for a real eye, raised for the film
   float th=smoothstep(.42,1.,hot);em+=vec3(3.4,.85,.14)*th*th*(.6+.8*g.b);
   o=vec4(lit(k,P,n,V,gl,mat*.25,ao,1.+mat*.6,em),1);
-}`.replace('FLV', FLANGE_V + '.');
+}`;
+// the underside of the hot water caught beneath a shelf: a wavering mirror of the lit ground, with the glow of the vent coming through near the wall
+const F_POOL = /*glsl*/`
+vec3 mirror(vec3 P,vec3 V,float u,vec2 in1){ // u = 0 at the wall .. 1 at the lip, in1 = the way to the wall
+  vec4 a=noi(P*vec3(.9,.5,.9)+vec3(uTime*.021,uTime*.013,-uTime*.017),0.),b=noi(P.zyx*vec3(2.7,1.,2.7)+vec3(-uTime*.05,0,uTime*.043),0.);
+  vec2 w=(vec2(a.r,a.b)-.5)*.42+(vec2(b.r,b.b)-.5)*.20;vec3 n=nrm(vec3(w.x,-1.,w.y)),R=reflect(-V,n);R.y=min(R.y,-.06);
+  float t=min((P.y+1.45)/-R.y,9.),F=smoothstep(.75,.25,dot(n,V));vec3 Q=P+R*t;vec4 g=textureLod(tK,Q.zx*.6,3.);
+  vec3 e=(vec3(.17,.16,.155)*(.1+1.6*g.b*g.b)*lampOn(Q)*.9+wUp*.3)*exp(-wC*t)+vec3(.0035,.0135,.019)*(1.+R.y);
+  // the wall under the shelf stands upside down in it
+  float s=dot(R.xz,in1),x=u*.95/max(s,.08);vec3 S=P+R*x;g=textureLod(tK,vec2(dot(S.xz,vec2(-in1.y,in1.x)),S.y)*1.8,2.);
+  e=mix(e,mix(vec3(.012,.009,.008),vec3(.20,.13,.085),g.b*g.b)*(vE*.55+vG*.5+wUp),smoothstep(.02,.3,s)*smoothstep(2.6,1.2,x));
+  // seen square on one looks up through it, to the ceiling
+  vec3 c=mix(vE*vec3(.10,.065,.04)*(.4+a.g)+vec3(.02,.008,.003),e,.25+.75*F),d=nrm(vD);
+  // bright lines where the ripples focus the light, as on the skin of a pool
+  float l=1.-abs(a.r+.4*b.r-.70)*9.;c+=(vE*.05+vG*.06)*sq(max(l,0.))+vG*.45*pow(max(dot(R,d),0.),14.)+vec3(1.2,.33,.055)*exp(-u*7.)*(.25+.5*b.g);
+  return c*exp(-wC*vA.w)+vA.rgb;
+}
+`;
 // stones, mussels: still, one instance each
 const V_ROCK = V_LITE + /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;void main(){P=toWorld(position);N=qrot(iB,normal);M=position;q=part;t=iD;lite(P);gl_Position=proj(P);}`;
 const F_ROCK = F_LITE + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
@@ -333,10 +386,10 @@ void main(){
   vec3 p=position,n=normal,T;q=part;t=iD;u=iC;int id=partId(part);float s,ex=iC.y,d=iD.w;vec2 r=p.xz;
   if(id==0){s=part.x*iC.w;s+=p.y;
     // wider towards the mouth, with collars left from pauses in growth
-    r*=(.72+.26*part.x)*(.90+.24*fract(d*9.1))+.05*sin(s*31.+d*50.)*part.x+.16*pow(.5+.5*sin(s*mix(14.,24.,fract(d*4.3))+d*70.),14.);}
+    r*=(.72+.26*part.x)*(.90+.24*fract(d*9.1))+.025*sin(s*31.+d*50.)*part.x+.16*pow(.5+.5*sin(s*mix(14.,24.,fract(d*4.3))+d*70.),14.);}
   else{float gs=mix(.78,1.22,fract(d*7.7)),gw=mix(.82,1.22,fract(d*13.1)),h=p.y*gs;
     s=iC.w-.012+h-(1.-ex)*(${(WORM.plume * 1.06).toFixed(3)}*gs+.02);r*=gw*mix(.15,1.,smoothstep(.0,.8,ex));if(s<iC.w)r*=mix(.35,1.,ex*ex);
-    if(id==1)r*=1.+.10*part.w*sin(uTime*1.3+d*40.+part.x*5.+atan(p.x,p.z)*2.);} // the leaves breathe in the current
+    if(id==1)r+=vec2(-r.y,r.x)*.22*part.w*sin(uTime*1.3+d*40.+part.x*5.+atan(p.x,p.z)*2.);} // the leaves sway in the current
   vec3 c=mid(min(s,iC.w),T);if(s>iC.w)c+=T*(s-iC.w);
   if(id>0&&s>iC.w){float h=(s-iC.w);c.x+=h*h*(.9*sin(uTime*1.1+d*30.)+3.2*(fract(d*17.3)-.3));c.z+=h*h*(.9*cos(uTime*.8+d*20.)+3.*(fract(d*23.7)-.5));}
   // turn the ring from upright to the direction of the tube
@@ -347,35 +400,39 @@ const F_WORM = F_LITE + /*glsl*/`in vec3 P,N;in vec4 q;flat in vec4 t,u;
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),k;int id=partId(q);float px=pix(vA.w),tl=.30,gl=.35,ao,rim=1.;vec3 e=vec3(0);
   if(id==0){ // chitin tube: white above, stained by rust and mats below, dark inside the mouth
-    float s=q.x*u.w,z=noid(P*vec3(1.,.55,1.)+t.w,2.6,vA.w).r,r=sin(s*230.+t.w*60.+z*4.),x=q.x+(z-.5)*1.1+(fract(t.w*31.)-.5)*.45;r*=1.-smoothstep(.12,.5,px*230.);
-    k=mix(vec3(.50,.49,.44),vec3(.34,.25,.145),smoothstep(.80,.25,x));k=mix(k,vec3(.105,.055,.026),smoothstep(.42,.02,x)*.92);
-    k*=t.rgb*(.93+.08*r)*mix(.75,1.05,z);ao=smoothstep(-.05,.85,q.x)*.88+.12;if(q.w>.5){k*=.10;ao=.15;n=facing(n,V);}n=nrm(n+vec3(0,.12*r,0));
-  }else if(id==1){ // gills: leaves of fused threads full of blood, dark between the leaves, their free ends catch the light
-    float w=q.y*.5+.5,f=sin(q.x*96.+w*7.+t.w*50.);f*=1.-smoothstep(.5,1.6,px*600.);
-    k=mix(vec3(.060,.0006,.004),vec3(.86,.020,.024),smoothstep(.0,.80,w));k=mix(k,vec3(.95,.27,.20),smoothstep(.72,1.05,w)*(.20+.30*f+.25*q.x));
-    k*=(.86+.24*f)*mix(vec3(1),t.rgb,.8)*mix(vec3(.72,.60,.70),vec3(1.12),fract(t.w*11.7));
-    ao=mix(.22,1.,w)*smoothstep(-.10,.35,q.x+w*.2);tl=.62;gl=.22;rim=1.8;e=vec3(.020,.0006,.0010)*w;
-  }else{k=mix(vec3(.42,.06,.05),vec3(.80,.52,.45),smoothstep(.10,.80,q.x));tl=.5;gl=.55;ao=.45+.45*q.x;}
+    float s=q.x*u.w;vec4 a=noid(P*vec3(1.,.40,1.)+t.w,6.5,vA.w);float z=a.r,r=sin(s*230.+t.w*60.+z*7.),x=q.x+(a.b-.5)*1.3+(fract(t.w*31.)-.5)*.45;r*=1.-smoothstep(.12,.5,px*230.);
+    k=mix(vec3(.46,.44,.38),vec3(.30,.215,.125),smoothstep(.85,.30,x));k=mix(k,vec3(.085,.045,.022),smoothstep(.45,.05,x)*.92);k=mix(k,vec3(.13,.075,.035),smoothstep(.56,.72,a.g)*.65); // flakes and stains
+    n=nrm(n+(a.rbr-.5)*vec3(.7,.2,.7)*(1.-smoothstep(.002,.008,px)));k*=t.rgb*(.90+.12*r)*mix(.62,1.12,z);ao=smoothstep(-.05,.85,q.x)*.88+.12;if(q.w>.5){k*=.10;ao=.15;n=facing(n,V);}n=nrm(n+vec3(0,.12*r,0));
+  }else if(id==1){ // gills: leaves of fused threads full of blood, dark between the leaves; the threads come free at the edge, each as long as it likes
+    float w=q.y*.5+.5,y=q.x*46.-w*4.5+.5*sin(w*7.+t.w*20.),i=floor(y),f=abs(fract(y)-.5)*2.,far=smoothstep(.30,1.0,px*215.),h=fract(sin(i*12.9+floor(t.w*97.)*3.7+floor(q.w*40.)*7.)*4375.5);
+    #ifdef FRINGE
+    // from further off the threads merge into tufts
+    float y2=y*.27,j=floor(y2),f2=abs(fract(y2)-.5)*2.,l=.52+.48*h,l2=.70+.30*fract(sin(j*7.3+floor(q.w*40.)*5.1)*917.3),a=1.-mix(smoothstep(l-.12,l,w)+smoothstep(.45,.95,f+sq(w)*.42)*smoothstep(.22,.5,w),smoothstep(l2-.12,l2+.1,w+f2*f2*.22*smoothstep(.0,.6,w)),far);if(a<.3)discard;
+    #else
+    float a=1.;
+    #endif
+    f=mix(f,.5,far);
+    k=mix(vec3(.050,.0006,.003),vec3(.62,.012,.012),smoothstep(.0,.62,w));k=mix(k,vec3(.88,.10,.06),smoothstep(.55,1.05,w)*(.25+.5*h));
+    k*=(1.25-.65*f*f)*mix(vec3(1),t.rgb,.8)*mix(vec3(.62,.50,.60),vec3(1.15),fract(t.w*11.7));
+    ao=mix(.10,1.,w*w)*smoothstep(-.12,.30,q.x+w*.2)*(.45+.55*u.y);tl=.70;gl=.12;rim=1.1;e=vec3(.018,.0005,.0008)*w;
+    o=vec4(lit(k,P,n,V,gl,tl,ao,rim,e),min(a*1.5,1.));return;
+  }else{k=mix(vec3(.30,.03,.025),vec3(.60,.30,.25),smoothstep(.20,.95,q.x));tl=.5;gl=.55;ao=.35+.55*q.x;}
   o=vec4(lit(k,P,n,V,gl,tl,ao,rim,e),1);
-  #ifdef FRINGE
-  // free ends of the threads: a comb close by, a soft edge from further off
-  if(id==1){float w=q.y*.5+.5,x=smoothstep(.22,1.0,w),y=abs(fract(q.x*34.+w*1.5+.6*sin(w*9.+t.w*20.))-.5)*2.;y=mix(y,.5,smoothstep(.25,.8,px*220.));o.a=1.-x*smoothstep(.15,.85,y+x*.35)*.92;if(o.a<.12)discard;}
-  #endif
 }`;
 function worm(k) { // k = detail
   const P = [], R = WORM.R, H = WORM.plume, hi = k > .8, mid = k > .4, rows = hi ? 12 : mid ? 6 : 2, na = hi ? 9 : mid ? 5 : 3;
   const inside = hi ? 2 : mid ? 1 : 0; // the wall turns over the lip and goes back down, so an empty tube is hollow
   P.push(sheet(rows + 1 + inside, na, true, (u, v, i) => { const b = v * TAU, x = Math.min(1, i / rows), e = i - rows, r = e <= 0 ? R : e == 1 ? R * .90 : R * .80; return [Math.cos(b) * r, e == 1 ? .003 : e > 1 ? -.035 * (e - 1) : 0, Math.sin(b) * r, x, 0, e > 0 ? 1 : 0]; }, 0));
-  // leaves on both sides of the stalk, open towards +z: each starts on the stalk, sweeps up and outwards and curls round over the next one
-  const side = hi ? 7 : mid ? 4 : 2, nu = hi ? 14 : mid ? 6 : 3, nw = hi ? 2 : 1, wide = curve([[0, .22], [.12, .62], [.32, 1], [.58, .92], [.82, .62], [1, .20]]), o = [];
+  // leaves stand out from both sides of the stalk like the pages of an open book, sweep upwards and bow a little: together a soft, long brush
+  const side = hi ? 9 : mid ? 4 : 3, nu = hi ? 8 : mid ? 6 : 3, nw = hi ? 2 : 1, wide = curve([[0, .30], [.10, .62], [.30, .96], [.52, 1], [.76, .78], [.92, .50], [1, .30]]), o = [];
   for (const s of [1, -1]) for (let i = 0; i < side; i++) {
-    const a0 = (side > 2 ? .26 : .5) + (i + .5) / side * 2.6, grow = .74 + .46 * hs(i, s + 5, 9), up = [], tip = .90 + .16 * hs(i, s + 2, 4);
+    const a0 = .16 + (i + .5) / side * 2.78, grow = .84 + .30 * hs(i, s + 5, 9), up = [], tip = .92 + .14 * hs(i, s + 2, 4), bow = (hs(i, s + 7, 6) - .35) * .75, lean = .10 * (hs(i, s + 3, 2) - .5);
     const g = sheet(nu, nw, false, (u, v, a, b) => {
-      const w = b / nw, th = hs(i * 7 + s, a, 3) - .5, edge = b == nw, out = w * (edge ? 1 + ((a & 1) ? .09 : -.09) + .26 * th : 1), an = a0 + .82 * w * w * (i ? 1 : -.4) + .22 * Math.sin(u * 5 + i * 2.4 + s) * w, r = .0075 + H * (hi ? .37 : .33) * wide(u, o)[0] * grow * out;
-      up.push(s * Math.sin(an) * .8, .45, Math.cos(an) * .8); return [s * Math.sin(an) * r, H * (.02 + (.74 * u + out * .28 * (.3 + .7 * u)) * tip + (edge ? .035 * th : 0)), Math.cos(an) * r * .74, u, w * 2 - 1, w]; }, 1);
-    const N = normals(g).slice(); for (let v = 0; v < N.length; v += 3) { const f = Math.sign(N[v] * up[v] + N[v + 1] * up[v + 1] + N[v + 2] * up[v + 2]) || 1; let l = 0; for (let j = 0; j < 3; j++) { N[v + j] = N[v + j] * f * .55 + up[v + j] * .75; l += N[v + j] ** 2; } l = 1 / Math.sqrt(l); for (let j = 0; j < 3; j++) N[v + j] *= l; } g.n = N; P.push(g); } // rounded normals make the bundle read as one soft body
-  if (k > .3) { const st = curve([[0, .0065, 0], [.35, .0075, .32], [.75, .0100, .74], [.92, .0092, .88], [1, .002, .91]]), sa = hi ? 9 : 4;
-  P.push(sheet(hi ? 6 : mid ? 3 : 2, sa, true, (u, v) => { st(u, o); const a = -v * TAU, r = o[0] * (1 - .30 * Math.exp(-((Math.sin(a) - 1) ** 2) * 6)); return [Math.cos(a) * r * 1.25, o[1] * H, Math.sin(a) * r * .85 + .004, u, 0, 0]; }, 2)); } // two halves with a groove between them
+      const w = b / nw, an = a0 + bow * w * w + .20 * Math.sin(u * 5 + i * 2.4 + s) * w, r = .0060 + H * .335 * wide(u, o)[0] * grow * w;
+      up.push(s * Math.sin(an), .35, Math.cos(an)); return [s * Math.sin(an) * r, H * (.02 + (.80 * u + w * .23 * (.35 + .65 * u)) * tip), Math.cos(an) * r * .80 + H * lean * u * w, u, w * 2 - 1, w * (i + 1) / (side + 1)]; }, 1);
+    const N = normals(g).slice(); for (let v = 0; v < N.length; v += 3) { const f = Math.sign(N[v] * up[v] + N[v + 1] * up[v + 1] + N[v + 2] * up[v + 2]) || 1; let l = 0; for (let j = 0; j < 3; j++) { N[v + j] = N[v + j] * f * .40 + up[v + j] * .85; l += N[v + j] ** 2; } l = 1 / Math.sqrt(l); for (let j = 0; j < 3; j++) N[v + j] *= l; } g.n = N; P.push(g); } // rounded normals make the bundle read as one soft body
+  if (k > .3) { const st = curve([[0, .0065, 0], [.35, .0075, .32], [.75, .0100, .74], [.92, .0092, .90], [1, .002, .94]]), sa = hi ? 9 : 4;
+  P.push(sheet(hi ? 6 : mid ? 3 : 2, sa, true, (u, v) => { st(u, o); const a = -v * TAU, r = o[0] * (1 - .30 * Math.exp(-((Math.sin(a) - 1) ** 2) * 6)); return [Math.cos(a) * r * .95, o[1] * H, Math.sin(a) * r * .85 + .001, u, 0, 0]; }, 2)); } // two halves with a groove between them
   return merge(P);
 }
 
@@ -557,7 +614,7 @@ void main(){
   vec4 z=eddy(q2,yy+L.y*e*bh,1.);float sh=skin(q2,z),lam=smoothstep(-.60,1.15,.16-sh*1.1)*mix(1.,.65,smoothstep(1.,5.,y))*(.55+.8*z.a),R=length(q),side=sat(dot(q/max(R,.2),L.xz)*.75+.40),edge=smoothstep(.50,1.25,R),hot=exp(-y/(.035+E.w*2.4));
   // soot is nearly black: only thin edges that pass the lamp's light on come out of the dark, and faintly the billows that face it. The lamp is
   // turned down for black smoke close by, which would look like steam. Pale smoke (kind 1) takes more light
-  vec2 g=G.y<.5?vec2(.14,2.0*edge):vec2(.50,1.9);vec3 e1=G.y<.5?vE*mix(.45,1.,smoothstep(1.5,7.,distance(E.xyz,uC.xyz))):vE;
+  vec2 g=G.y<.5?vec2(.10,1.1*edge):vec2(.50,1.9);vec3 e1=G.y<.5?vE*mix(.45,1.,smoothstep(1.5,7.,distance(E.xyz,uC.xyz))):vE;
   vec3 c=K.rgb*(e1*(.07+g.x*lam*lam*(.20+.80*side)+g.y*edge*edge*side*side*lam)+vG*vec3(.30,.36,.45)*(.25+.5*(1.-lam))+wUp*.9)+vB*edge*.30;
   // warm light out of the throat, caught on the underside of the folds
   c+=vec3(2.7,.78,.15)*hot*hot*(.25+.75*lam)+vec3(.46,.15,.035)*exp(-y/(.12+E.w*7.))*sq(sat(1.-lam))*.45;
@@ -590,7 +647,7 @@ const F_FLAKE = /*glsl*/`flat in vec3 c;void main(){vec2 q=gl_PointCoord*2.-1.;f
 function vents(ctx) {
   ctx.ground = ground;
   const objects = [], jobs = [], rnd = ctx.rnd, range = ctx.range, tG = { value: null }, tK = { value: null }, Y = new Float32Array([PLUME.U, .02, 6, 1]), VL = new Float32Array(NG * 8), HL = new Float32Array(NH * 8);
-  const uY = { value: Y }, light = { Y: uY, VL: { value: VL }, HL: { value: HL } }, still = ctx.mat({ vs: V_STILL, fs: F_GROUND, uniforms: { ...light, tG, tK } }), rock = ctx.mat({ vs: V_STILL, fs: F_STACK, uniforms: { ...light, tK } });
+  const uY = { value: Y }, light = { Y: uY, VL: { value: VL }, HL: { value: HL } }, OC = { value: Float32Array.from(SHADE.flat()) }, defs = '#define SHADOW', still = ctx.mat({ vs: V_STILL, fs: F_GROUND, defs, uniforms: { ...light, tG, tK, OC } }), rock = ctx.mat({ vs: V_STILL, fs: F_STACK(), defs, uniforms: { ...light, tK, OC } });
   FAR.forEach((f, i) => { const a = f[0] / 57.3, e = f[1] / 57.3; HL.set([Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e), 1 / (1 - Math.cos(f[2] / 57.3)), f[3], f[4], 0, 0], i * 8); });
   GLOWS.forEach((g, i) => { VL.set(g.slice(0, 4), i * 8); });
   const mouths = [], spots = []; // plume sources; places on the rock where yeti crabs hold on
@@ -600,45 +657,48 @@ function vents(ctx) {
   const BLACK = [.064, .046, .040], GREY = [.150, .132, .125], CLEAR = [.75, .72, .66];
   const hold = (part, m, y0, y1) => { const N = normals(part), P = part.p; for (let t = 0, got = 0; t < m * 40 && got < m; t++) { const v = Math.floor(rnd() * P.length / 3) * 3, ny = N[v + 1]; if (P[v + 1] < y0 || P[v + 1] > y1 || ny < -.35 || ny > .75 || part.q[v / 3 * 4 + 3] > .25) continue; let ok = true; for (const s of spots) if ((s[0] - P[v]) ** 2 + (s[1] - P[v + 1]) ** 2 + (s[2] - P[v + 2]) ** 2 < .0075) ok = false; if (!ok) continue; spots.push([P[v], P[v + 1], P[v + 2], N[v], ny, N[v + 2]]); got++; } };
 
-  const bed = ctx.mesh(ctx.empty(), still, ORD.SOLID + 3); objects.push(bed); jobs.push(...bake(ctx, RELIEF, F_RELIEF, 12, false, (t) => { tG.value = t; }), ...bake(ctx, 512, F_CRUST, 8, true, (t) => { tK.value = t; })); { const work = groundMesh(); for (let i = 0; i < RINGS; i += 6) jobs.push(() => work(i, Math.min(RINGS, i + 6))); jobs.push(() => { bed.geometry = merge([work(0, 0)]); }); }
-  if (ctx.water.p.c[0] > .2) { ctx.water.p.c = [.155, .074, .060]; ctx.water.p.power = 36; ctx.water.p.sea = [.0009, .0034, .0074]; ctx.water.p.up = [.014, .036, .054]; ctx.water.set(); } // a little red kept, as a film crew's filter would
+  const bed = ctx.mesh(ctx.empty(), still, ORD.SOLID + 3); objects.push(bed); jobs.push(...bake(ctx, RELIEF, F_RELIEF, 24, (t) => { tG.value = t; }), ...bake(ctx, 1024, F_CRUST, 24, (t) => { tK.value = t; })); { const work = groundMesh(); for (let i = 0; i < RINGS; i += 6) jobs.push(() => work(i, Math.min(RINGS, i + 6))); jobs.push(() => { bed.geometry = merge([work(0, 0)]); }); }
+  if (ctx.water.p.c[0] > .2) { ctx.water.p.c = [.155, .074, .060]; ctx.water.p.power = 44; ctx.water.p.from = [-2.5, 2.1, -.9]; ctx.water.p.back = .0012; ctx.water.p.cone = 60; ctx.water.p.soft = 40; ctx.water.p.lamp = [.88, .95, .98]; ctx.water.p.sea = [.0009, .0034, .0074]; ctx.water.p.up = [.014, .036, .054]; ctx.water.set(); } // a little red kept, as a film crew's filter would
   // chimney groups in three meshes, each skipped when out of view
   const groups = [[], [], [], [], [], [], []], stacks = groups.map(() => { const m = ctx.mesh(ctx.empty(), rock, ORD.SOLID + 2); objects.push(m); return m; });
   const G = (i, f) => jobs.push(() => { groups[i].push(f()); }), solid = ctx.addSolid;
   // 0: the great edifice ahead, 8 m of trunk with shelves and three smoking spires
   G(0, () => { const a = column({ x: 2.55, z: 7.5, y: 2.6, h: 4.3, r: [[0, .55], [.4, .36], [.75, .24], [1, .115]], lean: [.35, .1], seg: [30, 18], k: 2.1, mouth: .05 }); smoke(.05, axis(.05, 1.3), 0, 9, BLACK, 1); return a; });
-  G(0, () => { const a = column({ x: 1.72, z: 7.25, y: .9, h: 3.1, r: [[0, .55], [.35, .34], [.8, .20], [1, .095]], lean: [-.55, -.35], seg: [26, 16], k: 3.7, mouth: .04 }); smoke(.04, axis(.04, 1.1), 0, 9, BLACK, 1); return a; });
-  G(0, () => { const a = column({ x: 3.35, z: 7.2, y: -.6, h: 2.9, r: [[0, .62], [.4, .36], [.8, .18], [1, .08]], lean: [.35, -.45], seg: [24, 16], k: 4.4, mouth: .032 }); smoke(.032, axis(.032, .9), 1, 8, GREY, .8); return a; });
-  G(0, () => join([flange(2.38, 7.55, -.05, .95, .62, -2.2, 1), flange(2.42, 7.5, 1.2, .9, .78, -1.2, 2), flange(2.5, 7.5, 2.2, .75, .5, -2.7, 3), flange(2.5, 7.55, 3.1, .5, .42, -.7, 4, [8, 20])]));
+  G(0, () => { const a = column({ x: 1.85, z: 7.3, y: -.6, h: 4.6, r: [[0, .55], [.35, .46], [.6, .34], [.85, .20], [1, .095]], lean: [-.6, -.4], seg: [38, 22], k: 3.7, mouth: .04 }); smoke(.04, axis(.04, 1.1), 0, 9, BLACK, 1); return a; });
+  G(0, () => { const a = column({ x: 3.35, z: 7.2, y: -1.2, h: 3.5, r: [[0, .8], [.4, .40], [.8, .18], [1, .08]], lean: [.35, -.45], seg: [30, 20], k: 4.4, mouth: .032 }); smoke(.032, axis(.032, .9), 1, 8, GREY, .8); return a; });
+  G(0, () => join([flange(2.4, 7.55, 1.30, .98, .78, -2.1, 2, 84), flange(2.36, 7.5, .06, 1.0, .62, -1.35, 1, 72)]));
+  G(0, () => join([flange(2.45, 7.5, 2.25, .85, .52, -2.7, 3), flange(2.5, 7.55, 3.15, .55, .45, -.9, 4), flange(2.3, 7.55, -.62, 1.15, .5, -2.65, 6)]));
   // 1: twin columns to the left, and the candelabra close by
   G(1, () => { const a = column({ x: -4.4, z: 5.7, h: 5.0, r: [[0, .95], [.2, .62], [.5, .50], [.75, .36], [1, .12]], lean: [-.25, .2], seg: [36, 22], k: 5.9, mouth: .05 }); smoke(.05, axis(.05, 1.5), 0, 9, BLACK, 1); return a; });
-  G(1, () => { const a = column({ x: -3.75, z: 5.35, h: 3.2, r: [[0, .7], [.25, .42], [.6, .33], [.85, .22], [1, .09]], lean: [.35, -.25], seg: [28, 18], k: 6.6, mouth: .035 }); smoke(.035, axis(.035, 1), 0, 8, BLACK, .9); hold(a, 7, -1.1, .9); return join([a, flange(-4.38, 5.7, .75, .5, .45, -1.9, 8, [8, 20])]); });
+  G(1, () => { const a = column({ x: -3.75, z: 5.35, h: 3.2, r: [[0, .7], [.25, .42], [.6, .33], [.85, .22], [1, .09]], lean: [.35, -.25], seg: [28, 18], k: 6.6, mouth: .035 }); smoke(.035, axis(.035, 1), 0, 8, BLACK, .9); hold(a, 7, -1.1, .9); return join([a, flange(-4.38, 5.7, .75, .5, .55, -1.0, 8), flange(-4.4, 5.7, 1.75, .42, .4, -.3, 9, 32)]); });
   G(1, () => { const P = [column({ x: -1.55, z: 4.1, h: 1.15, r: [[0, .85], [.25, .60], [.6, .50], [.9, .36], [1, .04]], seg: [17, 24], k: 7.2, open: false, rough: 1.4 })]; hold(P[0], 10, -1.6, -.7);
     const c = [[-1.60, 4.16, 1.95, .02, .03, .024, 1.2, 0], [-1.36, 4.02, 1.30, .05, -.04, .019, 1, 0], [-1.84, 4.02, 1.18, -.03, -.05, .017, .8, 0], [-1.44, 4.34, 1.55, .02, .06, .02, 1, 0], [-2.0, 4.24, .74, -.05, .03, .014, .6, 2], [-1.22, 3.84, .60, .04, -.05, .013, .5, 2], [-1.62, 3.84, .84, 0, -.05, .015, .7, 2], [-1.14, 4.18, .92, .05, .02, .015, .7, 2]];
     for (const s of c) { P.push(column({ x: s[0], z: s[1], y: -1.12, h: s[2], r: [[0, .20], [.22, .125], [.55, .088], [.82, .060], [1, s[5] * 1.8]], lean: [s[3], s[4]], seg: [16, 11], k: s[0] * 9 + s[1], mouth: s[5], rough: 1.5, seep: .12 })); smoke(s[5], axis(s[5], s[6]), s[7], s[7] == 2 ? 1.1 : 6, s[7] == 2 ? CLEAR : s[7] ? GREY : BLACK, s[7] == 2 ? .5 : .85); } hold(P[1], 4, -1, .1); hold(P[4], 3, -1, 0); return join(P); });
   // the beehive: a column crowned by a ribbed bulb that leaks clear hot water
-  G(0, () => { const a = column({ x: 3.3, z: 2.5, h: 1.75, r: [[0, .72], [.25, .42], [.6, .29], [.9, .23], [1, .2]], lean: [.12, .06], seg: [22, 16], k: 8.8, open: false }); hold(a, 8, -1.5, -.3); const X = LAST[0], Z = LAST[2], Y = LAST[1] - .06;
+  G(0, () => { const a = column({ x: 1.6, z: 1.75, h: 1.75, r: [[0, .72], [.25, .42], [.6, .29], [.9, .23], [1, .2]], lean: [.12, .06], seg: [22, 16], k: 8.8, open: false }); hold(a, 8, -1.5, -.3); const X = LAST[0], Z = LAST[2], Y = LAST[1] - .06;
     const b = column({ x: X, z: Z, y: Y, h: .74, r: [[0, .16], [.12, .29], [.38, .35], [.66, .30], [.88, .17], [1, .05]], seg: [38, 20], k: 9.1, id: 2, ribs: 26, mouth: .02, seep: .10 }); smoke(.10, axis(.05, .5), 2, 2.2, CLEAR, 1);
     const c = column({ x: X - .24, z: Z - .17, y: Y - .35, h: .58, r: [[0, .08], [.2, .15], [.55, .165], [.85, .10], [1, .03]], lean: [-.05, -.04], seg: [22, 12], k: 9.9, id: 2, ribs: 18, mouth: .014, seep: .10 }); smoke(.05, axis(.025, .4), 2, 1.4, CLEAR, .8); return join([a, b, c]); });
-  G(0, () => column({ x: 2.3, z: 7.6, h: 5.2, r: [[0, 1.55], [.15, 1.15], [.4, .92], [.62, .98], [.8, .66], [1, .34]], lean: [.35, -.15], seg: [40, 30], k: 1.3, open: false }));
+  G(0, () => column({ x: 2.3, z: 7.6, h: 5.2, r: [[0, 1.55], [.15, 1.15], [.4, .92], [.62, .98], [.8, .66], [1, .34]], lean: [.35, -.15], seg: [64, 52], k: 1.3, open: false }));
+  // young spires on the shelves and shoulders
+  G(0, () => { const P = []; for (const e of [[1.62, 1.40, 6.55, .34], [1.95, 1.44, 6.35, .20], [1.30, 1.38, 6.9, .24], [2.35, .17, 6.2, .30], [2.75, .18, 6.25, .46], [3.05, .2, 6.5, .22], [1.35, -.55, 7.0, .3], [1.6, -.52, 6.6, .2], [2.0, 2.36, 6.75, .3], [1.75, 2.36, 7.0, .2]]) P.push(column({ x: e[0], z: e[2], y: e[1] - .05, h: e[3], r: [[0, .085], [.3, .05], [.7, .034], [1, .02]], lean: [.02, -.02], seg: [7, 8], k: e[0] * 5 + e[2], mouth: .010, rough: 1.2, open: e[3] > .25, seep: .05 })); return join(P); });
   // 2: behind the viewer and far off
-  G(2, () => { const a = column({ x: -6.4, z: -4.4, h: 6.4, r: [[0, 1.2], [.2, .8], [.5, .58], [.8, .36], [1, .11]], lean: [.5, -.3], seg: [44, 24], k: 11, mouth: .05 }); smoke(.05, axis(.05, 1.4), 0, 9, BLACK, 1); return join([a, flange(-6.3, -4.45, .9, .75, .8, .9, 12, [7, 18])]); });
+  G(2, () => { const a = column({ x: -6.4, z: -4.4, h: 6.4, r: [[0, 1.2], [.2, .8], [.5, .58], [.8, .36], [1, .11]], lean: [.5, -.3], seg: [44, 24], k: 11, mouth: .05 }); smoke(.05, axis(.05, 1.4), 0, 9, BLACK, 1); return join([a, flange(-6.3, -4.45, .9, .75, .8, .9, 12, 30)]); });
   G(2, () => { const a = column({ x: 5.6, z: -5.6, h: 5.2, r: [[0, 1.3], [.25, .78], [.55, .62], [.8, .34], [1, .10]], lean: [-.4, .35], seg: [40, 24], k: 13, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
-    const b = column({ x: 4.7, z: -5.0, h: 2.9, r: [[0, .6], [.3, .34], [.8, .19], [1, .075]], lean: [-.25, .15], seg: [22, 16], k: 14, mouth: .03 }); smoke(.03, axis(.03, .9), 1, 7, GREY, .8); return join([a, b, flange(5.5, -5.5, .4, .72, .75, 2.4, 15, [7, 18])]); });
-  G(2, () => { const a = column({ x: -.2, z: -9.6, h: 8.8, r: [[0, 1.7], [.2, 1.1], [.45, .85], [.7, .55], [.9, .28], [1, .12]], lean: [.6, .3], seg: [44, 26], k: 16, mouth: .055 }); smoke(.055, axis(.055, 1.5), 0, 9, BLACK, 1); return join([a, flange(-.1, -9.5, 1.4, .95, 1.0, 1.4, 17, [7, 18]), flange(0, -9.5, 3.2, .75, .75, 2.2, 18, [7, 16])]); });
+    const b = column({ x: 4.7, z: -5.0, h: 2.9, r: [[0, .6], [.3, .34], [.8, .19], [1, .075]], lean: [-.25, .15], seg: [22, 16], k: 14, mouth: .03 }); smoke(.03, axis(.03, .9), 1, 7, GREY, .8); return join([a, b, flange(5.5, -5.5, .4, .72, .75, 2.4, 15, 30)]); });
+  G(2, () => { const a = column({ x: -.2, z: -9.6, h: 8.8, r: [[0, 1.7], [.2, 1.1], [.45, .85], [.7, .55], [.9, .28], [1, .12]], lean: [.6, .3], seg: [44, 26], k: 16, mouth: .055 }); smoke(.055, axis(.055, 1.5), 0, 9, BLACK, 1); return join([a, flange(-.1, -9.5, 1.4, .95, 1.0, 1.4, 17, 24), flange(0, -9.5, 3.2, .75, .75, 2.2, 18, 24)]); });
   G(2, () => { const P = [column({ x: -2.75, z: -4.9, h: 1.25, r: [[0, .85], [.25, .62], [.6, .50], [.9, .34], [1, .04]], seg: [14, 20], k: 31.2, open: false, rough: 1.4 })]; hold(P[0], 6, -1.6, -.7);
     for (const e of [[-2.8, -4.95, 1.85, .06, .02, .024, 1.2, 0], [-2.5, -4.8, 1.25, .08, .05, .019, 1, 0], [-3.05, -4.75, 1.0, -.05, .05, .016, .8, 1], [-2.72, -4.55, .62, .02, .06, .014, .6, 2]]) { P.push(column({ x: e[0], z: e[1], y: -1.05, h: e[2], r: [[0, .20], [.22, .125], [.55, .088], [.82, .060], [1, e[5] * 1.8]], lean: [e[3], e[4]], seg: [14, 10], k: e[0] * 9 - e[1], mouth: e[5], rough: 1.5, seep: .12 })); smoke(e[5], axis(e[5], e[6]), e[7], e[7] == 2 ? 1.1 : 6, e[7] == 2 ? CLEAR : e[7] ? GREY : BLACK, e[7] == 2 ? .5 : .85); } return join(P); });
   // 3: a leaning pair to the right. 4: a broad mound with three spires to the left
   G(3, () => { const a = column({ x: 7.4, z: -.7, h: 4.6, r: [[0, 1.25], [.2, .80], [.5, .52], [.78, .34], [1, .11]], lean: [-.5, .45], seg: [36, 22], k: 23, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
-    const b = column({ x: 6.75, z: .15, h: 2.7, r: [[0, .75], [.3, .40], [.75, .24], [1, .085]], lean: [.15, .4], seg: [22, 16], k: 24.5, mouth: .034 }); smoke(.034, axis(.034, 1), 0, 7, BLACK, .9); hold(b, 3, -1.2, .3); return join([a, b, flange(7.3, -.65, .55, .62, .7, -1.7, 25, [7, 18]), flange(7.2, -.5, 1.75, .45, .5, -2.6, 26, [7, 16])]); });
+    const b = column({ x: 6.75, z: .15, h: 2.7, r: [[0, .75], [.3, .40], [.75, .24], [1, .085]], lean: [.15, .4], seg: [22, 16], k: 24.5, mouth: .034 }); smoke(.034, axis(.034, 1), 0, 7, BLACK, .9); hold(b, 3, -1.2, .3); return join([a, b, flange(7.3, -.65, .55, .62, .7, -2.6, 25, 30), flange(7.2, -.5, 1.75, .45, .5, 2.6, 26, 24)]); });
   G(4, () => { const a = column({ x: -7.6, z: .5, h: 3.9, r: [[0, 1.5], [.22, .95], [.5, .66], [.78, .34], [1, .10]], lean: [.35, -.5], seg: [34, 22], k: 27, mouth: .045 }); smoke(.045, axis(.045, 1.3), 0, 9, BLACK, 1);
     const b = column({ x: -6.75, z: -.35, h: 2.5, r: [[0, .8], [.3, .42], [.75, .22], [1, .08]], lean: [.12, -.25], seg: [22, 16], k: 28, mouth: .03 }); smoke(.03, axis(.03, .9), 1, 6, GREY, .8);
-    const c = column({ x: -7.1, z: 1.55, h: 3.1, r: [[0, .8], [.3, .44], [.75, .25], [1, .085]], lean: [.2, .3], seg: [22, 16], k: 29, mouth: .036 }); smoke(.036, axis(.036, 1.1), 0, 8, BLACK, .9); return join([a, b, c, flange(-7.45, .45, .35, .8, .7, 1.4, 30, [8, 24])]); });
+    const c = column({ x: -7.1, z: 1.55, h: 3.1, r: [[0, .8], [.3, .44], [.75, .25], [1, .085]], lean: [.2, .3], seg: [22, 16], k: 29, mouth: .036 }); smoke(.036, axis(.036, 1.1), 0, 8, BLACK, .9); return join([a, b, c, flange(-7.45, .45, .35, .8, .7, .3, 30, 36)]); });
   // the skyline: spires 9 to 21 m out, outlines against the light of the vents beyond
   for (const half of [0, 1]) G(5 + half, () => { const P = []; for (const e of [[-12, 8, 7.5, 1.7, .7, 0], [11.5, 4.5, 6.5, 1.6, -.6, .5], [9.3, 6.1, 3.8, 1, .2, .5], [7.4, 12.6, 6.5, 1.5, -.5, .2], [-7.5, 13.5, 8, 1.7, .6, 0], [-10.2, 10.6, 4, 1.1, -.2, .2], [13.8, -3.6, 6.8, 1.6, .3, .6], [12.3, -6.2, 4.2, 1.1, -.4, 0], [9.2, -11.5, 8, 1.8, -.5, .4], [-6.2, -13.2, 7.2, 1.6, .5, 0], [-8.6, -11.5, 4.3, 1.1, .2, .3], [-13.5, -4.8, 6.4, 1.5, .4, -.4], [-15.2, 1.6, 7.8, 1.7, -.3, .4], [-13.4, 3.4, 4.1, 1, .3, 0]]) { if ((e[1] < 0 ? 1 : 0) != half) continue;
     const open = e[2] > 6.6; P.push(column({ x: e[0], z: e[1], h: e[2], r: [[0, e[3]], [.3, e[3] * .56], [.75, e[3] * .27], [1, .09]], lean: [e[4], e[5]], seg: [15, 11], k: 40 + e[0], open, mouth: .05 })); if (open) smoke(.06, axis(.06, 1.4), 0, 9, BLACK, 1); } return join(P); });
   jobs.push(() => { stacks[0].geometry = merge(groups[0]); }, () => { stacks[1].geometry = merge(groups[1]); }, () => { stacks[2].geometry = merge(groups[2]); }, () => { stacks[3].geometry = merge(groups[3]); stacks[4].geometry = merge(groups[4]); }, () => { stacks[5].geometry = merge(groups[5]); stacks[6].geometry = merge(groups[6]); });
-  const S = [[2.4, -.8, 7.5, 1.35], [2.5, 1.4, 7.5, 1.35], [2.7, 3.8, 7.5, .75], [2.8, 5.9, 7.6, .4], [1.4, 3, 7, .4], [-4.4, -.9, 5.7, .8], [-4.45, 1.4, 5.8, .6], [-3.7, -.6, 5.3, .6], [-1.55, -1.3, 4.1, .55], [-1.5, -.2, 4.1, .4], [3.4, -1.2, 2.5, .38], [3.42, -.1, 2.55, .36], [-6.4, -.7, -4.4, 1.0], [-6.2, 2, -4.5, .7], [5.6, -.8, -5.6, 1.1], [5.4, 1.4, -5.4, .7], [-.2, -.5, -9.6, 1.3], [0, 2.6, -9.5, 1], [-2.75, -1, -4.9, .6], [-2.75, .1, -4.85, .4], [7.4, -.7, -.7, .95], [7.2, 1.4, -.5, .6], [6.8, -.4, .2, .5], [-7.6, -.8, .5, 1.1], [-7.45, 1, .4, .7], [-6.75, -.5, -.35, .5], [-7.1, -.3, 1.6, .5]];
+  const S = [[2.4, -.8, 7.5, 1.35], [2.5, 1.4, 7.5, 1.35], [2.7, 3.8, 7.5, .75], [2.8, 5.9, 7.6, .4], [1.4, 3, 7, .4], [-4.4, -.9, 5.7, .8], [-4.45, 1.4, 5.8, .6], [-3.7, -.6, 5.3, .6], [-1.55, -1.3, 4.1, .55], [-1.5, -.2, 4.1, .4], [1.7, -1.2, 1.75, .38], [1.72, -.1, 1.8, .36], [-6.4, -.7, -4.4, 1.0], [-6.2, 2, -4.5, .7], [5.6, -.8, -5.6, 1.1], [5.4, 1.4, -5.4, .7], [-.2, -.5, -9.6, 1.3], [0, 2.6, -9.5, 1], [-2.75, -1, -4.9, .6], [-2.75, .1, -4.85, .4], [7.4, -.7, -.7, .95], [7.2, 1.4, -.5, .6], [6.8, -.4, .2, .5], [-7.6, -.8, .5, 1.1], [-7.45, 1, .4, .7], [-6.75, -.5, -.35, .5], [-7.1, -.3, 1.6, .5]];
   for (const s of S) solid(s[0], s[1], s[2], s[3]); for (const s of THICKETS) solid(s[0], ground(s[0], s[1]) + .15, s[1], s[2] * .85);
 
   // ---- loose pillows and rubble
@@ -700,7 +760,7 @@ function vents(ctx) {
   let few = 0, NP = 0, src = null, idx = null, key = null, aE, aG, aK;
   jobs.push(() => {
     // warm seepage under the shelves and out of the fissure
-    for (const w of [[2.0, -.05, 6.35, .16], [2.7, 1.25, 6.3, .16], [THICKETS[0][0], -1.5, THICKETS[0][1], .20], [THICKETS[1][0], -1.5, THICKETS[1][1], .20], [-1.2, -2.6, fissure(-1.2), .16], [1.5, -2.6, fissure(1.5), .16]]) { LAST[0] = w[0]; LAST[1] = w[1]; LAST[2] = w[2]; smoke(w[3], .34, 2, 2.4, CLEAR, .55); }
+    for (const w of [[1.55, 1.34, 6.2, .15], [2.75, .1, 6.1, .14], [THICKETS[0][0], -1.5, THICKETS[0][1], .20], [THICKETS[1][0], -1.5, THICKETS[1][1], .20], [-1.2, -2.6, fissure(-1.2), .16], [1.5, -2.6, fissure(1.5), .16]]) { LAST[0] = w[0]; LAST[1] = w[1]; LAST[2] = w[2]; smoke(w[3], .34, 2, 2.4, CLEAR, .55); }
     NP = mouths.length; src = new Float32Array(NP * 12); idx = new Int32Array(NP); key = new Float32Array(NP);
     mouths.forEach((m, i) => { idx[i] = i; src.set([m[0], m[1] - .004, m[2], m[3], m[4], m[5], m[6], rnd(), m[7][0], m[7][1], m[7][2], m[8]], i * 12); });
     let v = 0; for (let i = 0; i < NP && v < 6; i++) if (src[i * 12 + 5] < 1.5 && src[i * 12 + 2] > 0) { for (let k = 0; k < 4; k++) { VT[v * 4 + k] = src[i * 12 + k]; VT[24 + v * 4 + k] = src[i * 12 + 4 + k]; } v++; }
@@ -769,9 +829,9 @@ function vents(ctx) {
       const lazy = smooth(-.25, .35, Math.sin(time * .37 + sd * 2.3) + .4 * Math.sin(time * .83 + sd)); fm.goal[i] = POUT.U * (.30 + .75 * lazy); fm.amp[i] += (.30 + .70 * lazy - fm.amp[i]) * (1 - Math.exp(-dt * 1.5)); fm.step(i, dt);
     }
   }
-  const GL = [[-1.55, .3, 3.9, 2.8, 1.5], [2.1, 1.9, 6.1, 5.2, 2.6], [-4.0, 2.4, 5.0, 4.4, 2.5], [-2.6, .3, -4.6, 3.4, 1.8]];
+  const GL = [[-1.55, .3, 3.9, 2.8, 1.5], [1.7, 3.2, 6.2, 5.0, 2.4], [-4.0, 2.4, 5.0, 4.4, 2.5], [-2.6, .3, -4.6, 3.4, 1.8]];
   const GL2 = Float32Array.from(GLOWS, (g) => g[4]), BOX = new Float32Array([2.6, 2, 6.2, 5.8, -3.1, .8, 4.9, 4.5, -.6, 1, -6.6, 7.2, 7.2, .6, -.4, 3.9, -7.3, .5, .5, 3.9]); let blink = 0; // middle and reach of the first five groups
-  return { objects, jobs, dive: 3, focus, crabs, fish, worms, yetis, touch, probe: 0,
+  return { objects, jobs, dive: 3, focus, crabs, fish, worms, yetis, thickets: THICKETS, touch, probe: 0,
     setQuality(q) { const f = q < .3 ? 2 : q < .5 ? 1 : 0; if (f != few) { few = f; if (aE) aE.userData = null; } Y[2] = Math.round(2.5 + 3.5 * q); Y[3] = q; flakes.geometry.setDrawRange(0, Math.round(140 + 280 * q)); worms.cap[0] = Math.round(4 + 8 * q); worms.cap[1] = Math.round(20 + 28 * q); },
     start() {
       if (copies) { for (let i = 0; i < kept.length; i++) kept[i].set(copies[i]); clock = clock0; tick = nums[0]; turn = nums[1]; calm = nums[2]; nextA = nums[3]; }
