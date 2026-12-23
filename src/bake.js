@@ -221,10 +221,10 @@ void main(){
   float r=1.-abs(gn(vec3(x*36.,3.,1.)));
   float inner=smoothstep(.0,.05,x)*smoothstep(.27,.2,x),mid=smoothstep(.2,.28,x)*smoothstep(.615,.6,x),outer=smoothstep(.645,.66,x)*smoothstep(1.,.975,x);
   float d=inner*(.17+.22*s+.16*r*r)+mid*(.78+.55*s)+outer*(.56+.38*s);
-  d*=1.+.30*gn(vec3(x*170.,5.,3.))+.22*gn(vec3(x*420.,1.,7.));d+=.10*smoothstep(.61,.63,x)*smoothstep(.65,.63,x)*step(.0,s);
+  d*=1.+.55*gn(vec3(x*60.,2.,9.))+.42*gn(vec3(x*170.,5.,3.))+.30*gn(vec3(x*420.,1.,7.));d+=.10*smoothstep(.61,.63,x)*smoothstep(.65,.63,x)*step(.0,s);
   d*=1.-.93*exp(-pow((x-.885)/.0045,2.));d*=1.-.6*exp(-pow((x-.335)/.003,2.))-.6*exp(-pow((x-.47)/.004,2.));
   vec3 c=mix(vec3(.47,.39,.32),vec3(.90,.80,.65),sat(d*1.05+gn(vec3(x*14.,8,1))*.4));
-  c=mix(c,vec3(.72,.73,.76)*(1.+.18*s),outer*.6+inner*.45);
+  c=mix(c,vec3(.74,.71,.67)*(1.+.25*s),outer*.6+inner*.45);
   o=vec4(c,sat(d));
 }`;
 // spiral galaxy seen from above: old stars, young stars, dust, glowing hydrogen

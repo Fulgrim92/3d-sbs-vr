@@ -264,10 +264,13 @@ void main(){
     lb=fr;vec2 g0=tn(vec3(r*1.9,.63,.41),3.).rb-.5;float g1=g0.x,g2=g0.y,g3=tn(vec3(r*11.,.12,.77),11.).r-.5;
     // wakes and grain: footprint of the long side of the pixel, so nothing smears towards the viewer
     lb=lg;vec2 w=vec2(r+ar*.35,ar-r*.35);
-    vec2 k0=tn(vec3(w.x*.75,w.y*.31,.6),1.1).rb-.5;float k1=k0.x,k2=k0.y,k3=0.,k4=0.,gl=0.;if(tr<14.){vec2 k9=tn(vec3(r*6.5+k2,ar*4.5,.35),9.).ga-.42;k3=k9.x*smoothstep(14.,8.,tr);k4=-k9.y*smoothstep(14.,8.,tr);gl=pow(sat(k9.x+.62),9.)*smoothstep(14.,6.,tr);}
-    float gv=(g1*.7+g2*1.1+g3*1.)*nr,wk=(k1*.45+k2*.35)*nr,gn=(k3*.24+k4*.20)*nr;
-    T*=max(1.+gv*2.6+wk*1.3+gn*1.6,.10)*mix(1.,.62,nr);
-    R.rgb=mix(R.rgb,vec3(dot(R.rgb,vec3(.33))),nr*.35)*max(1.+gv*1.25+wk*.3+gn*1.0,.2)*(1.+gl*.8)*mix(vec3(1),mix(vec3(1.05,.97,.86),vec3(.90,.98,1.07),sat(.5+g1*2.4)),nr);
+    vec2 k0=tn(vec3(w.x*.75,w.y*.31,.6),1.1).rb-.5;float k1=k0.x,k2=k0.y,fn=smoothstep(14.,3.5,tr),d1=0.,d2=0.,k3=0.;
+    // nearer still the sheet falls apart into single pieces: cells of the noise, bright at their hearts
+    if(fn>0.){vec4 k9=tn(vec3(r*4.1+k2*.4,ar*4.1,.35),4.1),k8=tn(vec3(r*9.7,ar*9.7+k1,.85),9.7);k3=k9.b-.5;d1=smoothstep(.42,.17,k9.a+.10*(k8.r-.5));d2=smoothstep(.44,.16,k8.a);}
+    float gv=(g1*.45+g2*.6+g3*.9)*nr,wk=(k1*.30+k2*.25)*nr;
+    // close by one looks down between the pieces into the dark; far off they close up into a sheet
+    T*=max(1.+gv*2.2+wk*1.3,.06)*mix(1.,.55,nr)*mix(1.,d1*1.4+d2*.8*fn+.055,fn);
+    R.rgb=mix(R.rgb,vec3(dot(R.rgb,vec3(.33))),nr*.45)*max(1.+gv*.9+wk*.3,.2)*(1.+fn*(k3*2.+d1*.5))*mix(vec3(1),mix(vec3(1.04,.98,.90),vec3(.95,.99,1.04),sat(.5+g1*2.)),nr);
   }
   float al=1.-exp(-T*1.5/max(abs(dn),.09));
   vec4 s=sph(p+GI,l,GI,22.);float sd=sqrt(s.y);
@@ -308,7 +311,7 @@ void main(){
   // tumbling faces catch the sun for a moment
   float gw=rf(),tw=pow(.5+.5*sin(uC.w*(.8+2.2*gw)+gw*91.),22.)*3.2;
   vec3 lv=toView(l);
-  c=vec4(mix(vec3(1.,.88,.72),vec3(.80,.91,1.),rf())*(.26+.55*rf()+tw)*(sh*.98+.02)*mix(.4,1.,smoothstep(30.,6.,v.z)),al);
+  c=vec4(mix(vec3(1.,.93,.83),vec3(.90,.96,1.),rf())*(.35+.55*rf()+tw*mix(1.,.2,smoothstep(1.5,5.,rx)))*(sh*.98+.02)*mix(.4,1.,smoothstep(30.,6.,v.z)),al);
   s=vec4(lv,rp);
   gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
 }`;
@@ -319,7 +322,7 @@ void main(){
   vec3 N=normalize(vec3(q+.28*sin(q.yx*5.+h)+.16*sin(q*11.+h*2.),-sqrt(1.-d)));
   // big pieces are broken chunks with flat faces, tiny ones points
   N=normalize(mix(N,floor(N*1.6+fract(h*vec3(3.1,1.7,2.3)))+.5-fract(h*vec3(3.1,1.7,2.3)),.55));
-  float nl=dot(N,s.xyz);vec3 f=mix(vec3(.9),vec3(1.,.985,.95)*(max(nl,0.)*1.15+pow(sat(s.z),6.)*.9)+vec3(.17,.21,.28)+vec3(.05,.10,.16)*sat(1.+nl),smoothstep(2.,5.,s.w));
+  float nl=dot(N,s.xyz);vec3 f=mix(vec3(.9),vec3(1.,.985,.95)*max(nl,0.)*1.7+vec3(.035,.045,.06)+vec3(.05,.10,.15)*pow(sat(1.-abs(nl-.05)*2.2),2.),smoothstep(2.,5.,s.w));
   float a=c.a*mix(exp(-d*2.5)*1.3,e,smoothstep(2.,5.,s.w));
   o=vec4(c.rgb*f,1)*min(a,1.);
 }`;
@@ -327,15 +330,19 @@ void main(){
 export const V_ROCKS = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;out vec2 q;flat out vec4 c;flat out vec4 e;
 void main(){
   q=cor()*1.25;vec3 v=toView(a.xyz-uC.xyz)-vec3(uR.w,0,0);
-  float fd=smoothstep(.12,.3,v.z/uP.y)*b.w;
-  if(v.z<=.05||fd<=0.){gl_Position=vec4(2,2,0,1);return;}
-  c=vec4(a.xyz,a.w);e=vec4(b.xyz,fd);
-  float rp=a.w*1.04/(v.z*uF.w*uP.w);
+  float R=a.w*smoothstep(0.,1.,b.w)*smoothstep(.2,.75,v.z/uP.y); // at the far edge of the swarm they grow out of nothing, and right before the eyes they draw back
+  if(v.z<=.05||R<=0.){gl_Position=vec4(2,2,0,1);return;}
+  c=vec4(a.xyz,R);e=vec4(b.xyz,1);
+  float rp=R*1.04/(v.z*uF.w*uP.w);
   gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
 }`;
 export const F_ROCKS = COMMON + TN + /*glsl*/`in vec2 q;flat in vec4 c;flat in vec4 e;out vec4 o;
 mat3 M;
-float rad(vec3 n){vec3 p=M*n;return .74+(tn(p*.19+e.yzx,.19).r-.5)*.95+(tn(p*.47+e.xyz,.47).g-.5)*.22;}
+const vec3 PL[7]=vec3[7](vec3(.58,.58,.58),vec3(-.71,.41,.57),vec3(.12,-.95,.30),vec3(-.35,-.26,-.90),vec3(.86,-.30,-.42),vec3(-.88,-.46,.10),vec3(.10,.72,-.69));
+// a lump of ice with pieces split off it along flat faces
+float rad(vec3 n){vec3 p=M*n;float r=.80+(tn(p*.19+e.yzx,.19).r-.5)*.8,h=e.x*7.3+e.z;
+  for(int i=0;i<7;i++){h=fract(h*1.7+.31);r=min(r,(.50+.42*h)/max(dot(p,PL[i]),.1));}
+  return r+(tn(p*.6+e.xyz,.6).b-.5)*.11;}
 void main(){
   vec3 l=normalize(-GI),to=normalize(c.xyz-eyeP());
   vec3 X=normalize(cross(uU.xyz,to)),Y=cross(to,X);if(dot(X,uR.xyz)<0.)X=-X;
@@ -356,11 +363,13 @@ void main(){
   // broken ice: bright frost, bluer where it is clean and thick, grey where dust has settled; faces flash, thin edges let the sun through
   vec3 Nf=normalize(N+k2.rbr*.9+k1.brb*.4),H=normalize(l-to);
   vec3 o2=GI-c.xyz;float b=dot(o2,l);float sh=b>0.?smoothstep(21.6,22.6,length(o2-b*l)):1.;
-  float nl=max(dot(N,l),0.),bk=max(dot(to,l),0.),thn=exp(-z*2.6),cv=sat(.5+(R-.74)*1.4);
-  vec3 al2=mix(vec3(.74,.67,.58),vec3(.84,.92,1.),sat(.55+k1.b*1.7+e.z*.5-.2))*(.92+k2.r*.7+k1.g*.35)*(.75+.35*cv);
+  float nl=max(dot(N,l),0.),bk=max(dot(to,l),0.),thn=exp(-z*5.);
+  vec3 al2=mix(vec3(.72,.68,.62),vec3(.90,.94,.98),sat(.62+k1.b*1.9+e.z*.3-.1))*(.90+k2.r*.6+k1.g*.4);
   vec3 up=GA*sign(dot(c.xyz-GI,GA));
-  vec3 col=al2*(vec3(1.,.985,.95)*nl*1.30*sh+vec3(.05,.075,.115)+.20*vec3(1.,.86,.66)*sat(.5-.5*dot(N,up))*(.4+.6*sh)+.05*vec3(1,.8,.55)*sat(dot(N,normalize(o2))))
-    +sh*(vec3(.30,.62,1.)*(.10*sat(.6+dot(N,l))+(.05+bk*.30)*thn*cv)+vec3(1.,.98,.94)*(pow(sat(dot(Nf,H)),48.)*1.9+pow(sat(dot(N,H)),9.)*.10));
+  // sun; then what the sheet below, the planet and the inside of the ice itself send back
+  float wr=sat(.32+dot(N,l))*sat(1.-nl*1.6);
+  vec3 col=al2*(vec3(1.,.975,.93)*nl*1.75*sh+vec3(.010,.014,.022)+.085*vec3(1.,.88,.70)*sat(.45-.55*dot(N,up))*(.4+.6*sh)+.045*vec3(1,.78,.52)*sat(dot(N,normalize(o2))))
+    +sh*(vec3(.62,.80,.92)*(wr*.05+(.02+bk*.40)*thn)+vec3(1.,.98,.94)*(pow(sat(dot(Nf,H)),60.)*2.4+pow(sat(dot(N,H)),10.)*.12));
   o=vec4(col,1)*al*e.w;
 }`;
 
