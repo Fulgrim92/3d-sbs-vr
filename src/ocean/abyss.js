@@ -12,6 +12,7 @@
 // Room for the camera: stay within about 1.4 m of the origin sideways and between y = -.9 and y = 2.5.
 import { InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, BufferGeometry, Sphere, WebGLRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD, Movers, inView, fix } from './core.js';
+import { offWay } from './path.js';
 import { loft, fin, ball, tube, sheet, curve, mirror, merge, join, normals, place, n as lod, smooth } from './mesh.js';
 
 // ---- numbers. "estimate" = chosen by eye, no source
@@ -106,7 +107,7 @@ function raw(x, z) {
 }
 // the mesh and ground() share one table, so feet stand on what you see
 // rings are ellipses round the viewer's way (foci at its two ends), so the net is fine all along it and coarse far off
-const RINGS = 58, SPOKES = 116, R1 = 34, ZC = 2, FS = 3.7, DM = Math.asinh(R1 / FS) / (RINGS - 1);
+const RINGS = 58, SPOKES = 108, R1 = 34, ZC = 2, FS = 3.7, DM = Math.asinh(R1 / FS) / (RINGS - 1);
 const ex = (i, a) => FS * Math.sinh(i * DM) * Math.cos(a), ez = (i, a) => ZC + FS * Math.cosh(i * DM) * Math.sin(a);
 let H = null, CR = null;
 function table() {
@@ -353,19 +354,19 @@ vec3 mirror(vec3 P,vec3 V,float u,vec2 in1){ // u = 0 at the wall .. 1 at the li
   // seen square on one looks up through it, to the ceiling
   vec3 c=mix(vE*vec3(.10,.065,.04)*(.4+a.g)+vec3(.02,.008,.003),e,.25+.75*F),d=nrm(vD);
   // bright lines where the ripples focus the light, as on the skin of a pool
-  float l=1.-abs(a.r+.4*b.r-.70)*9.;c+=(vE*.05+vG*.06)*sq(max(l,0.))+vG*.45*pow(max(dot(R,d),0.),14.)+vec3(1.2,.33,.055)*exp(-u*7.)*(.25+.5*b.g);
+  float l=1.-abs(a.r+.4*b.r-.70)*9.;c+=(vE*.032+vG*.04)*max(l,0.)*l*l+vG*.45*pow(max(dot(R,d),0.),14.)+vec3(1.2,.33,.055)*exp(-u*7.)*(.25+.5*b.g);
   return c*exp(-wC*vA.w)+vA.rgb;
 }
 `;
 // stones, mussels: still, one instance each
 const V_ROCK = V_LITE + /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;void main(){P=toWorld(position);N=qrot(iB,normal);M=position;q=part;t=iD;lite(P);gl_Position=proj(P);}`;
-const F_ROCK = F_LITE + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
-void main(){vec3 V=nrm(eyeP()-P);float D=vA.w,f=1.-smoothstep(.008,.05,pix(D));vec4 b=noid(P,2.9,D),a=noid(P,.6,D);
-  vec3 m=nrm(N),n=nrm(m+(b.rbr-.5)*(.6*f+.1));float dust=smoothstep(.35,1.05,m.y*.85+(a.r-.5)*1.1+(b.b-.5)*.3),x=smoothstep(.55,.72,a.r+(b.b-.5)*.3);
+const F_ROCK = F_LITE + /*glsl*/`uniform sampler2D tK;in vec3 P,N,M;in vec4 q;flat in vec4 t;
+void main(){vec3 V=nrm(eyeP()-P);float D=vA.w;vec4 b=texture(tK,vec2(M.z,M.x+M.y*.6)*1.3+t.w).barg,a=noid(P,.6,D);
+  vec3 m=nrm(N),T=nrm(vec3(-m.z,.001,m.x)),n=nrm(m-(T*(b.b-.5)+cross(T,m)*(b.a-.5))*1.6);float dust=smoothstep(.35,1.05,m.y*.85+(a.r-.5)*1.1+(b.g-.5)*.3),x=smoothstep(.55,.72,a.r+(b.g-.5)*.3);
   // rind split by cooling cracks across the lobe
   float cr=abs(fract(M.z*3.1+a.g*1.6+a.r*1.4+t.w*3.)-.5);cr=smoothstep(.0,.05,cr);
-  vec3 k=mix(vec3(.024,.026,.031),vec3(.07,.066,.068),b.b)*t.rgb;k=mix(k,vec3(.15,.13,.10)*(.6+.8*b.g),dust*.45);k=mix(k,vec3(.17,.075,.022),x*.45*smoothstep(1.3,.9,t.r*.8+m.y*.4+.2));
-  o=vec4(lit(k,P,n,V,mix(.6,.15,dust),0.,(.45+.75*b.g)*mix(.62,1.,cr)*smoothstep(-1.1,.1,m.y+.2),.7,vec3(0)),1);}`;
+  vec3 k=mix(vec3(.020,.022,.027),vec3(.095,.088,.090),b.r*b.r)*t.rgb;k=mix(k,vec3(.15,.13,.10)*(.4+1.1*b.r),dust*.45);k=mix(k,vec3(.17,.075,.022),x*.45*smoothstep(1.3,.9,t.r*.8+m.y*.4+.2));
+  o=vec4(lit(k,P,n,V,mix(.6,.15,dust),0.,mix(.35,1.1,b.r)*mix(.62,1.,cr)*smoothstep(-1.1,.1,m.y+.2),.7,vec3(0)),1);}`;
 const F_SHELL = F_LITE + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 void main(){vec3 V=nrm(eyeP()-P),n=nrm(N);float D=vA.w,s=q.x;vec4 b=noid(P,5.,D);
   // growth rings, worn beak, dark lip
@@ -424,7 +425,7 @@ function worm(k) { // k = detail
   const inside = hi ? 2 : mid ? 1 : 0; // the wall turns over the lip and goes back down, so an empty tube is hollow
   P.push(sheet(rows + 1 + inside, na, true, (u, v, i) => { const b = v * TAU, x = Math.min(1, i / rows), e = i - rows, r = e <= 0 ? R : e == 1 ? R * .90 : R * .80; return [Math.cos(b) * r, e == 1 ? .003 : e > 1 ? -.035 * (e - 1) : 0, Math.sin(b) * r, x, 0, e > 0 ? 1 : 0]; }, 0));
   // leaves stand out from both sides of the stalk like the pages of an open book, sweep upwards and bow a little: together a soft, long brush
-  const side = hi ? 9 : mid ? 4 : 3, nu = hi ? 8 : mid ? 6 : 3, nw = hi ? 2 : 1, wide = curve([[0, .30], [.10, .62], [.30, .96], [.52, 1], [.76, .78], [.92, .50], [1, .30]]), o = [];
+  const side = hi ? 8 : mid ? 4 : 3, nu = hi ? 7 : mid ? 5 : 3, nw = hi ? 2 : 1, wide = curve([[0, .30], [.10, .62], [.30, .96], [.52, 1], [.76, .78], [.92, .50], [1, .30]]), o = [];
   for (const s of [1, -1]) for (let i = 0; i < side; i++) {
     const a0 = .16 + (i + .5) / side * 2.78, grow = .84 + .30 * hs(i, s + 5, 9), up = [], tip = .92 + .14 * hs(i, s + 2, 4), bow = (hs(i, s + 7, 6) - .35) * .75, lean = .10 * (hs(i, s + 3, 2) - .5);
     const g = sheet(nu, nw, false, (u, v, a, b) => {
@@ -529,6 +530,28 @@ function yeti(k) {
   P.push(claw, thumb, hair, mirror(claw, 41), mirror(thumb, 43), mirror(hair, 41)); return merge(P);
 }
 
+// ---- vent shrimp (Alvinocaris lusca lives at these vents of the East Pacific): glassy white, tinged with red. Some 5 cm long, estimate
+const SH = .052;
+const V_SHRIMP = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
+void main(){vec3 p=position,n=normal;int id=partId(part);q=part;t=iD;M=p;float a=uTime+iD.w*60.,s=sign(p.x),x=part.x;
+  // it clings and picks at the rock: front legs work in turn, feelers search the water, now and then the body rocks
+  if(id==2)p+=vec3(s*sin(a*.9+s),sin(a*.7+s*2.+x*2.),0)*x*x*.010;
+  if(id==3){float w=max(sin(a*5.+s*1.57),0.)*step(0.,sin(a*.31))*step(.008,p.z);p.y+=w*x*.0045;p.z+=w*x*.003;}
+  if(id!=3)p.y+=.0011*sin(a*1.4)+.002*sin(a*.33)*smoothstep(.0,.03,p.z);
+  P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`;
+const F_SHRIMP = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
+void main(){vec3 V=nrm(eyeP()-P),n=nrm(N);int id=partId(q);vec4 a=noid(M+t.w,24.,distance(P,uC.xyz));gRim=1.7;gAO=smoothstep(-.9,.5,n.y)*.6+.4;
+  vec3 k=mix(vec3(.50,.36,.30),vec3(.46,.090,.050),smoothstep(.25,.70,a.r*.6+t.w*.45));if(id==0)k=mix(k,vec3(.40,.035,.02),smoothstep(.006,.0,abs(M.z-.012))*.6*smoothstep(-.001,.003,M.y)); // blood and roe show through the shell
+  if(id==1)k=vec3(.50,.36,.30);if(id==2)k=vec3(.50,.27,.20);o=vec4(shade(k,P,n,V,.65,.8,vec3(0)),1);}`;
+function shrimp(k) {
+  const L = SH, hi = k > .6, e = (p) => p.map((r) => r.map((v) => v * L)), T = (p, id, seg) => tube({ pts: e(p), seg, id }), P = [];
+  const b = loft({ len: L, id: 0, seg: hi ? [28, 10] : [9, 6], nose: .05, tail: .05, keys: [[0, .014, .030, -.012], [.10, .050, .062, -.045], [.30, .070, .085, -.075], [.42, .060, .080, -.070], [.62, .050, .074, -.058], [.82, .034, .046, -.034], [1, .016, .012, -.012]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L]), disp: (s) => (s > .42 ? .006 * L * Math.sin(s * 62) : 0) });
+  for (let i = 0; i < b.p.length; i += 3) { const s = Math.max(0, .02 - b.p[i + 2] / L); b.p[i + 1] -= L * .85 * s * s; } P.push(b, T([[0, .045, .40, .010], [0, .085, .62, .001]], 0, [1, 3]));
+  const half = [ball({ r: .021 * L, sub: hi ? 1 : 0, id: 1, at: [.036 * L, .030 * L, .465 * L] }), T([[.02, .01, .46, .008], [.12, .07, .75, .005], [.32, .11, 1.15, .003], [.62, .02, 1.75, .0016]], 2, hi ? [10, 3] : [4, 2]), T([[.012, .03, .47, .008], [.05, .15, .70, .004], [.10, .29, 1.02, .0008]], 2, hi ? [6, 3] : [2, 2]), ball({ r: .085 * L, sub: hi ? 1 : 0, id: 0, at: [.045 * L, -.25 * L, -.56 * L], squash: [.55, .14, 1] })];
+  for (let i = 0; i < (hi ? 5 : 3); i++) { const z = .27 - (hi ? .075 : .13) * i, o = .10 - .06 * i; half.push(T([[.040, -.05, z, .012], [.150, -.04 - .012 * i, z + o * .7, .010], [.205, -.205, z + o * 1.5, .003]], 3, hi ? [6, 3] : [2, 2])); }
+  P.push(...half, ...half.map((p) => mirror(p))); return merge(P);
+}
+
 // ---- vent eelpout: a pale, soft, long-bodied fish with one fin running all round the tail
 function pout(k) {
   const L = POUT.L, z = (s) => (.5 - s) * L, seg = [lod(26, k), 3];
@@ -614,8 +637,10 @@ void main(){
   vec4 z=eddy(q2,yy+L.y*e*bh,1.);float sh=skin(q2,z),lam=smoothstep(-.60,1.15,.16-sh*1.1)*mix(1.,.65,smoothstep(1.,5.,y))*(.55+.8*z.a),R=length(q),side=sat(dot(q/max(R,.2),L.xz)*.75+.40),edge=smoothstep(.50,1.25,R),hot=exp(-y/(.035+E.w*2.4));
   // soot is nearly black: only thin edges that pass the lamp's light on come out of the dark, and faintly the billows that face it. The lamp is
   // turned down for black smoke close by, which would look like steam. Pale smoke (kind 1) takes more light
-  vec2 g=G.y<.5?vec2(.10,1.1*edge):vec2(.50,1.9);vec3 e1=G.y<.5?vE*mix(.45,1.,smoothstep(1.5,7.,distance(E.xyz,uC.xyz))):vE;
-  vec3 c=K.rgb*(e1*(.07+g.x*lam*lam*(.20+.80*side)+g.y*edge*edge*side*side*lam)+vG*vec3(.30,.36,.45)*(.25+.5*(1.-lam))+wUp*.9)+vB*edge*.30;
+  // a finer look at the skin where it was hit: curls on the billows
+  vec4 z3=textureLod(tN,vec3(q.x*.71+gA.z,(yy*gA.x-gA.y)*2.3,q.y*.71),max(gL+1.2,.5));lam*=.45+1.1*z3.b;
+  vec2 g=G.y<.5?vec2(.24,1.1*edge):vec2(.40,.55);vec3 e1=G.y<.5?vE*mix(.45,1.,smoothstep(1.5,7.,distance(E.xyz,uC.xyz))):vE;
+  vec3 c=K.rgb*(e1*(.05+g.x*lam*lam*(.15+.85*side)+g.y*edge*edge*side*side*lam)+vG*vec3(.30,.36,.45)*(.25+.5*(1.-lam))+wUp*.9)+vB*edge*.30;
   // warm light out of the throat, caught on the underside of the folds
   c+=vec3(2.7,.78,.15)*hot*hot*(.25+.75*lam)+vec3(.46,.15,.035)*exp(-y/(.12+E.w*7.))*sq(sat(1.-lam))*.45;
   o=vec4((c*exp(-wC*(vA.w+hit))+vA.rgb)*a+mc,a);
@@ -626,7 +651,7 @@ const F_BAND = /*glsl*/`in vec3 c,D;void main(){vec4 z=noi(D*.21+vec3(uTime*.001
 function bandMesh() { const p = [], I = [], a = 72, E = [-.10, 0, .06, .12, .19, .28, .40, .58, .85]; for (const e of E) for (let j = 0; j < a; j++) p.push(Math.sin(j / a * TAU), e, Math.cos(j / a * TAU));
   for (let i = 0; i < E.length - 1; i++) for (let j = 0; j < a; j++) { const k = i * a + j, m = i * a + (j + 1) % a; I.push(k, m, k + a, m, m + a, k + a); } const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = new Sphere(); return g; }
 function plumeMesh(list) { // unit cone, one per plume
-  const g = new InstancedBufferGeometry(), a = 12, rows = 9, p = [], I = []; for (let i = 0; i <= rows; i++) for (let j = 0; j < a; j++) p.push(Math.cos(j / a * TAU) * 1.035, i / rows, Math.sin(j / a * TAU) * 1.035);
+  const g = new InstancedBufferGeometry(), a = 11, rows = 8, p = [], I = []; for (let i = 0; i <= rows; i++) for (let j = 0; j < a; j++) p.push(Math.cos(j / a * TAU) * 1.035, i / rows, Math.sin(j / a * TAU) * 1.035);
   for (let i = 0; i < rows; i++) for (let j = 0; j < a; j++) { const k = i * a + j, m = i * a + (j + 1) % a; I.push(k, k + a, m, m, k + a, m + a); }
   g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = new Sphere(); g.instanceCount = list.length;
   for (const k of ['iE', 'iG', 'iK']) g.setAttribute(k, new InstancedBufferAttribute(new Float32Array(list.length * 4), 4)); return g;
@@ -646,16 +671,16 @@ const F_FLAKE = /*glsl*/`flat in vec3 c;void main(){vec2 q=gl_PointCoord*2.-1.;f
 // ====================================================================================================================
 function vents(ctx) {
   ctx.ground = ground;
-  const objects = [], jobs = [], rnd = ctx.rnd, range = ctx.range, tG = { value: null }, tK = { value: null }, Y = new Float32Array([PLUME.U, .02, 6, 1]), VL = new Float32Array(NG * 8), HL = new Float32Array(NH * 8);
+  const objects = [], jobs = [], rnd = ctx.rnd, range = ctx.range, tG = { value: null }, tK = { value: null }, Y = new Float32Array([PLUME.U, .02, 5, 1]), VL = new Float32Array(NG * 8), HL = new Float32Array(NH * 8);
   const uY = { value: Y }, light = { Y: uY, VL: { value: VL }, HL: { value: HL } }, OC = { value: Float32Array.from(SHADE.flat()) }, defs = '#define SHADOW', still = ctx.mat({ vs: V_STILL, fs: F_GROUND, defs, uniforms: { ...light, tG, tK, OC } }), rock = ctx.mat({ vs: V_STILL, fs: F_STACK(), defs, uniforms: { ...light, tK, OC } });
   FAR.forEach((f, i) => { const a = f[0] / 57.3, e = f[1] / 57.3; HL.set([Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e), 1 / (1 - Math.cos(f[2] / 57.3)), f[3], f[4], 0, 0], i * 8); });
   GLOWS.forEach((g, i) => { VL.set(g.slice(0, 4), i * 8); });
-  const mouths = [], spots = []; // plume sources; places on the rock where yeti crabs hold on
+  const mouths = [], grip = [], perch = []; // plume sources; places on the rock where yeti crabs and shrimps hold on
   const smoke = (r, w, kind, high, tint, dens) => mouths.push([LAST[0], LAST[1], LAST[2], r, w, kind, high, tint, dens]);
   // speed on the axis 1 m above a mouth of radius r that lets water out at v m/s
   const axis = (r, v) => PLUME.coef * Math.cbrt(PLUME.g1 * Math.PI * r * r * v);
   const BLACK = [.064, .046, .040], GREY = [.150, .132, .125], CLEAR = [.75, .72, .66];
-  const hold = (part, m, y0, y1) => { const N = normals(part), P = part.p; for (let t = 0, got = 0; t < m * 40 && got < m; t++) { const v = Math.floor(rnd() * P.length / 3) * 3, ny = N[v + 1]; if (P[v + 1] < y0 || P[v + 1] > y1 || ny < -.35 || ny > .75 || part.q[v / 3 * 4 + 3] > .25) continue; let ok = true; for (const s of spots) if ((s[0] - P[v]) ** 2 + (s[1] - P[v + 1]) ** 2 + (s[2] - P[v + 2]) ** 2 < .0075) ok = false; if (!ok) continue; spots.push([P[v], P[v + 1], P[v + 2], N[v], ny, N[v + 2]]); got++; } };
+  const hold = (part, m, y0, y1, spots = grip, top = .75, at) => { const N = normals(part), P = part.p; for (let t = 0, got = 0; t < m * 40 && got < m; t++) { const v = Math.floor(rnd() * P.length / 3) * 3, ny = N[v + 1]; if (P[v + 1] < y0 || P[v + 1] > y1 || ny < -.35 || ny > top || at && Math.hypot(P[v] - at[0], P[v + 2] - at[1]) > at[2] || part.q[v / 3 * 4 + 3] > .25) continue; let ok = true; for (const s of spots) if ((s[0] - P[v]) ** 2 + (s[1] - P[v + 1]) ** 2 + (s[2] - P[v + 2]) ** 2 < .0075) ok = false; if (!ok) continue; spots.push([P[v], P[v + 1], P[v + 2], N[v], ny, N[v + 2]]); got++; } };
 
   const bed = ctx.mesh(ctx.empty(), still, ORD.SOLID + 3); objects.push(bed); jobs.push(...bake(ctx, RELIEF, F_RELIEF, 24, (t) => { tG.value = t; }), ...bake(ctx, 1024, F_CRUST, 24, (t) => { tK.value = t; })); { const work = groundMesh(); for (let i = 0; i < RINGS; i += 6) jobs.push(() => work(i, Math.min(RINGS, i + 6))); jobs.push(() => { bed.geometry = merge([work(0, 0)]); }); }
   if (ctx.water.p.c[0] > .2) { ctx.water.p.c = [.155, .074, .060]; ctx.water.p.power = 44; ctx.water.p.from = [-2.5, 2.1, -.9]; ctx.water.p.back = .0012; ctx.water.p.cone = 60; ctx.water.p.soft = 40; ctx.water.p.lamp = [.88, .95, .98]; ctx.water.p.sea = [.0009, .0034, .0074]; ctx.water.p.up = [.014, .036, .054]; ctx.water.set(); } // a little red kept, as a film crew's filter would
@@ -666,32 +691,32 @@ function vents(ctx) {
   G(0, () => { const a = column({ x: 2.55, z: 7.5, y: 2.6, h: 4.3, r: [[0, .55], [.4, .36], [.75, .24], [1, .115]], lean: [.35, .1], seg: [30, 18], k: 2.1, mouth: .05 }); smoke(.05, axis(.05, 1.3), 0, 9, BLACK, 1); return a; });
   G(0, () => { const a = column({ x: 1.85, z: 7.3, y: -.6, h: 4.6, r: [[0, .55], [.35, .46], [.6, .34], [.85, .20], [1, .095]], lean: [-.6, -.4], seg: [38, 22], k: 3.7, mouth: .04 }); smoke(.04, axis(.04, 1.1), 0, 9, BLACK, 1); return a; });
   G(0, () => { const a = column({ x: 3.35, z: 7.2, y: -1.2, h: 3.5, r: [[0, .8], [.4, .40], [.8, .18], [1, .08]], lean: [.35, -.45], seg: [30, 20], k: 4.4, mouth: .032 }); smoke(.032, axis(.032, .9), 1, 8, GREY, .8); return a; });
-  G(0, () => join([flange(2.4, 7.55, 1.30, .98, .78, -2.1, 2, 84), flange(2.36, 7.5, .06, 1.0, .62, -1.35, 1, 72)]));
+  G(0, () => { const a = flange(2.36, 7.5, .06, 1.0, .62, -1.35, 1, 72); hold(a, 11, .06, .5, perch, 1, [1.6, 6.4, .52]); return join([flange(2.4, 7.55, 1.30, .98, .78, -2.1, 2, 84), a]); });
   G(0, () => join([flange(2.45, 7.5, 2.25, .85, .52, -2.7, 3), flange(2.5, 7.55, 3.15, .55, .45, -.9, 4), flange(2.3, 7.55, -.62, 1.15, .5, -2.65, 6)]));
   // 1: twin columns to the left, and the candelabra close by
   G(1, () => { const a = column({ x: -4.4, z: 5.7, h: 5.0, r: [[0, .95], [.2, .62], [.5, .50], [.75, .36], [1, .12]], lean: [-.25, .2], seg: [36, 22], k: 5.9, mouth: .05 }); smoke(.05, axis(.05, 1.5), 0, 9, BLACK, 1); return a; });
   G(1, () => { const a = column({ x: -3.75, z: 5.35, h: 3.2, r: [[0, .7], [.25, .42], [.6, .33], [.85, .22], [1, .09]], lean: [.35, -.25], seg: [28, 18], k: 6.6, mouth: .035 }); smoke(.035, axis(.035, 1), 0, 8, BLACK, .9); hold(a, 7, -1.1, .9); return join([a, flange(-4.38, 5.7, .75, .5, .55, -1.0, 8), flange(-4.4, 5.7, 1.75, .42, .4, -.3, 9, 32)]); });
-  G(1, () => { const P = [column({ x: -1.55, z: 4.1, h: 1.15, r: [[0, .85], [.25, .60], [.6, .50], [.9, .36], [1, .04]], seg: [17, 24], k: 7.2, open: false, rough: 1.4 })]; hold(P[0], 10, -1.6, -.7);
+  G(1, () => { const P = [column({ x: -1.55, z: 4.1, h: 1.15, r: [[0, .85], [.25, .60], [.6, .50], [.9, .36], [1, .04]], seg: [17, 24], k: 7.2, open: false, rough: 1.4 })]; hold(P[0], 10, -1.6, -.7); hold(P[0], 9, -1.45, -.5, perch, 1, [-1.05, 3.75, .55]);
     const c = [[-1.60, 4.16, 1.95, .02, .03, .024, 1.2, 0], [-1.36, 4.02, 1.30, .05, -.04, .019, 1, 0], [-1.84, 4.02, 1.18, -.03, -.05, .017, .8, 0], [-1.44, 4.34, 1.55, .02, .06, .02, 1, 0], [-2.0, 4.24, .74, -.05, .03, .014, .6, 2], [-1.22, 3.84, .60, .04, -.05, .013, .5, 2], [-1.62, 3.84, .84, 0, -.05, .015, .7, 2], [-1.14, 4.18, .92, .05, .02, .015, .7, 2]];
-    for (const s of c) { P.push(column({ x: s[0], z: s[1], y: -1.12, h: s[2], r: [[0, .20], [.22, .125], [.55, .088], [.82, .060], [1, s[5] * 1.8]], lean: [s[3], s[4]], seg: [16, 11], k: s[0] * 9 + s[1], mouth: s[5], rough: 1.5, seep: .12 })); smoke(s[5], axis(s[5], s[6]), s[7], s[7] == 2 ? 1.1 : 6, s[7] == 2 ? CLEAR : s[7] ? GREY : BLACK, s[7] == 2 ? .5 : .85); } hold(P[1], 4, -1, .1); hold(P[4], 3, -1, 0); return join(P); });
+    for (const s of c) { const d = s[7] == 2 ? .36 : 0; P.push(column({ x: s[0], z: s[1], y: -1.12 - d, h: s[2] + d, r: [[0, .20], [.22, .125], [.55, .088], [.82, .060], [1, s[5] * 1.8]], lean: [s[3], s[4]], seg: [16, 11], k: s[0] * 9 + s[1], mouth: s[5], rough: 1.5, seep: .12 })); smoke(s[5], axis(s[5], s[6]), s[7], s[7] == 2 ? 1.1 : 6, s[7] == 2 ? CLEAR : s[7] ? GREY : BLACK, s[7] == 2 ? .5 : .85); } hold(P[1], 4, -1, .1); hold(P[4], 3, -1, 0); return join(P); });
   // the beehive: a column crowned by a ribbed bulb that leaks clear hot water
   G(0, () => { const a = column({ x: 1.6, z: 1.75, h: 1.75, r: [[0, .72], [.25, .42], [.6, .29], [.9, .23], [1, .2]], lean: [.12, .06], seg: [22, 16], k: 8.8, open: false }); hold(a, 8, -1.5, -.3); const X = LAST[0], Z = LAST[2], Y = LAST[1] - .06;
     const b = column({ x: X, z: Z, y: Y, h: .74, r: [[0, .16], [.12, .29], [.38, .35], [.66, .30], [.88, .17], [1, .05]], seg: [38, 20], k: 9.1, id: 2, ribs: 26, mouth: .02, seep: .10 }); smoke(.10, axis(.05, .5), 2, 2.2, CLEAR, 1);
     const c = column({ x: X - .24, z: Z - .17, y: Y - .35, h: .58, r: [[0, .08], [.2, .15], [.55, .165], [.85, .10], [1, .03]], lean: [-.05, -.04], seg: [22, 12], k: 9.9, id: 2, ribs: 18, mouth: .014, seep: .10 }); smoke(.05, axis(.025, .4), 2, 1.4, CLEAR, .8); return join([a, b, c]); });
-  G(0, () => column({ x: 2.3, z: 7.6, h: 5.2, r: [[0, 1.55], [.15, 1.15], [.4, .92], [.62, .98], [.8, .66], [1, .34]], lean: [.35, -.15], seg: [64, 52], k: 1.3, open: false }));
+  G(0, () => column({ x: 2.3, z: 7.6, h: 5.2, r: [[0, 1.55], [.15, 1.15], [.4, .92], [.62, .98], [.8, .66], [1, .34]], lean: [.35, -.15], seg: [56, 44], k: 1.3, open: false }));
   // young spires on the shelves and shoulders
   G(0, () => { const P = []; for (const e of [[1.62, 1.40, 6.55, .34], [1.95, 1.44, 6.35, .20], [1.30, 1.38, 6.9, .24], [2.35, .17, 6.2, .30], [2.75, .18, 6.25, .46], [3.05, .2, 6.5, .22], [1.35, -.55, 7.0, .3], [1.6, -.52, 6.6, .2], [2.0, 2.36, 6.75, .3], [1.75, 2.36, 7.0, .2]]) P.push(column({ x: e[0], z: e[2], y: e[1] - .05, h: e[3], r: [[0, .085], [.3, .05], [.7, .034], [1, .02]], lean: [.02, -.02], seg: [7, 8], k: e[0] * 5 + e[2], mouth: .010, rough: 1.2, open: e[3] > .25, seep: .05 })); return join(P); });
   // 2: behind the viewer and far off
-  G(2, () => { const a = column({ x: -6.4, z: -4.4, h: 6.4, r: [[0, 1.2], [.2, .8], [.5, .58], [.8, .36], [1, .11]], lean: [.5, -.3], seg: [44, 24], k: 11, mouth: .05 }); smoke(.05, axis(.05, 1.4), 0, 9, BLACK, 1); return join([a, flange(-6.3, -4.45, .9, .75, .8, .9, 12, 30)]); });
-  G(2, () => { const a = column({ x: 5.6, z: -5.6, h: 5.2, r: [[0, 1.3], [.25, .78], [.55, .62], [.8, .34], [1, .10]], lean: [-.4, .35], seg: [40, 24], k: 13, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
+  G(2, () => { const a = column({ x: -6.4, z: -4.4, h: 6.4, r: [[0, 1.2], [.2, .8], [.5, .58], [.8, .36], [1, .11]], lean: [.5, -.3], seg: [34, 20], k: 11, mouth: .05 }); smoke(.05, axis(.05, 1.4), 0, 9, BLACK, 1); return join([a, flange(-6.3, -4.45, .9, .75, .8, .9, 12, 30)]); });
+  G(2, () => { const a = column({ x: 5.6, z: -5.6, h: 5.2, r: [[0, 1.3], [.25, .78], [.55, .62], [.8, .34], [1, .10]], lean: [-.4, .35], seg: [32, 20], k: 13, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
     const b = column({ x: 4.7, z: -5.0, h: 2.9, r: [[0, .6], [.3, .34], [.8, .19], [1, .075]], lean: [-.25, .15], seg: [22, 16], k: 14, mouth: .03 }); smoke(.03, axis(.03, .9), 1, 7, GREY, .8); return join([a, b, flange(5.5, -5.5, .4, .72, .75, 2.4, 15, 30)]); });
-  G(2, () => { const a = column({ x: -.2, z: -9.6, h: 8.8, r: [[0, 1.7], [.2, 1.1], [.45, .85], [.7, .55], [.9, .28], [1, .12]], lean: [.6, .3], seg: [44, 26], k: 16, mouth: .055 }); smoke(.055, axis(.055, 1.5), 0, 9, BLACK, 1); return join([a, flange(-.1, -9.5, 1.4, .95, 1.0, 1.4, 17, 24), flange(0, -9.5, 3.2, .75, .75, 2.2, 18, 24)]); });
+  G(2, () => { const a = column({ x: -.2, z: -9.6, h: 8.8, r: [[0, 1.7], [.2, 1.1], [.45, .85], [.7, .55], [.9, .28], [1, .12]], lean: [.6, .3], seg: [30, 20], k: 16, mouth: .055 }); smoke(.055, axis(.055, 1.5), 0, 9, BLACK, 1); return join([a, flange(-.1, -9.5, 1.4, .95, 1.0, 1.4, 17, 24), flange(0, -9.5, 3.2, .75, .75, 2.2, 18, 24)]); });
   G(2, () => { const P = [column({ x: -2.75, z: -4.9, h: 1.25, r: [[0, .85], [.25, .62], [.6, .50], [.9, .34], [1, .04]], seg: [14, 20], k: 31.2, open: false, rough: 1.4 })]; hold(P[0], 6, -1.6, -.7);
     for (const e of [[-2.8, -4.95, 1.85, .06, .02, .024, 1.2, 0], [-2.5, -4.8, 1.25, .08, .05, .019, 1, 0], [-3.05, -4.75, 1.0, -.05, .05, .016, .8, 1], [-2.72, -4.55, .62, .02, .06, .014, .6, 2]]) { P.push(column({ x: e[0], z: e[1], y: -1.05, h: e[2], r: [[0, .20], [.22, .125], [.55, .088], [.82, .060], [1, e[5] * 1.8]], lean: [e[3], e[4]], seg: [14, 10], k: e[0] * 9 - e[1], mouth: e[5], rough: 1.5, seep: .12 })); smoke(e[5], axis(e[5], e[6]), e[7], e[7] == 2 ? 1.1 : 6, e[7] == 2 ? CLEAR : e[7] ? GREY : BLACK, e[7] == 2 ? .5 : .85); } return join(P); });
   // 3: a leaning pair to the right. 4: a broad mound with three spires to the left
-  G(3, () => { const a = column({ x: 7.4, z: -.7, h: 4.6, r: [[0, 1.25], [.2, .80], [.5, .52], [.78, .34], [1, .11]], lean: [-.5, .45], seg: [36, 22], k: 23, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
+  G(3, () => { const a = column({ x: 7.4, z: -.7, h: 4.6, r: [[0, 1.25], [.2, .80], [.5, .52], [.78, .34], [1, .11]], lean: [-.5, .45], seg: [30, 18], k: 23, mouth: .045 }); smoke(.045, axis(.045, 1.2), 0, 9, BLACK, 1);
     const b = column({ x: 6.75, z: .15, h: 2.7, r: [[0, .75], [.3, .40], [.75, .24], [1, .085]], lean: [.15, .4], seg: [22, 16], k: 24.5, mouth: .034 }); smoke(.034, axis(.034, 1), 0, 7, BLACK, .9); hold(b, 3, -1.2, .3); return join([a, b, flange(7.3, -.65, .55, .62, .7, -2.6, 25, 30), flange(7.2, -.5, 1.75, .45, .5, 2.6, 26, 24)]); });
-  G(4, () => { const a = column({ x: -7.6, z: .5, h: 3.9, r: [[0, 1.5], [.22, .95], [.5, .66], [.78, .34], [1, .10]], lean: [.35, -.5], seg: [34, 22], k: 27, mouth: .045 }); smoke(.045, axis(.045, 1.3), 0, 9, BLACK, 1);
+  G(4, () => { const a = column({ x: -7.6, z: .5, h: 3.9, r: [[0, 1.5], [.22, .95], [.5, .66], [.78, .34], [1, .10]], lean: [.35, -.5], seg: [28, 18], k: 27, mouth: .045 }); smoke(.045, axis(.045, 1.3), 0, 9, BLACK, 1);
     const b = column({ x: -6.75, z: -.35, h: 2.5, r: [[0, .8], [.3, .42], [.75, .22], [1, .08]], lean: [.12, -.25], seg: [22, 16], k: 28, mouth: .03 }); smoke(.03, axis(.03, .9), 1, 6, GREY, .8);
     const c = column({ x: -7.1, z: 1.55, h: 3.1, r: [[0, .8], [.3, .44], [.75, .25], [1, .085]], lean: [.2, .3], seg: [22, 16], k: 29, mouth: .036 }); smoke(.036, axis(.036, 1.1), 0, 8, BLACK, .9); return join([a, b, c, flange(-7.45, .45, .35, .8, .7, .3, 30, 36)]); });
   // the skyline: spires 9 to 21 m out, outlines against the light of the vents beyond
@@ -702,17 +727,17 @@ function vents(ctx) {
   for (const s of S) solid(s[0], s[1], s[2], s[3]); for (const s of THICKETS) solid(s[0], ground(s[0], s[1]) + .15, s[1], s[2] * .85);
 
   // ---- loose pillows and rubble
-  const stones = ctx.swarm({ n: 96, mat: ctx.mat({ vs: V_ROCK, fs: F_ROCK, swarm: true, uniforms: light }), radius: .75, dist: [4.5], cap: [10], order: ORD.SOLID + 2 }); objects.push(...stones.objects);
+  const stones = ctx.swarm({ n: 96, mat: ctx.mat({ vs: V_ROCK, fs: F_ROCK, swarm: true, uniforms: { ...light, tK } }), radius: .75, dist: [4.5], cap: [10], order: ORD.SOLID + 2 }); objects.push(...stones.objects);
   jobs.push(() => {
     const lobe = (a, b) => merge([sheet(a, b, true, (u, v) => { const s = -1 + 2 * u, c = Math.pow(Math.max(0, 1 - Math.abs(s) ** 2.6), .5), an = v * TAU, x = Math.cos(an), y = Math.sin(an), d = 1 + .05 * Math.sin(s * 21 + x) + .13 * vn(x * 1.4 + 3, y * 1.4, s * 1.7) + .05 * vn(x * 4, y * 4, s * 5), f = y < 0 ? .7 : 1; return [x * .40 * c * d, y * .30 * c * d * f, -s * .62 + .08 * Math.sin(x * 2), u, y, 0]; })]);
     stones.setGeo([lobe(13, 13), lobe(6, 8)]);
-    for (let i = 0; i < 96; i++) { let x, z, s, d; const small = i > 58; for (let t = 0; t < 30; t++) { if (small) { const c = SITES[Math.floor(rnd() * 8)], a = rnd() * TAU, r = c[3] * (.35 + .6 * rnd()); x = c[0] + Math.cos(a) * r; z = c[1] + Math.sin(a) * r; } else { const a = rnd() * TAU, r = 2.2 + 7 * rnd() ** 1.2; x = Math.cos(a) * r; z = Math.sin(a) * r; } d = 1; for (const w of THICKETS) d = Math.min(d, Math.hypot(x - w[0], z - w[1]) - w[2] - (small ? .2 : .5)); if (d > 0 && Math.hypot(x, z) > 1.7 && Math.abs(z - fissure(x)) > .5) break; }
+    for (let i = 0; i < 96; i++) { let x, z, s, d; const small = i > 58; for (let t = 0; t < 30; t++) { if (small) { const c = SITES[Math.floor(rnd() * 8)], a = rnd() * TAU, r = c[3] * (.35 + .6 * rnd()); x = c[0] + Math.cos(a) * r; z = c[1] + Math.sin(a) * r; } else { const a = rnd() * TAU, r = 2.2 + 7 * rnd() ** 1.2; x = Math.cos(a) * r; z = Math.sin(a) * r; } d = 1; for (const w of THICKETS) d = Math.min(d, Math.hypot(x - w[0], z - w[1]) - w[2] - (small ? .2 : .5)); if (d > 0 && (small ? offWay(3, x, z) > .5 : offWay(3, x, z) > 1.25 && Math.hypot(x - 1.6, z - 1.75) > 1) && Math.abs(z - fissure(x)) > .5) break; }
       s = small ? .10 + .28 * rnd() ** 2 : .5 + .55 * rnd(); const e = .2, nx = ground(x - e, z) - ground(x + e, z), nz = ground(x, z - e) - ground(x, z + e), a = rnd() * TAU, l = 1 / Math.hypot(nx, 2 * e, nz), k = i * 4;
       stones.A[k] = x; stones.A[k + 1] = ground(x, z) + s * (small ? .12 : .06); stones.A[k + 2] = z; stones.A[k + 3] = s; quatUp(stones.Q, k, nx * l + (small ? rnd() - .5 : 0), 2 * e * l, nz * l + (small ? rnd() - .5 : 0), Math.cos(a), 0, Math.sin(a)); quatNorm(stones.Q, k); const t = small ? 1.6 : .8 + .4 * rnd(); stones.D[k] = t; stones.D[k + 1] = t * (small ? .8 : 1); stones.D[k + 2] = t * (small ? .55 : 1); }
   });
 
   // ---- mussels in the cracks round the worms
-  const MU = 150, mussels = ctx.swarm({ n: MU, mat: ctx.mat({ vs: V_ROCK, fs: F_SHELL, swarm: true, uniforms: light }), radius: .09, dist: [3.6], cap: [26], order: ORD.SOLID + 1 }); objects.push(...mussels.objects);
+  const MU = 150, mussels = ctx.swarm({ n: MU, mat: ctx.mat({ vs: V_ROCK, fs: F_SHELL, swarm: true, uniforms: light }), radius: .09, dist: [3.6], cap: [18], order: ORD.SOLID + 1 }); objects.push(...mussels.objects);
   jobs.push(() => {
     const one = (a, b) => { const q = loft({ len: .12, seg: [a, b], id: 0, nose: .10, tail: .12, keys: [[0, .006, .007, -.007, 1.7, .4], [.14, .013, .016, -.013, 1.5, .35], [.40, .018, .029, -.018, 1.4, .3], [.70, .016, .035, -.022, 1.4, .4], [.90, .010, .030, -.020, 1.4, .5], [1, .004, .018, -.012, 1.5, .5]], disp: (s, an) => -.0030 * Math.exp(-((Math.abs(an) - Math.PI / 2) ** 2) * 60) }); return merge([q]); };
     mussels.setGeo([one(9, 10), one(4, 5)]);
@@ -722,7 +747,7 @@ function vents(ctx) {
 
   // ---- tube worms
   let NW = 0; for (const t of THICKETS) NW += t[3];
-  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [3.1, 5.2], cap: [12, 48], order: ORD.SOLID }); objects.push(...worms.objects);
+  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [3.1, 5.2], cap: [12, 42], order: ORD.SOLID }); objects.push(...worms.objects);
   const ext = new Float32Array(NW).fill(1), hide = new Float32Array(NW), top = new Float32Array(NW * 3), kin = new Float32Array(NW), nerve = new Float32Array(NW);
   const wg = []; for (const k of [1, .5, .2]) jobs.push(() => { wg.push(worm(k)); if (wg.length == 3) worms.setGeo(wg); });
   { let i = 0; for (const [cx, cz, R, m] of THICKETS) { const put = [], heads = [], nh = m > 50 ? 5 : m > 30 ? 3 : 1;
@@ -741,14 +766,17 @@ function vents(ctx) {
   // ---- animals
   // every visit plays the same scene: the vents have their own clock and dice, and start() puts back a copy taken when the animals had settled
   const dice = new Float64Array([ctx.seed * 8219 + 17]), luck = () => (dice[0] = dice[0] * 16807 % 2147483647) / 2147483647; let die = rnd, clock = -2, clock0 = 0, moved = false, copies = null, kept = null, nums = null;
-  const NC = 13, crabs = ctx.swarm({ n: NC, mat: ctx.mat({ vs: V_CRAB, fs: F_CRAB, swarm: true, defs: CRAB_DEF }), radius: CW * 1.4, dist: [3.6], cap: [4], order: ORD.SOLID }); objects.push(...crabs.objects);
+  const NC = 13, crabs = ctx.swarm({ n: NC, mat: ctx.mat({ vs: V_CRAB, fs: F_CRAB, swarm: true, defs: CRAB_DEF }), radius: CW * 1.4, dist: [3.6], cap: [3], order: ORD.SOLID }); objects.push(...crabs.objects);
   const cg = [], yg = []; for (const k of [1, .3]) jobs.push(() => { cg.push(crab(k)); if (cg.length == 2) crabs.setGeo(cg); }, () => { yg.push(yeti(k)); if (yg.length == 2) yetis.setGeo(yg); });
   const cx = new Float32Array(NC), cz = new Float32Array(NC), way = new Float32Array(NC), cu = new Float32Array(NC), tx = new Float32Array(NC), tz = new Float32Array(NC), rest = new Float32Array(NC), up = new Float32Array(NC * 3), lay = new Float32Array(NC * 3); const at = new Float32Array(NC), sit = new Float32Array(NC); let tick = 0;
   const goal = (i) => { // somewhere at the edge of a thicket or of a chimney foot, near where it is now
     const w = THICKETS[i % 6 == 3 ? 4 : i % 6], a = die() * TAU, r = w[2] + .12 + .55 * die(); tx[i] = w[0] + Math.cos(a) * r; tz[i] = w[1] + Math.sin(a) * r; if (Math.abs(tz[i] - fissure(tx[i])) < .55) { tx[i] = w[0]; tz[i] = w[1] + (w[1] > 0 ? -1 : -1) * (w[2] + .25); } };
   for (let i = 0; i < NC; i++) { goal(i); cx[i] = tx[i]; cz[i] = tz[i]; goal(i); way[i] = rnd() * TAU; rest[i] = rnd() * 6; crabs.A[i * 4 + 3] = .75 + .5 * rnd(); crabs.C[i * 4 + 3] = rnd() < .5 ? 1 : -1; up[i * 3 + 1] = 1; const v = .85 + .2 * rnd(); crabs.D[i * 4] = v; crabs.D[i * 4 + 1] = v * (.93 + .08 * rnd()); crabs.D[i * 4 + 2] = v * (.85 + .15 * rnd()); }
-  const NY = 38, yetis = ctx.swarm({ n: NY, mat: ctx.mat({ vs: V_CRAB, fs: F_CRAB, swarm: true, defs: YETI_DEF }), radius: YL * 3, dist: [3.6], cap: [5], order: ORD.SOLID }); objects.push(...yetis.objects);
-  jobs.push(() => { for (let i = 0; i < NY; i++) { const s = spots[i], k = i * 4; if (!s) { yetis.A[k + 3] = 0; continue; } const c = .8 + .5 * rnd(), a = rnd() * TAU, h = YL * .33 * c; yetis.A[k] = s[0] + s[3] * h; yetis.A[k + 1] = s[1] + s[4] * h; yetis.A[k + 2] = s[2] + s[5] * h; yetis.A[k + 3] = c; quatUp(yetis.Q, k, s[3], s[4], s[5], Math.cos(a) * .7, .8, Math.sin(a) * .7); yetis.C[k] = rnd(); yetis.C[k + 1] = 0; yetis.C[k + 2] = rnd() * TAU; yetis.C[k + 3] = 1; const v = .85 + .2 * rnd(); yetis.D[k] = v; yetis.D[k + 1] = v; yetis.D[k + 2] = v * .95; } });
+  const NY = 38, yetis = ctx.swarm({ n: NY, mat: ctx.mat({ vs: V_CRAB, fs: F_CRAB, swarm: true, defs: YETI_DEF }), radius: YL * 3, dist: [3.6], cap: [3], order: ORD.SOLID }); objects.push(...yetis.objects);
+  jobs.push(() => { for (let i = 0; i < NY; i++) { const s = grip[i], k = i * 4; if (!s) { yetis.A[k + 3] = 0; continue; } const c = .8 + .5 * rnd(), a = rnd() * TAU, h = YL * .33 * c; yetis.A[k] = s[0] + s[3] * h; yetis.A[k + 1] = s[1] + s[4] * h; yetis.A[k + 2] = s[2] + s[5] * h; yetis.A[k + 3] = c; quatUp(yetis.Q, k, s[3], s[4], s[5], Math.cos(a) * .7, .8, Math.sin(a) * .7); yetis.C[k] = rnd(); yetis.C[k + 1] = 0; yetis.C[k + 2] = rnd() * TAU; yetis.C[k + 3] = 1; const v = .85 + .2 * rnd(); yetis.D[k] = v; yetis.D[k + 1] = v; yetis.D[k + 2] = v * .95; } });
+  const NS = 20, shrimps = ctx.swarm({ n: NS, mat: ctx.mat({ vs: V_SHRIMP, fs: F_SHRIMP, swarm: true, side: 'both' }), radius: SH * 1.6, dist: [2.2], cap: [5], order: ORD.SOLID }); objects.push(...shrimps.objects);
+  const sg = []; for (const k of [1, .3]) jobs.push(() => { sg.push(shrimp(k)); if (sg.length == 2) shrimps.setGeo(sg); });
+  jobs.push(() => { for (let i = 0; i < NS; i++) { const s = perch[i], k = i * 4; if (!s) { shrimps.A[k + 3] = 0; continue; } const c = .75 + .5 * rnd(), a = rnd() * TAU, h = SH * .19 * c; for (let j = 0; j < 3; j++) shrimps.A[k + j] = s[j] + s[3 + j] * h; shrimps.A[k + 3] = c; quatUp(shrimps.Q, k, s[3], s[4], s[5], Math.cos(a), .3, Math.sin(a)); shrimps.D[k] = shrimps.D[k + 1] = shrimps.D[k + 2] = 1; } });
   const NF = 8, fish = ctx.swarm({ n: NF, mat: ctx.mat({ vs: V_POUT, fs: F_POUT, swarm: true }), radius: POUT.L * .62, dist: [2.6], order: ORD.SOLID }); objects.push(...fish.objects);
   const fg = []; for (const k of [1, .45]) jobs.push(() => { fg.push(pout(k)); if (fg.length == 2) fish.setGeo(fg); });
   const fm = new Movers(ctx, NF, POUT, fish), home = new Int32Array(NF);
@@ -831,8 +859,8 @@ function vents(ctx) {
   }
   const GL = [[-1.55, .3, 3.9, 2.8, 1.5], [1.7, 3.2, 6.2, 5.0, 2.4], [-4.0, 2.4, 5.0, 4.4, 2.5], [-2.6, .3, -4.6, 3.4, 1.8]];
   const GL2 = Float32Array.from(GLOWS, (g) => g[4]), BOX = new Float32Array([2.6, 2, 6.2, 5.8, -3.1, .8, 4.9, 4.5, -.6, 1, -6.6, 7.2, 7.2, .6, -.4, 3.9, -7.3, .5, .5, 3.9]); let blink = 0; // middle and reach of the first five groups
-  return { objects, jobs, dive: 3, focus, crabs, fish, worms, yetis, thickets: THICKETS, touch, probe: 0,
-    setQuality(q) { const f = q < .3 ? 2 : q < .5 ? 1 : 0; if (f != few) { few = f; if (aE) aE.userData = null; } Y[2] = Math.round(2.5 + 3.5 * q); Y[3] = q; flakes.geometry.setDrawRange(0, Math.round(140 + 280 * q)); worms.cap[0] = Math.round(4 + 8 * q); worms.cap[1] = Math.round(20 + 28 * q); },
+  return { objects, jobs, dive: 3, focus, crabs, fish, worms, yetis, shrimps, thickets: THICKETS, touch, probe: 0,
+    setQuality(q) { const f = q < .3 ? 2 : q < .5 ? 1 : 0; if (f != few) { few = f; if (aE) aE.userData = null; } Y[2] = Math.round(2.5 + 2.5 * q); Y[3] = q; flakes.geometry.setDrawRange(0, Math.round(140 + 280 * q)); worms.cap[0] = Math.round(4 + 8 * q); worms.cap[1] = Math.round(18 + 24 * q); },
     start() {
       if (copies) { for (let i = 0; i < kept.length; i++) kept[i].set(copies[i]); clock = clock0; tick = nums[0]; turn = nums[1]; calm = nums[2]; nextA = nums[3]; }
       else if (moved) { kept = [dice, fm.A, fm.Q, fm.C, fm.H, fm.F, fm.W, fm.u, fm.goal, fm.amp, fm.roll, fm.hz, CA, crabs.Q, CC, YC, WC, cx, cz, way, cu, tx, tz, rest, up, lay, at, sit, ext, hide, alarm]; copies = kept.map((a) => a.slice()); clock0 = clock; nums = [tick, turn, calm, nextA]; }
@@ -845,8 +873,8 @@ function vents(ctx) {
       for (let i = 0; i < NG; i++) { const f = GL2[i] * (.86 + .09 * Math.sin(time * 2.3 + i * 2) + .05 * Math.sin(time * 5.1 + i)), k = i * 8 + 4; VL[k] = f; VL[k + 1] = f * .37; VL[k + 2] = f * .10; }
       if (++blink & 1) for (let i = 0; i < 5; i++) stacks[i].visible = inView(cam, BOX[i * 4], BOX[i * 4 + 1], BOX[i * 4 + 2], BOX[i * 4 + 3]); // chimney groups, looked at every other frame
       stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam[5] < .75;
-      stones.commit(cam); mussels.commit(cam); worms.commit(cam); crabs.commit(cam); yetis.commit(cam); fish.commit(cam);
-      fit(stones, 4.5, 0); fit(mussels, 3.6, 0); fit(worms, 2.9, 5); fit(crabs, 3.6, 0); fit(yetis, 3.4, 0); if (aE) sortPlumes(cam);
+      stones.commit(cam); mussels.commit(cam); worms.commit(cam); crabs.commit(cam); yetis.commit(cam); shrimps.commit(cam); fish.commit(cam);
+      fit(stones, 4.5, 0); fit(mussels, 3.6, 0); fit(worms, 2.9, 5); fit(crabs, 3.6, 0); fit(yetis, 3.4, 0); fit(shrimps, 2.2, 0); if (aE) sortPlumes(cam);
       const p = this.probe, s = p == 1 ? crabs.A : p == 2 ? yetis.A : fish.A; focus[0] = s[0]; focus[1] = s[1]; focus[2] = s[2];
     } };
 }

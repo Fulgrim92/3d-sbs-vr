@@ -536,7 +536,7 @@ void main(){vec3 V=nrm(eyeP()-P),n0=nrm(N),n=facing(n0,V),c,em=vec3(0);float D=d
     c=mix(c,vec3(1.,.86,.76),smoothstep(.72,.82,z2.g)*.35*(1.-b));}
   else if(id==1){c=mix(cream*.95,rose,.25+.6*q.w);float r=.5+.5*sin(q.y*34.);c*=.9+.14*mix(r,.5,smoothstep(.004,.012,px));tl=.70;c=mix(c,plum,.35*smoothstep(.75,1.,q.w));}
   else{float r=length((M.yz-vec2(.010,.175))/.032);c=mix(vec3(.006,.008,.012),vec3(.30,.42,.50),smoothstep(.66,.74,r)*(1.-smoothstep(.86,.96,r))*.33);c=mix(c,rose*.6,smoothstep(.90,.98,r));g=1.;tl=0.;em=vec3(.03,.08,.12)*.06*(1.-r);}
-  if(DIVE==3)c*=vec3(.36,.30,.29); // the lamps are close here
+  if(DIVE==3)c*=vec3(.34,.20,.17)*(.55+.9*z2.b); // the lamps are close here
   o=vec4(shade(c,P,n,V,g,tl,em),1);}`;
 
 // ==== behaviour ====
@@ -553,7 +553,7 @@ const COURSE = {
   // the first glass medusa opens the scene, then sinks out of the giant's way
   glass: [[0, .45, .15, 2.3], [10, .35, .1, 2.3], [38, .3, -1.1, 2.2], [90, .1, -1.2, 2.2]],
   // over the vents the dumbo octopus comes out of the dark behind the great chimney, crosses in front of the viewer and leaves to the left
-  dumbo: [[0, .1, 1.9, 10.6], [20, -.5, 1.5, 8.7], [36, -.15, 1.05, 7.0], [46, .10, .72, 6.1], [54, -.40, .72, 5.85], [66, -1.55, 1.05, 6.6], [80, -2.3, 1.6, 8.2], [100, -2.0, 2.1, 10.4]]
+  dumbo: [[0, -.35, 1.3, 7.7], [22, -.35, 1.1, 7.1], [38, -.05, .92, 6.4], [48, .10, .80, 6.0], [58, -.30, .80, 5.75], [70, -.95, .98, 6.1], [84, -1.6, 1.35, 7.0], [104, -2.0, 1.8, 8.4]]
 };
 export function create(ctx, only) {
   const objects = [], jobs = [], foci = {}, want = (k) => !only || only.includes(k), deep = ctx.dive == 2, w = ctx.water, rnd = ctx.rnd, range = ctx.range;
