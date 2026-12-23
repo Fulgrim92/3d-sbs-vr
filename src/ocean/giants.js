@@ -575,7 +575,7 @@ function whales(ctx, objects, jobs, focus, riders) {
   // The scene is staged for a swimmer who glides 16 m along the way of path.js (dive 1). The courses stand still in the water; seconds are those since his arrival.
   // Mother: up from the deep under his feet (5), round in front of him against the light (12 to 19), close past on his left with her eye on him (22 to 27), a wide
   // turn far behind his back, and once more straight over his head against the sun (68 to 80), before she leaves ahead. The way back to the start is never seen
-  const track = new Track([[-6, -12, -17], [-2, -9.6, -9], [3.6, -6.8, -2.2], [7, -2.8, 4.4], [5.2, 1.6, 10], [.4, 3.6, 12.2], [-4.2, 2.9, 9.4], [-5.8, 1.2, 4.2], [-5.9, .5, -1.8], [-4.6, -.6, -9], [.6, -1.6, -15.4], [8.4, -1.4, -17.6], [14.6, 0, -13], [14.4, 2.6, -5.4],
+  const track = new Track([[-6, -12, -17], [-2, -9.6, -9], [3.6, -6.8, -2.2], [7, -2.8, 4.4], [5.4, 2.2, 10], [.6, 4.6, 12.2], [-3.7, 3.3, 9.2], [-4.7, 1.1, 4], [-5, .3, -2], [-4.6, -.6, -9], [.6, -1.6, -15.4], [8.4, -1.4, -17.6], [14.6, 0, -13], [14.4, 2.6, -5.4],
     [9.6, 5.2, 1.6], [4.2, 6.8, 7.4], [.6, 7.4, 13.8], [-1.4, 6.8, 21], [-3.4, 5.2, 28.6], [-8, 2.4, 37], [-18, -2, 44], [-32, -6, 38], [-38, -10, 16], [-30, -13, -8], [-16, -14, -20]]);
   // Escort: only a shape in the haze. He crosses ahead from left to right, below the light, while she is behind (30 to 46), then falls in far behind her
   const track2 = new Track([[-30, -7, 4], [-24, -5.6, 14], [-15, -4.4, 21.4], [-4, -4, 25.4], [8, -4.6, 26], [18, -5, 21], [22.6, -4.4, 11], [20, -2, 0], [13.4, 1.4, -8.4], [5, 3.6, -9.6], [-1.6, 4.2, -4], [-6, 3.6, 5], [-9, 2, 15], [-14, -1, 28], [-26, -5, 36], [-40, -9, 26], [-40, -9, 8]]);
@@ -597,7 +597,7 @@ function whales(ctx, objects, jobs, focus, riders) {
     u = track.go(u, v * dt); track.at(u, _p); let x = _p[0], y = _p[1], z = _p[2]; const hx = _p[3], hy = _p[4], hz = _p[5];
   // over the sardines, not through them
     const ball = ctx.baitBall; if (ball) { const dx = x - ball[0], dy = y - ball[1] + 1.5, dz = z - ball[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, ball[3] + 2.8) / d - 1; x += dx * q; y += dy * q; z += dz * q; }
-    if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 5.2) / d; x = cam[0] + dx * q; y = cam[1] + dy * q; z = cam[2] + dz * q; }
+    if (ctx.shy) { const dx = x - cam[0], dy = y - cam[1], dz = z - cam[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6, q = keepOff(d, 4.4) / d; x = cam[0] + dx * q; y = cam[1] + dy * q; z = cam[2] + dz * q; }
     M.amp = beat; const d = M.local(cam[0], cam[1], cam[2], lk), near = ease(17, 8, d);
     // near the viewer she rolls a little on her side to bring the eye round
     M.roll += ((-lk[0] * .34 * near + .10 * Math.sin(clock * .17)) - M.roll) * (1 - Math.exp(-dt / 2.5)); M.move(dt, x, y, z, hx, hy, hz);

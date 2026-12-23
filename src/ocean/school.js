@@ -641,7 +641,7 @@ void main(){
   int k=gl_VertexID%42,t=k/3,m=k%3;float id=float(gl_VertexID/42),b=step(150.,id);vec3 h=h31(id*1.91+5.),g=h31(id*2.37+81.);
   // where in the ring: angle, distance from the axis, height
   float R=2.0+3.6*sqrt(h.x),v=.50+.05*g.z,d=b>.5?-1.:1.,y=(h.y-.5)*3.6*(1.-.45*h.x),a=h.z*6.2832+d*uTime*v/R;
-  vec3 C=b>.5?vec3(10.,-5.,-26.):vec3(-17.5,-3.,22.5);C.y+=.7*sin(uTime*.071+b*2.);
+  vec3 C=b>.5?vec3(24.,-4.,31.):vec3(-19.,-3.,23.5);C.y+=.7*sin(uTime*.071+b*2.);
   float w=.35*sin(uTime*.23+g.x*6.28);vec3 X=vec3(cos(a),0.,sin(a)),F=nrm(vec3(-X.z,(.10*d*cos(uTime*.23+g.x*6.28)),X.x)*vec3(d,1,d)),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S);
   vec3 P=C+X*(R+.25*sin(a*2.+g.y*6.))+vec3(0,y+w,0);
   // each flank is a fan of six faces round its fullest point, then a forked tail; the rear half swings from side to side
@@ -658,7 +658,7 @@ void main(){
   // wings of 2 x 10 strips, two triangles each, then a tail; the path is a wide circle round the viewer
   int k=gl_VertexID%123,q=k/6,m=k%6;float id=float(gl_VertexID/123);vec3 h=h31(id*3.7+2.);
   float R=30.+1.6*h.x+1.1*id,a=2.35-uTime*.030-id*.055*(1.+.4*h.y),y=6.8+1.3*sin(a*2.+.6)+.9*(h.z-.5);
-  vec3 F=nrm(vec3(-cos(a),-2.6*cos(a*2.+.6)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),P=vec3(sin(a)*R,y,cos(a)*R),p,n=vec3(0,1,0);
+  vec3 F=nrm(vec3(-cos(a),-2.6*cos(a*2.+.6)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),P=vec3(sin(a)*R,y,cos(a)*R+9.),p,n=vec3(0,1,0);
   if(k<120){
     float i=float(q%10)+(m==1||m==3||m==5?1.:0.),e=(m==2||m==4||m==5)?1.:0.,x=(i/5.-1.),w=abs(x),ph=uTime*1.75+h.y*6.28;
     float z=mix(.34-.46*w*w,-.36+.31*smoothstep(0.,.5,w)-.12*w*w,e);
@@ -675,7 +675,7 @@ void main(){
   // every animal follows the one before it through the same water, along a closed path round the viewer, wound in a slow helix of two rows
   float id=float(gl_InstanceID),ch=floor(id/${NSALP}.),i=id-ch*${NSALP}.,R=2.35+.45*ch,s=uTime*.05+i*.031;
   float a=(ch<.5?-.35:2.4)-s/R,tw=s*5.5+3.14159*mod(i,2.),y=mix(-.15,-.30,ch)+.42*sin(a*2.+1.43+ch*2.);
-  vec3 F=nrm(vec3(-cos(a),-.84*cos(a*2.+1.43+ch*2.)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),C=vec3(sin(a)*(R+.12*sin(a*3.)),y,cos(a)*(R+.12*sin(a*3.)));
+  vec3 F=nrm(vec3(-cos(a),-.84*cos(a*2.+1.43+ch*2.)/R,sin(a))),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S),C=vec3(sin(a)*(R+.12*sin(a*3.)),y,cos(a)*(R+.12*sin(a*3.)))+mix(vec3(3.6,.9,1.),vec3(-3.6,-.9,14.),ch);
   vec3 O=S*cos(tw)+T*sin(tw),A=nrm(F*.85+O*.5),X=nrm(cross(A,O)),Y=cross(A,X);C+=O*.030;
   // a squeeze every 1.4 s, each a little out of step with its neighbours
   float z=(position.z+.5),sq1=pow(.5+.5*sin(uTime*4.4+i*.55),3.),w=1.-.20*sq1*smoothstep(0.,.35,z)*smoothstep(1.,.6,z);
@@ -703,7 +703,7 @@ function company(ctx, objects, jobs) {
   });
   objects.push(jacks, rays, salps);
   // only the school in view is drawn, and fewer of its fish on weak phones
-  let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -17.5, -3, 22.5, 7), b = inView(cam, 10, -5, -26, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
+  let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -19, -3, 23.5, 7), b = inView(cam, 24, -4, 31, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
 }
 
 const SHOW = [[0, 4.6, .8, 23, 3.0, 1.25, 0], [16, 4.0, .6, 16.4, 3.0, 1.3, 0], [30, 2.9, .3, 10.2, 2.9, 1.05, 0], [40, 2.2, 0, 5.6, 2.9, 1.1, .1], [50, .7, -.1, 1.2, 3.4, 1.2, .9], [57, -.2, .1, -.1, 3.5, 1.25, 1], [64, .1, 0, .2, 3.5, 1.2, 1], [80, 2.6, -2.6, 1.6, 3.0, 1.0, 0], [110, 5, -3, 4, 3, 1, 0]];

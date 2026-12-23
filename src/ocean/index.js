@@ -55,9 +55,9 @@ export const SCENES = [
       ['Magnificent sea anemone', 'Heteractis magnifica', 'Its disc can be half a metre wide.', arr(reef.anemones, reef.nAnemones, .2, 5)],
       ['Giant clam', 'Tridacna gigas', 'Algae in its bright lips live on sunlight and share the food.', spots([on(1.35, 1.35, -.1), on(-1.2, -3.5, -.1)], .28, 5)],
       ['Blue sea star', 'Linckia laevigata', 'It can grow a lost arm again.', spots([on(.55, 1.9, .03), on(-.75, 3.7, .03), on(-.9, -1.9, .03)], .12, 4.5)]]; } },
-  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 80, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
-    says: [[24, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.']],
-    pan: [[0, 2, -4], [7, 14, -14], [16, 6, 0], [24, -20, 1], [32, -56, 3], [38, -92, 4], [54, 22, 0], [60, 22, 4], [67, 30, 24], [72, 24, 50], [77, -14, 50], [80, -22, 42]],
+  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 84, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
+    says: [[14, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [36, 'Common Dolphins', 'They hunt sardines too, and drive them up towards the light.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.'], [70, 'Against the Light', 'Some thirty tonnes pass overhead, carried by the water alone.']],
+    pan: [[0, 0, 0], [5, 18, -12], [9, 36, -14], [12, 22, 6], [16, -6, 19], [21, -62, 13], [26, -84, 6], [30, -58, 3], [35, 12, 3], [39, 24, 9], [44, 4, 4], [52, -4, 2], [60, 22, 5], [67, 6, 18], [73, -8, 54], [78, -14, 48], [84, -22, 24]],
     drift(t, V) { V[0] += .3 * Math.sin(t * .13); V[1] += .2 * Math.sin(t * .19); },
     who(M, c) { const R = M[1].riders, s = M[0]._t.sailfish; return [
       ['Humpback whale', 'Megaptera novaeangliae', 'Her flippers reach about a third of her length.', rider(R[0], 5, 30)],
