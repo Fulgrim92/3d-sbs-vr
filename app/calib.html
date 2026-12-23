@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Skywalk 3D calibration test</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#bfe3ff;font:15px system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+.e{position:absolute;top:0;bottom:0;width:50%;overflow:hidden}
+.e+.e{left:50%}
+.t{position:absolute;inset:0;transform:translateX(var(--k))}
+.e+.e .t{transform:translateX(calc(0px - var(--k)))}
+#mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#234}
+.ring{position:absolute;left:50%;top:44%;width:40vh;height:40vh;margin:-20vh;box-sizing:border-box;border:3px solid #7cf;border-radius:50%}
+.bar{position:absolute;left:50%;top:44%;background:#fff}
+.e .v{width:4px;height:26vh;margin:-13vh -2px}
+.e .hz{width:26vh;height:4px;margin:-2px -13vh}
+.e .hz,.e+.e .v{display:none}
+.e+.e .hz{display:block}
+.dot{position:absolute;left:50%;top:44%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fc6}
+.eye{position:absolute;top:10%;font-weight:700;font-size:1.5em;color:#fc6}
+.e .eye{left:22%}.e+.e .eye{right:22%}
+.msg{position:absolute;left:14%;right:14%;top:63%;text-align:center;line-height:1.35}
+.sq{position:absolute;top:44%;width:13vh;height:13vh;margin:-6.5vh;box-sizing:border-box;border:3px solid #7cf;text-align:center;font-size:.7em;line-height:12vh;transform:translateX(var(--p))}
+.e+.e .sq{transform:translateX(calc(0px - var(--p)))}
+.s0 .sq,.s1 .sq,.s1 .ring,.s1 .bar,.s1 .eye,.s2 .ring,.s2 .bar,.s2 .dot,.g{display:none!important}
+.s1 .g{display:block!important}
+.s0 .msg{top:67%}.s1 .dot{top:50%}
+.g{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.g path{fill:none;stroke:#7cf;stroke-width:2}.g .o{stroke:#fff;stroke-width:4}
+.s1 .msg{background:#000d;padding:.3em .4em;border-radius:6px;left:24%;right:24%;top:56%;font-size:.88em}
+#ui{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
+button{background:#123;color:#bfe3ff;border:1px solid #357;border-radius:8px;padding:9px 11px;font:inherit}
+</style>
+</head>
+<body class="s0">
+<div class="e"><div class="t">
+  <div class="eye">L</div><div class="ring"></div><div class="bar v"></div><div class="bar hz"></div><div class="dot"></div><svg class="g"><path/><path class="o"/></svg>
+  <div class="sq" style="left:24%;--p:0px">FAR</div><div class="sq" style="left:50%;--p:.8vh">MID</div><div class="sq" style="left:76%;--p:2vh">NEAR</div>
+  <div class="msg"></div>
+</div></div>
+<div class="e"><div class="t">
+  <div class="eye">R</div><div class="ring"></div><div class="bar v"></div><div class="bar hz"></div><div class="dot"></div><svg class="g"><path/><path class="o"/></svg>
+  <div class="sq" style="left:24%;--p:0px">FAR</div><div class="sq" style="left:50%;--p:.8vh">MID</div><div class="sq" style="left:76%;--p:2vh">NEAR</div>
+  <div class="msg"></div>
+</div></div>
+<div id="mid"></div>
+<div id="ui"><button data-a="-">◀▶ Apart</button><button data-a="+">▶◀ Closer</button><button data-a="s">Next</button><button data-a="g">Start</button></div>
+<script>
+// Standalone calibration test for lens headsets (FIYAPOO / VR Shinecon type). Finds the image spacing at which both eyes
+// fuse and the lens correction at which straight lines look straight,
+// stores it where the main app reads it (localStorage.sky3d3) and keeps a log entry (localStorage.sky3dcal).
+const KEY = 'sky3d3', LOG = 'sky3dcal', msgs = document.querySelectorAll('.msg'), B = document.body;
+// lens model: must match src/main.js
+let mmW = 0; try { mmW = +localStorage.sky3dmm || 0; } catch (e) {}
+const mmp = () => { const m = mmW / 2 / Math.max(innerWidth, innerHeight); return m > .07 && m < .11 ? m : .0876; };
+const FOCAL = 43, svg = document.querySelectorAll('.g');
+let lk = .35;
+let depth = .05, swap = 1, sh = -1, step = 0, hasO = false, ha = 0, hb = 0, hg = 0;
+let hx = 0, hy = 0, hz = 0, hq = 1, first = true, roll = 0, still = 0, armed = false, tilt = 0, count = 0, last = 0, shown = '';
+try { const v = localStorage[KEY].split(','); depth = +v[1] || 0; if (v[2]) sh = +v[2]; swap = +v[3] < 0 ? -1 : 1; if (v[4]) lk = Math.max(0, Math.min(.8, +v[4] || 0)); } catch (e) {}
+const W = () => Math.max(innerWidth, innerHeight);
+// same calculated starting point as the main app
+if (sh < 0) sh = Math.max(0, Math.min(.4, 1 - 61.5 / (W() * mmp())));
+function draw() { B.style.setProperty('--k', sh * W() / 4 + 'px'); if (step == 1) grid(); }
+// a grid of straight lines, bent the way the main app bends its picture; through the lens it should look straight again
+function grid() {
+  const h = Math.min(innerWidth, innerHeight), g = Math.max(.6, Math.min(1, h * mmp() / FOCAL)), cx = W() / 4, cy = h / 2;
+  const at = (x, y) => {
+    const t = Math.hypot(x, y); let r = t;
+    for (let i = 0; i < 8; i++) { const q = r * r; r -= (r * (1 + lk * q * (1 + .35 * q)) - t) / (1 + lk * q * (3 + 1.75 * q)); }
+    const f = t ? r / t / g * h / 2 : 0;
+    return (cx + x * f).toFixed(1) + ' ' + (cy + y * f).toFixed(1);
+  };
+  let thin = '', bold = '';
+  for (let i = -3; i <= 3; i++) {
+    let a = '', b = '';
+    for (let j = -15; j <= 15; j++) { const p = i * .25, q = j * .05; a += (j == -15 ? 'M' : 'L') + at(p, q); b += (j == -15 ? 'M' : 'L') + at(q, p); }
+    if (Math.abs(i) == 3) bold += a + b; else thin += a + b;
+  }
+  for (const s of svg) { s.children[0].setAttribute('d', thin); s.children[1].setAttribute('d', bold); }
+}
+function say(t) { if (t != shown) { shown = t; msgs[0].textContent = msgs[1].textContent = t; } }
+function save() {
+  try {
+    localStorage[KEY] = '0,' + depth + ',' + sh + ',' + swap + ',' + lk;
+    localStorage[LOG] = JSON.stringify({ spacing: sh, lens: lk, pixelsApart: Math.round(W() / 2 * (1 - sh)), screen: W(), saved: new Date().toISOString() });
+  } catch (e) {}
+}
+function go(s) { step = s; still = 0; tilt = 0; armed = false; count = 20; B.className = 's' + s; if (s) save(); if (s == 1) grid();
+  const b = document.querySelectorAll('button'); b[0].textContent = s == 1 ? 'Bend −' : '◀▶ Apart'; b[1].textContent = s == 1 ? 'Bend +' : '▶◀ Closer'; b[2].textContent = s == 0 ? 'Next' : s == 1 ? 'Save' : 'Redo'; }
+function start() { save(); location.replace('index.html'); }
+document.getElementById('ui').addEventListener('click', (e) => {
+  const a = e.target.dataset.a;
+  if (step == 1 && (a == '+' || a == '-')) { lk = Math.max(0, Math.min(.8, lk + (a == '+' ? .02 : -.02))); still = 0; draw(); }
+  else if (a == '+' || a == '-') { sh = Math.max(0, Math.min(.4, sh + (a == '+' ? .004 : -.004))); go(0); draw(); }
+  else if (a == 's') go((step + 1) % 3);
+  else if (a == 'g') start();
+  if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+});
+addEventListener('deviceorientation', (e) => {
+  if (e.alpha == null) return;
+  ha = e.alpha * .0174533; hb = e.beta * .0174533; hg = e.gamma * .0174533; hasO = true;
+});
+addEventListener('resize', draw);
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (hasO) {
+    // sensor angles -> orientation of the screen (same maths as the main app), then roll against gravity
+    const c1 = Math.cos(hb / 2), s1 = Math.sin(hb / 2), c2 = Math.cos(ha / 2), s2 = Math.sin(ha / 2), c3 = Math.cos(hg / 2), s3 = -Math.sin(hg / 2);
+    let x = s1 * c2 * c3 + c1 * s2 * s3, y = c1 * s2 * c3 - s1 * c2 * s3, z = c1 * c2 * s3 - s1 * s2 * c3, w = c1 * c2 * c3 + s1 * s2 * s3;
+    const x1 = .7071068 * (x - w), y1 = .7071068 * (y - z), z1 = .7071068 * (z + y), w1 = .7071068 * (w + x);
+    const o = (screen.orientation ? screen.orientation.angle : 0) * .00872665, so = -Math.sin(o), co = Math.cos(o);
+    x = co * x1 + y1 * so; y = co * y1 - x1 * so; z = w1 * so + co * z1; w = w1 * co - z1 * so;
+    if (first) { first = false; hx = x; hy = y; hz = z; hq = w; }
+    const sg = hx * x + hy * y + hz * z + hq * w < 0 ? -1 : 1, k = 1 - Math.exp(-dt * 30);
+    hx += (x * sg - hx) * k; hy += (y * sg - hy) * k; hz += (z * sg - hz) * k; hq += (w * sg - hq) * k;
+    const l = 1 / Math.hypot(hx, hy, hz, hq); hx *= l; hy *= l; hz *= l; hq *= l;
+    roll = Math.atan2(-2 * (hx * hy + hz * hq), 1 - 2 * (hx * hx + hz * hz));
+  }
+  const ar = Math.abs(roll);
+  if (step == 1) {
+    if (!armed) armed = hasO && ar < .14;
+    else if (ar > .14) { lk = Math.max(0, Math.min(.8, lk + Math.sign(roll) * (ar - .14) * dt * .6)); still = 0; draw(); }
+    else if (hasO && (still += dt) > 8) go(2);
+    say(hasO
+      ? (still > 3 ? 'Lines straight? Saving in ' + Math.ceil(8 - still) + ' …'
+        : 'Look at the white square. Sides curve INWARD: tilt right. Sides bulge OUTWARD: tilt left. Straight: hold level.')
+      : 'White square: sides curve inward, press Bend +. Sides bulge outward, press Bend −. Straight: Save.');
+  } else if (!step) {
+    if (!armed) armed = hasO && ar < .14;
+    else if (ar > .14) { sh = Math.max(0, Math.min(.4, sh - Math.sign(roll) * (ar - .14) * dt * .12)); still = 0; draw(); }
+    else if (hasO && (still += dt) > 8) go(1);
+    say(hasO
+      ? (still > 3 ? 'Saving in ' + Math.ceil(8 - still) + ' … tilt your head to keep adjusting.'
+        : 'Tilt your head left or right until you see ONE circle with a + in it. Then keep your head level for 8 seconds.')
+      : 'Use the buttons until you see ONE circle with a + in it, then press Next.');
+  } else {
+    if (ar > .6) { if ((tilt += dt) > 2) go(0); } else tilt = 0;
+    count -= dt;
+    if (count <= 0 && hasO) { count = 1e9; start(); }
+    say('Saved: spacing ' + sh.toFixed(3) + ', lens ' + lk.toFixed(2) + '. NEAR should float closest, FAR farthest. '
+      + (hasO ? 'Starting in ' + Math.max(0, Math.ceil(count)) + ' … hold your head tilted sideways to redo.' : 'Press Start.'));
+  }
+}
+draw(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+// The four dives as the app sees them: what is in each, what is said about it, how the viewer drifts, who is who, and the
+// loading, which is cut into small steps so the space film keeps running while the sea is being built.
+//
+// const sea = createSea({ rr, U, tN, cam, quality });
+//   sea.work(k, ms)   do loading steps of dive k for at most ms milliseconds (always at least one); returns true when it did something,
+//                     2 when the last step gave the graphics driver work that this clock does not see
+//   sea.ready(k) / sea.failed(k) / sea.share(k) 0..1
+//   sea.enter(k)      the viewer arrives (call it while the picture is dark)
+//   sea.view(k, V)    camera of this moment into V: x, y, z, heading (yaw), pan yaw, pan pitch
+//   sea.step(k, dt, C) moves everything; C = Float32Array [x,y,z, fx,fy,fz]. sea.pre(k): the light maps, once a frame before drawing
+//   sea.scene(k)      draw it for each eye into a target with depth
+//   sea.look(k, C)    index into SCENES[k].who of the animal in the middle of the view, or -1
+//   sea.time(k)       the dive's own clock (goes into U[0].w), sea.age(k) seconds since the viewer arrived
+import { Scene, BufferGeometry } from 'three';
+import { createCtx, ORD } from './core.js';
+import * as reef from './reef.js';
+import * as school from './school.js';
+import * as giants from './giants.js';
+import * as glow from './glow.js';
+import * as abyss from './abyss.js';
+
+export const NDIVE = 4;
+const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+
+// ---- who is who. at(i, o) puts the place of one animal of the kind into o; n = how many, r = how big (m), far = how far off it can be told
+const arr = (A, n, r, far, k0 = 0) => ({ n, r, far, at(i, o) { const k = (i + k0) * 4; o[0] = A[k]; o[1] = A[k + 1]; o[2] = A[k + 2]; return A[k + 3] > 0; } });
+const one = (F, r, far) => ({ n: 1, r, far, at(i, o) { o[0] = F[0]; o[1] = F[1]; o[2] = F[2]; return true; } });
+const rider = (R, r, far) => ({ n: 1, r, far, at(i, o) { o[0] = R.x; o[1] = R.y; o[2] = R.z; return true; } });
+const spots = (list, r, far) => ({ n: list.length, r, far, at(i, o) { const s = list[i]; o[0] = s[0]; o[1] = s[1]; o[2] = s[2]; return true; } });
+
+// name, scientific name, one line. len = seconds of film, yaw = heading in degrees round from +z, sink = metres the viewer comes down at first,
+// says = later captions [second, title, text]; pan = slow look round for flat screens without head tracking [second, yaw, pitch in degrees]
+export const SCENES = [
+  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 76, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
+    says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.']],
+    pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [48, 1, 22], [53, -2, 30], [63, -3, 2], [80, 0, 0]],
+    drift(t, V) { V[0] = .28 * Math.sin(t * .11); V[1] = .10 + .06 * Math.sin(t * .23); V[2] = .35 - .45 * Math.cos(t * .07); },
+    who(M, c) { const t = M[1]._t, g = c.ground, on = (x, z, h) => [x, g(x, z) + h, z], R = M[2].riders; return [
+      ['Reef manta ray', 'Mobula alfredi', 'When food is thick it may loop backwards dozens of times in a row.', rider(R[0], 1.2, 15)],
+      ['Green turtle', 'Chelonia mydas', 'Presses down, sweeps back, recovers: about four seconds for one stroke.', rider(R[1], .55, 11)],
+      ['Blacktip reef shark', 'Carcharhinus melanopterus', 'Small fish draw close to the coral when it passes.', arr(t.shark.A, 1, .6, 9)],
+      ['Palette surgeonfish', 'Paracanthurus hepatus', 'Folds a blade-sharp spine out of a groove on each side of its tail.', arr(t.tang.A, t.tang.n, .12, 4.5)],
+      ['Threadfin butterflyfish', 'Chaetodon auriga', 'Often seen in pairs, picking over the reef side by side.', arr(t.butter.A, t.butter.n, .10, 4)],
+      ['Moorish idol', 'Zanclus cornutus', 'The only living member of its family.', arr(t.idol.A, t.idol.n, .12, 4.5)],
+      ['Bullethead parrotfish', 'Chlorurus spilurus', 'Its beak scrapes the coral rock, and what it grinds comes out as sand.', arr(t.parrot.A, t.parrot.n, .18, 6)],
+      ['Clown anemonefish', 'Amphiprion ocellaris', 'Lives among stinging arms that leave it alone.', arr(t.clown.A, t.clown.n, .05, 3.6)],
+      ['Sea goldie', 'Pseudanthias squamipinnis', 'When the male is gone, the largest female turns into the next one.', { n: 220, r: .05, far: 3.2, at(i, o) { const k = (i < 100 ? i : i + 28) * 4, A = t.anthias.A; o[0] = A[k]; o[1] = A[k + 1]; o[2] = A[k + 2]; return i < 100 || c.quality >= .5; } }], // 100 to 127 are chromis
+      ['Blue-green chromis', 'Chromis viridis', 'Hangs in the current and picks plankton out of it.', arr(t.anthias.A, 28, .05, 3.2, 100)],
+      ['Magnificent sea anemone', 'Heteractis magnifica', 'Its disc can be half a metre wide.', arr(reef.anemones, reef.nAnemones, .2, 5)],
+      ['Giant clam', 'Tridacna gigas', 'Algae in its bright lips live on sunlight and share the food.', spots([on(1.35, 1.35, -.1), on(-1.2, -3.5, -.1)], .28, 5)],
+      ['Blue sea star', 'Linckia laevigata', 'It can grow a lost arm again.', spots([on(.55, 1.9, .03), on(-.75, 3.7, .03), on(-.9, -1.9, .03)], .12, 4.5)]]; } },
+  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 80, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
+    says: [[24, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.']],
+    pan: [[0, 2, -4], [7, 14, -14], [16, 6, 0], [24, -20, 1], [32, -56, 3], [38, -92, 4], [54, 22, 0], [60, 22, 4], [67, 30, 24], [72, 24, 50], [77, -14, 50], [80, -22, 42]],
+    drift(t, V) { V[0] = .5 * Math.sin(t * .06); V[1] = .25 * Math.sin(t * .09); V[2] = .9 * Math.sin(t * .05 - .6); },
+    who(M, c) { const R = M[1].riders, s = M[0]._t.sailfish; return [
+      ['Humpback whale', 'Megaptera novaeangliae', 'Her flippers reach about a third of her length.', rider(R[0], 5, 30)],
+      ['Humpback calf', 'Megaptera novaeangliae', 'It almost never strays more than its own length from its mother.', rider(R[1], 2, 26)],
+      ['Humpback escort', 'Megaptera novaeangliae', 'Usually a male. It tends to stay with a mother and calf for only a few hours.', rider(R[7], 4, 26)],
+      ['Common dolphin', 'Delphinus delphis', 'Beats its tail for a while, then glides: that saves strength.', { n: 5, r: .9, far: 18, at(i, o) { const q = R[2 + i]; o[0] = q.x; o[1] = q.y; o[2] = q.z; return i < 3 || c.quality > .5; } }],
+      ['Sailfish', 'Istiophorus platypterus', 'They take turns: one at a time slips its bill into the school.', arr(s.A, s.n, .8, 11)],
+      ['Sardines', 'Sardinella aurita', 'A turn runs through a school faster than any of its fish can swim.', { n: 1, r: 1.5, far: 12, last: true, at(i, o) { const b = c.baitBall; o[0] = b[0]; o[1] = b[1]; o[2] = b[2]; return true; } }]]; } },
+  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 78, yaw: 4, sink: .35, mods: [abyss, glow, school],
+    says: [[23, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [48, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
+    pan: [[0, 0, 0], [10, 12, -6], [22, -20, -5], [34, -18, -2], [48, 14, 15], [62, 12, 15], [80, 5, 11]],
+    drift(t, V) { V[0] = .16 * Math.sin(t * .07); V[1] = .10 * Math.sin(t * .11); V[2] = .12 - .14 * Math.cos(t * .08); },
+    who(M) { const f = M[1].foci, d = M[1].dbg, t = M[2]._t, q = d.squid; return [
+      ['Atolla jelly', 'Atolla wyvillei', 'Touched, it sends rings of blue light racing round its bell.', arr(d.atolla.m.A, 3, .16, 5)],
+      ['Glass medusa', 'Hydrozoa', 'Pushes off with a quick squeeze, then opens slowly and coasts.', arr(d.glass.m.A, 4, .22, 6)],
+      ['Giant phantom jelly', 'Stygiomedusa gigantea', 'First collected in 1899 and still rarely seen.', arr(d.giant.m.A, 1, .7, 9)],
+      ['Siphonophore', 'Siphonophorae', 'The largest are reported to be forty to fifty metres long.', { n: 5, r: .5, far: 8, at(i, o) { const k = (d.stem + 8 + i * 20) * 4; o[0] = d.T[k]; o[1] = d.T[k + 1]; o[2] = d.T[k + 2]; return true; } }],
+      ['Comb jelly', 'Bolinopsis infundibulum', 'Rows of beating plates split lamplight into rainbows.', arr(d.comb.A, 6, .08, 3)],
+      ['Salp chain', 'Salpidae', 'A chain of clones, each one a small jet, that swims in a slow spiral.', one(f.salp, .4, 5)],
+      ['Lantern-bearing squid', 'Enoploteuthidae', 'Many tiny lights on its underside hide its shadow from hunters below.', arr(q.A, 8, .07, 3.5)],
+      ['Glass squid', 'Cranchiidae', 'Almost everything in it is as clear as water.', arr(q.A, 2, .16, 4, 8)],
+      ['Deep-sea anglerfish', 'Ceratioidei', 'She mostly hangs still and drifts. Bacteria make the light in her lure.', one(f.angler, .13, 4.5)],
+      ['Dumbo octopus', 'Cirrata', 'Cruises on seven to sixteen strokes of its fins a minute.', one(f.dumbo, .2, 5)],
+      ['Lanternfish', 'Myctophidae', 'Climbs towards the surface at dusk and sinks back before dawn.', { ...arr(t.lantern.A, t.lantern.n, .04, 1.8), last: true }]]; } },
+  { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 74, yaw: 9, sink: 1.0, mods: [abyss, glow],
+    says: [[24, 'Giant Tube Worms', 'No mouth and no gut. Bacteria inside them live on what the vent pours out, and feed them. No sunlight needed.'], [47, 'Dumbo Octopus', 'It rows with two fins shaped like ears. Its family holds the depth record for all octopuses: almost seven kilometres.']],
+    pan: [[0, 0, 0], [18, -6, -7], [26, -10, -12], [36, -4, -5], [47, 9, 7], [60, 1, 6], [76, -10, 3]],
+    drift(t, V) { V[0] = .35 * Math.sin(t * .055); V[1] = -.05 + .10 * Math.sin(t * .09); V[2] = .40 - .55 * Math.cos(t * .06); },
+    who(M, c) { const a = M[0], g = c.ground; return [
+      ['Dumbo octopus', 'Cirrata', 'One was filmed 6957 metres down in the Java Trench, deeper than any octopus before.', one(M[1].foci.dumbo, .2, 6)],
+      ['Vent crab', 'Bythograea thermydron', 'One of the top hunters of the vents. It has been seen eating mussels.', arr(a.crabs.A, a.crabs.n, .07, 4.5)],
+      ['Yeti crab', 'Kiwa hirsuta', 'Dense bristles full of bacteria cover its claws. What they do for the crab is still largely unknown.', arr(a.yetis.A, a.yetis.n, .06, 5.5)],
+      ['Vent eelpout', 'Thermarces cerberus', 'Picks limpets and amphipods from among the tube worms.', arr(a.fish.A, a.fish.n, .13, 5)],
+      ['Giant tube worm', 'Riftia pachyptila', 'Its red gills carry oxygen and sulphide to the bacteria inside it.', { ...spots([...[[-.12, 2.32], [-2.02, .22], [3.35, -.62], [-4.55, -.25], [1.05, -4.75]].map((p) => [p[0], g(p[0], p[1]) + .7, p[1]]), [.75, g(.75, 3.4) + .7, 3.4], [-3.1, g(-3.1, 1.2) + .7, 1.2], [2.55, g(2.55, -2.8) + .7, -2.8], [.1, g(.1, 6.4) + .7, 6.4], [3.45, g(3.45, 1.35) + .7, 1.35], [-1.5, g(-1.5, -4.35) + .7, -4.35]], .55, 8), last: true }],
+      ['Black smoker', 'a chimney of metal sulphides', 'It grows as metals drop out of the hot water where it meets the cold.', { ...spots([[-1.55, 0, 4.1], [-1.55, 1.2, 4.1], [2.5, .5, 7.5], [2.6, 2.6, 7.5], [-4.2, .3, 5.6], [-4.3, 2.2, 5.6], [-2.75, .3, -4.9], [5.4, .6, -5.5], [-6.3, .8, -4.4]], .6, 11), last: true }]]; } }
+];
+
+// ---- a burst of bubbles round the viewer as he goes under
+const V_BUB = /*glsl*/`uniform vec4 E;flat out vec4 c; // where and when he went in
+void main(){
+  float id=float(gl_VertexID);vec3 h=h31(id*1.7+3.),g=h31(id*2.3+57.);float t=uTime-E.w-h.z*h.z*2.2,s=.0012+.0065*g.y*g.y*g.y;
+  // small bubbles rise at .2 to .35 m/s and swing as they go
+  float a=h.x*6.2832+.10*sin(t*(3.+3.*g.x)+g.z*6.),r=.85+2.4*h.y*h.y,y=-1.9+1.5*g.x+t*(.20+22.*s);
+  vec3 P=E.xyz+vec3(sin(a)*r,y,cos(a)*r),v=toView(P);float D=length(v),px=s*2./max(pix(D),1e-5),sz=clamp(px*1.3,2.5,30.),k=smoothstep(0.,.3,t)*smoothstep(10.,6.,t)*min(px*px*2./(sz*sz),1.);
+  vec3 e=wUp*1.6+(D>0.?waterLight(vec3(0,1,0)):vec3(0))*.5;
+  c=vec4(glow(e,P)*k,sz);gl_PointSize=sz;gl_Position=k>.003&&v.z>.05?projV(v):vec4(2,2,2,1);
+}`;
+const F_BUB = /*glsl*/`flat in vec4 c;
+void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q),a=1.-smoothstep(.8,1.,r);
+  // bright rim, a glint of the sun above and its image below
+  o=vec4(c.rgb*(.10+.95*r*r*r+1.6*exp(-dot(q-vec2(-.25,-.45),q-vec2(-.25,-.45))*18.)+.5*exp(-dot(q-vec2(.2,.5),q-vec2(.2,.5))*14.))*a,0);}`;
+
+export function createSea({ rr, U, tN, cam, quality = 1, target, off = false }) {
+  // quality = the level now; a dive that is finished after a change gets the new one
+  const D = [], p = new Float32Array(3), C = new Float32Array(6);
+  for (let k = 0; k < NDIVE; k++) D.push({ scene: new Scene(), ctx: null, mods: [], who: null, steps: [], at: 0, total: 1, ok: false, bad: off, t: 0, t0: 0, E: null, wait: 0, all: 0, worst: 0 });
+
+  // the loading of one dive, in order: make the modules, start compiling the shaders, build the geometry, then draw each thing once out of sight
+  function plan(k) {
+    const d = D[k], S = SCENES[k], sc = d.scene, add = (...f) => d.steps.push(...f), gpu = (f) => { f.gpu = 1; d.steps.push(f); }; sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = false;
+    const later = [], names = [], put = (list) => { for (const o of list) sc.add(o); };
+    add(() => { d.ctx = createCtx({ rr, U, tN, dive: k, seed: 1, quality }); put(d.ctx.water.objects); later.push(...d.ctx.water.jobs); });
+    for (const m of S.mods) add(() => { const x = m.create(d.ctx); d.mods.push(x); put(x.objects); later.push(...(x.jobs || [])); });
+    add(() => {
+      if (S.wade) { // the bubbles
+        const g = new BufferGeometry(); g.setDrawRange(0, 170); d.E = { value: new Float32Array([0, 0, 0, -99]) };
+        d.bub = d.ctx.mesh(g, d.ctx.mat({ vs: V_BUB, fs: F_BUB, blend: 'add', uniforms: { E: d.E } }), ORD.ADD + 5, true); d.bub.visible = false; sc.add(d.bub);
+      }
+      const seen = new Set(); for (const o of sc.children) if (!seen.has(o.material)) { seen.add(o.material); gpu(() => { d.wait++; rr.compileAsync(o, cam, sc).then(() => { d.wait--; }); }); }
+      const mats = [...seen]; for (const m of mats) names.push(() => { const p = rr.properties.get(m).currentProgram; if (p) { p.getUniforms(); p.getAttributes(); } });
+      add(...later, () => { d.who = S.who(d.mods, d.ctx); if (quality < 1) setQuality(k, quality); for (const m of d.mods) if (m.start) m.start(); });
+      let since = 0; add(() => { if (!since) since = performance.now(); return d.wait > 0 && performance.now() - since < 30000 ? false : true; });
+      // ask for the names inside every program before anything is drawn: later the question would have to wait for the drawing
+      add(...names);
+      // send every buffer to the GPU and let the driver finish its programs, one object per step, into a tiny target
+      add(() => { C[0] = C[1] = C[2] = C[3] = C[4] = 0; C[5] = 1; U.value[3] = 0; move(k, 1 / 60); d.ctx.water.pre(rr, 0); });
+      for (const o of [...sc.children]) gpu(() => { const v = o.visible; o.visible = true; one1.children[0] = o; rr.setRenderTarget(target()); rr.clear(true, true, false); rr.render(one1, cam); o.visible = v; });
+      // let the animals settle into their stride
+      for (let i = 0; i < 20; i++) add(() => { for (let j = 0; j < 3; j++) move(k, 1 / 30); });
+      // let go of everything only the building needed
+      add(() => { d.ok = true; for (const m of d.mods) { if (m.jobs) m.jobs.length = 0; if (m.start) m.start(); } later.length = names.length = d.ctx.water.jobs.length = 0; });
+      d.total = d.steps.length;
+    });
+  }
+  const one1 = new Scene(); one1.matrixAutoUpdate = one1.matrixWorldAutoUpdate = false; one1.children = [null];
+  function move(k, dt) { const d = D[k]; d.t += dt; d.ctx.water.update(dt, d.t, C); for (let i = 0; i < d.mods.length; i++) if (d.mods[i].update) d.mods[i].update(dt, d.t, C); }
+  function setQuality(k, q) { quality = q; const d = D[k]; if (!d.ctx) return; d.ctx.quality = q; d.ctx.water.setQuality(q); for (const m of d.mods) if (m.setQuality) m.setQuality(q); }
+
+  return {
+    D, setQuality,
+    work(k, ms) {
+      const d = D[k]; if (d.ok || d.bad) return false; if (!d.steps.length) plan(k);
+      const t0 = performance.now(); let t = t0, f = null;
+      try {
+        while (d.at < d.steps.length) {
+          f = d.steps[d.at]; if (f() === false) { if (t > t0) break; return false; } // the driver is still compiling
+          const n = performance.now();
+          //DBG
+          (d.log = d.log || []).push([d.at, +(n - t).toFixed(1), String(d.steps[d.at]).slice(0, 70)]);
+          //DBG
+          d.steps[d.at++] = null; d.worst = Math.max(d.worst, n - t); d.all += n - t; t = n; if (t - t0 > ms) break;
+        }
+      } catch (e) { d.bad = true; console.error(e); } // the film leaves this dive out
+      return f && f.gpu ? 2 : true;
+    },
+    giveUp(k) { D[k].bad = true; },
+    ready: (k) => D[k].ok, failed: (k) => D[k].bad, share: (k) => D[k].at / Math.max(D[k].total, 40), time: (k) => D[k].t, age: (k) => D[k].t - D[k].t0, scene: (k) => D[k].scene,
+    enter(k) { const d = D[k]; d.t0 = d.t; for (const m of d.mods) if (m.start) m.start(); },
+    splash(k, V) { const d = D[k]; if (!d.E) return; const e = d.E.value; e[0] = V[0]; e[1] = V[1]; e[2] = V[2]; e[3] = d.t; },
+    view(k, V) {
+      const S = SCENES[k], a = D[k].t - D[k].t0; S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;
+      const P = S.pan; let i = 0; while (i < P.length - 2 && a > P[i + 1][0]) i++; const f = ease(P[i][0], P[i + 1][0], a); V[4] = (P[i][1] + (P[i + 1][1] - P[i][1]) * f) * .0174533; V[5] = (P[i][2] + (P[i + 1][2] - P[i][2]) * f) * .0174533;
+    },
+    step(k, dt, Q) { const d = D[k]; for (let i = 0; i < 6; i++) C[i] = Q[i]; move(k, dt); if (d.bub) d.bub.visible = d.t - d.E.value[3] < 12.5; },
+    pre(k) { D[k].ctx.water.pre(rr, D[k].t); },
+    look(k, Q) {
+      const d = D[k], W = d.who, c = d.ctx; let best = -1, bs = 1, bx = 0, by = 0, bz = 0;
+      for (let w = 0; w < W.length; w++) {
+        const e = W[w][3]; if (e.last && best >= 0) continue; // crowds and scenery only when nobody else is there
+        for (let i = 0; i < e.n; i++) {
+          if (!e.at(i, p)) continue; const x = p[0] - Q[0], y = p[1] - Q[1], z = p[2] - Q[2], l = Math.sqrt(x * x + y * y + z * z); if (l > e.far || l < .3) continue;
+          const f = x * Q[3] + y * Q[4] + z * Q[5]; if (f < l * .7) continue; const off = Math.sqrt(Math.max(l * l - f * f, 0)) / f, lim = Math.max(e.r / l, .05), s = off / lim;
+          if (s < bs) { bs = s; best = w; bx = p[0]; by = p[1]; bz = p[2]; }
+        }
+      }
+      if (best >= 0) { // nothing in the way?
+        const x = bx - Q[0], y = by - Q[1], z = bz - Q[2], l = Math.sqrt(x * x + y * y + z * z), r = W[best][3].r;
+        if (c.ground) for (let i = 1; i < 9; i++) { const f = i / 9; if (Q[1] + y * f < c.ground(Q[0] + x * f, Q[2] + z * f) - .12) return -1; }
+        const s = c.solids; for (let i = 0, n = c.nSolids * 4; i < n; i += 4) { const ax = s[i] - Q[0], ay = s[i + 1] - Q[1], az = s[i + 2] - Q[2], f = (ax * x + ay * y + az * z) / l, m = s[i + 3] * .8; if (f > 0 && f < l - r - m && ax * ax + ay * ay + az * az - f * f < m * m) return -1; }
+      }
+      return best;
+    }
+  };
+}

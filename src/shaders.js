@@ -1,0 +1,560 @@
+// Scene and post shaders. Every body is analytic: a screen-space quad around it, ray-traced per pixel,
+// so silhouettes are antialiased without MSAA and nothing needs a depth buffer (drawn far to near).
+export const COMMON = /*glsl*/`precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;
+uniform vec4 U[6];
+#define uC U[0]
+#define uR U[1]
+#define uU U[2]
+#define uF U[3]
+#define uP U[4]
+#define uQ U[5]
+const vec3 TE=vec3(420,0,60),MO=vec3(407,3,49),GI=vec3(-260,25,880),NB=vec3(2300,500,-1700),GX=vec3(-3600,1900,3800);
+const vec3 GA=vec3(.3270885,.9345386,.1401808),GB=vec3(.9438584,-.3303504,0.),GC=vec3(.0463088,.1323108,-.9901259);
+const vec3 XA=vec3(.2822163,.9407209,-.1881442),XB=vec3(.9578263,-.2873479,0.),XC=vec3(-.0540628,-.1802094,-.9821414);
+float sat(float x){return clamp(x,0.,1.);}
+vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}
+vec3 ry(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x*c-p.z*s,p.y,p.x*s+p.z*c);}
+`;
+const PCG = /*glsl*/`
+uint sd;
+float rf(){sd=sd*747796405u+2891336453u;uint w=((sd>>((sd>>28u)+4u))^sd)*277803737u;sd=(w>>22u)^w;return float(sd>>8u)*(1./16777216.);}
+vec3 ball(){float z=rf()*2.-1.,a=rf()*6.2832,r=sqrt(1.-z*z);return vec3(r*cos(a),z,r*sin(a));}
+`;
+const QUAD = /*glsl*/`vec2 cor(){return vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;}
+vec3 toView(vec3 e){return vec3(dot(e,uR.xyz),dot(e,uU.xyz),dot(e,uF.xyz));}
+`;
+// noise lookup with an explicit mip level: derivatives are undefined inside branches on some phone GPUs
+const TN = /*glsl*/`uniform sampler3D tN;float lb;vec4 tn(vec3 p,float s){return textureLod(tN,p,max(lb+log2(s),0.));}
+`;
+export const V_FULL = COMMON + /*glsl*/`out vec2 n;void main(){vec2 p=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;n=p;gl_Position=vec4(p,0,1);}`;
+// quad that tightly bounds a sphere (B) on screen, or the whole eye when inside it
+export const V_BODY = COMMON + QUAD + /*glsl*/`uniform vec4 B;out vec2 n;
+vec2 ext(float x,float z,float r){
+  float t=x*x+z*z-r*r;if(t<=0.)return vec2(-99,99);t=sqrt(t);
+  float a=z*t+r*x,b=z*t-r*x;return vec2(a>0.?(x*t-r*z)/a:-99.,b>0.?(x*t+r*z)/b:99.);}
+void main(){
+  vec3 v=toView(B.xyz-eyeP());vec4 b=vec4(-1,-1,1,1);
+  if(dot(v,v)>B.w*B.w*1.01){
+    if(v.z<-B.w){gl_Position=vec4(2,2,0,1);return;}
+    vec2 bx=ext(v.x,v.z,B.w)/uU.w+uP.x,by=ext(v.y,v.z,B.w)/uF.w;
+    b=clamp(vec4(bx.x,by.x,bx.y,by.y)+vec4(-1,-1,1,1)*uP.zwzw,-1.,1.);
+  }
+  n=mix(b.xy,b.zw,cor()*.5+.5);gl_Position=vec4(n,0,1);
+}`;
+const RAY = COMMON + /*glsl*/`
+in vec2 n;out vec4 o;
+// uQ.y = squared edge of the headset's view: nothing beyond it can be seen, so it is not drawn
+vec3 ray(){vec2 q=vec2((n.x-uP.x)*uU.w,n.y*uF.w);if(uQ.y>0.&&dot(q,q)>uQ.y)discard;return normalize(uF.xyz+uR.xyz*q.x+uU.xyz*q.y);}
+// x = hit distance, y = squared miss distance, z = distance to closest approach, w = pixel coverage
+vec4 sph(vec3 ro,vec3 rd,vec3 c,float r){
+  vec3 k=c-ro;float b=dot(k,rd);vec3 q=k-b*rd;float d=dot(q,q),t=b-sqrt(max(r*r-d,0.)),pw=max(b,0.)*uP.w*uF.w+1e-6;
+  return vec4(t,d,b,clamp((r-sqrt(d))/pw+.5,0.,1.)*step(0.,t));}
+`;
+export const F_SKY = RAY + /*glsl*/`uniform samplerCube tS;void main(){o=vec4(texture(tS,ray()).rgb*mix(.22,1.,smoothstep(.02,.42,uF.w)),1);} // fades as the telescope zooms past the map's detail`;
+
+// ---- the star
+export const F_SUN = RAY + TN + /*glsl*/`
+void main(){
+  vec3 rd=ray(),ro=eyeP();vec4 h=sph(ro,rd,vec3(0),30.);float tm=uC.w;lb=log2(max(h.z,1.)*uP.w*uF.w/30.*64.);
+  float dn=sqrt(h.y)/30.;vec3 qn=normalize(ro+rd*h.z);
+  vec3 c=vec3(0);float al=0.;
+  if(h.z>0.){
+    // corona: streamers fanned by slow noise, plus prominences hugging the limb
+    float hgt=max(dn-1.,0.);
+    float s1=tn(qn*.55+vec3(0,tm*.0022,0),.55).r,s2=tn(qn*1.05+vec3(dn*.13-tm*.005),1.05).b,s3=tn(qn*2.7+vec3(dn*.1,-tm*.004,dn*.1),2.7).b;
+    float st=pow(sat(.02+1.05*s1),2.6)*(.35+1.3*s2)*(.88+.24*s3);
+    float edge=1./(1.+max(uP.w*uF.w*h.z/30.,0.)*8.);
+    c=vec3(1,.52,.2)*exp(-hgt*5.)*(.25+st*1.7)*.85+vec3(1,.72,.42)*pow(max(dn,1.),-3.6)*(.05+st)*.75;
+    c*=smoothstep(4.9,2.,dn);
+    float pm=smoothstep(.52,.8,tn(qn*1.1+vec3(4.7,tm*.002,.3),1.1).r);
+    float lp=tn(qn*2.6+vec3(0,hgt*1.6-tm*.005,hgt*2.),2.6).b,lf=tn(qn*8.+vec3(hgt*5.,tm*.01,0),8.).b;
+    float arc=smoothstep(.17,.0,abs(lp-.5+.4*(lf-.5)))*exp(-hgt*hgt*170.)*pm;
+    c+=vec3(1,.2,.06)*(arc*3.4+exp(-hgt*70.)*(.6+1.4*lf)*1.1);
+  }
+  if(h.w>0.){
+    vec3 p=normalize(ro+rd*h.x);float mu=max(dot(p,-rd),0.);
+    vec3 w=vec3(tn(p*2.1+tm*.0012,2.1).r,tn(p*2.1+.4-tm*.0011,2.1).r,tn(p*2.1+.7,2.1).b)-.5;
+    vec3 q=p+w*.05;
+    float g1=tn(q*3.6+vec3(0,tm*.0024,0),3.6).a,g2=tn(q*8.3-vec3(tm*.003,0,0),8.3).a;
+    float gr=smoothstep(.62,.12,g1)*.55+smoothstep(.6,.1,g2)*.45;           // bright cells, dark lanes
+    float big=tn(p*.62+w*.12+.21,.62).r,act=tn(p*.83+w*.22+.63,.83).b;
+    float lat=abs(p.y),belt=smoothstep(.72,.45,lat);
+    float sc=tn(p*.47+w*.03+.37,.47).a+(g2-.4)*.07,sz=smoothstep(.50,.66,act)*belt;
+    float spot=smoothstep(.0,.05,sz*.40-sc),um=smoothstep(.0,.03,sz*.24-sc);spot=max(spot,um);
+    float fila=smoothstep(.035,.0,abs(tn(p*.9+w*.45+.1,.9).b-.5))*smoothstep(.5,.62,big);
+    float fac=smoothstep(.54,.66,act)*(1.-spot)*belt;
+    float t=.24+.36*gr+.5*(big-.5)+fac*.42*(1.3-mu);
+    t*=1.-.42*spot-.36*um;t*=1.-.42*fila;
+    float ld=.28+.72*pow(mu,.55);
+    t*=ld;
+    vec3 k=mix(vec3(.42,.03,.002),vec3(1,.24,.022),smoothstep(.04,.34,t));k=mix(k,vec3(1,.60,.17),smoothstep(.3,.66,t));k=mix(k,vec3(1,.93,.74),smoothstep(.6,1.,t));
+    c=mix(c,k*(.35+t*5.)+vec3(1,.25,.05)*pow(1.-mu,5.)*1.4,h.w);al=h.w;
+  }
+  o=vec4(c,al);
+}`;
+
+// ---- ocean world with single-scattering air
+export const F_TERRA = RAY + TN + /*glsl*/`uniform samplerCube tA,tB,tC;uniform sampler2D tT;
+const vec3 bR=vec3(1.35,4.3,9.6)*.8,bM=vec3(2.),bO=vec3(.6,1.35,.05);
+const float SUN=4.4,PHI=1.8;const vec3 WB=vec3(1.04,1.12,1.30);
+vec3 air(float mu,float h){return texture(tT,vec2((mu+.36)/1.36,clamp(h/.2,.01,.99))).rgb;}
+void main(){
+  vec3 rd=ray(),ro=eyeP(),l=normalize(-TE),k=ro-TE;
+  vec4 h=sph(ro,rd,TE,6.);
+  float ha=sqrt(max(6.2*6.2-h.y,0.));
+  if(h.y>6.2*6.2||h.z+ha<0.){discard;}
+  float tm=uC.w,rot=tm*.02+PHI;bool hit=h.y<36.&&h.x>0.;
+  float t0=max(h.z-ha,0.),t1=hit?h.x:h.z+ha,tc=clamp(h.z,t0,t1);
+  // march with samples packed round the densest point of the path
+  float u0=-sqrt(tc-t0),u1=sqrt(t1-tc),du=(u1-u0)/11.;
+  float c=dot(rd,l),pR=.0597*(1.+c*c),g=.76,pM=.1194*(1.-g*g)*(1.+c*c)/((2.+g*g)*pow(1.+g*g-2.*g*c,1.5));
+  vec2 od=vec2(0);float oz=0.;vec3 S=vec3(0);
+  for(int i=0;i<11;i++){
+    float u=u0+(float(i)+.5)*du,t=tc+u*abs(u),dt=2.*abs(u)*du;
+    vec3 p=k+rd*t;float r=length(p),z=max(r-6.,0.),mu=dot(p,l)/r;
+    vec2 d=exp(-z/vec2(.03,.012))*dt;float y=(z-.075)/.03;float dz=exp(-y*y)*dt;
+    od+=d*.5;oz+=dz*.5;
+    vec3 T=air(mu,z),V=exp(-(bR*od.x+bM*od.y+bO*oz));
+    S+=V*(T*(bR*d.x*pR+bM*d.y*pM)+bR*d.x*.012*smoothstep(-.2,.25,mu)*vec3(.5,.75,1));
+    od+=d*.5;oz+=dz*.5;
+  }
+  vec3 V=exp(-(bR*od.x+bM*od.y+bO*oz)),col=S*SUN*vec3(.9,1.14,1.06)*(hit?mix(.62,1.,smoothstep(25.,35.9,h.y)):1.);
+  float cover=hit?h.w:0.;
+  // map lookups stay outside the branch so their filtering is well defined at the limb
+  vec3 p=normalize(k+rd*h.x),m=ry(p,rot);vec4 A=texture(tA,m),B=texture(tB,m);
+  float px=max(h.x,1e-3)*uP.w*uF.w/6.,lc0=log2(max(px*660./sqrt(max(dot(p,-rd),.05)),1.));lb=log2(px*64.);
+  if(hit){
+    float ndl=dot(p,l);vec3 lm=ry(l,rot),vm=ry(-rd,rot);
+    vec3 alb=A.rgb*A.rgb;float sea=A.a;
+    float near=smoothstep(.0016,.0004,px),nr2=smoothstep(.0006,.00015,px);
+    vec3 N=normalize(m+(B.rgb-.5)/1.4);
+    if(near>0.){vec3 dt=tn(m*27.,27.).rbr-.5+(tn(m*83.,83.).brb-.5)*.7+(tn(m*230.,230.).rbr-.5)*.6*nr2;N=normalize(N+dt*near*.22*(1.-sea));alb*=1.+dt.x*.55*near*(1.-sea*.8);}
+    vec3 T=air(ndl,.0)*WB;
+    // cloud deck floats above the ground, so it parallaxes in stereo
+    vec4 hc=sph(ro,rd,TE,6.035);
+    vec3 mc=ry(normalize(k+rd*max(hc.x,0.)),rot+tm*.0035);vec3 lc=ry(l,rot+tm*.0035);
+    vec3 wq=near>0.?(tn(mc*17.,17.).rbr-.5)*.012+(tn(mc*61.,61.).brb-.5)*.006:vec3(0);
+    vec2 cl=textureLod(tC,mc+wq*near,lc0).rg;
+    float c1=textureLod(tC,mc+lc*.010,lc0).r,c2=textureLod(tC,mc+lc*.026,lc0).r;
+    float lit=clamp(1.+(cl.r-c1)*2.2+(cl.r-c2)*1.1,.22,1.6);cl.r=smoothstep(.06,.78,cl.r);
+    float ci=cl.g*cl.g*(1.5-cl.g*.5)*(1.-cl.r);
+    if(near>0.){float e=tn(mc*43.,43.).g-.42+.6*(tn(mc*131.,131.).g-.42)+.45*(tn(mc*370.,370.).g-.42)*nr2;cl.r=sat(cl.r+e*near*1.5*cl.r*(1.15-cl.r)*2.);}
+    float sh=1.-.72*textureLod(tC,ry(p,rot+tm*.0035)+lc*.03/max(ndl,.2),lc0).r;
+    float df=max(dot(N,lm),0.)*smoothstep(-.02,.12,ndl);
+    vec3 amb=vec3(.10,.17,.32)*smoothstep(-.22,.35,ndl)*.55+vec3(.0040,.0062,.0120);
+    vec3 e=T*df*sh*(SUN*.318)+amb;
+    vec3 gc=alb*e;
+    // sea: Fresnel sky reflection and a rippled sun glint
+    float nv=max(dot(p,-rd),.02),F=.02+.98*pow(1.-nv,5.);
+    vec3 rp=(tn(m*34.+tm*.004,34.).rbr-.5)*.10*(.4+near);
+    vec3 W=normalize(m+rp),H=normalize(lm+vm);float nh=max(dot(W,H),0.),a2=mix(.028,.012,near),dd=nh*nh*(a2-1.)+1.;
+    float F2=.02+.98*pow(1.-max(dot(H,vm),0.),5.);
+    gc+=sea*sh*T*SUN*F2*a2/(3.1416*dd*dd)*.25/max(nv+.08,.1)*max(ndl,0.)*1.1;
+    gc+=sea*F*vec3(.12,.22,.42)*smoothstep(-.15,.4,ndl)*.7;
+    // clouds: relief from the density gradient towards the sun, bright silver edge at low sun
+    lit*=mix(1.,.78,cl.r*cl.r);
+    vec3 Tc=air(ndl,.04)*WB;
+    vec3 cc=Tc*(max(ndl,0.)*.85+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.29)+amb*1.3;
+    float night=smoothstep(.04,-.12,ndl);
+    float cd=sat(cl.r*1.12);
+    vec3 lights=mix(vec3(1,.50,.17),vec3(1,.78,.48),B.a)*(B.a*B.a*6.5+B.a*.75)*night;
+    gc+=lights;
+    gc=mix(gc,cc,cd*.96);gc=mix(gc,cc*1.08+amb*.4,ci*.8);
+    gc+=lights*cd*.10;
+    col+=gc*pow(V,vec3(.6,.66,.72))*cover;
+  }else{
+    // airglow line above the night limb
+    float hc=sqrt(h.y)-6.;vec3 q=normalize(k+rd*h.z);float nt=smoothstep(.12,-.25,dot(q,l));
+    col+=(vec3(.16,.62,.22)*exp(-pow((hc-.105)/.012,2.))*.045+vec3(.5,.18,.10)*exp(-pow((hc-.15)/.025,2.))*.02)*(nt*.8+.2)*step(0.,h.z)*smoothstep(12.,3.,length(k)-6.);
+  }
+  float ex=1.-dot(V,vec3(.3,.45,.25));
+  o=vec4(col,max(cover,ex));
+}`;
+
+// ---- airless bodies share one baked cratered globe
+export const F_ROCK = RAY + TN + /*glsl*/`uniform samplerCube tM;uniform vec4 B;uniform vec4 K,G,L;
+void main(){ // K = tint + map turn, G = second light direction + strength, L = sun direction + base brightness
+  vec3 rd=ray(),ro=eyeP();vec4 h=sph(ro,rd,B.xyz,B.w/1.01);
+  float r=B.w/1.01;vec3 p=(ro+rd*h.x-B.xyz)/r,m=ry(p,K.w).yzx;
+  vec4 t=texture(tM,m);if(h.w<=0.)discard;vec3 dn=(t.rgb-.5)/.8;
+  float px=h.x*uP.w*uF.w/r,near=smoothstep(.0035,.0008,px);lb=log2(px*64.);
+  if(near>0.){dn+=((tn(m*23.,23.).rbr-.5)*.16+(tn(m*61.,61.).brb-.5)*.13)*near;t.a*=1.+(tn(m*47.,47.).r-.5)*.35*near;}
+  vec3 N=normalize(m+dn);N=ry(N.zxy,-K.w);
+  float nl=dot(N,L.xyz),g=dot(p,L.xyz),nv=max(dot(N,-rd),.05);
+  // Lommel-Seeliger: flat, chalky full-phase look with crisp relief near the terminator
+  float f=max(nl,0.)/(max(nl,0.)+nv)*smoothstep(-.06,.05,g);
+  float back=max(dot(rd,-L.xyz),0.);f*=1.+.5*pow(back,12.);
+  vec3 a=K.rgb*t.a;
+  vec3 c=a*(f*L.w+G.w*max(dot(N,G.xyz),0.)*vec3(.4,.6,1.)+.0015);
+  o=vec4(c,1)*h.w;
+}`;
+
+// ---- gas giant
+const RINGS = /*glsl*/`uniform sampler2D tR;
+float tau(float r,float lod){float x=(r-30.)/22.;return x<0.||x>1.?0.:textureLod(tR,vec2(x,.5),lod).a*1.7;}
+`;
+export const F_GIANT = RAY + RINGS + TN + /*glsl*/`uniform samplerCube tG;
+void main(){
+  vec3 rd=ray(),ro=eyeP(),l=normalize(-GI);vec4 h=sph(ro,rd,GI,22.);
+  float tm=uC.w,ed=sqrt(h.y);
+  vec3 q=normalize(ro+rd*h.z-GI);float lim=smoothstep(-.25,.5,dot(q,l));
+  vec3 hz=vec3(.82,.66,.45)*exp(-max(ed-22.,0.)/.16)*lim*.5*step(0.,h.z);
+  vec3 p=ro+rd*h.x-GI,w=p/22.;
+  vec3 m=ry(vec3(dot(w,GB),dot(w,GA),dot(w,GC)),tm*.03*.6);
+  // cloud streets drift slowly along the jets
+  float f=fract(tm*.02),j=sin(m.y*24.)*.022;
+  vec3 a=texture(tG,ry(m,j*f)).rgb,b=texture(tG,ry(m,j*(f-1.))).rgb;
+  float tp=-dot(p,GA)/dot(l,GA),sh=1.,sr=length(p+l*tp),sfw=fwidth(sr);
+  if(h.w<=0.){o=vec4(hz,0);return;}
+  vec3 c=mix(a,b,f);c*=c;
+  float px=h.x*uP.w*uF.w/22.,near=smoothstep(.004,.001,px);lb=log2(px*64.);
+  if(near>0.)c*=1.+((tn(m*vec3(5,26,5),13.).b-.5)*.55+(tn(m*vec3(13,60,13),30.).r-.5)*.4)*near;
+  float ndl=dot(w,l),mu=max(dot(w,-rd),0.);
+  // sun low on the horizon reddens; limb darkens and hazes over
+  float d=smoothstep(-.09,.25,ndl)*max(ndl+.04,0.);
+  vec3 sun=mix(vec3(1.,.42,.16),vec3(1.,.97,.92),smoothstep(-.02,.3,ndl));
+  float sf=log2(max(sfw*93.,11.));
+  if(tp>0.)sh=exp(-tau(sr,sf)*2.1);
+  float ph=pow(max(d,1e-4),.82)*pow(mu,.32);
+  vec3 col=c*sun*ph*sh*1.15;
+  // light bounced off the rings on to the night side
+  float rs=sat(1.-abs(dot(w,GA))*1.25)*smoothstep(.35,-.35,ndl);
+  col+=c*vec3(.85,.72,.55)*rs*.022;
+  float rim=pow(1.-mu,3.5);
+  col=mix(col,vec3(.50,.47,.43)*ph*sh*1.2,rim*.5);
+  col+=vec3(.9,.65,.42)*pow(1.-mu,7.)*smoothstep(-.12,.4,ndl)*.35;
+  o=vec4(col*h.w+hz*(1.-h.w),h.w);
+}`;
+// ring sheet: thin slab of ice, lit from its far side or shining through
+export const F_RING = RAY + RINGS + TN + /*glsl*/`
+void main(){
+  vec3 rd=ray(),ro=eyeP(),l=normalize(-GI);float dn=dot(rd,GA),tr=-dot(ro-GI,GA)/dn;
+  if(tr<=0.)discard;
+  vec3 p=ro+rd*tr-GI;float r=length(p),x=(r-30.)/22.;if(x<0.||x>1.)discard;
+  lb=log2(tr*uP.w*uF.w/sqrt(max(abs(dn),.02))*64.);
+  // radial footprint only: detail stays sharp along the grazing direction where it can
+  float fw=tr*uP.w*uF.w*mix(1.,1./max(abs(dn),.02),abs(dot(normalize(rd-GA*dn),p/r)));
+  vec4 R=textureLod(tR,vec2(x,.5),log2(max(fw/22.*2048.,1.)));
+  float T=R.a*1.7;
+  float a=atan(dot(p,GC),dot(p,GB))-uC.w*.03/pow(r/30.,1.5);
+  // close by, the sheet breaks into clumps and wakes
+  float nr=smoothstep(26.,2.,tr);
+  if(nr>0.){vec3 g=vec3(r*.55,a*r*.13,.2);
+    float k1=tn(g,.55).r-.5,k2=tn(g*3.7+vec3(a*r*.21,0,.3),2.).b-.5,k3=tn(g*13.+.6,13.).r-.5;
+    float k4=tn(vec3(r*2.3+a*r*.4,a*r*1.3-r*.5,k1*1.7+k2*1.3),2.6).g-.42,cl=smoothstep(16.,2.,tr);k3=tn(vec3(r*5.7-a*r*1.1,a*r*3.1+r,k2*2.1+k1),6.2).r-.5;
+    T*=mix(1.,.3,cl)*max(1.+nr*(k1*1.5+k2*1.9)+cl*(k3*1.1+k4*1.5),.12);R.rgb*=(1.+nr*(k2*.5+k1*.4)+cl*(k4+k3)*.45)*mix(vec3(1),vec3(.72,.76,.84),cl);}
+  float al=1.-exp(-T*1.5/max(abs(dn),.09));
+  vec4 s=sph(p+GI,l,GI,22.);float sd=sqrt(s.y);
+  float shd=s.z>0.?smoothstep(21.6,22.5,sd):1.;
+  vec3 st=mix(vec3(1.,.5,.26),vec3(1),s.z>0.?smoothstep(22.1,23.4,sd):1.);
+  float ca=dot(rd,l),fwd=pow(max(ca,0.),10.);
+  float side=step(0.,-dn*dot(l,GA)); // 1 = sunlit face
+  float br=mix(mix(.95,.42,sat(T*.75)),1.15,side)+fwd*2.6*exp(-T)+pow(max(-ca,0.),24.)*.5;
+  vec3 c=R.rgb*R.rgb*st*(shd*br+.012)*.66*(.38+.8*R.a)+R.rgb*vec3(.8,.62,.42)*.05*sat(1.4-r/40.)*smoothstep(.0,.4,dot(p/r,l)*.5+.5);
+  vec4 h=sph(ro,rd,GI,22.);float vis=h.x<tr&&h.y<500.?1.-h.w:1.;
+  float fade=smoothstep(.15,1.6,tr);
+  o=vec4(c,1)*al*vis*fade;
+}`;
+export const V_ICE = COMMON + QUAD + PCG + RINGS + /*glsl*/`
+out vec2 q;flat out vec4 c;flat out vec4 s;
+void main(){
+  sd=uint(gl_InstanceID)*7919u+13u;q=cor();
+  float x=rf(),r=30.+22.*x,a=rf()*6.2832+uC.w*.03/pow(r/30.,1.5);
+  float y=rf()+rf()+rf()-1.5;
+  float z=rf(),rw=.010+.055*z*z*z*z,ed=1.;
+#ifdef NEARBY
+  // a denser swarm that travels with the viewer: same orbits, wrapped into the sector in view
+  vec3 k0=uC.xyz-GI;float c0=atan(dot(k0,GC),dot(k0,GB))+.2;const float W=.42;
+  float da=a*W*.31831-c0+W;da=da-floor(da/(2.*W))*2.*W-W;a=c0+da;ed=smoothstep(W,W-.08,abs(da))*smoothstep(12.,3.,abs(dot(k0,GA)));
+  rw=.006+.034*z*z*z*z*z;y*=1.5;
+#endif
+  vec3 pw=GI+(GB*cos(a)+GC*sin(a))*r+GA*y*.24;
+  vec3 l=normalize(-GI),o2=GI-pw;float b=dot(o2,l);vec3 k=o2-b*l;float d=sqrt(dot(k,k));
+  float sh=b>0.?smoothstep(21.6,22.6,d):1.;
+  vec3 v=toView(pw-uC.xyz)-vec3(uR.w,0,0);
+  float dens=tau(r,0.),px=max(v.z,1e-3)*uF.w*uP.w,rx=rw/px,rp=max(rx,.9)+.6;
+  // hidden behind the planet?
+  vec3 e=pw-eyeP();float el=length(e);vec3 rd=e/el,o3=GI-eyeP();float bb=dot(o3,rd);
+  float hid=bb>0.&&bb<el&&dot(o3,o3)-bb*bb<484.?0.:1.;
+  float fd=smoothstep(.15,.4,v.z/uP.y)*hid*ed;
+  float al=min(rx*rx/(rp*rp)*2.2,1.)*fd*smoothstep(.04,.3,dens);
+  if(v.z<=0.||al<.004){gl_Position=vec4(2,2,0,1);return;}
+  vec3 lv=toView(l);
+  c=vec4(mix(vec3(.95,.8,.62),vec3(.82,.9,1.),rf())*(.45+.9*rf())*(sh*.98+.02)*mix(.45,1.,smoothstep(40.,8.,v.z)),al);
+  s=vec4(lv,rp);
+  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
+}`;
+export const F_ICE = COMMON + /*glsl*/`in vec2 q;flat in vec4 c;flat in vec4 s;out vec4 o;
+void main(){
+  float h=c.r*97.+c.b*53.,th=atan(q.y,q.x),lp=1.13+.13*sin(th*2.+h)+.09*sin(th*3.+h*1.7)+.05*sin(th*7.+h*2.3);
+  float d=dot(q,q)*lp*lp;if(d>1.)discard;float e=sat((1.-sqrt(d))*s.w*.8);
+  vec3 N=normalize(vec3(q+.28*sin(q.yx*5.+h)+.16*sin(q*11.+h*2.),-sqrt(1.-d)));
+  // big pieces are shaded as frosted lumps lit by the sun, tiny ones as points
+  float f=mix(.9,pow(max(dot(N,s.xyz)*.5+.5,0.),1.7)*1.15+.06+pow(sat(s.z),6.)*1.2,smoothstep(2.,5.,s.w));
+  float a=c.a*mix(exp(-d*2.5)*1.3,e,smoothstep(2.,5.,s.w));
+  o=vec4(c.rgb*f,1)*min(a,1.);
+}`;
+// boulders: sorted on the CPU, each a noise-carved lump traced inside its quad
+export const V_ROCKS = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;out vec2 q;flat out vec4 c;flat out vec4 e;
+void main(){
+  q=cor()*1.25;vec3 v=toView(a.xyz-uC.xyz)-vec3(uR.w,0,0);
+  float fd=smoothstep(.12,.3,v.z/uP.y)*b.w;
+  if(v.z<=.05||fd<=0.){gl_Position=vec4(2,2,0,1);return;}
+  c=vec4(a.xyz,a.w);e=vec4(b.xyz,fd);
+  float rp=a.w*1.04/(v.z*uF.w*uP.w);
+  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
+}`;
+export const F_ROCKS = COMMON + TN + /*glsl*/`in vec2 q;flat in vec4 c;flat in vec4 e;out vec4 o;
+mat3 M;
+float rad(vec3 n){vec3 p=M*n;return .74+(tn(p*.19+e.yzx,.19).r-.5)*.95+(tn(p*.47+e.xyz,.47).g-.5)*.22;}
+void main(){
+  vec3 l=normalize(-GI),to=normalize(c.xyz-eyeP());
+  vec3 X=normalize(cross(uU.xyz,to)),Y=cross(to,X);if(dot(X,uR.xyz)<0.)X=-X;
+  float a=e.x*40.+uC.w*(.05+.12*e.y),ca=cos(a),sa=sin(a);
+  M=mat3(ca,0,sa,0,1,0,-sa,0,ca)*mat3(1,0,0,0,e.y,sqrt(1.-e.y*e.y),0,-sqrt(1.-e.y*e.y),e.y);
+  float d=length(q);lb=log2(fwidth(q.x)*64.);
+  vec3 t=(X*q.x+Y*q.y)/max(d,1e-4);
+  float R=rad(t),w=fwidth(d)*1.1;
+  // refine the hit on the lumpy surface along the view ray
+  float z=sqrt(max(R*R-d*d,0.));
+  for(int i=0;i<4;i++){vec3 h=X*q.x+Y*q.y-to*z;float r=rad(normalize(h));z=mix(z,sqrt(max(r*r-d*d,0.)),.7);}
+  float al=sat((R-d)/w+.5);if(al<=0.)discard;
+  vec3 h=normalize(X*q.x+Y*q.y-to*z);
+  vec3 T1=normalize(cross(h,vec3(.3,1,.2))),T2=cross(h,T1);const float E=.05;
+  float r0=rad(h);vec3 N=normalize(h-T1*(rad(normalize(h+T1*E))-r0)/E/r0-T2*(rad(normalize(h+T2*E))-r0)/E/r0);
+  float g=tn(M*h*2.3,2.3).b-.5,g2=tn(M*h*6.,6.).r-.5;
+  N=normalize(N+(tn(M*h*1.9,1.9).rbr-.5)*.45);
+  vec3 o2=GI-c.xyz;float b=dot(o2,l);float sh=b>0.?smoothstep(21.6,22.6,length(o2-b*l)):1.;
+  float nl=max(dot(N,l),0.),bk=max(dot(to,l),0.);
+  vec3 al2=mix(vec3(.62,.52,.42),vec3(.78,.84,.92),sat(.5+g*1.6+e.z*.4-.2))*(1.+g2*.5);
+  vec3 up=GA*sign(dot(c.xyz-GI,GA));
+  vec3 col=al2*(nl*1.35*sh+.05+.16*vec3(.9,.72,.5)*sat(.5-.5*dot(N,up))+.05*vec3(1,.8,.55)*sat(dot(N,normalize(o2)))
+    +vec3(.75,.88,1.)*pow(1.-sat(dot(N,-to)),2.)*(.03+bk*.35)*sh);
+  o=vec4(col,1)*al*e.w;
+}`;
+
+// ---- emission nebula: ray-marched gas at reduced resolution
+export const F_NEB = RAY + TN + /*glsl*/`
+const vec3 SC=vec3(1,.66,.88)*350.;
+// x = gas, y = dust, z = squared distance from the young cluster
+vec3 fld(vec3 q){
+  float r=length(q);
+  vec4 a=tn(q*.31+.13,.31);vec3 w=a.rbr-.5;
+  float s=.92-r*1.02+w.x*1.5;if(s<=-.3)return vec3(0,0,9);
+  vec4 b=tn(q*.78+w*.5+.41,.78),c=tn(q*2.3+w*.9+b.rgb*.2,2.3);s+=(b.g-.42)*.9+(c.g-.42)*.45;if(s<=0.)return vec3(0,0,9);
+  vec3 cc=q-vec3(-.06,.05,.02);float rc=length(cc);
+  // glowing sheets seen edge-on read as filaments
+  float f1=1.-abs(b.r*2.-1.),f2=1.-abs(c.r*2.-1.);f1*=f1*f1*f1;f2*=f2*f2;
+  float cav=smoothstep(.02,.40,rc+(b.b-.5)*.8+(c.b-.5)*.2);
+  float gas=sat(s*1.7)*(.10+.95*f1+.62*f2*(.3+f1)+.25*c.g)*mix(.35,1.,cav);
+  // dust: billowing walls round the cavity
+  float du=sat((b.b-.5)*5.+(c.g-.42)*3.4+(a.b-.5)*2.4+.12)*sat(s*3.)*smoothstep(.12,.48,rc+(b.r-.5)*.5);
+  return vec3(gas,du,rc*rc);
+}
+void main(){
+  vec3 rd=ray(),ro=(eyeP()-NB)/SC,d=rd/SC;float dl=length(d);d/=dl;
+  float b=dot(ro,d),c=dot(ro,ro)-1.25*1.25,h=b*b-c;if(h<=0.)discard;h=sqrt(h);
+  float t0=max(-b-h,0.),t1=-b+h;if(t1<=0.)discard;
+  const int NS=32;float dt=(t1-t0)/float(NS);
+  // never sample detail finer than the ray step can resolve
+  lb=max(log2(4.*uP.w*uF.w*max(t0,.2)*64.)-.5,log2(dt*64.)-1.7);
+  ivec2 g=ivec2(gl_FragCoord.xy)&3;int by=((g.x^g.y)&1)*8+(g.y&1)*4+(((g.x>>1)^(g.y>>1))&1)*2+((g.y>>1)&1);
+  float t=t0+dt*(float(by)+.5)/16.;
+  vec3 S=vec3(0),T=vec3(1);
+  for(int i=0;i<NS;i++,t+=dt){
+    vec3 f=fld(ro+d*t);
+    if(f.x+f.y<.004)continue;
+    float il=1./(f.z*4.5+.07),rim=f.y*(1.-f.y)*4.;
+    // oxygen glows nearest the stars, hydrogen in the shell, sulphur at the rim; dust edges light up where starlight hits
+    float o3=exp(-f.z*5.),ha=smoothstep(.03,.38,f.z);
+    vec3 em=vec3(.01,.62,.66)*(exp(-f.z*3.)*il*.85+o3*.9)+vec3(1.,.07,.11)*ha*il*.40+vec3(.10,.16,.80)*exp(-f.z*2.4)*.75+vec3(.9,.09,.035)*smoothstep(.2,.8,f.z)*.17;
+    vec3 e=em*f.x*(1.-f.y*.85)*2.6+vec3(1.,.40,.24)*rim*il*.11;
+    T*=exp(-(vec3(.8,1.15,1.6)*f.y*13.+vec3(.25)*f.x)*dt*.5);
+    S+=T*e*dt;
+    T*=exp(-(vec3(.8,1.15,1.6)*f.y*13.+vec3(.25)*f.x)*dt*.5);
+    if(T.r<.02)break;
+  }
+  o=vec4(S,1.-dot(T,vec3(.4,.35,.25)));
+}`;
+export const F_NEBC = RAY + /*glsl*/`uniform sampler2D tV;uniform vec4 Z;
+// Z: eye index, eye width, height of the gas image (texels), softness. The 4x4 average cancels the 4x4 step dither.
+void main(){
+  vec2 ts=vec2(textureSize(tV,0)),lo=vec2(Z.x*Z.y+1.,1.),hi=vec2((Z.x+1.)*Z.y-1.,Z.z-1.),c=vec2(Z.x*Z.y,0)+(n*.5+.5)*Z.yz;
+  // exact four-texel box: weights (1-f),1,1,1,f on each axis, fetched as three bilinear taps
+  vec2 u=c-1.,i=floor(u),f=u-i,w0=2.-f,w2=1.+f,p0=i-.5+1./w0,p1=i+1.5,p2=i+2.5+f/w2;
+  #define T(x,y) texture(tV,clamp(vec2(x,y),lo,hi)/ts)
+  o=((T(p0.x,p0.y)*w0.x+T(p1.x,p0.y)+T(p2.x,p0.y)*w2.x)*w0.y+T(p0.x,p1.y)*w0.x+T(p1.x,p1.y)+T(p2.x,p1.y)*w2.x+(T(p0.x,p2.y)*w0.x+T(p1.x,p2.y)+T(p2.x,p2.y)*w2.x)*w2.y)*.0625;
+}`;
+const POINT_OUT = /*glsl*/`
+flat out vec4 c;out float pr;
+void put(vec3 v,float rp,vec4 k){c=k;pr=rp;gl_PointSize=rp*2.;gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);if(v.z<=0.||rp<=0.)gl_Position=vec4(2,2,0,1);}
+`;
+// young stars inside the gas
+export const V_NSTAR = COMMON + QUAD + PCG + POINT_OUT + TN + /*glsl*/`
+void main(){
+  lb=0.;  sd=uint(gl_VertexID)*7919u+91u;
+  float z=rf(),k=rf();vec3 q=ball()*(k<.35?.02+.16*z*z:.08+.95*pow(z,.7));if(k<.35)q+=vec3(-.06,.05,.02);
+  vec3 pw=NB+q*vec3(1,.66,.88)*350.;
+  float m=pow(rf()+.0012,-.85)*(k<.35?.9:.35),t=rf();
+  vec3 cl=mix(mix(vec3(1.,.72,.45),vec3(1.,.95,.9),smoothstep(0.,.5,t)),vec3(.6,.74,1.),smoothstep(k<.35?.0:.45,k<.35?.4:.95,t));
+  vec3 v=toView(pw-uC.xyz)-vec3(uR.w,0,0);
+  float sc=760./max(v.z,1.),fl=min(m*.12*sc*sc,k<.35?26.:14.);
+  // reddened by dust in front of it
+  vec3 dv=normalize(uC.xyz-pw)/(vec3(1,.66,.88)*350.);float ds=0.;
+  for(int i=1;i<5;i++){vec3 p=q+normalize(dv)*.13*float(i);vec3 w=tn(p*.31+.13,.31).rbr-.5;ds+=sat((tn(p*.78+w*.34+.41,.78).b-.47)*3.6-.1)*smoothstep(1.05,.45,length(p));}
+  cl*=exp(-vec3(.5,.8,1.15)*ds*1.1);
+  float rp=1.25+.55*log2(1.+fl);
+  put(v,rp*step(.02,fl),vec4(cl*min(fl*1.6/(rp*rp)*1.6,9.)*smoothstep(.2,.45,v.z/uP.y),1));
+}`;
+export const F_PT = COMMON + /*glsl*/`flat in vec4 c;in float pr;out vec4 o;
+void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;o=vec4(c.rgb*max(exp(-d*4.5)-.011,0.),0);}`;
+
+// ---- spiral galaxy: a thick luminous disc split by its dust plane, plus individual stars
+export const F_GAL = RAY + /*glsl*/`uniform sampler2D tX;
+void main(){
+  vec3 rd=ray(),e=eyeP()-GX;vec3 ro=vec3(dot(e,XB),dot(e,XA),dot(e,XC))/520.,d=vec3(dot(rd,XB),dot(rd,XA),dot(rd,XC));
+  float mu=max(abs(d.y),.05),t0=-ro.y/d.y;if(t0<0.)t0=1e3;
+  vec3 col=vec3(0);float tr=1.;float s=ro.y>0.?1.:-1.;
+  // bulge: split analytically at the dust plane
+  float b=dot(ro,d);vec3 qb=ro-b*d;qb.y*=1.35;float d2=dot(qb,qb);
+  float bl=(.0105/(d2+.0075)*exp(-d2*16.)+.8*exp(-d2*520.));
+  float fr=sat(.5+(t0+b)*4.5);
+  float br=0.;vec3 dc=vec3(0);float du=0.;
+  // three layers through the disc give it real thickness in stereo
+  for(int i=0;i<3;i++){
+    float y=(1.-float(i))*.011*s,t=(y-ro.y)/d.y;if(t<0.)continue;
+    vec2 p=(ro+d*t).xz;float r=length(p);if(r>1.1)continue;
+    float a=uC.w*.0026;float ca=cos(a),sa=sin(a);p=vec2(p.x*ca+p.y*sa,p.y*ca-p.x*sa);
+    vec4 g=texture(tX,p/2.24+.5);g.rga*=g.rga;
+    vec3 em=vec3(1.,.70,.42)*g.r*.95+vec3(.36,.58,1.)*g.g*.85+vec3(1.,.16,.34)*g.a*1.1;
+    if(i==1)du=g.b*1.9;
+    dc+=em*(i==0?1.:i==1?exp(-du*.5):exp(-du))*.42;
+  }
+  vec3 ex=exp(-vec3(.62,.95,1.35)*du/pow(mu,.35));
+  col=dc*min(.62/mu,1.6)*mix(ex,vec3(1),.12)+vec3(1.,.74,.46)*bl*(fr+(1.-fr)*ex.x)*.7;
+  o=vec4(col,sat((1.-ex.y)*.7));
+}`;
+export const V_GSTAR = COMMON + QUAD + PCG + POINT_OUT + /*glsl*/`uniform sampler2D tX;
+void main(){
+  sd=uint(gl_VertexID)*7919u+7u;float r=.05+pow(rf(),.62),a=rf()*6.2832,y=(rf()+rf()-1.)*.03;
+  float a0=a;vec2 p=vec2(cos(a),sin(a))*r;
+  vec4 g=textureLod(tX,p/2.24+.5,0.);
+  // keep stars mostly where the disc is bright
+  float w=g.g*1.25+g.r*.35+.05,k=rf();
+  a+=uC.w*.0026;p=vec2(cos(a),sin(a))*r;
+  vec3 pw=GX+(XB*p.x+XC*p.y+XA*y)*520.;
+  float t=rf(),h=rf();
+  vec3 cl=mix(vec3(.5,.68,1.),vec3(1.,.82,.62),smoothstep(.35,.75,t));float m=.10*pow(rf()+.004,-.62);
+  if(h<g.a*.35){cl=vec3(1.,.2,.42);m*=2.4;}
+  vec3 v=toView(pw-uC.xyz)-vec3(uR.w,0,0);
+  float sc=1050./max(v.z,1.);m*=sc*sc*exp(-g.b*1.3*step(y*dot(uC.xyz-GX,XA),0.));
+  float rp=1.05+.5*log2(1.+m);
+  put(v,k<w&&r<1.05&&m>.012?rp:0.,vec4(cl*m*1.5/(rp*rp),1));
+}`;
+
+// ---- stars at infinity
+export const V_STAR = COMMON + QUAD + PCG + POINT_OUT + /*glsl*/`
+void main(){
+  sd=uint(gl_VertexID)*7919u+13u;vec3 d=ball();
+  vec3 gp=vec3(-.5199888,.8319821,-.1934358);
+  if(rf()<.55)d=normalize(d-gp*dot(d,gp)*(.55+.4*rf()));
+  float fl=min(.014/pow(rf()+.0005,.95),4.5),t=rf();
+  vec3 k=mix(mix(vec3(1,.6,.36),vec3(1,.94,.86),smoothstep(0.,.5,t)),vec3(.58,.74,1),smoothstep(.5,1.,t));
+  // under the real sky these anonymous stars step back so the catalogue leads
+  fl=mix(fl,min(fl,.05)*.5,uQ.x);
+  float rp=1.15+.62*log2(1.+fl*2.2);
+  put(toView(d),rp,vec4(k*min(fl*2.6/(rp*rp)*1.5,14.),1));
+}`;
+// catalogue stars and deep-sky objects: a = direction + flux, b = colour + angular radius (0 = star)
+export const V_CAT = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;out vec2 q;flat out vec4 c;
+void main(){
+  q=cor();vec3 v=toView(a.xyz);
+  float rp=1.25+.72*log2(1.+a.w*1.1);vec3 k=b.rgb;k=mix(vec3(dot(k,vec3(.33))),k,1.35);k=max(k,0.)*min(a.w*2.4/(rp*rp)*1.7,16.);float soft=0.;
+  if(b.w>0.){rp=max(b.w/(uF.w*uP.w),2.5);k=b.rgb*a.w;soft=1.;}
+  c=vec4(k,soft);
+  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);
+  if(v.z<=0.)gl_Position=vec4(2,2,0,1);
+}`;
+export const F_CAT = COMMON + /*glsl*/`in vec2 q;flat in vec4 c;out vec4 o;
+void main(){float d=dot(q,q),k=1.-min(d,1.);o=vec4(c.rgb*mix(max(exp(-d*4.5)-.011,0.),k*k,c.a),0);}`;
+// constellation lines as thin antialiased quads that stop short of their stars
+export const V_LINE = COMMON + QUAD + /*glsl*/`in vec3 a;in vec3 b;out vec2 q;flat out float len;
+vec4 cl(vec3 d){vec3 v=toView(d);return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);}
+void main(){
+  vec2 k=cor();vec4 A=cl(a),B=cl(b);const float W=.02;
+  if(A.w<W&&B.w<W){gl_Position=vec4(2,2,0,1);return;}
+  if(A.w<W)A=mix(A,B,(W-A.w)/(B.w-A.w));if(B.w<W)B=mix(B,A,(W-B.w)/(A.w-B.w));
+  vec2 pa=A.xy/A.w/uP.zw,pb=B.xy/B.w/uP.zw,d=pb-pa;len=length(d);d/=max(len,1e-3);
+  vec2 p=(k.x<0.?pa:pb)+vec2(-d.y,d.x)*k.y*2.;
+  q=vec2((k.x*.5+.5)*len,k.y*2.);gl_Position=vec4(p*uP.zw,0,1);
+}`;
+export const F_LINE = COMMON + /*glsl*/`in vec2 q;flat in float len;out vec4 o;
+void main(){float g=.022/(uF.w*uP.w),e=min(q.x,len-q.x);o=vec4(vec3(.15,.29,.62)*uQ.x*sat(1.25-abs(q.y))*smoothstep(g*.35,g,e)*.34,0);}`;
+// survey photo on the sky: a = centre + tan(half size), b = east + layer, c = north
+export const V_PHOTO = COMMON + QUAD + /*glsl*/`in vec4 a;in vec4 b;in vec4 c;out vec2 q;flat out float ly;
+void main(){
+  q=cor();vec3 v=toView(a.xyz+a.w*(c.xyz*q.y-b.xyz*q.x));ly=b.w;
+  gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);
+}`;
+export const F_PHOTO = COMMON + /*glsl*/`in vec2 q;flat in float ly;uniform sampler2DArray tP;out vec4 o;
+void main(){
+  vec2 uv=vec2(.5+q.x*.5,.5-q.y*.5);
+  // brightness doubles as depth: brighter detail floats nearer to the viewer
+  float l=dot(textureLod(tP,vec3(uv,ly),0.).rgb,vec3(.33));
+  vec3 c=max(textureLod(tP,vec3(uv+vec2(uR.w/uP.y*.3*l,0),ly),0.).rgb-.08,0.);
+  c*=c;o=vec4(c*(1.1-.55*max(max(c.r,c.g),c.b))*smoothstep(1.,.6,length(q)),0);
+}`;
+
+// ---- post: every pass treats the two eyes as separate images, so nothing blurs across the centre line
+const EYES = /*glsl*/`precision highp float;out vec4 o;uniform vec4 A,B; // A = source eye size, target eye size; B.xy = second-eye flag, spare
+uniform sampler2D t;vec2 L,lo,hi,ts,c;float e;
+void eyes(){ts=1./vec2(textureSize(t,0));e=step(A.z,gl_FragCoord.x)*B.x;L=(gl_FragCoord.xy-vec2(e*A.z,0))/A.zw;c=vec2(e*A.x,0)+L*A.xy;lo=vec2(e*A.x+.5,.5);hi=vec2((e+1.)*A.x-.5,A.y-.5);}
+vec3 S(float x,float y){return texture(t,clamp(c+vec2(x,y),lo,hi)*ts).rgb;}
+`;
+export const V_POST = /*glsl*/`precision highp float;void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}`;
+// first step: 4x4 box, keeping only light that is brighter than its surroundings should be
+export const F_BRIGHT = EYES + /*glsl*/`
+vec3 k(vec3 c){c=clamp(c,0.,6e4);float l=max(max(c.r,c.g),c.b);return c*(smoothstep(.35,1.8,l)*.92+.05)/(1.+l*.10);}
+void main(){eyes();o=vec4((k(S(-1.,-1.))+k(S(1.,-1.))+k(S(-1.,1.))+k(S(1.,1.)))*.25,1);}`;
+export const F_DOWN = EYES + /*glsl*/`void main(){eyes();o=vec4(S(0.,0.)*.5+(S(-1.,-1.)+S(1.,-1.)+S(-1.,1.)+S(1.,1.))*.125,1);}`;
+export const F_UP = EYES + /*glsl*/`uniform float w;void main(){eyes();o=vec4((S(0.,0.)*4.+(S(-1.,0.)+S(1.,0.)+S(0.,-1.)+S(0.,1.))*2.+S(-1.,-1.)+S(1.,-1.)+S(-1.,1.)+S(1.,1.))*(.0625*w),1);}`;
+export const F_FINAL = EYES + /*glsl*/`uniform sampler2D tB;uniform vec4 C,D,G,K,J; // C = exposure, fade, lens shift, bloom; D = bloom eye size
+// headset lenses: G = rendered half width and height (tangents), rendered lens centre, screen lens centre; K = screen half size (tangents), lens strength, edge of view (0 = off); J = colour spread of the lens for red and blue, sharpening
+// filmic curve applied half per channel, half to the brightest channel only, so highlights bleach but hues hold
+vec3 cv(vec3 c){return clamp(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),0.,1.);}
+vec3 film(vec3 c){
+  float m=max(max(c.r,c.g),max(c.b,1e-5));vec3 a=cv(c),b=c/m*cv(vec3(m)).x;
+  c=mix(b,a,.45+.4*smoothstep(1.,6.,m));
+  float l=dot(c,vec3(.2126,.7152,.0722));return max(mix(vec3(l),c,1.06),0.);
+}
+vec2 at(vec2 q){float s=1.-2.*e;return vec2(e*A.x,0)+clamp(vec2(q.x/G.x+s*G.z,q.y/G.y)*.5+.5,0.,1.)*A.xy;}
+void main(){
+  eyes();
+  float mk=1.;vec2 q=vec2(0);
+  if(K.w>0.){
+    // the lens stretches the picture outwards, so squeeze it by the same amount first and straight lines look straight
+    vec2 n=L*2.-1.;float s=1.-2.*e;
+    q=vec2((n.x-s*G.w)*K.x,n.y*K.y);float r2=dot(q,q);
+    q*=1.+K.z*r2*(1.+.35*r2);
+    mk=1.-smoothstep(K.w-.1,K.w,length(q));
+    n=vec2(q.x/G.x+s*G.z,q.y/G.y);
+    L=clamp(n*.5+.5,0.,1.);c=vec2(e*A.x,0)+L*A.xy;
+  }
+  vec3 h=S(0.,0.);
+  if(K.w>0.){
+    // the lens bends blue more than red: show each colour where it will line up again behind the lens
+    float l0=dot(h,vec3(.2,.7,.1));
+    h.r=texture(t,clamp(at(q*(1.-J.x)),lo,hi)*ts).r;h.b=texture(t,clamp(at(q*(1.+J.y)),lo,hi)*ts).b;
+    // win back the crispness lost by resampling, limited so bright stars get no dark rings
+    vec3 bl=(S(-1.,0.)+S(1.,0.)+S(0.,-1.)+S(0.,1.))*.25;
+    h*=clamp(1.+J.z*(l0-dot(bl,vec3(.2,.7,.1)))/(l0+.02),.75,1.35);
+  }
+  vec2 bs=1./vec2(textureSize(tB,0));
+  vec3 b=texture(tB,clamp(vec2(e*D.x,0)+L*D.xy,vec2(e*D.x+.5,.5),vec2((e+1.)*D.x-.5,D.y-.5))*bs).rgb;
+  vec2 v=L*2.-1.;v.x-=(1.-2.*e)*C.z;float r=K.w>0.?0.:dot(v,v);
+  h=(h+b*C.w)*C.x*(1.-.13*r*r/(1.+.35*r*r));
+  h=film(h);
+  h=mix(h*12.92,1.055*pow(max(h,1e-5),vec3(1./2.4))-.055,step(.0031308,h))*C.y;
+  float z=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),y=fract(52.9829189*fract(dot(gl_FragCoord.yx+17.,vec2(.06711056,.00583715))));
+  o=vec4((h+(z+y-1.)/255.)*mk,1);
+}`;

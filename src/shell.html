@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Skywalk 3D</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:15px/1.45 system-ui,sans-serif;color:#dfe6f5;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.h{position:fixed;top:0;bottom:0;width:50%;pointer-events:none;overflow:hidden}
+.h+.h{left:50%}
+.m1 .h{width:100%}.m1 .h+.h{display:none}
+.w{position:absolute;inset:0;transform-origin:50% 50%;transform:translateX(var(--s,0))}
+.h+.h .w{transform:translateX(calc(-1*var(--s,0)))}
+.m2 .w,.m2 .h+.h .w{transform:scaleX(.5)}
+.c{position:absolute;left:8%;right:8%;bottom:16%;text-align:center;opacity:0;transition:opacity 1.2s;text-shadow:0 0 6px #000,0 0 2px #000}
+.c.on{opacity:1}
+.c b{display:block;font-size:1.5em;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#fff}
+.c i{display:block;font-style:normal;max-width:34em;margin:.3em auto 0;opacity:.85}
+.c em{display:block;font-size:.95em;color:#bfe3ff;opacity:.9}
+.c em:empty{display:none}
+.y{position:absolute;left:0;right:0;top:48%;text-align:center;letter-spacing:.3em;font-size:.8em;color:#9fc0dd;opacity:0;transition:opacity 1s}
+.dn .g{opacity:0}
+.dn .y{opacity:.8;animation:y 3s ease-in-out infinite}
+@keyframes y{50%{opacity:.35}}
+.r{position:absolute;left:0;right:0;top:50%;text-align:center;opacity:0;transition:opacity .6s;text-shadow:0 0 5px #000,0 0 2px #000}
+.lb .r{opacity:1}
+.r u{position:absolute;left:50%;top:-.75em;width:1.5em;margin-left:-.75em;text-decoration:none;color:#9fc0ff;opacity:.7}
+.r s{display:block;margin-top:1.6em;text-decoration:none;color:#cfe0ff}
+.vr .c{top:63%;bottom:auto;left:17%;right:17%}
+.vr .r s{margin-top:.8em;font-size:.85em}
+.vr .c b{font-size:1.15em}
+.vr .c i,.vr .c em{font-size:.82em}
+.c.n b{letter-spacing:.06em;text-transform:none;font-size:1.25em}.vr .c.n b{font-size:1em}
+.vr .b{top:27%;left:15%;right:15%}
+.k{position:absolute;left:50%;top:50%;width:44vh;height:44vh;margin:-22vh;box-sizing:border-box;border:2px solid #7cf;border-radius:50%;display:none;transform:translateX(calc(var(--k,0) - var(--s,0)))}
+.h+.h .k{transform:translateX(calc(var(--s,0) - var(--k,0)))}
+.k:before,.k:after{content:'';position:absolute;background:#7cf;left:50%;top:-20%;width:2px;height:140%;margin-left:-1px}
+.k:after{left:-20%;top:50%;width:140%;height:2px;margin:-1px 0 0}
+.q{position:absolute;left:16%;right:16%;top:76%;text-align:center;display:none;font-size:.85em;color:#bfe3ff}
+.cal .q{display:block}
+.cal .k{display:block}.cal canvas{opacity:.25}.cal .c,.cal .r{display:none}
+.z{position:absolute;left:50%;top:50%;opacity:0;transition:opacity .3s;text-align:center}
+.z.on{opacity:1}
+.z svg{position:absolute;left:-1.5em;top:-1.5em;width:3em;height:3em;transform:rotate(-90deg)}
+.z circle{fill:none;stroke:#cfe0ff40;stroke-width:3}
+.z circle+circle{stroke:#cfe0ff;stroke-dasharray:101;stroke-dashoffset:101}
+.z.on circle+circle{stroke-dashoffset:0;transition:stroke-dashoffset var(--t,2.2s) linear .2s}
+.z.m svg{top:-4.6em}
+.z b{position:absolute;top:1.9em;left:-8em;width:16em;font-weight:600;letter-spacing:.06em;text-shadow:0 0 6px #000,0 0 2px #000}
+.g{position:absolute;inset:0;opacity:0;transition:opacity .35s;pointer-events:none}
+.g.on{opacity:1}
+.g.on~.w .c{opacity:0}
+.g div{position:absolute;left:0;top:0;padding:.5em .8em;border-radius:1.4em;background:#0d1322cc;border:1px solid #4a5677;white-space:nowrap;font-size:.86em;transition:background .2s,border-color .2s}
+.g .on{background:#2b4a86e6;border-color:#cfe0ff;color:#fff}
+.b{position:absolute;top:5%;left:0;right:0;text-align:center;opacity:0;transition:opacity .4s}
+.ui .b{opacity:1}.ui .b button{pointer-events:auto}
+button{font:inherit;color:#dfe6f5;background:#0d1322cc;border:1px solid #4a5677;border-radius:6px;padding:.45em .7em;margin:.15em}
+#e{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:2em}
+</style>
+<canvas id="v"></canvas>
+<div class="h"><div class="g"></div><div class="w"><div class="b"></div><div class="k"></div><div class="q">Tilt your head left or right until the two circles become one, then hold still.</div><div class="r"><u>+</u><s></s></div><div class="z"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle cx="18" cy="18" r="16"/></svg><b></b></div><div class="c"><b></b><em></em><i></i></div><div class="y">Descending</div></div></div>
+<div class="h"><div class="g"></div><div class="w"><div class="b"></div><div class="k"></div><div class="q">Tilt your head left or right until the two circles become one, then hold still.</div><div class="r"><u>+</u><s></s></div><div class="z"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16"/><circle cx="18" cy="18" r="16"/></svg><b></b></div><div class="c"><b></b><em></em><i></i></div><div class="y">Descending</div></div></div>
+<div id="e">This experience needs WebGL 2 with floating-point render targets.</div>
+

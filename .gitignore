@@ -1,0 +1,6 @@
+node_modules/
+*.idsig
+android/assets/
+compare.*
+ocean-dives-headset-view.png
+quality-v4-v5.png
