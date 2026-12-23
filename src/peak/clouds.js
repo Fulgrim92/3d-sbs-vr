@@ -13,11 +13,11 @@
 //   threshold wind some 7 m/s at 10 m height (Li and Pomeroy 1997). Banner of the summit: snow and cloud torn off the crest into the lee.
 import { BufferGeometry, BufferAttribute, DataTexture, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD } from '../ocean/core.js';
-import { SUN_AZ, CLOUD } from './air.js';
+import { SUN_AZ, CLOUD, SEA, GLSL_SEA } from './air.js';
 import { ground as flat, PEAK } from './site.js';
 
 // ---- the cloud map: domes upon domes, r g slope, b tangent of the horizon towards the sun, a height
-const N = 512, TL = 43000, TM = 9800, TS = 1900, AL = 420, AM = 640, AS = 95, G = 1.6, HZ = .8;
+const N = 512, { TL, TM, AL, AM } = SEA, TS = 1900, AS = 95, G = 1.6, HZ = .8;
 const OCT = [[9, .56], [21, .27], [47, .13], [101, .06]];
 function cells(rnd) { return OCT.map(([n]) => { const c = new Float32Array(n * n * 4); for (let i = 0; i < n * n; i++) { c[i * 4] = .1 + .8 * rnd(); c[i * 4 + 1] = .1 + .8 * rnd(); c[i * 4 + 2] = 1 / Math.pow(.78 + .45 * rnd(), 2); c[i * 4 + 3] = .55 + .45 * rnd(); } return c; }); }
 function dome(c, n, u, v) {
@@ -26,7 +26,7 @@ function dome(c, n, u, v) {
   return Math.sqrt(Math.sqrt(Math.sqrt(m))); // round domes that melt into each other
 }
 const glsl = (x) => x.toFixed(6);
-const COMMON = '#define TL ' + glsl(TL) + '\n#define TM ' + glsl(TM) + '\n#define TS ' + glsl(TS) + '\n#define AL ' + glsl(AL) + '\n#define AM ' + glsl(AM) + '\n#define AS ' + glsl(AS) + '\n#define GM ' + glsl(G * 2) + '\n#define HZ ' + glsl(HZ) + '\n#define SR 30.\n#define SL .131\nuniform highp vec4 K[4];uniform highp sampler2D tC;uniform highp vec4 B[6];uniform sampler2D tL;\n';
+const COMMON = '#define TL ' + glsl(TL) + '\n#define TM ' + glsl(TM) + '\n#define TS ' + glsl(TS) + '\n#define AL ' + glsl(AL) + '\n#define AM ' + glsl(AM) + '\n#define AS ' + glsl(AS) + '\n#define GM ' + glsl(G * 2) + '\n#define HZ ' + glsl(HZ) + '\n#define SR 30.\n#define SL .131\nuniform highp vec4 B[6];uniform sampler2D tL;\n';
 
 // the shadow of a great mountain on the clouds: a long triangle that shrinks as the sun climbs. B = place, height over the clouds, half width
 const PEAKS = /*glsl*/`
@@ -35,24 +35,19 @@ float peaks(vec3 P){
   for(int i=0;i<6;i++){vec2 q=P.xz-B[i].xy;float a=-dot(q,h),b=abs(q.x*h.y-q.y*h.x);s*=1.-smoothstep(-500.,200.,a)*smoothstep(-120.-.006*max(a,0.),120.+.006*max(a,0.),B[i].z*(1.-b/B[i].w)-max(a,0.)*se-(P.y-CLOUD_Y));}
   return s;
 }`;
-const V_SEA = PEAKS + /*glsl*/`out vec3 P,Tr,In,Su;out vec4 u,l;out vec4 e;out float l2;out vec2 q0;
+const V_SEA = GLSL_SEA + PEAKS + /*glsl*/`out vec3 P,Tr,In,Su;out vec4 u,l;out vec4 e;out float l2;out vec2 q0;
 void main(){
   float a=K[1].z+position.x,r=position.y,sp=position.z;q0=vec2(a*.1591549,log(r/SR)*SL);vec2 d=vec2(sin(a),cos(a)),p=d*r;
   // slow bending of the whole pattern makes the billows swell and roll
-  vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;vec2 w=z.xz*900.;
-  vec2 q=(p+w)/TM+K[0].zw;u=vec4(q,(p+w*.6)/TS+K[1].xy);
-  vec4 L=textureLod(tC,(p+w)/TL+K[0].xy,max(log2(sp*512./TL),0.)),m=textureLod(tC,q,max(log2(sp*512./TM)-.4,0.));
-  float k=.25+1.9*L.a*L.a;
+  float top=seaTop(p,sp),y=top-CLOUD_Y,k=sK;vec4 L=sL,m=sM;P=vec3(p.x,top,p.y);u=vec4(sQ,(p+sW*.6)/TS+K[1].xy);
   l=vec4((L.rg-.5)*GM*(AL/TL)/(AM/TM),L.b,k);l2=m.a;
-  float y=(L.a-.42)*AL+(m.a-.40)*AM*k,nr=mix(.5,1.,smoothstep(500.,3000.,r));y*=nr;
-  P=vec3(p.x,CLOUD_Y+y,p.y);
   vec3 v=P-eyeP();float D=length(v);v/=D;Tr=through(P);Tr*=1.-smoothstep(24000.,54000.,r);
   In=mix(skyLut(v,.012),sky(v),smoothstep(12000.,50000.,r))*(1.-Tr);Su=sunAt(P)*peaks(P);
   // how squarely the smooth surface faces the eye: crests fade where it turns away
   vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),1.,y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
   gl_Position=proj(P);
 }`;
-const F_SEA = /*glsl*/`in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;in vec2 q0;
+const F_SEA = /*glsl*/`uniform highp sampler2D tC;in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;in vec2 q0;
 void main(){
   vec3 V=normalize(eyeP()-P);
   // the lumps stand out from the mesh: look them up a little nearer or farther by their height (parallax)
@@ -74,12 +69,10 @@ void main(){
 }`;
 
 // a veil of mist over the sea: softens the line where it laps against the rock and fills the hollows with glow
-const V_MIST = PEAKS + /*glsl*/`out vec3 c;out vec4 u;out vec3 q0;
+const V_MIST = GLSL_SEA + PEAKS + /*glsl*/`out vec3 c;out vec4 u;out vec3 q0;
 void main(){
   float a=K[1].z+position.x,r=position.y;vec2 p=vec2(sin(a),cos(a))*r;
-  vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;vec2 w=z.xz*900.,q=(p+w)/TM+K[0].zw;
-  vec4 L=textureLod(tC,(p+w)/TL+K[0].xy,max(log2(position.z*512./TL),0.)),m=textureLod(tC,q,max(log2(position.z*512./TM),3.));
-  vec3 P=vec3(p.x,CLOUD_Y+((L.a-.42)*AL+(m.a-.40)*AM*(.25+1.9*L.a*L.a))*mix(.5,1.,smoothstep(500.,3000.,r))+75.+.004*r,p.y);q0=vec3(a*.1591549,log(r/SR)*SL,P.y);
+  vec3 P=vec3(p.x,seaTop(p,position.z*2.)+75.+.004*r,p.y);q0=vec3(a*.1591549,log(r/SR)*SL,P.y);
   vec3 v=normalize(P-eyeP()),T=through(P);float f=sat(dot(v,L_SUN));
   c=(sunAt(P)*peaks(P)*(.15+.22*pow(f,5.)+.30*pow(f,28.))+ambient(vec3(0,.7,0))*.3183*.95)*T+skyLut(v,.012)*(1.-T);
   u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.46*smoothstep(500.,1600.,r)*smoothstep(30000.,14000.,r));gl_Position=proj(P);
@@ -180,11 +173,11 @@ void main(){
     // two kinds: plates that lie nearly level and rock, and crystals that tumble freely
     float a=uTime*(1.1+1.8*g.z)+g.x*6.28,l=h.y>.45?1.:.22;vec3 n=nrm(vec3(sin(a)*l,l<.5?1.:cos(a*.83+h.x*9.),cos(a*1.13+h.z*5.)*l)),V=normalize(eyeP()-P),H=normalize(V+L_SUN);
     float m=sat(dot(-V,L_SUN));b=.035+.10*pow(m,8.)+4.5*exp(-(1.-abs(dot(n,H)))*150.)*(.4+.6*g.y);s=.0022+.002*g.x*g.x;
-    vec3 e=abs(P-uC.xyz-vec3(0,.35,0))/B;b*=smoothstep(.5,.38,max(e.x,max(e.y,e.z)));
+    vec3 e=abs(P-uC.xyz-vec3(0,.35,0))/B;b*=smoothstep(.5,.38,max(e.x,max(e.y,e.z)))*smoothstep(-1.6,-.9,P.y-uC.y);
   }
   vec3 v=toView(P);float D=length(v),x=s*2./max(pix(D),1e-5),z=clamp(x*1.6,2.2,6.);b*=min(1.,x*x*5./(z*z))*smoothstep(.35,.9,D);
   vec3 tint=part.w>.5?vec3(1):mix(vec3(1),.55+.75*cos(6.28*(g.y+vec3(0,.33,.67))),.35);
-  c=vec4((sunAt(P)*tint+(part.w>.5?ambient(vec3(0,1,0))*.3:vec3(0)))*b,z);gl_PointSize=z;gl_Position=b>.004&&v.z>.25?projV(v):vec4(2,2,2,1);
+  c=vec4((sunAt(P)*tint*(part.w>.5?.35:1.)+(part.w>.5?ambient(vec3(0,1,0))*.3:vec3(0)))*b,z);gl_PointSize=z;gl_Position=b>.004&&v.z>.25?projV(v):vec4(2,2,2,1);
 }`;
 const F_DUST = /*glsl*/`flat in vec4 c;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);o=vec4(c.rgb*sq(max(1.-r,0.)),0);}`;
 
@@ -202,10 +195,10 @@ const GREAT = [[PEAK.az, PEAK.dist, PEAK.top, 3300], [-60, 9500, 2950, 3200], [1
 const CIRRUS = [[1.9, 2.6, 3.4, 1.0, 20, 1], [-1.6, 3.6, 3.0, .9, 28, .9], [3.6, -.6, 2.6, .9, 10, .9], [-.6, .7, 1.9, .5, 30, .6], [-3.4, -1.0, 2.4, .9, 24, .7], [.8, -3.2, 2.8, .8, 16, .7]];
 
 export function create(ctx) {
-  const objects = [], jobs = [], K = new Float32Array(16), rnd = ctx.rnd, wd = ctx.water.windDir;
+  const objects = [], jobs = [], { K, tC } = ctx.water.sea, rnd = ctx.rnd, wd = ctx.water.windDir;
   const fr = (x) => x - Math.floor(x);
   const px = new Uint8Array(N * N * 4), H = new Float32Array(N * N), tex = new DataTexture(px, N, N, RGBAFormat, UnsignedByteType); tex.wrapS = tex.wrapT = RepeatWrapping; tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  const uniforms = { tL: ctx.shore || { value: null }, K: { value: K }, tC: { value: tex }, B: { value: new Float32Array(GREAT.flatMap((g) => [Math.sin(g[0] * DEG) * g[1], Math.cos(g[0] * DEG) * g[1], g[2] - CLOUD, g[3]])) } }, mat = (o) => ctx.mat({ uniforms, defs: COMMON, side: 'both', ...o });
+  const uniforms = { tL: ctx.shore || { value: null }, K, tC, B: { value: new Float32Array(GREAT.flatMap((g) => [Math.sin(g[0] * DEG) * g[1], Math.cos(g[0] * DEG) * g[1], g[2] - CLOUD, g[3]])) } }, mat = (o) => ctx.mat({ uniforms, defs: COMMON, side: 'both', ...o });
   const add = (m, order, points) => { const o = ctx.mesh(ctx.empty(), m, order, points); objects.push(o); return o; };
 
   // bake: heights, then slope and horizon
@@ -218,7 +211,7 @@ export function create(ctx) {
   for (let r = 0; r < N; r += 8) jobs.push(() => { const q = AM / (2 * TM / N) / (2 * G) * 255, by = (x) => Math.max(0, Math.min(255, x)); for (let j = r; j < r + 8; j++) for (let i = 0; i < N; i++) {
     const k = j * N + i, h = H[k]; let t = 0; for (let s = 0; s < steps.length; s++) { const a = steps[s], x = (H[((j + a[1]) & M) * N + ((i + a[0]) & M)] - h) * a[2]; if (x > t) t = x; }
     px[k * 4] = by(127.5 + (H[j * N + ((i + 1) & M)] - H[j * N + ((i - 1) & M)]) * q); px[k * 4 + 1] = by(127.5 + (H[((j + 1) & M) * N + i] - H[((j - 1) & M) * N + i]) * q); px[k * 4 + 2] = by(t / HZ * 255); px[k * 4 + 3] = by(h * 255); } });
-  jobs.push(() => { tex.needsUpdate = true; });
+  jobs.push(() => { tex.needsUpdate = true; tC.value = tex; });
 
   // the sea
   const SP = 128, STEP = 2.62 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
@@ -262,8 +255,8 @@ export function create(ctx) {
 
   return { objects, jobs, dive: 4, setQuality(q) { qual = q; if (dust.geometry.attributes.part) level(); },
     update(dt, t, c) {
-      const x = wd[0], z = wd[1]; // the pattern moves with the wind, so its coordinates run against it
-      K[0] = fr(-x * 45 * t / TL); K[1] = fr(-z * 45 * t / TL); K[2] = fr(-x * 60 * t / TM); K[3] = fr(-z * 60 * t / TM); K[4] = fr(-x * 75 * t / TS); K[5] = fr(-z * 75 * t / TS);
-      K[6] = Math.round(Math.atan2(c[3], c[5]) / STEP) * STEP; K[7] = fr(t * .0022);
+      const x = wd[0], z = wd[1], k = K.value; // the pattern moves with the wind, so its coordinates run against it
+      k[0] = fr(-x * 45 * t / TL); k[1] = fr(-z * 45 * t / TL); k[2] = fr(-x * 60 * t / TM); k[3] = fr(-z * 60 * t / TM); k[4] = fr(-x * 75 * t / TS); k[5] = fr(-z * 75 * t / TS);
+      k[6] = Math.round(Math.atan2(c[3], c[5]) / STEP) * STEP; k[7] = fr(t * .0022);
     } };
 }

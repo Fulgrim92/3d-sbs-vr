@@ -78,6 +78,18 @@ vec3 shade(vec3 a,vec3 P,vec3 N,vec3 V,float gl,float tr,vec3 em){
 }
 `;
 
+// the shape of the top of the sea of clouds, for the clouds themselves (peak/clouds.js) and for the land they lap against (peak/terrain.js).
+// p = place, lo = finest detail wanted from the small map. Sets sL (large billows and their strength), sM (small ones), sQ (place on the small map), sW (drift)
+export const SEA = { TL: 43000, TM: 9800, AL: 420, AM: 640 };
+export const GLSL_SEA = /*glsl*/`
+uniform highp vec4 K[4];uniform highp sampler2D tC;
+vec4 sL,sM;vec2 sQ,sW;float sK;
+float seaTop(vec2 p,float sp){
+  vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;sW=z.xz*900.;sQ=(p+sW)/9800.+K[0].zw;
+  sL=textureLod(tC,(p+sW)/43000.+K[0].xy,max(log2(sp*.0119),0.));sM=textureLod(tC,sQ,max(log2(sp*.0522)-.4,0.));
+  sK=.25+1.9*sL.a*sL.a;return CLOUD_Y+((sL.a-.42)*420.+(sM.a-.40)*640.*sK)*mix(.5,1.,smoothstep(500.,3000.,length(p)));}
+`;
+
 const V_SKY = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=vec4(n,.9999999,1);}`;
 const F_SKY = /*glsl*/`in vec3 r;
 void main(){
@@ -146,9 +158,9 @@ export function createAir(ctx, over) {
   const rr = ctx.rr, W = new Float32Array(80), sat = (x) => Math.min(1, Math.max(0, x)), half = new Uint16Array(lut.length), az = SUN_AZ * Math.PI / 180;
   const tex = new Data3DTexture(half, NA, NE, NS); tex.format = RGBAFormat; tex.type = HalfFloatType; tex.minFilter = tex.magFilter = LinearFilter; tex.wrapS = tex.wrapT = tex.wrapR = ClampToEdgeWrapping; tex.unpackAlignment = 1;
   const SZ = 1024, sh = new WebGLRenderTarget(SZ, SZ, { format: RedFormat, type: UnsignedByteType, depthBuffer: true }); sh.depthTexture = new DepthTexture(SZ, SZ, UnsignedIntType); sh.depthTexture.compareFunction = LessEqualCompare; sh.depthTexture.minFilter = sh.depthTexture.magFilter = LinearFilter;
-  const uniforms = { W: { value: W }, tS: { value: tex }, tSh: { value: sh.depthTexture } }, sun = new Float32Array(3), wd = [Math.sin(-1.15), Math.cos(-1.15)], WIND = 5.5;
+  const sea = { K: { value: new Float32Array(16) }, tC: { value: null } }, uniforms = { W: { value: W }, tS: { value: tex }, tSh: { value: sh.depthTexture } }, sun = new Float32Array(3), wd = [Math.sin(-1.15), Math.cos(-1.15)], WIND = 5.5;
   const cast = [], sc = new Scene(), cam = new Camera(); sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; // the shadow map: the same objects drawn once more as the sun sees them
-  const a = { p: { depth: 1e6 }, W, uniforms, surf: 1e6, objects: [], jobs: [], sun, elev: -4, age: 0, day: 0, windDir: wd, wind: (x, z, t) => WIND * (1 + .32 * Math.sin((x * wd[0] + z * wd[1]) * .21 - t * 1.7)), lampFollow: false, light() {}, set() {}, start() { t0 = null; }, update, pre, setQuality(q) { soft = q >= .3; }, caster, casters: sc, hold: over && over.elev };
+  const a = { p: { depth: 1e6 }, sea, W, uniforms, surf: 1e6, objects: [], jobs: [], sun, elev: -4, age: 0, day: 0, windDir: wd, wind: (x, z, t) => WIND * (1 + .32 * Math.sin((x * wd[0] + z * wd[1]) * .21 - t * 1.7)), lampFollow: false, light() {}, set() {}, start() { t0 = null; }, update, pre, setQuality(q) { soft = q >= .3; }, caster, casters: sc, hold: over && over.elev };
   ctx.water = a; let t0 = 0, soft = true, turn = 0, first = true;
   function caster(o) { const m = o.material.userData.cast; if (!m) return; const s = fix(new Mesh(o.geometry, m), 0); cast.push([o, s]); sc.children.push(s); }
   function pre(r, t) {
