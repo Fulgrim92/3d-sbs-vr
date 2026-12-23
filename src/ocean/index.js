@@ -23,6 +23,7 @@ import * as clouds from '../peak/clouds.js';
 import * as camp from '../peak/camp.js';
 import * as birds from '../peak/birds.js';
 import * as beasts from '../peak/beasts.js';
+import { along } from './path.js';
 
 export const NDIVE = 5, PEAK = 4; // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -39,7 +40,7 @@ export const SCENES = [
   { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 76, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
     says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.']],
     pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [48, 1, 22], [53, -2, 30], [63, -3, 2], [80, 0, 0]],
-    drift(t, V) { V[0] = .28 * Math.sin(t * .11); V[1] = .10 + .06 * Math.sin(t * .23); V[2] = .35 - .45 * Math.cos(t * .07); },
+    drift(t, V) { V[0] += .10 * Math.sin(t * .31); V[1] += .06 * Math.sin(t * .23); },
     who(M, c) { const t = M[1]._t, g = c.ground, on = (x, z, h) => [x, g(x, z) + h, z], R = M[2].riders; return [
       ['Reef manta ray', 'Mobula alfredi', 'When food is thick it may loop backwards dozens of times in a row.', rider(R[0], 1.2, 15)],
       ['Green turtle', 'Chelonia mydas', 'Presses down, sweeps back, recovers: about four seconds for one stroke.', rider(R[1], .55, 11)],
@@ -57,7 +58,7 @@ export const SCENES = [
   { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 80, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
     says: [[24, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.']],
     pan: [[0, 2, -4], [7, 14, -14], [16, 6, 0], [24, -20, 1], [32, -56, 3], [38, -92, 4], [54, 22, 0], [60, 22, 4], [67, 30, 24], [72, 24, 50], [77, -14, 50], [80, -22, 42]],
-    drift(t, V) { V[0] = .5 * Math.sin(t * .06); V[1] = .25 * Math.sin(t * .09); V[2] = .9 * Math.sin(t * .05 - .6); },
+    drift(t, V) { V[0] += .3 * Math.sin(t * .13); V[1] += .2 * Math.sin(t * .19); },
     who(M, c) { const R = M[1].riders, s = M[0]._t.sailfish; return [
       ['Humpback whale', 'Megaptera novaeangliae', 'Her flippers reach about a third of her length.', rider(R[0], 5, 30)],
       ['Humpback calf', 'Megaptera novaeangliae', 'It almost never strays more than its own length from its mother.', rider(R[1], 2, 26)],
@@ -68,7 +69,7 @@ export const SCENES = [
   { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 78, yaw: 4, sink: .35, mods: [abyss, glow, school],
     says: [[23, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [48, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
     pan: [[0, 0, 0], [10, 12, -6], [22, -20, -5], [34, -18, -2], [48, 14, 15], [62, 12, 15], [80, 5, 11]],
-    drift(t, V) { V[0] = .16 * Math.sin(t * .07); V[1] = .10 * Math.sin(t * .11); V[2] = .12 - .14 * Math.cos(t * .08); },
+    drift(t, V) { V[0] += .10 * Math.sin(t * .11); V[1] += .07 * Math.sin(t * .17); },
     who(M) { const f = M[1].foci, d = M[1].dbg, t = M[2]._t, q = d.squid; return [
       ['Atolla jelly', 'Atolla wyvillei', 'Touched, it sends rings of blue light racing round its bell.', arr(d.atolla.m.A, 3, .16, 5)],
       ['Glass medusa', 'Hydrozoa', 'Pushes off with a quick squeeze, then opens slowly and coasts.', arr(d.glass.m.A, 4, .22, 6)],
@@ -84,7 +85,7 @@ export const SCENES = [
   { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 74, yaw: 9, sink: 1.0, mods: [abyss, glow],
     says: [[24, 'Giant Tube Worms', 'No mouth and no gut. Bacteria inside them live on what the vent pours out, and feed them. No sunlight needed.'], [47, 'Dumbo Octopus', 'It rows with two fins shaped like ears. Its family holds the depth record for all octopuses: almost seven kilometres.']],
     pan: [[0, 0, 0], [18, -6, -7], [26, -10, -12], [36, -4, -5], [47, 9, 7], [60, 1, 6], [76, -10, 3]],
-    drift(t, V) { V[0] = .35 * Math.sin(t * .055); V[1] = -.05 + .10 * Math.sin(t * .09); V[2] = .40 - .55 * Math.cos(t * .06); },
+    drift(t, V) { V[0] += .08 * Math.sin(t * .13); V[1] += .05 * Math.sin(t * .21); },
     who(M, c) { const a = M[0], g = c.ground; return [
       ['Dumbo octopus', 'Cirrata', 'One was filmed 6957 metres down in the Java Trench, deeper than any octopus before.', one(M[1].foci.dumbo, .2, 6)],
       ['Vent crab', 'Bythograea thermydron', 'One of the top hunters of the vents. It has been seen eating mussels.', arr(a.crabs.A, a.crabs.n, .07, 4.5)],
@@ -95,7 +96,7 @@ export const SCENES = [
   { title: 'Roof of the World', text: 'High on a Himalayan ridge, before dawn. Up here there is only half as much air as at the sea, and the clouds lie below your feet.', len: 92, yaw: -4, sink: 0, mods: [terrain, clouds, camp, birds, beasts],
     says: [[15, 'First Light', 'The highest summits catch the sun first. Its light has crossed so much air that mostly red is left.'], [27, 'Snow Leopard', 'Few people ever see one in the wild. This one is coming down the slope on your left.'], [40, 'Bearded Vulture', 'Its wings can span more than two and a half metres. It rides the wind that rises over the ridge and hardly ever needs to beat them.']],
     pan: [[0, 0, 3], [15, -4, 7], [20, -10, 6], [26, -58, 9], [31, -62, 6], [37, 16, 3], [41, 44, 1], [47, 40, 1], [54, -4, 8], [58, -20, 2], [63, -60, -7], [74, -61, -7], [82, -4, 7], [92, 0, 6]],
-    drift(t, V) { V[0] = .22 * Math.sin(t * .07); V[1] = .03 * Math.sin(t * .13); V[2] = .25 - .28 * Math.cos(t * .06); },
+    drift(t, V) { V[0] += .03 * Math.sin(t * .37); V[1] += .008 * Math.sin(t * .8); },
     who(M, c) { const p = M[2].places, b = M[3], a = M[4]; return [
       ['Snow leopard', 'Panthera uncia', 'It cannot roar. The long thick tail helps it balance, and wraps round it like a scarf when it rests.', one(a.leo.head, .5, 26)],
       ['Bearded vulture', 'Gypaetus barbatus', 'Lives mostly on bones. It drops large ones from high up so that they break on the rocks.', one(b.vulture, 1, 40)],
@@ -184,7 +185,7 @@ export function createSea({ rr, U, tN, cam, quality = 1, target, off = false, ma
     enter(k) { const d = D[k]; d.t0 = d.t; if (d.ctx.water.start) d.ctx.water.start(); for (const m of d.mods) if (m.start) m.start(); },
     splash(k, V) { const d = D[k]; if (!d.E) return; const e = d.E.value; e[0] = V[0]; e[1] = V[1]; e[2] = V[2]; e[3] = d.t; },
     view(k, V) {
-      const S = SCENES[k], a = D[k].t - D[k].t0; S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;
+      const S = SCENES[k], a = D[k].t - D[k].t0; along(k, a, V); S.drift(a, V); V[1] += S.sink * (1 - ease(-4, 15, a)) / (1 - ease(-4, 15, 0)); V[3] = S.yaw * .0174533;
       const P = S.pan; let i = 0; while (i < P.length - 2 && a > P[i + 1][0]) i++; const f = ease(P[i][0], P[i + 1][0], a); V[4] = (P[i][1] + (P[i + 1][1] - P[i][1]) * f) * .0174533; V[5] = (P[i][2] + (P[i + 1][2] - P[i][2]) * f) * .0174533;
     },
     step(k, dt, Q) { const d = D[k]; for (let i = 0; i < 6; i++) C[i] = Q[i]; move(k, dt); if (d.bub) d.bub.visible = d.t - d.E.value[3] < 12.5; },

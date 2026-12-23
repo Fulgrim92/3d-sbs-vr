@@ -382,7 +382,8 @@ const DV = 2, SKY = DV + NDIVE + 6, NSTOP = SKY + 1, TOP = DV + PEAK, dry = (a) 
 const diveOf = (i) => (i >= DV && i < DV + NDIVE ? i - DV : -1);
 // movie pacing for the automatic tour: seconds per shot, and whether the move to the NEXT shot is a continuous glide (1) or a fade-through-black cut (0)
 const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
-let lid = 1, trT = 7, sf = 1, dol = 1, tsc = 1;
+let lid = 1, trT = 5, sf = 1, dol = 1, din = 1, tsc = 1; // din = how far out a shot in space begins
+const FLY = 1.7; // space is wide: every orbit runs this much faster than a comfortable walk round a model would
 // head tracking state: latest sensor angles, smoothed orientation, reference orientation, roll, calibration timers
 let ha = 0, hb = 0, hg = 0, hasO = false, head = true, href = false, hroll = 0, still = 0, armed = false;
 // head movement: last raw pose, turning speed, native sensor from the Android app, seconds from sensor to screen, relative pose
@@ -459,13 +460,14 @@ function od(b, az, el) {
 const WET = .055, VW = new Float32Array(6), CP = new Float32Array(6), DD = 1.26, lim = (v, a) => (v < -a ? -a : v > a ? a : v);
 function diveCam(k, o) {
   sea.view(k, VW); const free = mode || !hasO || !head, a = VW[3] + (free ? VW[4] : 0), b = free ? VW[5] : 0, s = Math.sin(a), c = Math.cos(a), q = Math.cos(b), x = lim(oaz * .4, .35);
-  S[o] = VW[0] + c * x; S[o + 1] = VW[1] + lim(oel * .4, .3); S[o + 2] = VW[2] - s * x;
+  const up = pend >= 0 && diveOf(pend) < 0 ? 1 - sf : 0; // leaving for space he rises
+  S[o] = VW[0] + c * x; S[o + 1] = VW[1] + lim(oel * .4, .3) + 2.4 * up * up; S[o + 2] = VW[2] - s * x;
   S[o + 3] = s * q; S[o + 4] = Math.sin(b); S[o + 5] = c * q; S[o + 6] = 0; S[o + 7] = 1; S[o + 8] = 0; S[o + 9] = DD;
   S[o + 10] = 1 + (SCENES[k].wade ? .7 * Math.exp(-sea.age(k) * .7) : 0); // bright foam at first, then the eye settles
 }
 function stopCam(i, o) {
   const dv = diveOf(i); if (dv >= 0) { diveCam(dv, o); return; }
-  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * time + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
+  const k = i * 13, b = T[k + 3], az = T[k + 5] + T[k + 7] * FLY * time + oaz, zz = zoom * dol, r = RB[i] + (T[k + 4] - RB[i]) * zz, lr = T[k + 8];
   od(b, az, Math.max(-1.45, Math.min(1.45, T[k + 6] + oel)));
   const px = T[k] + dx * r, py = T[k + 1] + dy * r, pz = T[k + 2] + dz * r;
   od(b, az + T[k + 9], T[k + 10]);
@@ -506,12 +508,12 @@ function leave(n, sec) { pend = n; fadeT = sec; hideCap(); clearTimeout(capT); }
 function arrive(k) { regain(); sea.enter(k); sea.view(k, VW); sea.splash(k, VW); sayI = 0; seen.fill(-99); lookId = -1; }
 function go(n, film) {
   n = (n + NSTOP) % NSTOP;
-  if (film != 2 && (diveOf(n) >= 0 || diveOf(cur) >= 0)) { if (n != cur || pend >= 0) leave(n, 1.2); return; }
+  if (film != 2 && (diveOf(n) >= 0 || diveOf(cur) >= 0)) { if (n != cur || pend >= 0) leave(n, diveOf(n) >= 0 && cur < 2 ? 2 : 1.4); return; }
   pend = -1;
   // film = 2: hard cut made while the picture is black; 1: slow cinematic glide; otherwise a quick manual move
   prev = cur; cur = n; tr = 0; ph = 0; tyaw = tpit = 0;
-  trT = film == 1 ? 16 : 7;
-  if (film == 2) { prev = cur; tr = 1; oaz = oel = 0; zoom = 1; dol = 1.22; href = false; gmOff = fadeT < 2; if (diveOf(cur) >= 0) arrive(diveOf(cur)); label(); } // the cut happens in the dark: the next scene starts wherever the viewer is facing
+  trT = film == 1 ? 10 : 5; din = film == 2 ? 1.6 : 1;
+  if (film == 2) { prev = cur; tr = 1; oaz = oel = 0; zoom = 1; dol = 1.6; href = false; gmOff = fadeT < 2; if (diveOf(cur) >= 0) arrive(diveOf(cur)); label(); } // the cut happens in the dark: the next scene starts wherever the viewer is facing
   hideCap();
   clearTimeout(capT); capT = setTimeout(showCap, film == 2 ? 3500 : trT * 750);
 }
@@ -801,7 +803,10 @@ function frame(now) {
   if (deep != (dv >= 0)) { deep = !deep; const L = deep ? seaL : spaceL; if (!fix) scale = L.s; L.t = L.n = L.miss = 0; L.rest = .6; }
   sf = pend >= 0 ? Math.max(0, sf - dt / fadeT) : Math.min(1, sf + dt / 3);
   const shot = Math.min(1, ph / DW[cur]);
-  dol += ((auto ? 1.22 - .37 * shot * shot * (3 - 2 * shot) : 1) - dol) * (1 - Math.exp(-dt * 1.2));
+  // in space a shot comes in fast from far out and slows down as it gets close; on the way into the sea or up to the mountain it falls towards the planet
+  const fall = pend >= 0 && dv < 0 && diveOf(pend) >= 0 && cur < 2, near = 1 - shot;
+  dol += ((fall ? .25 : auto ? .8 + (din - .8) * near * near * Math.sqrt(near) : 1) - dol) * (1 - Math.exp(-dt * (fall ? .9 : 1.2)));
+  if (!auto && pend < 0 && dv >= 0 && sea.age(dv) > SCENES[dv].len + 25) leave(cur, 2.5); // the way is walked: from the start again
   tr = Math.min(1, tr + dt / trT);
   const s = tr * tr * tr * (tr * (tr * 6 - 15) + 10), s1 = 1 - s;
   stopCam(prev, 0); stopCam(cur, 11);

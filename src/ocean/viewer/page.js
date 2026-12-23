@@ -1,4 +1,5 @@
 // Dev only: draws one ocean module (or the bare water) the way the app will. Driven by shot.mjs through window.run(options).
+import { along } from '../path.js';
 import { WebGLRenderer, Scene, Camera, Mesh, BufferGeometry, RawShaderMaterial, WebGLRenderTarget, WebGL3DRenderTarget, Sphere, GLSL3, NoBlending, CustomBlending, AddEquation, OneFactor,
   RGBFormat, RGBAFormat, UnsignedInt101111Type, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, LinearSRGBColorSpace } from 'three';
 import { NOISE } from '../../bake.js';
@@ -36,6 +37,7 @@ window.run = async (O) => {
   const view = (t, x, vw, vh, clear) => { if (clear) { t.scissorTest = false; rr.setRenderTarget(t); rr.clear(true, t == hdr, false); } t.viewport.set(x, 0, vw, vh); t.scissor.set(x, 0, vw, vh); t.scissorTest = true; rr.setRenderTarget(t); };
   const C = new Float32Array(6), f = [0, 0, 1]; let P = O.cam.slice(), time = O.t0; const was = [0, 0, 0], hd = [0, 1];
   const aim = () => {
+    if (O.walk) { along(O.dive, time - O.t0, P); const y = O.walk[0] * Math.PI / 180, p = (O.walk[1] || 0) * Math.PI / 180; f[0] = Math.sin(y) * Math.cos(p); f[1] = Math.sin(p); f[2] = Math.cos(y) * Math.cos(p); for (let i = 0; i < 3; i++) { C[i] = P[i]; C[i + 3] = f[i]; } return; }
     let L = O.look; const fm = O.chase && dive.mods.find((x) => x.focus);
     if (fm) { const q = fm.focus, dx = q[0] - was[0], dz = q[2] - was[2], l = Math.hypot(dx, dz); if (l > 1e-5 && l < 1) { hd[0] += (dx / l - hd[0]) * .1; hd[1] += (dz / l - hd[1]) * .1; } was[0] = q[0]; was[2] = q[2]; const k = 1 / (Math.hypot(hd[0], hd[1]) || 1), sx = hd[1] * k, sz = -hd[0] * k, c = O.chase; P = [q[0] + sx * c[0] + hd[0] * k * c[2], q[1] + c[1], q[2] + sz * c[0] + hd[1] * k * c[2]]; L = q; }
     if (O.follow) { const m = dive.mods.find((x) => x.focus); if (m) { P = [m.focus[0] + O.follow[0], m.focus[1] + O.follow[1], m.focus[2] + O.follow[2]]; L = m.focus; } }
