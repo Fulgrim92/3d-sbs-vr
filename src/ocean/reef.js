@@ -104,7 +104,7 @@ const LUMPS = [
   [2.7, -1.0, -5.2, 1.0, 1.0, .9, .45], [3.0, -.2, -5.4, 1.15, .6, 1.0, .35],              // stacked head, back right
   [-6.2, -1.1, -1.2, 1.1, 1.0, 1.2, .5], [-9.0, -1.0, -10.5, 2.4, 2.0, 2.2, .8], [8.5, .8, 11, 2.2, 1.9, 2.4, .9], [11, 1.2, -6, 2.6, 1.8, 2.4, .9], [2, -.4, -14, 2.8, 1.8, 2.0, .9], [15, 2, 3, 2.6, 2.2, 3.2, 1.0],
   // at the way out: a head on the left lip, a shelf and a buttress on the wall to the right, and two stacks that stand in the blue
-  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [4.5, -1.2, 13.9, 1.6, .55, 1.3, .5], [7.6, -2.6, 18.2, 1.9, 2.6, 1.8, .9], [-6.5, -10, 21.5, 2.3, 9.4, 2.1, 1.2], [1.5, -14.5, 31, 3.6, 10.5, 3.2, 1.5]
+  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [4.5, -1.2, 13.9, 1.6, .55, 1.3, .5], [7.6, -2.6, 18.2, 1.9, 2.6, 1.8, .9], [-6.2, -9, 21.5, 2.9, 6.5, 2.6, 1.6], [-6.9, -3.6, 21.2, 1.7, 2.6, 1.6, 1.0], [-5.6, -1.1, 21.7, .9, 1.7, 1.0, .8], [1.8, -14.5, 32, 4.4, 8.5, 3.8, 2], [.6, -6.8, 31.5, 2.0, 2.9, 1.9, 1.2]
 ];
 // the arch spans the channel 8 to 11 m out, deep enough to be a short tunnel: points x, y, z, radius. Holes in its roof lie along the sun's rays: x, y, z, radius
 const ARCH = [[-2.75, -2.0, 9.3, 1.05], [-2.45, -.5, 9.4, .86], [-1.6, .75, 9.6, .72], [-.25, 1.4, 9.7, .62], [1.4, 1.3, 9.7, .68], [2.65, .45, 9.7, .92], [3.2, -.9, 9.8, 1.25], [3.5, -2.0, 9.9, 1.4]], DEEP = .56;
@@ -274,7 +274,7 @@ const P = {
   bush(R, k) {
     const s = new Soup(), n = [38, 18, 9][k];
     for (let i = 0; i < n; i++) { const y = 1 - (i + .5) / n * .94, r = Math.sqrt(1 - y * y), a = i * 2.4 + (R() - .5) * .7, d = nr(Math.cos(a) * r + (R() - .5) * .16, y + .10, Math.sin(a) * r + (R() - .5) * .16), l = .155 + .055 * R(), w = [.0185, .027, .046][k] * (.8 + .45 * R()), e = (R() - .5) * .03;
-      s.tube(k < 1 ? [[d[0] * .05, -.01, d[2] * .05, .009], [d[0] * l * .68 + e, d[1] * l * .68, d[2] * l * .68 - e, w * .95], [d[0] * l * .95, d[1] * l * .95, d[2] * l * .95, w * 1.08]] : k < 2 ? [[0, 0, 0, .012], [d[0] * l * .62 + e, d[1] * l * .62, d[2] * l * .62 - e, w * .9], [d[0] * l * .90, d[1] * l * .90, d[2] * l * .90, w]] : [[0, 0, 0, .012], [d[0] * l * .82, d[1] * l * .82, d[2] * l * .82, w]], [5, 5, 3][k], L.pores, (q, o) => { o[0] = smooth(.45, 1, q); o[1] = .26 + .74 * smooth(.35, .95, q); o[2] = 0; }, true, 1, 1.45); }
+      s.tube(k < 1 ? [[d[0] * .05, -.01, d[2] * .05, .009], [d[0] * l * .68 + e, d[1] * l * .68, d[2] * l * .68 - e, w * .95], [d[0] * l * .95, d[1] * l * .95, d[2] * l * .95, w * 1.08]] : k < 2 ? [[0, 0, 0, .012], [d[0] * l * .62 + e, d[1] * l * .62, d[2] * l * .62 - e, w * .9], [d[0] * l * .90, d[1] * l * .90, d[2] * l * .90, w]] : [[0, 0, 0, .012], [d[0] * l * .82, d[1] * l * .82, d[2] * l * .82, w]], [5, 4, 3][k], L.pores, (q, o) => { o[0] = smooth(.45, 1, q); o[1] = .26 + .74 * smooth(.35, .95, q); o[2] = 0; }, true, 1, 1.45); }
     return s.done();
   },
   // digitate Acropora (humilis and millepora groups): upright tapered fingers, pale or neon at the growing tips, rising close together out of one low
@@ -288,17 +288,17 @@ const P = {
   },
   // barrel sponge: a fluted vase with a dark cavity. Height 1, radius .42
   barrel(R, k) {
-    const s = new Soup(), na = [40, 26, 13][k], ph = R() * 9, rad = (h) => .27 + .17 * Math.sin(Math.min(1, h * 1.12) * 2.25), rib = (a, h) => 1 + (.055 * Math.sin(a * 13 + Math.sin(h * 5 + ph) * .8) + .03 * Math.sin(a * 5 + ph + h * 3)) * smooth(0, .3, h);
-    s.sheet([7, 5, 3][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, h = u, r = rad(h) * rib(a, h) * (1 - .06 * smooth(.93, 1, u)); o[0] = Math.cos(a) * r; o[1] = h - .06 + .03 * Math.sin(a * 2 + ph) * u; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = h; o[5] = cl(.3 + .9 * (rib(a, h) - 1) * 9, 0, 1) * .7 + .3 * u; o[6] = mix(.6, 1, smooth(0, .4, u)); }, true);
+    const s = new Soup(), na = [44, 28, 14][k], ph = R() * 9, rad = (h) => .27 + .17 * Math.sin(Math.min(1, h * 1.12) * 2.25), rib = (a, h) => 1 + (.10 * (1 - 1.7 * Math.abs(Math.sin(a * 5.5 + Math.sin(h * 4 + ph) * .3))) + .04 * Math.sin(a * 3 + ph + h * 3)) * smooth(0, .3, h);
+    s.sheet([7, 5, 3][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, h = u, r = rad(h) * rib(a, h) * (1 - .06 * smooth(.93, 1, u)); o[0] = Math.cos(a) * r; o[1] = h - .06 + .03 * Math.sin(a * 2 + ph) * u; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = h; o[5] = cl(.45 + (rib(a, h) - 1) * 5, 0, 1) * .8 + .2 * u; o[6] = mix(.6, 1, smooth(0, .4, u)) * cl(.75 + (rib(a, h) - 1) * 3.5, .3, 1); }, true);
     s.sheet([5, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const a = v * TAU, q = 1 - u, r = mix(rad(1) * rib(a, 1) * .94, .1, Math.pow(u, 1.4)); o[0] = Math.cos(a) * r; o[1] = .94 - u * .62 + .03 * Math.sin(a * 2 + ph) * q; o[2] = Math.sin(a) * r; o[3] = v * 2; o[4] = u * .6; o[5] = .5 * q; o[6] = mix(.75, .06, smooth(0, .7, u)); }, true);
     return s.done();
   },
   // tube sponges: a cluster of open pipes. Height about .5
   tubes(R, k) {
-    const s = new Soup(), n = [7, 5, 4][k], na = [13, 8, 4][k];
+    const s = new Soup(), n = [7, 5, 4][k], na = [10, 7, 4][k];
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + R(), q = i ? .06 + .05 * R() : 0, h = (.5 - .28 * i / n) * (.85 + .3 * R()), lx = Math.cos(a) * (.05 + .22 * R()), lz = Math.sin(a) * (.05 + .22 * R()), r = .030 + .012 * R(), w = R() * 9, ax = (t) => Math.cos(a) * q + lx * t * t, az = (t) => Math.sin(a) * q + lz * t * t;
-      s.sheet([9, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (.8 + .35 * u + .10 * Math.sin(u * 11 + w) + (k ? 0 : .16 * n3(Math.cos(e) * 1.4 + w, u * 7, Math.sin(e) * 1.4))) * (1 - .22 * smooth(.9, 1, u)); o[0] = ax(u) + Math.cos(e) * m; o[1] = h * u - .03; o[2] = az(u) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * h * 2; o[5] = smooth(.55, 1, u); o[6] = mix(.4, 1, smooth(0, .5, u)); }, true);
+      s.sheet([7, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (.8 + .35 * u + .10 * Math.sin(u * 11 + w) + (k ? 0 : .16 * n3(Math.cos(e) * 1.4 + w, u * 7, Math.sin(e) * 1.4))) * (1 - .22 * smooth(.9, 1, u)); o[0] = ax(u) + Math.cos(e) * m; o[1] = h * u - .03; o[2] = az(u) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * h * 2; o[5] = smooth(.55, 1, u); o[6] = mix(.4, 1, smooth(0, .5, u)); }, true);
       if (k < 2) s.sheet(3, na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (1.15 + .10 * Math.sin(11 + w)) * mix(.80, .5, smooth(0, .5, u)); const t = 1 - u * .5; o[0] = ax(t) + Math.cos(e) * m; o[1] = h * t - .03; o[2] = az(t) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * .3; o[5] = 1 - u; o[6] = mix(.8, .05, smooth(0, .6, u)); }, true);
     }
     return s.done();
@@ -342,7 +342,7 @@ const P = {
     s.sheet([5, 3, 2][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, r = (mix(.105, .075, Math.sin(u * 2.4)) + .05 * Math.pow(u, 5)) * (1 + .07 * Math.sin(a * 7 + ph) * (1 - u)); o[0] = Math.cos(a) * r; o[1] = -.06 + u * .2; o[2] = Math.sin(a) * r; o[3] = v; o[4] = u * .3; o[5] = .1 + .2 * u; o[6] = mix(.8, .5, u); o[7] = .03 * u; }, true);
     s.sheet([4, 3, 2][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, p = top(a, 1), f = Math.pow(u, .8), r0 = .11; o[0] = mix(Math.cos(a) * r0, p[0], f); o[1] = mix(.13, p[1], u * u * .6 + .4 * u) - .018 * Math.sin(u * 3.14); o[2] = mix(Math.sin(a) * r0, p[2], f); o[3] = v * 2; o[4] = u * .4; o[5] = .15 + .3 * u; o[6] = .55 + .3 * u; o[7] = .03 + .05 * u; }, true);
     s.sheet([8, 5, 3][k], na, L.pores, -1, (u, v, o) => { const a = v * TAU, p = top(a, u); o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; o[3] = o[0]; o[4] = o[2]; o[5] = .25 + .25 * u + .3 * smooth(.9, 1, u); o[6] = .72 + .28 * cl(fr(a) * u + .4, 0, 1); o[7] = .03 + .05 * u; }, true);
-    const n = [230, 90, 0][k], w = [.0046, .0080, 0][k]; // the polyps: thin stems, a pale head
+    const n = [180, 80, 0][k], w = [.0052, .0084, 0][k]; // the polyps: thin stems, a pale head
     for (let i = 0; i < n; i++) { const u = Math.sqrt((i + .5) / n) * .97, a = i * 2.39996 + (R() - .5) * .2, p = top(a, u), h = .017 + .017 * R(), d = nr(Math.cos(a) * u * .7 + (R() - .5) * .8, 1, Math.sin(a) * u * .7 + (R() - .5) * .8), s0 = s.count, b = .03 + .05 * u, f = 2.2;
       for (let j = 0; j < 3; j++) { const e = a + j / 3 * TAU, cx = Math.cos(e), cz = Math.sin(e); s.v(p[0] + d[0] * h + cx * w * f, p[1] + d[1] * h, p[2] + d[2] * h + cz * w * f, cx * .5 + d[0], .8, cz * .5 + d[2], i * .37, j * .3, 1.0, 1, b + .02, L.skin); }
       s.v(p[0], p[1] - .004, p[2], d[0], d[1], d[2], i * .37, 0, .35, .6, b, L.skin); s.i.push(s0, s0 + 1, s0 + 2, s0, s0 + 1, s0 + 3, s0 + 1, s0 + 2, s0 + 3, s0 + 2, s0, s0 + 3); }
@@ -350,7 +350,7 @@ const P = {
   },
   // tree soft coral (Dendronephthya): swollen glassy trunk with the white needles of its skeleton showing, and bunches of coloured polyps like small clouds. Height about .4
   tree(R, k) {
-    const s = new Soup(), n = [13, 9, 5][k], balls = [4, 2, 1][k];
+    const s = new Soup(), n = [13, 9, 5][k], balls = [3, 2, 1][k];
     s.tube([[0, -.03, 0, .036], [.008, .06, .004, .034], [-.006, .15, .003, .028], [.004, .25, 0, .021], [.006, .34, .004, .010]], [9, 6, 4][k], L.skin, (q, o) => { o[0] = .1; o[1] = mix(.6, 1, q); o[2] = .33 * q; });
     for (let i = 0; i < n; i++) {
       const f = (i + .5) / n, a = i * 2.4 + R() * .5, y = .06 + .28 * f, l = (.165 - .10 * f) * (.75 + .45 * R()), ex = Math.cos(a) * l, ez = Math.sin(a) * l, ey = y + .04 + .04 * R();
@@ -421,7 +421,7 @@ const K = {
   plates: { soft: 0, wp: 1, vars: 3, r: [.55, 1.15], w: .5, up: .55, slope: [.1, .95], tile: 4.2, pal: [[0x84602a, 0xdcb468, 0xf6e0b0], [0x84402e, 0xdc9478, 0xf6c8b0], [0x54407e, 0xa894d0, 0xd8ccf0], [0x4a6446, 0x9cb888, 0xd4e2bc]] },
   bush: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .2, up: .5, slope: [.2, 1], tile: 6.5, pal: [[0x86365a, 0xe092ae, 0xf8d0dc], [0x765426, 0xdcbc80, 0xf6e6c0], [0x5c6430, 0xb4b878, 0xe2e4b4], [0x5a3c82, 0xb490d8, 0xe4d0f4]] },
   finger: { soft: 0, wp: 1, vars: 3, r: [.7, 1.5], w: .24, up: .12, sink: .01, slope: [.35, 1], tile: 5.5, pal: [[0x3c5e44, 0x98bc94, 0xd6e8c8], [0x44467e, 0x98a4d6, 0xd0d8f2], [0x84522a, 0xe6bc88, 0xf8e6c8], [0x8c3c50, 0xe4a0a8, 0xf8d6d6], [0x625a2a, 0xd4cc84, 0xf2eec4], [0x5e3a7c, 0xc09cd6, 0xe8d4f2]] },
-  barrel: { soft: 0, sink: .14, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 2, pal: [[0x7a4048, 0xc88a8e, 0xf0c4c0], [0x784e3a, 0xcc9c7c, 0xeed2b8]] },
+  barrel: { soft: 0, wp: 1, sink: .14, vars: 2, r: [.45, 1.05], w: .45, up: .9, slope: [.5, 1], tile: 6, pal: [[0x6c2c3c, 0xc07684, 0xe8b4b4], [0x6a3c2c, 0xc08a66, 0xe6c4a4]] },
   tubes: { soft: 0, vars: 2, r: [.7, 1.4], w: .2, up: .6, slope: [-.2, 1], tile: 3, pal: [[0xa87420, 0xeec458, 0xfae6a8], [0x5a3a88, 0xa888d4, 0xd8c8f0], [0x98401c, 0xe88848, 0xf8bc90]] },
   clam: { soft: 0, vars: 1, r: [.2, .3], w: .55, up: .6, slope: [.6, 1], tile: 2.4, pal: [[0x8a8270, 0xe6dfcc, 0x1c5cd0], [0x7c7460, 0xe0d8c4, 0x148a7a], [0x8a8270, 0xe6dfcc, 0x5a3cc8]] },
   star: { soft: 0, wp: 1, vars: 2, r: [.10, .14], w: 1, up: 0, slope: [.5, 1], tile: 14, pal: [[0x2a4eb0, 0x4a7cd8, 0x9cbcf0], [0x9c2a18, 0xdc5c38, 0xf8b088]] },
@@ -470,9 +470,9 @@ vec2 pat(vec2 u){
     float w=vn(u*8.,vec2(8))-.5,v=vn(u*8.+vec2(0,4.),vec2(8))-.5;vec2 q=u+.05*vec2(w,v)+.012*vec2(vn(u*34.,vec2(34))-.5,vn(u*34.+9.,vec2(34))-.5);vec4 c=cells(q,vec2(7),.95),d=cells(q,vec2(31),.95);
     float e=smoothstep(0.,.30,c.y-c.x),a=.08+.66*c.w+.26*e,f=vn(u*vec2(96,64),vec2(96,64)),g=vn(u*19.+2.,vec2(19)),r=1.-a;
     float h=.16+.34*g+.36*a*(.6+.4*e)+(.34*f+.14*d.x)*r-.5*smoothstep(.34,.16,d.x)*step(.80,d.w);return vec2(clamp(h,0.,1.),clamp(a,0.,1.));}
-  if(K==9){ // a bunch of polyps, each a small flower of eight arms; a = outline
-    vec2 q=u-.5;float R=length(q)*2.;vec4 c=cells(u,vec2(8),.55);float m=.47*(.70+.30*cos(c.z*8.+c.w*40.)),fl=smoothstep(.05,-.05,c.x-m)*step(R+.16*c.w,.93),in1=smoothstep(.74,.62,R);
-    return vec2(max(fl*(.55+.45*smoothstep(.02,.34,c.x))*(1.-.5*smoothstep(.15,.05,c.x)),.16*in1),max(fl,in1*.75));}
+  if(K==9){ // a bunch of polyps, each a small flower of eight arms, over the dark of the bunch; a = outline
+    vec2 q=u-.5;float R=length(q)*2.;vec4 c=cells(u,vec2(11),.80);float m=.52*(.66+.34*cos(c.z*8.+c.w*40.)),fl=smoothstep(.06,-.04,c.x-m)*step(R+.22*c.w,.96),in1=smoothstep(.70,.58,R);
+    return vec2(max(fl*(.45+.55*smoothstep(.02,.36,c.x))*(1.-.6*smoothstep(.13,.04,c.x))*(.62+.38*fract(c.w*17.)),.05*in1),max(fl,in1*.7));}
   if(K==10){ // sand: grains, and now and then a chip of shell or coral (a)
     vec4 c=cells(u,vec2(23),.9),d=cells(u,vec2(9),.9);float b=step(.80,c.w)*smoothstep(.27,.20,c.x*(.8+.35*cos(c.z*3.+c.w*50.))),e=step(.86,d.w)*smoothstep(.17,.13,d.x*(.8+.3*cos(d.z*2.+d.w*90.)));
     return vec2(.30+.28*vn(u*150.,vec2(150))+.16*vn(u*44.,vec2(44))+.34*max(b,e),max(b*fract(c.w*37.),e));}
@@ -760,15 +760,15 @@ export function create(ctx) {
   const seat = (x, y, z, s) => { let a = 0, m = 0; for (let i = 0; i < 9; i++) { const q = i * 2.39996, e = .19 * s * Math.sqrt((i + .5) / 9), h = Math.max(-.05, probe(x, y, z, Math.cos(q) * e, Math.sin(q) * e, .3)); a += h / 9; if (h > m) m = h; } return cl(.7 * m + .3 * a, 0, .08 * s); };
   // a living crust: a lobed sheet with knobs and hollows of its own, dark between them, thinning out at a pale rim that is still growing
   function crust(x, y, z, n, size, pal) {
-    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * 8); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 32 : 24, rg = [0, .22, .42, .60, .76, .90, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .012 : pal > 7 ? .022 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .30 : .02;
+    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * 8); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 28 : 20, E = 5, rg = [0, .30, .58, .80, .93, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .012 : pal > 7 ? .022 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .30 : .02;
     const out = (a) => size * (1 + w3 * Math.sin(a * 2 + ph * 3) + .07 * Math.sin(a * 3 + ph) + .04 * Math.sin(a * 5 + ph * 2.3) + .16 * n3(Math.cos(a) * 2.2 + a0, Math.sin(a) * 2.2, ph) + .08 * n3(Math.cos(a) * 5 + a0, Math.sin(a) * 5, ph));
-    for (let i = 0; i < 7; i++) { H.push([]); for (let j = 0; j < nv; j++) { const a = j / nv * TAU, r = rg[i] * out(a); H[i].push(!i && j ? H[0][0] : probe(x, y, z, Math.cos(a) * r, Math.sin(a) * r, Math.min(.35, size * .8))); } }
+    for (let i = 0; i <= E; i++) { H.push([]); for (let j = 0; j < nv; j++) { const a = j / nv * TAU, r = rg[i] * out(a); H[i].push(!i && j ? H[0][0] : probe(x, y, z, Math.cos(a) * r, Math.sin(a) * r, Math.min(.35, size * .8))); } }
     // where the rock falls away the sheet hangs over a little and no more
-    for (let j = 0; j < nv; j++) for (let i = 1; i < 7; i++) H[i][j] = Math.max(H[i][j], H[i - 1][j] - size * (rg[i] - rg[i - 1]) * 1.3 - .02);
+    for (let j = 0; j < nv; j++) for (let i = 1; i <= E; i++) H[i][j] = Math.max(H[i][j], H[i - 1][j] - size * (rg[i] - rg[i - 1]) * 1.3 - .02);
     const make = (rows, st) => { const s = new Soup(), m = nv / st; s.sheet(rows.length - 1, m, d.lay[pal], -1, (u, v, o) => {
       const i = rows[Math.round(u * (rows.length - 1))], q = rg[i], j = (Math.round(v * m) * st) % nv, a = j / nv * TAU, r = q * out(a), X1 = Math.cos(a) * r, Z1 = Math.sin(a) * r, e = 1 - q ** 5, b = 1 - 1.7 * Math.abs(n3(X1 * fq + a0, H[i][j] * fq, Z1 * fq)), k = n3(X1 * 5 + a0, 3, Z1 * 5);
-      o[0] = X1; o[2] = Z1; o[1] = H[i][j] + (i == 6 ? -.03 : .010 + (hi * Math.sqrt(Math.max(0, 1 - q ** 3)) + amp * Math.max(0, b) + .010) * e); o[3] = X1; o[4] = Z1; o[5] = i == 6 ? .8 : cl(.12 + .55 * Math.max(0, b) + .22 * k + (i == 5 ? .22 : 0), 0, 1); o[6] = i == 6 ? .55 : .50 + .5 * cl(b + .25, 0, 1); }, true); return s.done(); };
-    return stamp('crust', x, y, z, n, 1, { yaw, pal, own: [make([0, 1, 2, 3, 4, 5, 6], 1), make([0, 2, 4, 6], 2), size > .24 ? make([0, 4, 6], 4) : null] });
+      o[0] = X1; o[2] = Z1; o[1] = H[i][j] + (i == E ? -.03 : .010 + (hi * Math.sqrt(Math.max(0, 1 - q ** 3)) + amp * Math.max(0, b) + .010) * e); o[3] = X1; o[4] = Z1; o[5] = i == E ? .8 : cl(.12 + .55 * Math.max(0, b) + .22 * k + (i == E - 1 ? .22 : 0), 0, 1); o[6] = i == E ? .55 : .50 + .5 * cl(b + .25, 0, 1); }, true); return s.done(); };
+    return stamp('crust', x, y, z, n, 1, { yaw, pal, own: [make([0, 1, 2, 3, 4, 5], 1), make([0, 2, 4, 5], 2), size > .24 ? make([0, 3, 5], 4) : null] });
   }
   // a carpet of button polyps: each a shallow cup of tentacles round a coloured mouth disc, some 4 cm across (estimate, the large end)
   function mat(x, y, z, n, count, pal, big = 1) {
@@ -820,7 +820,7 @@ export function create(ctx) {
     for (const [x, z, s, p] of [[-2.35, 9.0, 1.15, 1], [-.2, 9.75, .85, 3], [2.55, 8.9, 1.05, 0], [3.3, 9.9, 1.2, 2]]) put('fan', x, z, s, { pal: p, y0: 3.5, yaw: fanYaw + (R() - .5) * .5 }); put('whip', .55, 9.9, .8, { pal: 0, y0: 3.5 }); put('whip', -1.25, 10.0, .8, { pal: 2, y0: 3.5 });
     put('barrel', 2.35, 7.2, .8, { pal: 1 }); put('finger', 1.75, 7.2, 1.3, { pal: 5 }); put('bush', -1.15, 7.3, 1.4, { pal: 0 }); put('comb', -1.3, 7.9, .3, { pal: 3 }); put('finger', 2.0, 6.5, 1.3, { pal: 1 }); put('leather', -1.3, 6.65, 1.1, { pal: 1 }); put('plates', 2.35, 6.2, 1.1, { pal: 1 });
     // the way out: heads and cushions on both lips
-    put('table', -1.75, 12.1, .75, { pal: 3 }); put('finger', -1.1, 11.6, 1.3, { pal: 2 }); put('bush', -1.25, 12.35, 1.3, { pal: 2 }); put('plates', 2.35, 11.7, 1.2, { pal: 0 }); put('finger', 2.05, 12.2, 1.3, { pal: 3 }); put('staghorn', 3.1, 12.4, 1.2, { pal: 1 }); put('table', 4.3, 13.2, 1.1, { pal: 1 }); put('bush', 2.6, 12.75, 1.4, { pal: 1 });
+    put('table', -1.75, 12.1, .75, { pal: 3 }); put('finger', -1.1, 11.6, 1.3, { pal: 2 }); put('bush', -1.25, 12.35, 1.3, { pal: 2 }); put('plates', 2.5, 11.7, 1.2, { pal: 0 }); put('finger', 2.05, 12.2, 1.3, { pal: 3 }); put('staghorn', 3.1, 12.4, 1.2, { pal: 1 }); put('bush', 2.6, 12.75, 1.4, { pal: 1 });
     put('staghorn', -.35, -4.35, 1.25, { pal: 0 }); put('staghorn', .35, -4.7, 1.2, { pal: 0 }); put('staghorn', -.1, -5.1, 1.2, { pal: 0 }); put('table', 1.1, -4.0, .85, { pal: 1 }); put('fan', -1.7, -5.2, 1.2, { pal: 1, yaw: Math.atan2(-5.2, -1.7) + 1.8 });
     // the slope right below on the left, seen from closest
     put('bush', -1.3, 1.5, 1.0, { pal: 0 }); put('comb', -.98, 2.2, .2, { pal: 0 }); put('comb', -1.22, 2.0, .15, { pal: 0 }); put('finger', -.9, 1.72, .8, { pal: 1 }); put('staghorn', -1.7, .75, .8, { pal: 3 }); put('leather', -1.75, 1.95, .8, { pal: 0 }); put('finger', -1.5, 1.1, 1.0, { pal: 2 }); put('finger', -1.05, 3.0, .95, { pal: 0 }); put('finger', 1.65, 1.85, 1.0, { pal: 4 }); put('bush', 2.0, 3.3, 1.15, { pal: 3 }); put('finger', 1.75, 4.05, 1.1, { pal: 3 }); put('plates', -1.35, 2.75, .7, { pal: 1 }); put('tree', -1.55, .35, .8, { pal: 1, up: .8 });
@@ -837,13 +837,13 @@ export function create(ctx) {
   const under = (x, y, z, n) => { const c = n3(x * .9 + 3, y * .9, z * .9) * .5 + .5, q = R(), p = Math.floor(c * 11.9) % 4;
     if (n[1] > .5) return ['finger', 'bush', 'mat', 'comb'][Math.floor(q * 4)] == 'mat' ? ['mat', 34, {}] : [q < .5 ? 'finger' : 'bush', .8 + .5 * R(), { pal: p }];
     return q < .46 ? ['tree', (n[1] < -.4 ? .95 : 1.15) + .75 * R(), { pal: p, up: n[1] < -.4 ? 0 : .2 }] : q < .62 ? ['sun', 1 + R(), { pal: p % 3 }] : q < .70 ? ['tubes', .55 + .4 * R(), { pal: p % 3, up: .1 }] : q < .86 ? ['crust', .16 + .2 * R(), { pal: 8 + Math.floor(R() * 4) }] : ['mat', 26, { pal: p }]; };
-  const roomy = (x, y, z, n) => { const k = under(x, y, z, n), w = k && k[0] != 'crust' && k[0] != 'mat' ? K[k[0]].w * k[1] : .1; return z < 7.4 || z > 11.9 || bank(x, z) < .2 && y < -1.2 || !free(x, y, z, w, .62) ? null : k; };
+  const roomy = (x, y, z, n) => { const k = under(x, y, z, n), w = k && k[0] != 'crust' && k[0] != 'mat' ? K[k[0]].w * k[1] : .1; return z < 7.4 || z > 11.9 || bank(x, z) < .25 && y < -.9 || !free(x, y, z, w, .62) ? null : k; };
   for (let q = 0; q < 6; q++) jobs.push(() => { for (let zz = 8.2 + q * .13; zz < 11.4; zz += .78) for (let a = -112 + q * 5; a < 118; a += 21) { const b = a * Math.PI / 180, t = (R() - .5) * .5, l = 1 / Math.hypot(1, t); shoot(roomy, [.62, -.45, zz], [Math.sin(b) * l, Math.cos(b) * l, t * l], 1, {}, 3.4); } });
   for (let q = 0; q < 8; q++) jobs.push(() => { for (let x = -3.6 + q * .06; x < 4.6; x += .52) shoot(roomy, [x, -1.45 + q * .46 + (R() - .5) * .2, 6.4], nr((R() - .5) * .5, .1 * R(), 1), 1, {}, 5); });
   // fans along both rims of the opening, their blades across it, lit from behind
   jobs.push(() => { for (const [a, z, s, p] of [[-62, 8.75, .62, 1], [-88, 8.6, .8, 3], [48, 8.7, .6, 3], [74, 8.55, .85, 1], [96, 8.7, .75, 0], [-104, 10.9, .9, 0], [82, 11.0, .9, 2], [-50, 10.9, .7, 1]]) shoot('fan', [.62, -.45, z], [Math.sin(a * .01745), Math.cos(a * .01745), 0], s, { pal: p, yaw: 0, up: 0 }, 3.4); });
   // the wall, seen from the end of the way: a hanging garden of fans, whips, sponges and soft corals that goes down into the blue
-  const face = (x, y, z, n) => { const c = n3(x * .5 + 3, y * .5, z * .5) * .5 + .5, q = R(), p = Math.floor(c * 11.9) % 4, g = 1 + .4 * smooth(3, 9, near(x, y, z)), k = n[1] > .6 ? (q < .3 ? ['plates', 1.1 * g, { pal: p }] : q < .5 ? ['finger', 1.2, { pal: p }] : q < .7 ? ['bush', 1.3, { pal: p }] : ['barrel', .75 * g, { pal: p & 1 }]) : q < .34 ? ['fan', (.8 + .7 * R()) * g, { pal: p, yaw: Math.atan2(n[2], n[0]) + (R() - .5) * .8, up: .55 }] : q < .60 ? ['tree', (1.2 + .8 * R()) * g, { pal: p, up: .25 }] : q < .70 ? ['whip', .9 * g, { pal: p % 3, up: .5 }] : q < .80 ? ['tubes', 1.3, { pal: p % 3 }] : q < .88 ? ['plates', 1.1 * g, { pal: p, up: .3 }] : ['crust', .2 + .2 * R(), { pal: 8 + Math.floor(R() * 4) }]; return free(x, y, z, k[0] == 'crust' ? .1 : K[k[0]].w * k[1], .6) ? k : null; };
+  const face = (x, y, z, n) => { const c = n3(x * .5 + 3, y * .5, z * .5) * .5 + .5, q = R(), p = Math.floor(c * 11.9) % 4, g = 1 + .4 * smooth(3, 9, near(x, y, z)), k = bank(x, z) < .3 && edge(x, z) < .5 ? null : n[1] > .6 ? (q < .35 ? ['plates', 1.1 * g, { pal: p }] : q < .6 ? ['finger', 1.2, { pal: p }] : q < .85 ? ['bush', 1.3, { pal: p }] : ['barrel', .75 * g, { pal: p & 1 }]) : q < .34 ? ['fan', (.8 + .7 * R()) * g, { pal: p, yaw: Math.atan2(n[2], n[0]) + (R() - .5) * .8, up: .55 }] : q < .60 ? ['tree', (1.2 + .8 * R()) * g, { pal: p, up: .25 }] : q < .70 ? ['whip', .9 * g, { pal: p % 3, up: .5 }] : q < .80 ? ['tubes', 1.3, { pal: p % 3 }] : q < .88 ? ['plates', 1.1 * g, { pal: p, up: .3 }] : ['crust', .2 + .2 * R(), { pal: 8 + Math.floor(R() * 4) }]; return k && free(x, y, z, k[0] == 'crust' ? .1 : K[k[0]].w * k[1], .6) ? k : null; };
   for (let q = 0; q < 8; q++) jobs.push(() => { for (let a = 14 + q * 1.1; a < 122; a += 8.5) shoot(face, [1, -.1, 12.9], aim(a, 4 - q * 8.5 + (R() - .5) * 5), 1, {}, 15); for (let a = -178 + q * 2; a < -60; a += 14) shoot(face, [1, -.1, 12.9], aim(a, -6 - q * 7 + (R() - .5) * 5), 1, {}, 8); });
   jobs.push(() => { // worms on the Porites head next to the viewer
     const q = hero[0], P0 = hard.P; for (let t = 0, c = 0; t < 400 && c < 34; t++) { const v = heroAt + Math.floor(R() * q.n), x = P0[v * 3], y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (hard.N[v * 4 + 1] < 10) continue; stamp('worm', x, y, z, [hard.N[v * 4] / 127, hard.N[v * 4 + 1] / 127, hard.N[v * 4 + 2] / 127], .027 + .010 * R(), { sink: .003 }); c++; }
@@ -876,7 +876,7 @@ export function create(ctx) {
   for (let w = 0; w < WAVES + THIN; w++) jobs.push(() => {
     if (w >= BIG && w < BIG + THIN) { // thin growth over the bare rock before the small colonies: crusts, then carpets of polyps
       const q = Math.floor((w - BIG) / CUT); cap = 1; for (let i = 0; i < 260 / CUT; i++) {
-        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), ny = rockN[v * 3 + 1]; if (r > 8 || y < -7 || bank(x, z) < .3 && edge(x, z) < .4 || host(x, z, .02)) continue; const close = r < 3.6;
+        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), ny = rockN[v * 3 + 1]; if (r > 6 || y < -6 || bank(x, z) < .3 && edge(x, z) < .4 || host(x, z, .02)) continue; const close = r < 3.6;
         const m = q >= 15; if (m && (r > 4 || R() < .4)) continue; const size = m ? .22 : (.17 + .36 * R() * R()) * (close ? .85 : 1.1); let ok = true;
         for (let j = 0; j < CR.length; j++) { const p = CR[j], a = p[0] - x, b = p[2] - z, c = p[1] - y, e = (p[3] + size) * .86, h = a * a + b * b; if (h < e * e && h + c * c < e * e) { ok = false; break; } } if (!ok) continue;
         // small colonies are spared close to the viewer only
