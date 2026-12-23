@@ -194,6 +194,8 @@ function shoal(gs) {
 const MATES = /*glsl*/`uniform vec4 G[4];
 // a wave of agitation passes: the fish rolls on its side and back
 float agit(vec3 c){float r=0.;for(int i=0;i<4;i++){float d=distance(c,G[i].xyz),x=(uTime-G[i].w-d/7.45)/.5;r+=x>0.&&x<1.?sin(x*3.14159)*sin(x*3.14159)*exp(-d*.20):0.;}return min(r,1.2);}
+// and in calm water bands of tilted flanks wander through the school: whole patches catch the sun together
+float band(vec3 c){return .62*sq(sq(.5+.5*sin(dot(c,vec3(1.1,.75,.9))-uTime*1.25+1.3*sin(c.y*.8+c.x*.5-uTime*.31))));}
 vec3 mate(float s,int c){if(c==0)return vec3(0);float k=float(c),w=uTime*.6+s*60.+k*2.;vec3 h=h31(s*311.+k*17.3)-.5;return nrm(h+vec3(0.,.001,0.))*(.16+.14*fract(s*53.+k*.41))+.03*vec3(sin(w),sin(w*1.3+1.),cos(w*.9));}
 `;
 
@@ -224,7 +226,7 @@ void main(){
   MOVE
   vec4 pt=part;if(id==2||id==5||id==7)pt.w*=STIFF;swimSide(p,n,pt,LEN,C,ENV,LAM,SWEEP);
   #ifdef WAVES
-  {float a=agit(iA.xyz+off)*(t.w<.5?-1.:1.)*1.15+.15*sin(uTime*1.7+t.w*50.);float c=cos(a),s=sin(a);p.xy=vec2(p.x*c-p.y*s,p.x*s+p.y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
+  {float a=(agit(iA.xyz+off)*1.15+band(iA.xyz+off))*(t.w<.5?-1.:1.)+.10*sin(uTime*1.7+t.w*50.);float c=cos(a),s=sin(a);p.xy=vec2(p.x*c-p.y*s,p.x*s+p.y*c);n.xy=vec2(n.x*c-n.y*s,n.x*s+n.y*c);}
   P=toWorld(p)+off;
   #else
   P=toWorld(p);
@@ -348,7 +350,7 @@ const SKIN = {
     c=mix(c,vec3(.35,.80,.85),smoothstep(.016,.0,abs(y-.024))*.45);
     if(id==0){float f=fract((s-.22)/.058)-.5;c=mix(c,vec3(.02,.05,.08),(1.-smoothstep(.0075,.012,length(vec2(f*.058,y-.020))))*step(.22,s)*step(s,.66)*.85);
       float k=scales(vec2(s,y),52.,.34);c*=k;gl=.92;c=mix(c,c*vec3(.75,.85,.7),smoothstep(.20,.17,s)*.35);float ey=1.-smoothstep(.009,.014,length(vec2(s-.070,y-.008)));c=mix(c,vec3(.006),ey);gMir*=1.-ey;}
-    if(id==0)em=sunAt(P)*caustic(P,.02)*pow(max(dot(n,nrm(wL+nrm(eyeP()-P))),0.),5.)*gMir*.9;else{c=mix(vec3(.32,.40,.42),vec3(.05,.08,.09),smoothstep(.6,1.,q.w)*float(id==1))*rays(70.);gMir=.1;tl=.7;gl=.35;}`,
+    if(id==0)em=sunAt(P)*caustic(P,.02)*pow(max(dot(n,nrm(wL+nrm(eyeP()-P))),0.),6.)*gMir*.62;else{c=mix(vec3(.32,.40,.42),vec3(.05,.08,.09),smoothstep(.6,1.,q.w)*float(id==1))*rays(70.);gMir=.1;tl=.7;gl=.35;}`,
   // t.x = sail raised, t.y = hunting colours, t.z = slash of the bill
   sailfish: /*glsl*/`
     float b=smoothstep(-.004,.026,y);vec3 back=mix(vec3(.010,.028,.10),vec3(.015,.07,.24),t.y),side=mix(vec3(.42,.34,.24),vec3(.62,.72,.80),smoothstep(.01,-.02,y));c=mix(side,back,b);gMir=.55*(1.-b);gl=.85;
@@ -375,13 +377,13 @@ const SKIN = {
 // distant sardines are lit once per corner
 const VS_FAR = /*glsl*/`out vec3 c;
 ${MATES}void main(){vec3 p=position,n=normal;int id=partId(part),cp=id/16;id-=cp*16;vec3 off=mate(iD.w,cp);float sd=fract(iD.w+float(cp)*.37);swimSide(p,n,part,.19,iC+vec4(float(cp)*2.2,0.,0.,0.),SUBCAR,1.,.2);
-  float a=agit(iA.xyz+off)*(sd<.5?-1.:1.)*1.15+.15*sin(uTime*1.7+sd*50.),k=cos(a),s=sin(a);p.xy=vec2(p.x*k-p.y*s,p.x*s+p.y*k);n.xy=vec2(n.x*k-n.y*s,n.x*s+n.y*k);
+  float a=(agit(iA.xyz+off)*1.15+band(iA.xyz+off))*(sd<.5?-1.:1.)+.10*sin(uTime*1.7+sd*50.),k=cos(a),s=sin(a);p.xy=vec2(p.x*k-p.y*s,p.x*s+p.y*k);n.xy=vec2(n.x*k-n.y*s,n.x*s+n.y*k);
   vec3 P=toWorld(p)+off,N=qrot(iB,n),V=nrm(eyeP()-P);float up=normal.y;
   // the flank is one mirror, tilted a little differently on every fish
-  if(id==1)N=facing(N,V);N=nrm(N+(h31(sd*97.)-.5)*.22);
+  if(id==1)N=facing(N,V);N=nrm(N+(h31(sd*97.)-.5)*.16);
   gMir=id==1?.12:.86*(1.-smoothstep(.25,.9,up));vec3 al=id==1?vec3(.18,.24,.26):mix(vec3(.84,.90,.92),vec3(.01,.09,.13),smoothstep(.10,.65,up));
   // now and then a flank stands just right for the sun
-  vec3 em=sunAt(P)*caustic(P,.02)*pow(max(dot(N,nrm(wL+V)),0.),5.)*gMir*1.5;
+  vec3 em=sunAt(P)*caustic(P,.02)*pow(max(dot(N,nrm(wL+V)),0.),6.)*gMir*1.4;
   c=shade(al*iD.rgb,P,N,V,.9,id==1?.6:.1,em);gl_Position=proj(P);}`;
 // a colour worked out per corner can run below zero at the edge of a triangle
 const FS_FAR = /*glsl*/`in vec3 c;void main(){o=vec4(max(c,0.),1);}`;
@@ -597,11 +599,12 @@ class Ball {
     // opened up (open 0..1) it is a wall round an empty middle of radius hole
     const p1 = this.pref[i], R = this.R * p1 + (this.hole + (this.R - this.hole) * (p1 - .42) * 1.724 - this.R * p1) * this.open, tall = this.tall, d = Math.sqrt(pr * pr + v * v / (tall * tall)) + 1e-4, off = (R / Math.sqrt(tall) - d) / this.R, pull = off > 1 ? 1.6 : off < -1.2 ? -1.9 : off * 1.6, core = pr < .75 ? (.75 - pr) * 1.4 : 0;
     const tx = (X[1] * pz - X[2] * py) / pr, ty = (X[2] * px - X[0] * pz) / pr, tz = (X[0] * py - X[1] * px) / pr, wob = this.pref[i] * 37 + time * .6;
-    let fx = sx * 2.1 + ax * m * .75 + gx * m * .5 + tx * .72 + px / d * pull + px / pr * core + .14 * Math.sin(wob + i), fy = sy * 2.1 + ay * m * .75 + gy * m * .5 + ty * .72 + (ry - py) / (d * tall) * pull + py / d * pull + .10 * Math.sin(wob * 1.3 + i * 2), fz = sz * 2.1 + az * m * .75 + gz * m * .5 + tz * .72 + pz / d * pull + pz / pr * core + .14 * Math.cos(wob * .9 + i);
+    const al = .75 * (1 - .3 * this.open); let fx = sx * 2.1 + ax * m * al + gx * m * .5 + tx * .72 + px / d * pull + px / pr * core + .14 * Math.sin(wob + i), fy = sy * 2.1 + ay * m * al + gy * m * .5 + ty * .72 + (ry - py) / (d * tall) * pull + py / d * pull + .10 * Math.sin(wob * 1.3 + i * 2), fz = sz * 2.1 + az * m * al + gz * m * .5 + tz * .72 + pz / d * pull + pz / pr * core + .14 * Math.cos(wob * .9 + i);
     fy -= hy * .35; // they prefer to swim level
-    { const l = i * .618034 % 1; fy += cl((l * 2 - 1) * this.R * tall * (.62 + .13 * this.open) - v, -1.5, 1.5) * (.12 + .5 * this.open); } // each at its own height, or the school would settle into a ring
+    let hurry = 0; if (this.open > .05) { const f = i * 4.74304 - time * .27, s = (Math.cos(f) * tx + Math.sin(f) * tz) * this.open; fx += tx * s * 1.4; fz += tz * s * 1.4; hurry = s * .4; } // round him they spread evenly, or half the wall would stand empty
+    { const l = i * .618034 % 1; fy += cl((l * 2 - 1) * this.R * tall * (.62 + .13 * this.open) - v, -1.5, 1.5) * (.12 + 1.2 * this.open); } // each at its own height, or the school would settle into a ring
     // hunters: straight away, turned 30 degrees towards the hunter's tail
-    let g = B.calm + (B.wary - B.calm) * this.alarm + .10 * Math.sin(i * 1.7 + time * .8), turn = B.turn; const E = foes;
+    let g = B.calm + hurry + (B.wary - B.calm) * this.alarm + .10 * Math.sin(i * 1.7 + time * .8), turn = B.turn; const E = foes;
     for (let q = 0, e = nf * 8; q < e; q += 8) {
       const far = E[q + 7]; if (far <= 0) continue; const X2 = x - E[q], Y2 = y - E[q + 1], Z2 = z - E[q + 2], d2 = X2 * X2 + Y2 * Y2 + Z2 * Z2; if (d2 > far * far) continue;
       const D = Math.sqrt(d2) + 1e-4, ux = X2 / D, uy = Y2 / D, uz = Z2 / D, al = ux * E[q + 4] + uy * E[q + 5] + uz * E[q + 6]; let bx = -E[q + 4] + ux * al, by = -E[q + 5] + uy * al, bz = -E[q + 6] + uz * al; const bl = Math.sqrt(bx * bx + by * by + bz * bz) + 1e-4;
@@ -640,7 +643,7 @@ const V_JACK = /*glsl*/`flat out vec3 c;
 void main(){
   int k=gl_VertexID%42,t=k/3,m=k%3;float id=float(gl_VertexID/42),b=step(150.,id);vec3 h=h31(id*1.91+5.),g=h31(id*2.37+81.);
   // where in the ring: angle, distance from the axis, height
-  float R=2.0+3.6*sqrt(h.x),v=.50+.05*g.z,d=b>.5?-1.:1.,y=(h.y-.5)*3.6*(1.-.45*h.x),a=h.z*6.2832+d*uTime*v/R;
+  float R=2.0+3.6*sqrt(h.x),v=.50+.05*g.z,d=b>.5?-1.:1.,y=(h.y+g.x+g.y-1.5)*2.3,a=h.z*6.2832+d*uTime*v/R;
   vec3 C=b>.5?vec3(33.,-3.,6.):vec3(-19.,-3.,23.5);C.y+=.7*sin(uTime*.071+b*2.);
   float w=.35*sin(uTime*.23+g.x*6.28);vec3 X=vec3(cos(a),0.,sin(a)),F=nrm(vec3(-X.z,(.10*d*cos(uTime*.23+g.x*6.28)),X.x)*vec3(d,1,d)),S=nrm(vec3(F.z,0,-F.x)),T=cross(F,S);
   vec3 P=C+X*(R+.25*sin(a*2.+g.y*6.))+vec3(0,y+w,0);
@@ -680,7 +683,7 @@ void main(){
   // a squeeze every 1.4 s, each a little out of step with its neighbours
   float z=(position.z+.5),sq1=pow(.5+.5*sin(uTime*4.4+i*.55),3.),w=1.-.20*sq1*smoothstep(0.,.35,z)*smoothstep(1.,.6,z);
   vec3 p=vec3(position.xy*w*.052,position.z*(.078*(1.-.05*sq1))),P=C+X*p.x+Y*p.y+A*p.z;N=X*normal.x+Y*normal.y+A*normal.z;V=eyeP()-P;
-  float D=length(V),f=smoothstep(.7,1.2,D)*smoothstep(B.w+.1,B.w+1.3,distance(C,B.xyz))*smoothstep(-.5,3.,i)*smoothstep(${NSALP}.+.5,${NSALP}.-3.,i);
+  float D=length(V),f=smoothstep(.7,1.2,D)*smoothstep(4.6,2.8,D)*smoothstep(B.w+.1,B.w+1.3,distance(C,B.xyz))*smoothstep(-.5,3.,i)*smoothstep(${NSALP}.+.5,${NSALP}.-3.,i);
   vec3 L=sunAt(P);q=vec4(position,part.z);
   e=vec4((wUp*.55+waterLight(-V/D)*.35+L*.10)*exp(-wC*D),f);gl_Position=f>.004?proj(P):vec4(2,2,2,1);
 }`;
@@ -706,7 +709,7 @@ function company(ctx, objects, jobs) {
   let m = 42 * 150; const J = jacks.geometry.drawRange; return { quality(q) { m = 42 * Math.round(60 + 90 * q); }, look(cam) { const a = inView(cam, -19, -3, 23.5, 7), b = inView(cam, 33, -3, 6, 7); jacks.visible = a || b; J.start = a ? 0 : 42 * 150; J.count = a && b ? 42 * 150 + m : m; } };
 }
 
-const SHOW = [[0, 4.6, .8, 23, 3.0, 1.25, 0], [16, 4.0, .6, 16.4, 3.0, 1.3, 0], [30, 2.9, .3, 10.2, 2.9, 1.05, 0], [40, 2.2, 0, 5.6, 2.9, 1.1, .1], [50, .7, -.1, 1.2, 3.4, 1.2, .9], [57, -.2, .1, -.1, 3.5, 1.25, 1], [64, .1, 0, .2, 3.5, 1.2, 1], [80, 2.6, -2.6, 1.6, 3.0, 1.0, 0], [110, 5, -3, 4, 3, 1, 0]];
+const SHOW = [[0, 4.6, .8, 23, 3.0, 1.25, 0], [16, 4.0, .6, 16.4, 3.0, 1.3, 0], [28, 3.0, .3, 11, 2.9, 1.05, 0], [41, 1.8, 0, 5.2, 3.1, 1.1, .9], [52, .3, 0, .8, 3.2, 1.2, 1], [58, -.1, .1, -.1, 3.2, 1.25, 1], [64, .1, 0, .2, 3.2, 1.2, 1], [80, 2.6, -2.6, 1.6, 2.9, 1.0, 0], [110, 5, -3, 4, 2.9, 1, 0]];
 function blue(ctx) {
   const objects = [], jobs = [], N = 2000, focus = new Float32Array(3), waves = new Float32Array(16).fill(-99), uni = { G: { value: waves } };
   const near = coat(ctx, SARDINE, { pec: [.034, -.048, .215], fold: .3, eye: [.008, .070, .0185], iris: [.75, .80, .72], pupil: .48, mouth: [-.012, .035, -.4], gill: .20, waves: 1 }, SKIN.sardine, uni), far = ctx.mat({ vs: VS_FAR, fs: FS_FAR, swarm: true, side: 'both', uniforms: uni });
@@ -740,7 +743,7 @@ function blue(ctx) {
     nf = 0; for (let i = 0; i < NS; i++) { const o = i * 8, k = i * 4, j = i * 3; for (let q = 0; q < 3; q++) { foes[o + q] = A[k + q] + H[j + q] * .35; foes[o + 4 + q] = H[j + q]; } foes[o + 3] = .3; foes[o + 7] = st[i * 6] == 1 ? 2.2 : 1.2; } nf = NS;
     others(ctx.predators, dt, 1.6); others(ctx.whales, dt, 2.5);
     // the ball drifts slowly along its course and keeps clear of whales
-    show(ph); B.R = key[4]; B.open = key[6]; B.hole = 2.0 * key[6]; { let vx = cam[0] + key[1] - c[0], vy = key[2] + .25 * Math.sin(ph * .11) - c[1], vz = cam[2] + key[3] - c[2];
+    show(ph); B.R = key[4]; B.open = key[6]; B.hole = 1.75 * key[6]; { let vx = cam[0] + key[1] - c[0], vy = key[2] + .25 * Math.sin(ph * .11) - c[1], vz = cam[2] + key[3] - c[2];
       for (let q = NS * 8; q < nf * 8; q += 8) { const x = c[0] - foes[q], y = c[1] - foes[q + 1], z = c[2] - foes[q + 2], d = Math.sqrt(x * x + y * y + z * z) + 1e-4, w = foes[q + 3] + B.R + 2 - d; if (w > 0) { vx += x / d * w * 3; vy += y / d * w * 2; vz += z / d * w * 3; } }
       const l = Math.sqrt(vx * vx + vy * vy + vz * vz) + 1e-4, s = Math.min(.3, l * .5) * dt / l; c[0] += vx * s; c[1] += vy * s; c[2] += vz * s; }
     // slow change between ball, doughnut and pillar, with the axis swaying

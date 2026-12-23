@@ -363,7 +363,7 @@ void main(){
   else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
   c*=.90+.2*b.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
   float ln=1.-smoothstep(.0,.010+px*3.,abs(noid(vec3(M.x*.2,M.y*2.,M.z*.35)+t.w*7.,1.3,D).b-.5));c=mix(c,c*.6+vec3(.10),ln*.22*smoothstep(.5,.7,a.g));
-  gRim=1.25;o=vec4(shade(c*t.rgb,P,n,V,g,tl,vec3(0)),1);
+  float nv=1.-sat(dot(n,V));gRim=1.25;gCau=1.35;o=vec4(shade(c*t.rgb,P,n,V,g,tl,wUp*(.26*nv*nv*smoothstep(.0,.8,N.y))),1);
 }`;
 
 // ---- breath: silvery bubbles, flattened while they rise, wobbling
