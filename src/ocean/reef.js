@@ -272,7 +272,7 @@ const P = {
   },
   // cauliflower coral (Pocillopora): many short flattened branches with warts, packed into a dome. Radius about .2
   bush(R, k) {
-    const s = new Soup(), n = [38, 18, 9][k];
+    const s = new Soup(), n = [38, 15, 8][k];
     for (let i = 0; i < n; i++) { const y = 1 - (i + .5) / n * .94, r = Math.sqrt(1 - y * y), a = i * 2.4 + (R() - .5) * .7, d = nr(Math.cos(a) * r + (R() - .5) * .16, y + .10, Math.sin(a) * r + (R() - .5) * .16), l = .155 + .055 * R(), w = [.0185, .027, .046][k] * (.8 + .45 * R()), e = (R() - .5) * .03;
       s.tube(k < 1 ? [[d[0] * .05, -.01, d[2] * .05, .009], [d[0] * l * .68 + e, d[1] * l * .68, d[2] * l * .68 - e, w * .95], [d[0] * l * .95, d[1] * l * .95, d[2] * l * .95, w * 1.08]] : k < 2 ? [[0, 0, 0, .012], [d[0] * l * .62 + e, d[1] * l * .62, d[2] * l * .62 - e, w * .9], [d[0] * l * .90, d[1] * l * .90, d[2] * l * .90, w]] : [[0, 0, 0, .012], [d[0] * l * .82, d[1] * l * .82, d[2] * l * .82, w]], [5, 4, 3][k], L.pores, (q, o) => { o[0] = smooth(.45, 1, q); o[1] = .26 + .74 * smooth(.35, .95, q); o[2] = 0; }, true, 1, 1.45); }
     return s.done();
@@ -280,7 +280,7 @@ const P = {
   // digitate Acropora (humilis and millepora groups): upright tapered fingers, pale or neon at the growing tips, rising close together out of one low
   // crust with a pale growing rim. Radius about .24
   finger(R, k) {
-    const s = new Soup(), n = [46, 26, 13][k], ph = R() * 9, wide = (a) => 1 + .14 * Math.sin(a * 3 + ph), top = (x, z, q) => .042 * (1 - q * q) - .012 + .016 * n3(x * 13 + ph, 4, z * 13), rg = [[0, .36, .68, .92, 1.10, 1.13], [0, .62, 1.08, 1.13], [0, 1.0, 1.13]][k];
+    const s = new Soup(), n = [46, 22, 12][k], ph = R() * 9, wide = (a) => 1 + .14 * Math.sin(a * 3 + ph), top = (x, z, q) => .042 * (1 - q * q) - .012 + .016 * n3(x * 13 + ph, 4, z * 13), rg = [[0, .36, .68, .92, 1.10, 1.13], [0, .62, 1.08, 1.13], [0, 1.0, 1.13]][k];
     s.sheet(rg.length - 1, [14, 9, 6][k], L.pores, -1, (u, v, o) => { const m = Math.round(u * (rg.length - 1)), q = rg[m], a = v * TAU, rr = q * .2 * wide(a), x = Math.cos(a) * rr, z = Math.sin(a) * rr; o[0] = x; o[1] = m == rg.length - 1 ? -.12 : top(x, z, Math.min(q, 1)) - .010 * smooth(.95, 1.1, q); o[2] = z; o[3] = x; o[4] = z; const foot = m == rg.length - 1; o[5] = foot ? .02 : .06 + .40 * smooth(.85, 1.1, q); o[6] = foot ? .3 : .42 + .45 * smooth(.6, 1.1, q); }, true);
     for (let i = 0; i < n; i++) { const q = Math.sqrt((i + .4) / n) * 1.07, low = smooth(.94, 1.07, q), a = i * 2.39996 + (R() - .5) * .35, rr = q * .2 * wide(a), x = Math.cos(a) * rr, z = Math.sin(a) * rr, d = nr(Math.cos(a) * q * .95 + (R() - .5) * .3, 1 - .35 * q * q - .25 * low, Math.sin(a) * q * .95 + (R() - .5) * .3), l = .030 + (.108 - .035 * q) * (.75 + .5 * R()), w = [.0178, .024, .035][k] * (.85 + .3 * R()), y = top(x, z, Math.min(q, 1)) - .014 - .034 * low;
       s.tube(k ? [[x, y, z, w * 1.55], [x + d[0] * l * .86, y + d[1] * l * .86, z + d[2] * l * .86, w * .74]] : [[x, y, z, w * 1.65], [x + d[0] * l * .42, y + d[1] * l * .42, z + d[2] * l * .42, w * 1.06], [x + d[0] * l * .9, y + d[1] * l * .9, z + d[2] * l * .9, w * .68]], [4, 3, 3][k], L.pores, (t, o) => { o[0] = .10 + .9 * smooth(.35, 1, t); o[1] = .36 + .64 * smooth(0, .7, t); o[2] = 0; }, true); }
@@ -295,7 +295,7 @@ const P = {
   },
   // tube sponges: a cluster of open pipes. Height about .5
   tubes(R, k) {
-    const s = new Soup(), n = [7, 5, 4][k], na = [10, 7, 4][k];
+    const s = new Soup(), n = [6, 5, 4][k], na = [9, 6, 4][k];
     for (let i = 0; i < n; i++) {
       const a = i * 2.4 + R(), q = i ? .06 + .05 * R() : 0, h = (.5 - .28 * i / n) * (.85 + .3 * R()), lx = Math.cos(a) * (.05 + .22 * R()), lz = Math.sin(a) * (.05 + .22 * R()), r = .030 + .012 * R(), w = R() * 9, ax = (t) => Math.cos(a) * q + lx * t * t, az = (t) => Math.sin(a) * q + lz * t * t;
       s.sheet([7, 4, 2][k], na, L.sponge, 1, (u, v, o) => { const e = v * TAU, m = r * (.8 + .35 * u + .10 * Math.sin(u * 11 + w) + (k ? 0 : .16 * n3(Math.cos(e) * 1.4 + w, u * 7, Math.sin(e) * 1.4))) * (1 - .22 * smooth(.9, 1, u)); o[0] = ax(u) + Math.cos(e) * m; o[1] = h * u - .03; o[2] = az(u) + Math.sin(e) * m; o[3] = v * .5; o[4] = u * h * 2; o[5] = smooth(.55, 1, u); o[6] = mix(.4, 1, smooth(0, .5, u)); }, true);
@@ -604,7 +604,7 @@ class Bag {
 // The reef is cut into stretches: strips along the way (XB), each cut across (ZB). Every stretch shows one of three levels of detail, chosen by its distance from the viewer
 const XB = [-62, -9, -5, -2.3, .4, 3.1, 5.8, 10, 62], ZB = [-62, -12, -6, -3.6, -2.2, -.8, .6, 2, 3.4, 4.8, 6.2, 7.6, 9, 10.4, 11.8, 13.2, 15, 18, 24, 62], NZ = ZB.length - 1, NS = (XB.length - 1) * NZ;
 const find = (B, x) => { let i = 0; while (i < B.length - 2 && x > B[i + 1]) i++; return i; }, stretch = (x, z) => find(XB, x) * NZ + find(ZB, z);
-const REACH = [2.3, 6.6]; // metres up to which the fine and the middle models are drawn
+const REACH = [2.05, 5.3]; // metres up to which the fine and the middle models are drawn
 const LOW = new Uint8Array(NS); // the finest level a stretch ever needs, seen from anywhere on the way
 for (let c = 0; c < NS; c++) { let m = 1e9; const i = Math.floor(c / NZ), j = c % NZ; for (const p of WAY) m = Math.min(m, Math.hypot(Math.max(XB[i] - p[0], 0, p[0] - XB[i + 1]), Math.max(ZB[j] - p[2], 0, p[2] - ZB[j + 1]))); LOW[c] = m < REACH[0] ? 0 : m < REACH[1] ? 1 : 2; }
 
@@ -646,8 +646,8 @@ export function create(ctx) {
   // distance from it. Column a runs round, row i outwards; row 0 is the way itself, where columns a and NA - a are the same points
   const NA = 200, FH = 7.6, FX = .4, FZ = 4.9, nu = new Float64Array(NA + 1), mu = [0], YY = [];
   { let s = 0; const w = (a) => 1 / Math.max(.42, Math.abs(Math.sin((a + .5) / NA * TAU))), W = []; for (let a = 0; a < 4096; a++) { s += Math.max(.42, Math.abs(Math.sin((a + .5) / 4096 * TAU))); W.push(s); } let j = 0; for (let a = 1; a < NA; a++) { while (W[j] < s * a / NA) j++; nu[a] = (j + (s * a / NA - (W[j - 1] || 0)) / (W[j] - (W[j - 1] || 0))) / 4096 * TAU; } nu[NA] = TAU; nu[NA / 2] = Math.PI; for (let a = 1; a < NA / 2; a++) nu[NA - a] = TAU - nu[a]; }
-  { let m = 0, d = .0205; while (m < 2.85) { m += d; mu.push(m); if (m > .32) d *= 1.11; } }
-  { let y = -32; while (y < 5.2) { YY.push(y); y += y < -5.2 ? Math.max(.17, (-4.6 - y) * .27) : y < 1.4 ? .155 : .16 + (y - 1.4) * .25; } }
+  { let m = 0, d = .0215; while (m < 2.85) { m += d; mu.push(m); if (m > .32) d *= 1.11; } }
+  { let y = -32; while (y < 5.2) { YY.push(y); y += y < -5.2 ? Math.max(.17, (-4.6 - y) * .27) : y < 1.4 ? .17 : .17 + (y - 1.4) * .25; } }
   const gx = (n, m) => FX + FH * Math.sinh(m) * Math.sin(n), gz = (n, m) => FZ + FH * Math.cosh(m) * Math.cos(n);
   const NR = mu.length, NY = YY.length, F = new Float32Array(NA * NR * NY), ix = (a, i, k) => (a * NR + i) * NY + k;
   const SL = 30; for (let q = 0; q < SL; q++) jobs.push(() => {
