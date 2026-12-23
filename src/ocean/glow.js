@@ -1,8 +1,9 @@
 // The glowing, soft-bodied animals of the midnight zone (dive 2), and a dumbo octopus that also lives at the vents (dive 3).
 //
 // create(ctx) follows the contract in core.js. In dive 2 it makes: three Atolla, six glass medusae, one giant phantom medusa,
-// two siphonophores 16 m long (one ahead, one behind the viewer), comb jellies, a salp chain, a group of firefly squid with two glass squid, an anglerfish and a dumbo octopus.
+// two siphonophores 16 m long (one winds upright loops round the viewer's way, a gate he swims through; one far ahead), comb jellies, a salp chain, a group of firefly squid with two glass squid, an anglerfish and a dumbo octopus.
 // It uses the shared small lamps 0 (siphonophore), 1 (the anglerfish's lure) and 2 (whoever is flashing); lamp 3 is left free.
+// CUES lights up chosen animals at fixed seconds of the visit, COURSE leads some of them to where the captions want them. The big lamp dims after the opening.
 //
 // HOW SOFT BODIES WORK. The CPU keeps one small float texture tR (32 x 32 texels). Rows hold bell profiles (radius, height, slope at
 // 24 places from the crown to the edge, bent without stretching) and ropes (24 points that hang on by their distance only and are
@@ -69,7 +70,7 @@ class Herd {
       const u = A[k] - cam[0], v = A[k + 1] - cam[1], w = A[k + 2] - cam[2], d = dd[i] = u * u + v * v + w * w; let j = m++; while (j > 0 && dd[O[j - 1]] < d) { O[j] = O[j - 1]; j--; } O[j] = i;
     }
     for (let j = 0, o = 0; j < m; j++, o += 16) { const k = O[j] * 4; for (let e = 0; e < 4; e++) { b[o + e] = A[k + e]; b[o + 4 + e] = Q[k + e]; b[o + 8 + e] = C[k + e]; b[o + 12 + e] = D[k + e]; } }
-    this.mesh.visible = m > 0; this.mesh.geometry.instanceCount = m; if (m) { this.b.needsUpdate = true; this.near = Math.sqrt(dd[O[m - 1]]); }
+    this.mesh.visible = m > 0; this.mesh.geometry.instanceCount = m; if (m) { this.b.needsUpdate = true; this.near = Math.sqrt(dd[O[m - 1]]); if (this.far) this.mesh.geometry = this.geo[this.lo || this.near > this.far ? 1 : 0], this.mesh.geometry.instanceCount = m; }
     // see-through species are drawn in order of their nearest member
     if (this.ord == ORD.MIX) this.mesh.renderOrder = ORD.MIX + 8 / (1 + this.near * .3);
   }
@@ -600,7 +601,7 @@ export function create(ctx, only) {
     const ph = new Float32Array(n), wait = new Float32Array(n), vel = new Float32Array(n), home = new Float32Array(n * 4), spin = new Float32Array(n), id = new Int32Array(n), t0 = new Float32Array(3); keepM(m); keep(ph, wait, vel, spin);
     // how hard the bell must push to travel JEL.step bell widths a pulse against drag k u u + small linear losses
     const drag = 1.9 / K.D, lin = .22 / Tp; let push = 0; { let lo = 0, hi = 40 * K.D / (Tp * Tp); for (let it = 0; it < 18; it++) { push = (lo + hi) / 2; let u = 0, x = 0; for (let s = 0; s < 480; s++) { const h = Tp / 60; u = Math.max(0, u + h * (push * thrust((s % 60) / 60) - drag * u * u - lin * u)); if (s >= 240) x += u * h; } if (x / 4 > JEL.step * K.D) hi = push; else lo = push; } }
-    const P0 = kind == 0 ? [[.75, .4, -1.3, 1.25], [-2.2, .7, 3.6, .9], [-1.2, -.5, -4.4, 1.1]] : kind == 1 ? [[-.85, .25, -1.1, 1], [-1.6, .3, 4.2, 1.15], [2.0, -.3, -3.6, .8], [1.3, .9, 3.4, .95], [2.7, -.9, 1.9, .62], [-2.6, -.9, 1.7, .72]] : [[3.0, 1.9, 7.6, 1.15]];
+    const P0 = kind == 0 ? [[.75, .4, -1.3, 1.25], [-2.2, .7, 3.6, .9], [-1.2, -.5, -4.4, 1.1]] : kind == 1 ? [[-.85, .25, -1.1, 1], [-1.6, .3, 4.2, 1.15], [2.0, -.3, -3.6, .8], [1.3, .9, 3.4, .95], [2.7, -.9, 1.9, .62], [-1.9, -.5, -4.9, .9]] : [[3.0, 1.9, 7.6, 1.15]];
     for (let i = 0; i < n; i++) {
       const p = P0[i], k = i * 4; home.set([p[0], p[1], p[2], kind == 2 ? 1.2 : .55], k); m.place(i, p[0], p[1], p[2], range(-.6, .6), 1, range(-.6, .6), p[3]); ph[i] = rnd(); vel[i] = U; spin[i] = rnd() * TAU;
       quatY(herd.Q, k, m.H[i * 3], m.H[i * 3 + 1], m.H[i * 3 + 2], spin[i]); herd.D[k] = range(.85, 1.1); herd.D[k + 1] = range(.8, 1.05); herd.D[k + 2] = range(.9, 1.15); if (kind == 1 && TINT[i]) herd.D.set(TINT[i], k); id[i] = beacon(K.D * .6, kind == 2 ? 26 : 13); if (!i) cue[KIND[kind]] = id[0];
@@ -763,7 +764,7 @@ export function create(ctx, only) {
 
   // ---- dumbo octopus: in dive 3 it cruises above the vent field
   if (ctx.dive > 1 && want('dumbo')) {
-    const herd = new Herd(ctx, 1, ctx.mat({ vs: OCT_V, fs: OCT_F, swarm: true, side: 'both' }), ORD.SOLID + 1), m = new Movers(ctx, 1, { L: DUMBO.L, U: DUMBO.U, turn: DUMBO.turn, acc: .2, ease: 1.1, bank: .5, bankMax: .5, pitchMax: .75 }), focus = foci.dumbo = new Float32Array(3); let ph = 0, vel = DUMBO.U, open = .3, str = 1; keepM(m); hold(() => { const a = ph, b = vel, c = open, d = str; return () => { ph = a; vel = b; open = c; str = d; }; }); add(herd.mesh); herds.push([herd, 1]); jobs.push(() => herd.setGeo(dumboGeo(), dumboGeo(1)));
+    const herd = new Herd(ctx, 1, ctx.mat({ vs: OCT_V, fs: OCT_F, swarm: true, side: 'both' }), ORD.SOLID + 1), m = new Movers(ctx, 1, { L: DUMBO.L, U: DUMBO.U, turn: DUMBO.turn, acc: .2, ease: 1.1, bank: .5, bankMax: .5, pitchMax: .75 }), focus = foci.dumbo = new Float32Array(3); let ph = 0, vel = DUMBO.U, open = .3, str = 1; keepM(m); hold(() => { const a = ph, b = vel, c = open, d = str; return () => { ph = a; vel = b; open = c; str = d; }; }); add(herd.mesh); herds.push([herd, 1]); herd.far = 3.4; jobs.push(() => herd.setGeo(dumboGeo(), dumboGeo(1)));
     const hx = deep ? -1.7 : .85, hy = deep ? -.6 : .25, hz = deep ? 3.4 : 2.45; m.place(0, hx, hy, hz, 1, .15, -.25); herd.D[0] = DUMBO.L; const way = !deep && COURSE.dumbo, at = new Float32Array(3); if (way) { course(way, -2, at); m.place(0, at[0], at[1], at[2], way[1][1] - at[0], 0, way[1][3] - at[2]); }
     ups.push((dt, time, cam) => {
       const A = m.A, a = time * .055 + .8, lift = sm(.5, .9, Math.sin(time * .09)); m.clear(0); m.wander(0, time * .5, .010);

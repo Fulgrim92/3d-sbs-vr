@@ -1,4 +1,4 @@
-// The abyss. Dive 3: a field of black smokers on pillow lava with giant tube worms, mussels, vent crabs, yeti crabs and eelpouts.
+// The abyss. Dive 3: a field of black smokers on pillow lava with giant tube worms, mussels, vent crabs, yeti crabs, shrimps and eelpouts.
 // Dive 2: what drifts and flashes far off in the midnight zone.
 //
 // export ground(x, z)     height of the sea bed of dive 3 (also ctx.ground there)
@@ -9,7 +9,8 @@
 // Scenery uses its own cheaper light (lite and lit below), worked out per vertex; the animals use shade() of water.js.
 // Mats: orange threads over the hottest seep in the middle, white ones round it, the "fried egg" of Guaymas Basin (search summary only).
 // White mats and rust on grey sulphide: Bastille chimneys, Endeavour (Lin et al. 2016, search summary only).
-// Room for the camera: stay within about 1.4 m of the origin sideways and between y = -.9 and y = 2.5.
+// Shelves (flanges) that hold a pool of hot water upside down under them, a wavering mirror: as on the edifices of Endeavour (from memory, not opened).
+// Room for the camera: along the way in path.js everything stays .8 m clear. The ground net, SITES, THICKETS and big stones are laid out round that way.
 import { InstancedBufferGeometry, InstancedBufferAttribute, BufferAttribute, BufferGeometry, Sphere, WebGLRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD, Movers, inView, fix } from './core.js';
 import { offWay } from './path.js';
@@ -617,7 +618,7 @@ void main(){
   float bm=max(b0+bd*T*.5,.004),l=log2(bm/.02),k=floor(l),s1=.02*exp2(k),s2=s1*2.,f1=.27/s1,f2=.27/s2;gF=smoothstep(.28,.72,l-k);
   gA=vec4(f1,mod(rise(s1*1.4)*f1*uTime,5.)+k*.37+G.w,k*.31+G.w*3.,0);gB=vec4(f2,mod(rise(s2*1.4)*f2*uTime,5.)+(k+1.)*.37+G.w,k*.31+.31+G.w*3.,0);
   float px=pix(vA.w);gL=max(log2(px*f1*64.+1e-5),0.);
-  int M=int(mix(3.,clear>.5?3.:Y.z,sat(bm/max(px,1e-5)*.04))+.5);float ds=T/float(M),a=0.,hit=-1.,s0=-.35,dil=K.w*mix(1.,.16,smoothstep(.6,6.,y))*smoothstep(0.,.05+E.w*.8,y);
+  int M=clear>.5?3:int(mix(2.,Y.z,sat(bm/max(px,1e-5)*.034))+.5);float ds=T/float(M),a=0.,hit=-1.,s0=-.35,dil=K.w*mix(1.,.16,smoothstep(.6,6.,y))*smoothstep(0.,.05+E.w*.8,y);
   if(clear>.5){ // hot clear water: wisps that only bend and catch a little light
     for(int i=0;i<M;i++){float t=(float(i)+.5)*ds,b=max(b0+bd*t,.004);vec2 q=(q0+qd*t)/b;float R=length(q);if(R>1.15)continue;
       vec4 z=eddy(q,y+d.y*t,.3);float v=smoothstep(.35,.95,z.r+.3*(z.b-.5))*sq(smoothstep(1.15,.0,R))*1.25;a+=(1.-exp(-v*dil*ds/b*6.5))*(1.-a);}
@@ -683,7 +684,7 @@ function vents(ctx) {
   const hold = (part, m, y0, y1, spots = grip, top = .75, at) => { const N = normals(part), P = part.p; for (let t = 0, got = 0; t < m * 40 && got < m; t++) { const v = Math.floor(rnd() * P.length / 3) * 3, ny = N[v + 1]; if (P[v + 1] < y0 || P[v + 1] > y1 || ny < -.35 || ny > top || at && Math.hypot(P[v] - at[0], P[v + 2] - at[1]) > at[2] || part.q[v / 3 * 4 + 3] > .25) continue; let ok = true; for (const s of spots) if ((s[0] - P[v]) ** 2 + (s[1] - P[v + 1]) ** 2 + (s[2] - P[v + 2]) ** 2 < .0075) ok = false; if (!ok) continue; spots.push([P[v], P[v + 1], P[v + 2], N[v], ny, N[v + 2]]); got++; } };
 
   const bed = ctx.mesh(ctx.empty(), still, ORD.SOLID + 3); objects.push(bed); jobs.push(...bake(ctx, RELIEF, F_RELIEF, 24, (t) => { tG.value = t; }), ...bake(ctx, 1024, F_CRUST, 24, (t) => { tK.value = t; })); { const work = groundMesh(); for (let i = 0; i < RINGS; i += 6) jobs.push(() => work(i, Math.min(RINGS, i + 6))); jobs.push(() => { bed.geometry = merge([work(0, 0)]); }); }
-  if (ctx.water.p.c[0] > .2) { ctx.water.p.c = [.155, .074, .060]; ctx.water.p.power = 44; ctx.water.p.from = [-2.5, 2.1, -.9]; ctx.water.p.back = .0012; ctx.water.p.cone = 60; ctx.water.p.soft = 40; ctx.water.p.lamp = [.88, .95, .98]; ctx.water.p.sea = [.0009, .0034, .0074]; ctx.water.p.up = [.014, .036, .054]; ctx.water.set(); } // a little red kept, as a film crew's filter would
+  if (ctx.water.p.c[0] > .2) { ctx.water.p.c = [.155, .074, .060]; ctx.water.p.power = 50; ctx.water.p.from = [-2.5, 2.1, -.9]; ctx.water.p.back = .0012; ctx.water.p.cone = 60; ctx.water.p.soft = 40; ctx.water.p.lamp = [.88, .95, .98]; ctx.water.p.sea = [.0009, .0034, .0074]; ctx.water.p.up = [.014, .036, .054]; ctx.water.set(); } // a little red kept, as a film crew's filter would
   // chimney groups in three meshes, each skipped when out of view
   const groups = [[], [], [], [], [], [], []], stacks = groups.map(() => { const m = ctx.mesh(ctx.empty(), rock, ORD.SOLID + 2); objects.push(m); return m; });
   const G = (i, f) => jobs.push(() => { groups[i].push(f()); }), solid = ctx.addSolid;
