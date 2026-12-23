@@ -214,12 +214,17 @@ void main(){ // K = tint + map turn, G = second light direction + strength, L = 
   float px=h.x*uP.w*uF.w/r,near=smoothstep(.0035,.0008,px);lb=log2(px*64.);
   if(near>0.){vec4 w=tn(m*47.,47.);dn+=((tn(m*23.,23.).rbr-.5)*.10+(tn(m*97.,97.).brb-.5)*.16)*near;t.a*=1.+((w.r-.5)*.4+(w.a-.45)*.35)*near;}
   vec3 N=normalize(m+dn);N=ry(N.zxy,-K.w);
-  float nl=dot(N,L.xyz),g=dot(p,L.xyz),nv=max(dot(N,-rd),.05);
+  float nl=dot(N,L.xyz),g=dot(p,L.xyz),nv=max(dot(N,-rd),.05),sh=1.;
+  // long shadows: walk towards the sun and add up the slopes on the way; ground that rises above the sun's ray stands in the light
+  if(g>-.12&&g<.75){
+    vec3 lm=ry(L.xyz,K.w).yzx,s=normalize(lm-m*dot(m,lm));float te=g/sqrt(1.-g*g),x=0.,H=0.,a=-dot(dn,s),l0=max(log2(px*660.),0.),st=.007+.006*sat(1.-g*2.);
+    for(int i=0;i<5;i++){vec3 q=normalize(m+s*(x+st));float b=-dot(textureLod(tM,q,l0+.5*float(i)).rgb-.5,s)*1.25;H+=(a+b)*.5*st;x+=st;a=b;sh=min(sh,1.-smoothstep(-.10,.22,H/x-te));st*=1.55;}
+  }
   // Lommel-Seeliger: flat, chalky full-phase look with crisp relief near the terminator
-  nl=.5*(nl+sqrt(nl*nl+.006));float f=nl/(nl+nv)*smoothstep(-.10,.10,g);
+  nl=.5*(nl+sqrt(nl*nl+.006));float f=nl/(nl+nv)*smoothstep(-.07,.05,g)*mix(1.,sh,.97);
   float back=max(dot(rd,-L.xyz),0.);f*=1.+.35*pow(back,12.);
   vec3 a=K.rgb*mix(vec3(1.05,1.,.93),vec3(.95,.99,1.04),sat(1.5-t.a*2.6))*t.a*(.09+1.0*t.a);
-  vec3 c=a*(f*L.w+G.w*max(dot(N,G.xyz),0.)*vec3(.4,.6,1.)+.0015+.045*max(g,0.)*L.w);
+  vec3 c=a*(f*L.w+G.w*max(dot(N,G.xyz),0.)*vec3(1.0,1.4,2.2)+.0015+.045*max(g,0.)*L.w);
   o=vec4(c,1)*h.w;
 }`;
 
