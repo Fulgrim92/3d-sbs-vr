@@ -16,7 +16,7 @@ import { open, rescue, fresh, fine, mark, SKIP } from './rescue.js';
 import { createSea, SCENES, NDIVE, PEAK } from './ocean/index.js';
 
 const $ = (s) => document.querySelectorAll(s);
-const cv = $('#v')[0], mob = navigator.maxTouchPoints > 0;
+const cv = $('#v')[0], FAR = window.Far, mob = !FAR && navigator.maxTouchPoints > 0; // FAR = this computer draws, a phone in the headset shows it (link/)
 let loop = true;
 const [glc, FULL] = open(cv), rr = new WebGLRenderer({ canvas: cv, context: glc, antialias: false, alpha: false, depth: false, stencil: false });
 rr.autoClear = false; rr.outputColorSpace = LinearSRGBColorSpace; rr.info.autoReset = false;
@@ -338,12 +338,12 @@ function resize() {
   if (!cw) return;
   dirty = false;
   // lens headsets: slide each eye's image inward so the two centres sit IMGMM apart
-  if (!shSet && mob) sh = Math.max(0, Math.min(.4, 1 - IMGMM / (cw * mmp())));
+  if (!shSet && (mob || FAR)) sh = Math.max(0, Math.min(.4, 1 - IMGMM / (cw * mmp())));
   label();
   const r = Math.min(devicePixelRatio || 1, 3);
   let w = Math.round(cv.clientWidth * r), h = Math.round(cv.clientHeight * r);
   const k = Math.min(1, 3840 / w, 2160 / h);
-  w = Math.max(2, Math.round(w * k) & ~1); h = Math.max(2, Math.round(h * k));
+  w = Math.max(2, Math.round(w * k) & ~1); h = Math.max(2, Math.round(h * k) & ~1);
   const sm = mode || LOST ? 1 : 1.25; // lens correction magnifies the middle, so allow more pixels than the screen has
   if (w == CW && h == CH && sm == smax) return;
   CW = w; CH = h; smax = sm; if (!fix) { spaceL.s = Math.min(spaceL.s, sm); if (!deep) scale = spaceL.s; }
@@ -391,7 +391,7 @@ let ha = 0, hb = 0, hg = 0, hasO = false, head = true, href = false, hroll = 0, 
 // head movement: last raw pose, turning speed, native sensor from the Android app, seconds from sensor to screen, relative pose
 let lqx = 0, lqy = 0, lqz = 0, lqw = 1, wx = 0, wy = 0, wz = 0, hseen = false, turn = 0;
 let nat = window.Sky && window.Sky.q ? window.Sky : null;
-const nq = new Float32Array(4), RQ = new Float32Array([0, 0, 0, 1]), LEAD = .045;
+const nq = new Float32Array(4), RQ = new Float32Array([0, 0, 0, 1]), LEAD = () => (FAR ? FAR.lead : .045);
 let natOk = 0;
 function readNative() {
   let t = ''; try { t = nat.q(); } catch (e) { return false; }
@@ -419,7 +419,7 @@ const TXT = [
   'Spiral Galaxy', 'An island of stars a hundred thousand light-years across, turning once every quarter of a billion years.',
   'The Real Sky', 'Every star sits where it does in Earth\u2019s sky. Find the constellations and Messier objects, and zoom in like a telescope. Photos: DSS2 / CDS.'];
 
-let time = 0, last = 0, cur = 0, prev = 0, tr = 1, ph = 0, auto = true, mode = mob ? 0 : 1, depth = .05, swap = 1;
+let time = 0, last = 0, cur = 0, prev = 0, tr = 1, ph = 0, auto = true, mode = mob || FAR ? 0 : 1, depth = .05, swap = 1;
 let yaw = 0, pit = 0, tyaw = 0, tpit = 0, scale = mob ? (LOST > 1 ? .5 : .7) : 1, fade = 0, fix = false, skip = 0;
 const spaceL = new Ladder(scale), seaL = new Ladder(mob ? (LOST > 1 ? .5 : .6) : 1);
 let dx = 0, dy = 0, dz = 0, oaz = 0, oel = 0, zoom = 1, pad = false;
@@ -891,7 +891,7 @@ function frame(now) {
     // look ahead by the time a frame needs to reach the screen, so the world stays put while the head turns
     let vx = hx, vy = hy, vz = hz, vw2 = hq;
     if (nat) {
-      const f = Math.max(0, Math.min(1, (sp2 - .06) / .3)), a = Math.min(.14, sp2 * LEAD * f), k = sp2 > 1e-4 ? Math.sin(a / 2) / sp2 : 0, c = Math.cos(a / 2), ex = wx * k, ey = wy * k, ez = wz * k;
+      const f = Math.max(0, Math.min(1, (sp2 - .06) / .3)), a = Math.min(.14, sp2 * LEAD() * f), k = sp2 > 1e-4 ? Math.sin(a / 2) / sp2 : 0, c = Math.cos(a / 2), ex = wx * k, ey = wy * k, ez = wz * k;
       vx = hq * ex + hx * c + hy * ez - hz * ey; vy = hq * ey + hy * c + hz * ex - hx * ez; vz = hq * ez + hz * c + hx * ey - hy * ex; vw2 = hq * c - hx * ex - hy * ey - hz * ez;
     }
     w = qw0 * vw2 + qx0 * vx + qy0 * vy + qz0 * vz;

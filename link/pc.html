@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Skywalk 3D – computer</title>
+<style>
+html,body{margin:0;height:100%;background:#05070d;color:#dfe6f5;font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+#f{position:absolute;left:50%;top:0;border:0;transform-origin:0 0;background:#000}
+#p{position:absolute;left:0;right:0;bottom:0;height:76px;display:flex;gap:18px;align-items:center;justify-content:center;background:#0b101c;flex-wrap:wrap;font-size:14px}
+#c{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#05070d}
+#c h1{font-weight:600;margin:0 0 .3em}#c p{max-width:34em;margin:.3em auto;color:#aebbd6}
+button,select{font:inherit;color:#fff;background:#2b4a86;border:0;border-radius:8px;padding:.5em 1.1em}#go{font-size:1.3em;margin:1em auto;display:none}
+select{background:#1a2438}input{vertical-align:middle}
+</style>
+<iframe id="f" allow="autoplay;gamepad"></iframe>
+<div id="p"><span id="s">Not connected</span><label>Picture <select id="q"><option value="1">Sharpest</option><option value="1.25">Balanced</option><option value="1.6">Light</option></select></label>
+<label>Coding <select id="k"><option value="H264">H.264</option><option value="H265">H.265</option><option value="VP9">VP9</option><option value="VP8">VP8</option></select></label>
+<label>Look ahead <input id="l" type="range" min="30" max="160" value="85"> <span id="lv"></span></label></div>
+<div id="c"><h1>Skywalk 3D</h1><p id="t">Looking for the phone…</p><button id="go">Start</button><p>Keep this window visible while you travel: a hidden or minimised window stops drawing.</p></div>
+<script>
+const $ = (i) => document.getElementById(i), f = $('f'), RATE = { 1: 60e6, 1.25: 35e6, 1.6: 18e6 }, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let pc = null, vs = null, as = null, video = null, voice = null, ui = null, els = [], old = [], last = '', on = false, live = 0;
+const Far = window.Far = { info: null, pose: '', angle: 90, pads: [], lead: .085, sound(t) { voice = t; if (as) as.replaceTrack(t); } };
+$('l').oninput = () => { Far.lead = $('l').value / 1000; $('lv').textContent = $('l').value + ' ms'; }; $('l').oninput();
+const say = (t) => { $('t').textContent = t; };
+const ask = (u, o) => fetch(u, { cache: 'no-store', ...o, headers: { 'X-Sky': '1' } });
+(async () => {
+  for (;;) { try { const r = await ask('hello'); if (r.ok) { Far.info = await r.json(); break; } } catch (e) {} await wait(1000); }
+  const I = Far.info; Far.angle = I.angle; if (I.prefs) localStorage.sky3d3 = I.prefs; last = localStorage.sky3d3 || '';
+  say('Phone found. Press Start, then put the phone into the headset.'); $('go').style.display = 'block';
+  $('go').onclick = () => { $('go').style.display = 'none'; say('Building the first scene…'); f.width = I.w; f.height = I.h; fit(); f.src = 'view.html?mm=' + I.mm + location.search.replace('?', '&'); };
+})();
+function fit() { if (!Far.info) return; const s = Math.min(innerWidth / Far.info.w, (innerHeight - 76) / Far.info.h); f.style.transform = `scale(${s}) translateX(-50%)`; }
+addEventListener('resize', fit);
+f.onload = async () => { // also after the scene has started itself again
+  if (!Far.info) return; const d = f.contentDocument, cv = d.querySelector('#v'); if (!cv) return;
+  const n = innerWidth && cv.captureStream(60).getVideoTracks()[0]; n.contentHint = 'motion'; video = n; els = []; old = [];
+  if (vs) vs.replaceTrack(n); if (!on) { on = true; link(); }
+};
+async function link() {
+  for (;;) {
+    try { await call(); while (pc && !/failed|closed|disconnected/.test(pc.connectionState)) await wait(300); } catch (e) { say(e.message); console.log(e); }
+    if (pc) pc.close(); pc = null; vs = as = ui = null; $('c').style.display = 'grid'; say('Waiting for the phone. Open Skywalk on it and keep it in front.'); await wait(1000);
+  }
+}
+async function call() {
+  const p = pc = new RTCPeerConnection(), scale = +$('q').value;
+  const T = p.addTransceiver(video, { direction: 'sendonly', sendEncodings: [{ maxBitrate: RATE[scale], maxFramerate: 60, scaleResolutionDownBy: scale, priority: 'high', networkPriority: 'high' }] }); vs = T.sender;
+  const C = RTCRtpSender.getCapabilities('video').codecs, want = 'video/' + $('k').value, rank = (c) => (c.mimeType == want ? 0 : c.mimeType == 'video/H264' ? 1 : 2) + (/profile-level-id=64/.test(c.sdpFmtpLine || '') ? -.5 : 0);
+  T.setCodecPreferences([...C].sort((a, b) => rank(a) - rank(b)));
+  as = p.addTransceiver('audio', { direction: 'sendonly' }).sender; if (voice) as.replaceTrack(voice);
+  const h = p.createDataChannel('head', { ordered: false, maxRetransmits: 0 }), u = p.createDataChannel('ui');
+  h.onmessage = (e) => { Far.pose = e.data; live = performance.now(); };
+  u.onmessage = (e) => heard(JSON.parse(e.data)); u.onopen = () => { ui = u; els = []; old = []; $('c').style.display = 'none'; };
+  await p.setLocalDescription(); await new Promise((r) => { if (p.iceGatheringState == 'complete') r(); p.onicegatheringstatechange = () => { if (p.iceGatheringState == 'complete') r(); }; setTimeout(r, 2500); });
+  const r = await ask('offer', { method: 'POST', body: p.localDescription.sdp }); if (!r.ok) throw new Error('The phone is not ready yet.');
+  // start sharp at once instead of working up from a blurred picture
+  let sdp = await r.text(); const k = Math.round(RATE[scale] / 1000), m = /m=video \d+ \S+ (\d+)/.exec(sdp);
+  if (m) { const g = `x-google-start-bitrate=${k >> 1};x-google-min-bitrate=${k >> 3};x-google-max-bitrate=${k}`, a = new RegExp(`(a=fmtp:${m[1]} [^\\r\\n]*)`); sdp = a.test(sdp) ? sdp.replace(a, '$1;' + g) : sdp.replace(new RegExp(`(a=rtpmap:${m[1]} [^\\r\\n]*)`), `$1\r\na=fmtp:${m[1]} ${g}`); }
+  await p.setRemoteDescription({ type: 'answer', sdp }); say('Connecting…'); setTimeout(() => { if (p.connectionState != 'connected') p.close(); }, 12000);
+  const e = vs.getParameters(); e.degradationPreference = 'maintain-resolution'; await vs.setParameters(e).catch(() => {});
+}
+function heard(m) { // what happens on the phone
+  const w = f.contentWindow; if (!w) return;
+  if ('angle' in m) Far.angle = m.angle;
+  if (m.pads) { const first = !Far.pads.length && m.pads.length; Far.pads = m.pads; if (first) w.dispatchEvent(new w.Event('gamepadconnected')); }
+  if (m.key) (w.document.body || w).dispatchEvent(new w.KeyboardEvent(m.up ? 'keyup' : 'keydown', { key: m.key, code: m.code, bubbles: true }));
+  if ('tap' in m) (els[m.tap] || w.document.querySelector('#v')).click();
+}
+// captions, menu and buttons lie over the picture as text; the phone gets a copy and keeps it sharp
+const look = (e) => [e.className.baseVal === undefined ? e.className : e.className.baseVal, e.style.cssText, e.firstElementChild ? null : e.textContent];
+function copy() {
+  requestAnimationFrame(copy); const d = f.contentDocument; if (!ui || ui.readyState != 'open' || !d || !d.body || ui.bufferedAmount > 2e5) return;
+  const L = d.querySelectorAll('.h,.h *'), root = d.documentElement.className + '|' + d.body.className + '|' + d.body.style.cssText + '|' + d.documentElement.style.cssText, o = {};
+  if (L.length != els.length || L[0] != els[0]) { els = [...L]; old = els.map((e) => look(e).join('\n')); o.all = [...d.querySelectorAll('.h')].map((e) => e.outerHTML).join(''); }
+  else for (let i = 0; i < els.length; i++) { const v = look(els[i]), s = v.join('\n'); if (s != old[i]) { old[i] = s; (o.set = o.set || []).push([i, ...v]); } }
+  if (root != copy.root || o.all) o.root = (copy.root = root).split('|');
+  const s = localStorage.sky3d3 || ''; if (s != last) o.prefs = last = s;
+  for (const k in o) { ui.send(JSON.stringify(o)); break; }
+}
+copy();
+$('q').onchange = $('k').onchange = () => { if (pc) pc.close(); };
+let b0 = 0, f0 = 0, t0 = 0;
+setInterval(async () => {
+  if (!pc || pc.connectionState != 'connected') { $('s').textContent = 'Not connected'; return; }
+  let o = null, c = {}, rtt = 0; const R = await pc.getStats(); R.forEach((r) => { if (r.type == 'outbound-rtp' && r.kind == 'video') o = r; if (r.type == 'candidate-pair' && r.nominated) rtt = r.currentRoundTripTime * 1000; }); if (!o) return; c = R.get(o.codecId) || {};
+  const dt = (o.timestamp - t0) / 1000; $('s').textContent = `${o.frameWidth}×${o.frameHeight}, ${Math.round((o.framesEncoded - f0) / dt)} pictures/s, ${((o.bytesSent - b0) * 8e-6 / dt).toFixed(0)} Mbit/s, ${(c.mimeType || '').slice(6)} (${o.encoderImplementation || '?'}), network ${rtt.toFixed(0)} ms`; b0 = o.bytesSent; f0 = o.framesEncoded; t0 = o.timestamp;
+}, 1000);
+</script></html>
