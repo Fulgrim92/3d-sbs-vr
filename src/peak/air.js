@@ -97,10 +97,10 @@ void main(){
   // stars before the light comes: one or none in every cell of a cube wrapped round the sky
   if(W[7].w>.002){vec3 a=abs(d);float f=a.x>a.y&&a.x>a.z?0.:a.y>a.z?1.:2.;vec3 q=f<.5?d.yzx:f<1.5?d.zxy:d;float s0=sign(q.z);q/=abs(q.z);
     vec2 i=floor(q.xy*46.);vec3 h=h31(dot(i,vec2(1.,157.))+(f*2.+s0)*1031.+77.);vec3 u=normalize(vec3((i+.2+.6*h.xy)/46.,s0));
-    float e=length(q/length(q)-u),s=max(pix(1.)*.75,.0007),k=(pow(h.z,40.)*5.+.10*pow(h.z,6.))*min(1.,1.6e-6/(s*s));
+    float e=length(q/length(q)-u),s=max(pix(1.)*.55,.0005),k=(pow(h.z,60.)*2.6+.07*pow(h.z,5.))*min(1.,1.6e-6/(s*s));
     c+=mix(vec3(1.,.82,.66),vec3(.72,.84,1.),fract(h.z*37.))*k*exp(-e*e/(s*s))*W[7].w*smoothstep(-.02,.3,d.y);}
   // the sun: its disc, and the glow of the air and the eye round it
-  float e=acos(min(m,1.))*57.2958;c+=W[14].rgb*(smoothstep(.30,.24,e)*W[14].w+.5*exp(-e*1.1)+.07*exp(-e*.22));
+  float e=acos(min(m,1.))*57.2958;c+=W[14].rgb*(smoothstep(.30,.24,e)*W[14].w+.5*exp(-e*1.1)+.07*exp(-e*.22)+W[16].x*(.9*exp(-e*.5)+.10*exp(-e*.11)));
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)*c*.02,1);
 }`;
 
@@ -169,7 +169,7 @@ export function createAir(ctx, over) {
     (r || rr).setRenderTarget(sh); (r || rr).clear(true, true, false); (r || rr).render(sc, cam); (r || rr).setRenderTarget(null);
   }
   const row = (i, k, f, n, x, wb = 0) => { // wb = how far the eye has got used to the yellow of the low sun
-    for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x * (1 + wb * (c - 1.05) * .085); };
+    for (let c = 0; c < 3; c++) W[i * 4 + c] = (key[k + n + c] * (1 - f) + key[k + ROW + n + c] * f) * x * (1 + wb * (c - 1.05) * .12); };
   function update(dt, time, c) {
     if (t0 === null) t0 = time; a.age = time - t0;
     const e = a.elev = a.hold != null ? a.hold : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .21 * sat((e - .5) / 6)), wb = sat((e - 2) / 6);
@@ -183,7 +183,7 @@ export function createAir(ctx, over) {
     const X = c[0] + c[3] * 6, Y = c[1] - 1.2, Z = c[2] + c[5] * 6, sx = sun[0], sy = Math.max(sun[1], .02), sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, w = 1 / 14, h = 1 / 9;
     const A = Math.round((X * rx + Z * rz) * SZ * w / 2) / (SZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * SZ * h / 2) / (SZ * h / 2), D = X * sx + Y * sy + Z * sz; // whole pixels, so edges do not crawl
     W[44] = rx * w; W[45] = 0; W[46] = rz * w; W[47] = -A * w; W[48] = ux * h; W[49] = uy * h; W[50] = uz * h; W[51] = -B * h; W[52] = -sx / 45; W[53] = -sy / 45; W[54] = -sz / 45; W[55] = D / 45;
-    row(14, k, f, 3, x, wb); W[59] = 60;
+    row(14, k, f, 3, x, wb); W[59] = 60; W[64] = Math.exp(-(((e - 1.1) / 1.3) ** 2)); // the burst of light when the sun comes over the edge
   }
   for (let i = 0; i < TH; i += 5) a.jobs.push(() => { for (let q = i; q < i + 5; q++) tabRow(q); });
   for (let s = 0; s < NS; s++) for (let e = 0; e < NE; e += 6) a.jobs.push(() => { for (let q = e; q < e + 6; q++) skyRow(s, q); });

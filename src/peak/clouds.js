@@ -14,7 +14,7 @@
 import { BufferGeometry, BufferAttribute, DataTexture, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD } from '../ocean/core.js';
 import { SUN_AZ, CLOUD, SEA, GLSL_SEA } from './air.js';
-import { ground as flat, PEAK } from './site.js';
+import { ground as flat, PEAK, CREST } from './site.js';
 
 // ---- the cloud map: domes upon domes, r g slope, b tangent of the horizon towards the sun, a height
 const N = 512, { TL, TM, AL, AM } = SEA, TS = 1900, AS = 95, G = 1.6, HZ = .8;
@@ -56,14 +56,14 @@ void main(){
   float a=e.y*max(smoothstep(.0,.55,e.x+(s.a-.35)*.5),e.w);a*=smoothstep(-15.,130.,P.y+920.-textureLod(tL,q0,0.).r*800.+(s.a-.4)*70.);if(a<.004){o=vec4(0);return;}
   float h=sat(e.z*.9+.40+(s.a-.4)*.3);
   // mist lies in the hollows and smooths them
-  vec2 g=l.xy+((m.rg-.5)*l.w+(s.rg-.5)*(AS/TS)/(AM/TM)*(.4+.6*h)*1.2)*GM*(.6+.4*h);vec3 N=normalize(vec3(-g.x,1.,-g.y));
+  vec2 g=l.xy+((m.rg-.5)*l.w+(s.rg-.5)*(AS/TS)/(AM/TM)*(.4+.6*h)*1.2)*GM*(.8+.5*h);vec3 N=normalize(vec3(-g.x,1.,-g.y));
   // the sun against the three baked horizons
   float se=max(L_SUN.y,.0)/length(L_SUN.xz)+.012;
   float sh=smoothstep(-.06,.04,se-l.z*HZ*(AL/TL)/(AM/TM))*smoothstep(-.09,.05,se-m.b*HZ*l.w)*smoothstep(-.30,.08,se-s.b*HZ*(AS/TS)/(AM/TM));
   float nl=dot(N,normalize(vec3(L_SUN.x,max(L_SUN.y,.03),L_SUN.z)));
   float c=sat(dot(-V,L_SUN)),thin=1.-sat(e.x*.8+(s.a-.4)*.4),fw=(.03+.97*thin*thin)*(.9*pow(c,5.)+2.0*pow(c,40.));
-  vec3 S=Su*(sh*(max((nl+.28)/1.28,0.)*1.1+fw)+.05*h);
-  vec3 A=ambient(N)*mix(.32,1.,h)*(.82+.6*dot(N.xz,W[1].xy)*smoothstep(8.,0.,L_SUN.y*57.))*vec3(.88,.97,1.08);
+  vec3 S=Su*(sh*(max((nl+.28)/1.28,0.)*mix(.8,1.18,h)+fw)+.05*h);
+  vec3 A=ambient(N)*mix(.26,1.,h)*(.82+.6*dot(N.xz,W[1].xy)*smoothstep(8.,0.,L_SUN.y*57.))*vec3(.82,.96,1.14);
   vec3 C=.95*.3183*(S+A);
   C=C*Tr+In;o=vec4(C+(ign(gl_FragCoord.xy)-.5)*C*.02,1)*a;
 }`;
@@ -105,12 +105,12 @@ const V_BAN = /*glsl*/`out vec3 c,Tr,In;out vec4 q;
 void main(){
   float s=position.x,t=position.y;vec3 w=vec3(W[10].x,0,W[10].y),n=vec3(-w.z,0,w.x);float h=color.x*(.10+.90*pow(s,.75));
   vec3 P=part.xyz+w*(s*part.w-color.x*.25)+vec3(0,1,0)*(h*(t-.35)+color.x*(.32*s-.05+.10*s*sin(s*7.-uTime*.35+color.y*9.)))+n*color.x*(.5*t*s+.35*s*sin(s*5.-uTime*.27+color.y*5.));
-  q=vec4(s*part.w,h*t,s,t);vec3 v=P-eyeP();v=normalize(v);Tr=through(P);In=skyLut(v,.012)*(1.-Tr);float m=sat(dot(v,L_SUN));
+  q=vec4(s*part.w*color.w-uTime*mix(48.,1900.,step(9.,color.w)),h*t*color.w,s,t);vec3 v=P-eyeP();v=normalize(v);Tr=through(P);In=skyLut(v,.012)*(1.-Tr);float m=sat(dot(v,L_SUN));
   c=sunAt(P)*(.30+.9*pow(m,6.)+.06*t)*.75+ambient(vec3(0,.5,0))*.3183;Tr*=color.z;gl_Position=proj(P);
 }`;
 const F_BAN = /*glsl*/`in vec3 c,Tr,In;in vec4 q;
 void main(){
-  vec4 a=noi(vec3((q.x-uTime*48.)/4600.,q.y/1900.+q.z*.12,uTime*.012),0.),b=noi(vec3((q.x-uTime*66.)/3000.+a.r*.12,q.y/560.+a.b*.10,.4),0.);
+  vec4 a=noi(vec3(q.x/4600.,q.y/1900.+q.z*.12,uTime*.012),0.),b=noi(vec3(q.x/2700.+a.r*.12,q.y/560.+a.b*.10,.4),0.);
   float e=1.-q.w*q.w,d=max(.40+.5*exp(-q.z*9.)+(a.r-.5)*2.4+(b.r-.5)*1.1*sqrt(q.z)+(b.b-.5)*.5,0.);d*=e*smoothstep(0.,.05,q.z)*pow(1.-q.z,1.6)*(1.6+.4*q.w);if(d<=.002){o=vec4(0);return;}
   float A=(1.-exp(-d*2.2))*smoothstep(0.,.3,e);o=vec4(c*(.62+.38*sat(.5+.6*q.w+(b.r-.5)*1.5))*Tr+In,1)*A;
 }`;
@@ -136,7 +136,7 @@ void main(){
   float a=position.x,r=position.y;vec3 X=normalize(vec3(L_SUN.z,0,-L_SUN.x)),Y=cross(L_SUN,X);Y*=sign(Y.y);
   float n=noi(vec3(cos(a)*.31,sin(a)*.31,uTime*.0035),0.).r+.6*noi(vec3(cos(a)*1.2,sin(a)*1.2,uTime*.005+.4),0.).r,e=degrees(asin(L_SUN.y));
   vec3 d=L_SUN*cos(r)+(X*cos(a)+Y*sin(a))*sin(r);
-  c=W[14].rgb*.045*pow(smoothstep(.55,1.15,n),1.5)*smoothstep(-.3,1.,e)*smoothstep(6.5,2.5,e)*smoothstep(.02,.10,r)*exp(-r*4.2)*smoothstep(.62,.45,r)*smoothstep(-.35,.15,sin(a)+.1);
+  c=W[14].rgb*(.045+.07*W[16].x)*pow(smoothstep(.55,1.15,n),1.5)*smoothstep(-.3,1.,e)*smoothstep(6.5,2.5,e)*smoothstep(.02,.10,r)*exp(-r*4.2)*smoothstep(.62,.45,r)*smoothstep(-.35,.15,sin(a)+.1);
   gl_Position=proj(uC.xyz+d*52000.);
 }`;
 const F_RAY = /*glsl*/`in vec3 c;void main(){o=vec4(c*(1.+(ign(gl_FragCoord.xy)-.5)*.3),0);}`;
@@ -240,7 +240,9 @@ export function create(ctx) {
   jobs.push(() => { const p = [], q = [], c = [], I = []; WISPS.sort((a, b) => b[1] - a[1]).forEach((w, k) => { const v = p.length / 3; for (let j = 0; j <= 4; j++) for (let i = 0; i <= 8; i++) { p.push(i / 4 - 1, j / 2 - 1, 0); q.push(Math.sin(w[0] * DEG) * w[1], w[2], Math.cos(w[0] * DEG) * w[1], w[3] * 3.2); c.push(w[3], w[4], fr(k * .618), w[5]); } grid(I, v, 8, 4); }); fill(wisp, p, q, c, I); });
 
   const ban = add(mat({ vs: V_BAN, fs: F_BAN, blend: 'mix' }), ORD.MIX - 1);
-  jobs.push(() => { const p = [], q = [], c = [], I = []; BAN.forEach((b, k) => { const v = p.length / 3; for (let j = 0; j <= 6; j++) for (let i = 0; i <= 20; i++) { p.push(Math.pow(i / 20, 1.3), j / 3 - 1, 0); q.push(b[0], b[1], b[2], b[3]); c.push(b[4], k * .37 + .1, b[5], 0); } grid(I, v, 20, 6); }); fill(ban, p, q, c, I); });
+  // and small ones, a few metres long, where the wind tears loose snow off the crest on the left
+  const PUFF = [.18, .42, .7].map((t, i) => { const c = CREST(t); return [c[0] + .3, c[1] + .1, c[2], 13 + 3 * i, 2.6 + .4 * i, .75, 260]; });
+  jobs.push(() => { const p = [], q = [], c = [], I = []; [...BAN, ...PUFF].forEach((b, k) => { const v = p.length / 3; for (let j = 0; j <= 6; j++) for (let i = 0; i <= 20; i++) { p.push(Math.pow(i / 20, 1.3), j / 3 - 1, 0); q.push(b[0], b[1], b[2], b[3]); c.push(b[4], k * .37 + .1, b[5], b[6] || 1); } grid(I, v, 20, 6); }); fill(ban, p, q, c, I); });
 
   // the drift lies on the ground, a hand high, and flies on where the ground falls away under it
   const drift = add(mat({ vs: V_DRIFT, fs: F_DRIFT, blend: 'mix' }), ORD.MIX), dust = add(mat({ vs: V_DUST, fs: F_DUST, blend: 'add' }), ORD.ADD - 1, true);
