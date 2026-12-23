@@ -20,9 +20,14 @@
 //   edge(x, z)       metres past the lip of the drop-off (+ = over blue water)
 //   surge(t, x, y, z, out)   velocity of the water from the swell, m/s, the same wave the soft corals follow
 //   SWELL            the swell itself
-import { WebGLArrayRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, BufferGeometry, BufferAttribute, RGBAFormat, UnsignedByteType, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter } from 'three';
+import { WebGLArrayRenderTarget, RawShaderMaterial, GLSL3, NoBlending, Mesh, Camera, BufferGeometry, BufferAttribute, InstancedBufferGeometry, RGBAFormat, UnsignedByteType, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import { ORD, inView, rng, fix } from './core.js';
 import { ball, smooth } from './mesh.js';
+import { along, PATHS } from './path.js';
+
+// the viewer's way through this dive, a point every 25 cm or so; near(x, y, z) = metres from it (without y: seen from above)
+const WAY = []; { const V = [0, 0, 0], p = PATHS[0], end = p[p.length - 1][0]; let q = null; for (let t = 0; t <= end; t += .5) { along(0, t, V); if (!q || t == end || Math.hypot(V[0] - q[0], V[1] - q[1], V[2] - q[2]) > .25) WAY.push(q = V.slice()); } }
+const near = (x, y, z) => { let m = 1e9; for (const p of WAY) { const a = p[0] - x, b = y == null ? 0 : p[1] - y, c = p[2] - z, d = a * a + b * b + c * c; if (d < m) m = d; } return Math.sqrt(m); };
 
 const TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 
@@ -68,7 +73,8 @@ function n3(x, y, z) {
 const n2 = (x, z) => n3(x, 7.3, z);
 
 // ---- the lie of the land
-export const edge = (x, z) => -.88 * x + .47 * z - 6.6 + 1.1 * n2(x * .22 + 5, z * .22) + .35 * n2(x * .8, z * .8);
+// two lips: the old one to the left, and one right behind the arch that swings round and runs away ahead on the right, so that the wall is seen from its side
+export const edge = (x, z) => { const a = -.88 * x + .47 * z - 6.6, b = (z - 12.35 - 1.05 * Math.max(0, x - 2.3)) * .72, h = Math.max(1.4 - Math.abs(a - b), 0) / 1.4; return Math.max(a, b) + h * h * .35 + (1.1 * n2(x * .22 + 5, z * .22) + .35 * n2(x * .8, z * .8)) * (b > a ? .7 : 1); };
 const lane = (z) => .25 + .85 * Math.sin(z * .27 + .2) - .85 * Math.sin(.2);
 // metres from the sand to the side, negative on the sand
 function bank(x, z) {
@@ -76,8 +82,8 @@ function bank(x, z) {
   const c = Math.hypot((x - 4.6) * .8, z + 7.8) - 1.5 - .5 * n2(x * .6, z * .6); // a second patch of sand, behind to the right
   return Math.min(a, b, c);
 }
-// height of the floor and spurs; also leaves how much of it is rock in M[0]
-const M = [0, 0];
+// height of the floor and spurs; also leaves how much of it is rock in M[0], and in M[2] the cosine of the wall's slope
+const M = [0, 0, 1];
 export function seabed(x, z) {
   const s = bank(x, z), e = edge(x, z), r = Math.hypot(x, z), rock = smooth(-.12, .3, s), right = x * .9 - z * .15 > 0 ? 1 : 0;
   let y = -1.95 + .05 * n2(x * .5, z * .5 + 4);
@@ -86,8 +92,8 @@ export function seabed(x, z) {
     const l1 = 1 - Math.abs(n2(x * .52 + 11, z * .52)) * 2, l2 = 1 - Math.abs(n2(x * 1.25, z * 1.25 + 31)) * 2;
     y += rock * (.22 + .34 * smooth(0, .9, s) + q + (.34 * l1 + .16 * l2) * smooth(0, 1.4, s) * (1 - .5 * smooth(20, 40, r)) + .10 * n2(x * 2.6, z * 2.6));
   }
-  M[0] = rock; M[1] = s;
-  if (e > -1.6) { y += .35 * smooth(-1.6, -.4, e) * (1 - smooth(-.3, .6, e)) * rock; if (e > -.4) { const d = e + .4; y -= Math.min(34, 1.9 * d + .35 * d * d * smooth(0, 4, d)) + .9 * Math.abs(n2(x * .7, z * .7)) * smooth(0, 2, d); M[0] = Math.max(rock, smooth(-.2, .5, e)); } }
+  M[0] = rock; M[1] = s; M[2] = 1;
+  if (e > -1.6) { y += .35 * smooth(-1.6, -.4, e) * (1 - smooth(-.3, .6, e)) * rock; if (e > -.4) { const d = e + .4, w = smooth(.2, 1.1, d); y -= Math.min(36, 1.3 * d + 2.6 * d * w) + .9 * Math.abs(n2(x * .7, z * .7)) * smooth(0, 2, d); M[0] = Math.max(rock, smooth(.2, .9, e)); M[2] = 1 / (1 + 2.2 * w); } }
   return y;
 }
 // overhangs, bommies and the arch: [x, y, z, rx, ry, rz, blend]
@@ -96,26 +102,32 @@ const LUMPS = [
   [3.9, -.72, 2.5, 1.55, .36, 1.5, .28], [5.0, -.5, 3.1, 1.7, .75, 1.9, .5],              // ledge, right front
   [-3.6, -1.15, 5.2, .75, 1.1, .8, .5], [-3.9, -.10, 5.3, .95, .75, .85, .35], [-3.75, .75, 5.35, .55, .65, .55, .3], // pinnacle on the lip, front left
   [2.7, -1.0, -5.2, 1.0, 1.0, .9, .45], [3.0, -.2, -5.4, 1.15, .6, 1.0, .35],              // stacked head, back right
-  [-6.2, -1.1, -1.2, 1.1, 1.0, 1.2, .5], [-9.0, -1.0, -10.5, 2.4, 2.0, 2.2, .8], [8.5, .8, 11, 2.2, 1.9, 2.4, .9], [11, 1.2, -6, 2.6, 1.8, 2.4, .9], [2, -.4, -14, 2.8, 1.8, 2.0, .9], [15, 2, 3, 2.6, 2.2, 3.2, 1.0]
+  [-6.2, -1.1, -1.2, 1.1, 1.0, 1.2, .5], [-9.0, -1.0, -10.5, 2.4, 2.0, 2.2, .8], [8.5, .8, 11, 2.2, 1.9, 2.4, .9], [11, 1.2, -6, 2.6, 1.8, 2.4, .9], [2, -.4, -14, 2.8, 1.8, 2.0, .9], [15, 2, 3, 2.6, 2.2, 3.2, 1.0],
+  // at the way out: a head on the left lip, a shelf and a buttress on the wall to the right, and two stacks that stand in the blue
+  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [4.5, -1.2, 13.9, 1.6, .55, 1.3, .5], [7.6, -2.6, 18.2, 1.9, 2.6, 1.8, .9], [-6.5, -10, 21.5, 2.3, 9.4, 2.1, 1.2], [1.5, -14.5, 31, 3.6, 10.5, 3.2, 1.5]
 ];
-// the arch spans the channel about 9 m out: points x, y, z, radius
-const ARCH = [[-2.55, -2.0, 9.0, 1.0], [-2.35, -.5, 9.1, .82], [-1.55, .75, 9.3, .70], [-.25, 1.35, 9.5, .62], [1.35, 1.25, 9.6, .70], [2.55, .45, 9.7, .92], [3.1, -.9, 9.8, 1.25], [3.4, -2.0, 9.9, 1.4]];
+// the arch spans the channel 8 to 11 m out, deep enough to be a short tunnel: points x, y, z, radius. Holes in its roof lie along the sun's rays: x, y, z, radius
+const ARCH = [[-2.75, -2.0, 9.3, 1.05], [-2.45, -.5, 9.4, .86], [-1.6, .75, 9.6, .72], [-.25, 1.4, 9.7, .62], [1.4, 1.3, 9.7, .68], [2.65, .45, 9.7, .92], [3.2, -.9, 9.8, 1.25], [3.5, -2.0, 9.9, 1.4]], DEEP = .56;
+const RAY = [.2277, .9177, .3252], HOLES = [[.95, 1.3, 9.75, .36], [-.42, 1.35, 10.1, .24]];
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
 function solids3(x, y, z, d, arch) {
   for (const L of LUMPS) {
     const ax = x - L[0], ay = y - L[1], az = z - L[2]; if (ax * ax + az * az > (L[3] + 1.2) ** 2 + 1) continue;
     const a = ax / L[3], b = ay / L[4], c = az / L[5], k0 = Math.sqrt(a * a + b * b + c * c), k1 = Math.sqrt((a / L[3]) ** 2 + (b / L[4]) ** 2 + (c / L[5]) ** 2) + 1e-6; d = smin(d, k0 * (k0 - 1) / k1, L[6]);
   }
-  if (arch && Math.abs(z - 9.4) < 3.2 && Math.abs(x - .4) < 6) for (let i = 0; i < ARCH.length - 1; i++) {
+  if (arch && Math.abs(z - 9.6) < 4 && Math.abs(x - .4) < 6 && y < 4) { let q = 9; for (let i = 0; i < ARCH.length - 1; i++) {
     const A = ARCH[i], B = ARCH[i + 1], bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2], px = x - A[0], py = y - A[1], pz = z - A[2], h = cl((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz), 0, 1);
-    d = smin(d, Math.hypot(px - bx * h, py - by * h, (pz - bz * h) * .85) - mix(A[3], B[3], h), .35);
+    q = Math.min(q, Math.hypot(px - bx * h, py - by * h, (pz - bz * h) * DEEP) - mix(A[3], B[3], h));
+  }
+    for (const o of HOLES) { const a = x - o[0], b = y - o[1], c = z - o[2], t = a * RAY[0] + b * RAY[1] + c * RAY[2]; if (b < -1.2) continue; const w = o[3] * (1 + .25 * Math.sin(Math.atan2(c, a) * 3 + o[0] * 9)) - Math.hypot(a - RAY[0] * t, b - RAY[1] * t, c - RAY[2] * t), h = Math.max(.25 - Math.abs(q - w), 0) / .25; q = Math.max(q, w) + h * h * .06; }
+    d = smin(d, q, .35);
   }
   return d;
 }
 // rough skin of old reef rock: knobs and hollows
 const skin = (x, y, z) => .15 * (Math.abs(n3(x * 1.15, y * 1.4 + 3, z * 1.15)) * 2 - .55) + .075 * (Math.abs(n3(x * 2.9, y * 3.1, z * 2.9 + 8)) * 2 - .5);
 export function field(x, y, z, arch = true) {
-  const h = seabed(x, z), m = M[0]; let d = (y - h) * .75; d = solids3(x, y, z, d, arch);
+  const h = seabed(x, z), m = M[0]; let d = (y - h) * .75 * M[2]; d = solids3(x, y, z, d, arch);
   if (Math.abs(d) < .6) d += skin(x, y, z) * Math.max(m, smooth(-1.7, -1.2, y));
   return d;
 }
@@ -184,9 +196,23 @@ class Soup {
   }
   // the cheapest round thing: eight triangles, shaded as a ball
   bud(_, at, r, l, f, uk = 1) { const s = this.count; for (const [x, y, z] of [[1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) { const e = f.q(x, y, z); this.v(at[0] + x * r, at[1] + y * r, at[2] + z * r, x, y, z, x * r * uk + y * r, z * r * uk + y * r, e[0], e[1], e[2], l); } for (let j = 0; j < 4; j++) { const a = s + j, b = s + (j + 1) % 4; this.i.push(s + 4, b, a, s + 5, a, b); } }
+  // a bunch of polyps: m flat pictures that cross each other, shaded as one ball. d = way it faces
+  puff(c, d, r, m, bend, t, ph) {
+    const a = Math.abs(d[1]) < .8 ? nr(-d[2], 0, d[0]) : nr(1, -d[0] / d[1], 0), b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]];
+    for (let i = 0; i < m; i++) { // the first faces outwards, the others stand on it
+      const h = ph + i * 1.57, C = Math.cos(h), S = Math.sin(h), e = [0, 1, 2].map((j) => a[j] * C + b[j] * S), f = [0, 1, 2].map((j) => i ? d[j] : b[j] * C - a[j] * S), up = i ? .25 : .45, v0 = this.count;
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = [0, 1, 2].map((j) => (e[j] * x + f[j] * y) * r + d[j] * r * up), n = nr(p[0] * .7 + d[0] * r, p[1] * .7 + d[1] * r, p[2] * .7 + d[2] * r); this.v(c[0] + p[0], c[1] + p[1], c[2] + p[2], n[0], n[1], n[2], x * .5 + .5, y * .5 + .5, t, i && y < 0 ? .55 : 1, bend, L.polyp); }
+      this.i.push(v0, v0 + 1, v0 + 2, v0, v0 + 2, v0 + 3);
+    }
+  }
+  // a cup of tentacles, every other one shorter, round a mouth
+  crown(c, d, r, m, ph, bend, lift) {
+    const a = Math.abs(d[1]) < .8 ? nr(-d[2], 0, d[0]) : nr(1, -d[0] / d[1], 0), b = [d[1] * a[2] - d[2] * a[1], d[2] * a[0] - d[0] * a[2], d[0] * a[1] - d[1] * a[0]], v0 = this.v(...c, ...d, 0, 0, .35, .6, bend * .5, L.skin);
+    for (let j = 0; j < m; j++) { const h = ph + j / m * TAU, C = Math.cos(h), S = Math.sin(h), o = m > 5 && j & 1, q = r * (o ? .42 : 1), g = o ? 0 : lift, e = [0, 1, 2].map((i) => a[i] * C + b[i] * S); this.v(c[0] + e[0] * q + d[0] * g, c[1] + e[1] * q + d[1] * g, c[2] + e[2] * q + d[2] * g, ...nr(d[0] + e[0] * .3, d[1] + e[1] * .3, d[2] + e[2] * .3), C, S, 1, o ? .7 : 1, bend, L.skin); this.i.push(v0, v0 + 1 + (j + 1) % m, v0 + 1 + j); }
+  }
   done() { return { n: this.count, p: new Float32Array(this.p), nn: new Float32Array(this.n), u: new Float32Array(this.u), t: new Float32Array(this.t), a: new Float32Array(this.a), b: new Float32Array(this.b), l: new Uint8Array(this.l), i: new Uint32Array(this.i) }; }
 }
-const L = { rock: 8, brain: 0, cells: 1, pores: 2, fan: 3, feather: 4, mantle: 5, sponge: 6, skin: 7 }; // layers of the pattern texture
+const L = { rock: 8, brain: 0, cells: 1, pores: 2, fan: 3, feather: 4, mantle: 5, sponge: 6, skin: 7, polyp: 9 }; // layers of the pattern texture
 const nr = (a, b, c) => { const l = 1 / (Math.hypot(a, b, c) || 1); return [a * l, b * l, c * l]; };
 
 const P = {
@@ -205,11 +231,11 @@ const P = {
   },
   // Acropora hyacinthus: a thin table on a short stalk, its top one lawn of upright twigs. Radius 1
   table(R, k) {
-    const s = new Soup(), ph = R() * 9, na = [34, 22, 14][k], out = (a) => 1 + .10 * Math.sin(a * 3 + ph) + .06 * Math.sin(a * 5 + ph * 2) + .05 * Math.sin(a * 8 + ph * 3), tilt = .06, up = (x, z, r) => .42 + .085 * r * r + .02 * Math.sin(x * 5 + ph) * Math.cos(z * 4) + tilt * x;
+    const s = new Soup(), ph = R() * 9, na = [40, 28, 20][k], out = (a) => 1 + .10 * Math.sin(a * 3 + ph) + .06 * Math.sin(a * 5 + ph * 2) + .05 * Math.sin(a * 8 + ph * 3), tilt = .06, up = (x, z, r) => .42 + .085 * r * r + .02 * Math.sin(x * 5 + ph) * Math.cos(z * 4) + tilt * x;
     s.sheet([4, 3, 2][k], na, L.pores, -1, (u, v, o) => { const a = v * TAU, r = Math.pow(u, .8) * out(a), x = Math.cos(a) * r, z = Math.sin(a) * r; o[0] = x; o[1] = up(x, z, r); o[2] = z; o[3] = x; o[4] = z; o[5] = .22 + .18 * n3(x * 4 + ph, 2, z * 4) + .75 * smooth(.80, 1.02, u); o[6] = k < 2 ? .58 + .34 * u : .85; }, true);
     s.sheet([4, 3, 2][k], na, L.skin, 1, (u, v, o) => { const a = v * TAU, w = smooth(0, 1, u), r = mix(.10, 1, Math.pow(u, 1.25)) * mix(1, out(a), u) * 1.0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = mix(-.12, up(x, z, r) - .035 * (1 - u * .8), Math.pow(cl(u * 3, 0, 1), .7)); o[0] = x; o[1] = h; o[2] = z; o[3] = x * 2; o[4] = z * 2; o[5] = .25 + .55 * smooth(.55, 1, u); o[6] = .55 + .35 * u; }, true);
     // twigs in a sunflower pattern, the outermost ones lean out
-    const n = [420, 100, 0][k], h = [.036, .05, 0][k];
+    const n = [420, 130, 0][k], h = [.036, .046, 0][k];
     for (let i = 0; i < n; i++) {
       const q = Math.sqrt((i + .5) / n), a = i * 2.39996 + (R() - .5) * .2, rr = q * out(a) * .995, x = Math.cos(a) * rr, z = Math.sin(a) * rr, y = up(x, z, rr) - .006, l = smooth(.72, 1, q) * 1.5, hh = h * (.7 + .6 * R()), w = [.017, .026][k], d = nr(Math.cos(a) * l + (R() - .5) * .5, 1, Math.sin(a) * l + (R() - .5) * .5), t = .3 + .5 * smooth(.6, 1, q), s0 = s.count;
       for (let j = 0; j < 3; j++) { const b = a + j / 3 * TAU, cx = Math.cos(b), cz = Math.sin(b), m = nr(cx + d[0] * .6, .55, cz + d[2] * .6); s.v(x + cx * w, y, z + cz * w, m[0], m[1], m[2], x + cx * .012, z + cz * .012, t * .6, .62, 0, L.pores); }
@@ -322,18 +348,26 @@ const P = {
       s.v(p[0], p[1] - .004, p[2], d[0], d[1], d[2], i * .37, 0, .35, .6, b, L.skin); s.i.push(s0, s0 + 1, s0 + 2, s0, s0 + 1, s0 + 3, s0 + 1, s0 + 2, s0 + 3, s0 + 2, s0, s0 + 3); }
     return s.done();
   },
-  // tree soft coral (Dendronephthya): swollen glassy trunk, bunches of coloured polyps. Height about .4
+  // tree soft coral (Dendronephthya): swollen glassy trunk with the white needles of its skeleton showing, and bunches of coloured polyps like small clouds. Height about .4
   tree(R, k) {
-    const s = new Soup(), n = [12, 8, 5][k], balls = [2, 2, 1][k], rays = [9, 6, 5][k];
-    s.tube([[0, -.03, 0, .034], [.008, .08, .004, .032], [-.004, .2, 0, .024], [.006, .33, .004, .012]], [8, 6, 4][k], L.skin, (q, o) => { o[0] = .1; o[1] = mix(.6, 1, q); o[2] = .33 * q; });
+    const s = new Soup(), n = [13, 9, 5][k], balls = [4, 2, 1][k];
+    s.tube([[0, -.03, 0, .036], [.008, .06, .004, .034], [-.006, .15, .003, .028], [.004, .25, 0, .021], [.006, .34, .004, .010]], [9, 6, 4][k], L.skin, (q, o) => { o[0] = .1; o[1] = mix(.6, 1, q); o[2] = .33 * q; });
     for (let i = 0; i < n; i++) {
-      const f = (i + .5) / n, a = i * 2.4 + R() * .5, y = .07 + .27 * f, l = (.17 - .10 * f) * (.8 + .4 * R()), ex = Math.cos(a) * l, ez = Math.sin(a) * l, ey = y + .05 + .03 * R();
-      s.tube([[0, y, 0, .014], [ex * .6, y + .02, ez * .6, .010], [ex, ey, ez, .006]], k ? 3 : 4, L.skin, (q, o) => { o[0] = .15 + .3 * q; o[1] = .7; o[2] = y + l * q * .6; }, false);
-      for (let j = 0; j < balls; j++) { // a bunch: polyps on short stems pointing every way
-        const b = R() * TAU, q = j ? .030 : 0, r = [.036, .042, .062][k] * (.75 + .5 * R()), cx = ex * (.80 + .24 * R()) + Math.cos(b) * q, cy = ey + (R() - .3) * .03, cz = ez * (.80 + .24 * R()) + Math.sin(b) * q, bd = y + l * .6;
-        for (let m = 0; m < rays; m++) { const uy = 1 - (m + .5) / rays * 1.7, ur = Math.sqrt(1 - uy * uy), e = m * 2.39996 + b, dx = Math.cos(e) * ur, dz = Math.sin(e) * ur, g = r * (.8 + .4 * R()), w = r * [.46, .6, .8][k], v0 = s.count; let ax = uy, az = 0, ay = -dx; { const h = 1 / Math.hypot(ax, ay); ax *= h; ay *= h; } const qx = uy * az - dz * ay, qy = dz * ax - dx * az, qz = dx * ay - uy * ax;
-          for (let t = 0; t < 3; t++) { const h = t / 3 * TAU + e, c = Math.cos(h) * w, f = Math.sin(h) * w, nx = ax * c + qx * f, ny = ay * c + qy * f, nz = az * c + qz * f; s.v(cx + dx * g + nx, cy + uy * g + ny, cz + dz * g + nz, dx + nx / w * .5, uy + ny / w * .5, dz + nz / w * .5, m * .37, t * .3, .85 + .15 * uy, .7 + .3 * uy, bd, L.skin); }
-          s.v(cx, cy, cz, dx, uy, dz, m * .37, 0, .35, .4, bd, L.skin); s.v(cx + dx * g * 1.18, cy + uy * g * 1.18, cz + dz * g * 1.18, dx, uy, dz, m * .37, .2, .7, 1, bd, L.skin); s.i.push(v0, v0 + 1, v0 + 4, v0 + 1, v0 + 2, v0 + 4, v0 + 2, v0, v0 + 4); if (k < 2) s.i.push(v0 + 1, v0, v0 + 3, v0 + 2, v0 + 1, v0 + 3, v0, v0 + 2, v0 + 3); } }
+      const f = (i + .5) / n, a = i * 2.4 + R() * .5, y = .06 + .28 * f, l = (.165 - .10 * f) * (.75 + .45 * R()), ex = Math.cos(a) * l, ez = Math.sin(a) * l, ey = y + .04 + .04 * R();
+      if (k < 2) s.tube([[0, y, 0, .015], [ex * .6, y + .015, ez * .6, .011], [ex, ey, ez, .005]], k ? 3 : 5, L.skin, (q, o) => { o[0] = .12 + .3 * q; o[1] = .72; o[2] = y + l * q * .6; }, false);
+      for (let j = 0; j < balls; j++) {
+        const b = R() * TAU, q = j ? .034 + .012 * R() : 0, w = (j || k ? 1 : .6) * (.45 + .62 * R()), r = [.047, .058, .085][k] * (.8 + .45 * R()), cx = ex * w + Math.cos(b) * q, cy = mix(y, ey, w) + (R() - .35) * .035, cz = ez * w + Math.sin(b) * q;
+        s.puff([cx, cy, cz], nr(cx + (R() - .5) * .06, (cy - .17) * .9 + .02, cz + (R() - .5) * .06), r, k ? k > 1 ? 1 : 2 : 3, y + l * .6, .62 + .38 * R(), R() * TAU);
+      }
+    }
+    return s.done();
+  },
+  // sun corals (Tubastraea): cups the size of a thumb, crowded together where no sunlight reaches, each with a crown of golden tentacles. Cluster radius about .1
+  sun(R, k) {
+    const s = new Soup(), n = [15, 10, 5][k], m = [7, 5, 4][k];
+    for (let i = 0; i < n; i++) { const q = Math.sqrt((i + .2) / n), a = i * 2.39996 + (R() - .5) * .5, x = Math.cos(a) * q * .085, z = Math.sin(a) * q * .085, d = nr(Math.cos(a) * q * .8, 1, Math.sin(a) * q * .8), h = (.045 + .035 * R()) * (1.15 - .35 * q), r = [.0125, .015, .024][k] * (.85 + .3 * R());
+      s.tube([[x, -.02, z, r * .8], [x + d[0] * h, d[1] * h, z + d[2] * h, r]], m, L.sponge, (t, o) => { o[0] = .55 * t; o[1] = .35 + .65 * t; o[2] = 0; }, false);
+      if (k < 2) s.crown([x + d[0] * h, d[1] * h, z + d[2] * h], d, r * 2.0, k ? 8 : 16, R() * 6, .02, r * .45); else s.crown([x + d[0] * h, d[1] * h, z + d[2] * h], d, r * 1.7, 4, 0, .02, .01);
     }
     return s.done();
   },
@@ -392,12 +426,14 @@ const K = {
   clam: { soft: 0, vars: 1, r: [.2, .3], w: .55, up: .6, slope: [.6, 1], tile: 2.4, pal: [[0x8a8270, 0xe6dfcc, 0x1c5cd0], [0x7c7460, 0xe0d8c4, 0x148a7a], [0x8a8270, 0xe6dfcc, 0x5a3cc8]] },
   star: { soft: 0, wp: 1, vars: 2, r: [.10, .14], w: 1, up: 0, slope: [.5, 1], tile: 14, pal: [[0x2a4eb0, 0x4a7cd8, 0x9cbcf0], [0x9c2a18, 0xdc5c38, 0xf8b088]] },
   // sheets that creep over the rock: vars[] = pattern layer of each colour set
-  crust: { soft: 0, wp: 1, vars: 0, w: .8, up: 0, tile: 5.5, lay: [1, 1, 1, 1, 0, 0, 0, 1], pal: [[0x684222, 0xb08854, 0x9cbc84], [0x3c5234, 0x86a068, 0xdcd890], [0x5a3450, 0xa87498, 0xe8c4d4], [0x744228, 0xcc9068, 0xcfd0a0], [0x563226, 0xa46c50, 0xa6b884], [0x44502c, 0x98995c, 0xd6dca0], [0x483464, 0x8c78b8, 0xd8ccf0], [0x5a2620, 0xa85444, 0xe8c08c]] },
+  crust: { soft: 0, wp: 1, vars: 0, w: .8, up: 0, tile: 5.5, lay: [1, 1, 1, 1, 0, 0, 0, 1, 6, 6, 6, 6], pal: [[0x684222, 0xb08854, 0x9cbc84], [0x3c5234, 0x86a068, 0xdcd890], [0x5a3450, 0xa87498, 0xe8c4d4], [0x744228, 0xcc9068, 0xcfd0a0], [0x563226, 0xa46c50, 0xa6b884], [0x44502c, 0x98995c, 0xd6dca0], [0x483464, 0x8c78b8, 0xd8ccf0], [0x5a2620, 0xa85444, 0xe8c08c],
+    [0xa83c10, 0xf0843c, 0xffb870], [0x8c1c30, 0xe04c58, 0xff9a90], [0xb07818, 0xf4c850, 0xffe89c], [0x5a3080, 0xa878d0, 0xd8b8f0]] }, // the last four are sponges, for the shade
   // button polyps in carpets: [ring of tentacles, mouth disc]
   mat: { soft: 1, vars: 0, w: .6, up: 0, tile: 0, tl: .5, pal: [[0x7cc890, 0xc46c34, 0], [0xe8c864, 0x4c8c68, 0], [0xe89058, 0x7c54a8, 0], [0xd8ecd8, 0x5490c0, 0], [0xe87888, 0x98d8b0, 0], [0xa4bc5c, 0xe8e0a4, 0]] },
   anemone: { soft: 1, vars: 2, r: [.8, 1.1], w: .3, up: .85, slope: [.6, 1], tile: 2, gloss: .5, tl: .75, pal: [[0x74408e, 0xf0dcaa, 0xffffff], [0xa83c44, 0xd2dca6, 0xffffff], [0x5e4e9e, 0xf2d0de, 0xffffff]] },
   leather: { soft: 1, vars: 3, r: [.7, 1.5], w: .27, up: .8, slope: [.45, 1], tile: 9, tl: .4, pal: [[0x6e4a1c, 0xf6dc9c, 0xf6f0c4], [0x3c5c2c, 0xccf4a4, 0xe8ffc8], [0x7c3a48, 0xe8b4a0, 0xffe0d4]] },
   tree: { soft: 1, vars: 3, r: [.6, 1.25], w: .18, up: .25, slope: [-1, .5], tile: 9, tl: .75, pal: [[0xf6d4d6, 0xd83c64, 0xf8a0b4], [0xf8dcc4, 0xe86c34, 0xf8b080], [0xe8d2f4, 0x9c4cc0, 0xd89ce4], [0xf8ecd0, 0xe8a838, 0xf8e09c]] },
+  sun: { soft: 1, vars: 2, r: [.8, 1.6], w: .11, up: 0, slope: [-1, .3], tile: 9, tl: .4, pal: [[0xb8480c, 0xffc21c, 0xffe89a], [0x9c2c10, 0xff9a1c, 0xffd88a], [0x5c2016, 0xf6d848, 0xfff2b0]] },
   fan: { soft: 1, vars: 3, r: [.6, 1.35], w: .5, up: .75, slope: [-.3, .9], tile: 0, tl: .55, pal: [[0x5c3074, 0xa860c4, 0xd4a4e4], [0x84301e, 0xe46c44, 0xf8a888], [0x84601e, 0xe4b04c, 0xf4d894], [0x78203a, 0xd84c6c, 0xf4a4b8]] },
   whip: { soft: 1, vars: 2, r: [.7, 1.3], w: .2, up: .8, slope: [-.1, 1], tile: 12, tl: .3, pal: [[0xb83c14, 0xff8a4c, 0xffd0b0], [0x9c8a5c, 0xf0e2b8, 0xffffff], [0x9c1c30, 0xf84a5c, 0xffb0b8]] },
   feather: { soft: 1, free: 1, vars: 2, r: [.16, .24], w: .8, up: .8, slope: [.1, 1], tile: 1, tl: .6, pal: [[0x8a5a04, 0xffd828, 0xfff0a0], [0x16402c, 0x58d880, 0xe8ffd0], [0x601018, 0xf83c30, 0xfff0e0], [0x201838, 0x7a5cc0, 0xf0f0ff]] },
@@ -430,9 +466,16 @@ vec2 pat(vec2 u){
     float s=fract((u.y-u.x*.07)*16.),d=abs(s-.5)*2.,b=smoothstep(.62,.30,d+.25*u.x),e=smoothstep(1.,.86,u.x+.10*h2(vec2(floor((u.y-u.x*.07)*16.),3.)).x);float h=max(b*e,smoothstep(.10,.04,u.x));return vec2(h,h);}
   if(K==5){float w=vn(u*7.,vec2(7))-.5,v=vn(u*16.+3.,vec2(16))-.5;vec4 c=cells(u+.02*vec2(w,v),vec2(18,24),.8);float ln=.5+.5*cos((u.y*8.+w*1.6+v*.5)*6.2832);return vec2(.5+.35*w+.3*(1.-c.x),smoothstep(.36,.20,c.x)*.8+.45*smoothstep(.75,.97,ln));}
   if(K==6){vec4 c=cells(u,vec2(16,16),.9),d=cells(u,vec2(48),.9);float k=smoothstep(0.,.5,c.y-c.x);return vec2(.25+.5*k*(1.-.45*smoothstep(.22,.08,c.x))+.25*d.x,k*.7);}
-  if(K==8){ // old reef rock: knobs, bored holes, and crisp little patches of pink algae in a
-    float w=vn(u*9.,vec2(9))-.5,v=vn(u*9.+vec2(0,4.),vec2(9))-.5;vec2 q=u+.035*vec2(w,v);vec4 c=cells(q,vec2(11),.95),d=cells(q,vec2(37),.95);float f=vn(u*70.,vec2(70)),g=vn(u*23.+2.,vec2(23)),m=vn(u*5.+1.,vec2(5));
-    float h=.62*smoothstep(.72,.10,c.x)+.22*g+.16*f-.24*smoothstep(.30,.12,d.x)*step(.78,d.w);return vec2(clamp(h+.12,0.,1.),smoothstep(.50,.56,m*.45+g*.35+f*.16+.10*c.w));}
+  if(K==8){ // old reef rock: short turf, bored holes, plates of crust with scalloped edges; a = how readily a place is overgrown by crust
+    float w=vn(u*8.,vec2(8))-.5,v=vn(u*8.+vec2(0,4.),vec2(8))-.5;vec2 q=u+.05*vec2(w,v)+.012*vec2(vn(u*34.,vec2(34))-.5,vn(u*34.+9.,vec2(34))-.5);vec4 c=cells(q,vec2(7),.95),d=cells(q,vec2(31),.95);
+    float e=smoothstep(0.,.30,c.y-c.x),a=.08+.66*c.w+.26*e,f=vn(u*vec2(96,64),vec2(96,64)),g=vn(u*19.+2.,vec2(19)),r=1.-a;
+    float h=.16+.34*g+.36*a*(.6+.4*e)+(.34*f+.14*d.x)*r-.5*smoothstep(.34,.16,d.x)*step(.80,d.w);return vec2(clamp(h,0.,1.),clamp(a,0.,1.));}
+  if(K==9){ // a bunch of polyps, each a small flower of eight arms; a = outline
+    vec2 q=u-.5;float R=length(q)*2.;vec4 c=cells(u,vec2(8),.55);float m=.47*(.70+.30*cos(c.z*8.+c.w*40.)),fl=smoothstep(.05,-.05,c.x-m)*step(R+.16*c.w,.93),in1=smoothstep(.74,.62,R);
+    return vec2(max(fl*(.55+.45*smoothstep(.02,.34,c.x))*(1.-.5*smoothstep(.15,.05,c.x)),.16*in1),max(fl,in1*.75));}
+  if(K==10){ // sand: grains, and now and then a chip of shell or coral (a)
+    vec4 c=cells(u,vec2(23),.9),d=cells(u,vec2(9),.9);float b=step(.80,c.w)*smoothstep(.27,.20,c.x*(.8+.35*cos(c.z*3.+c.w*50.))),e=step(.86,d.w)*smoothstep(.17,.13,d.x*(.8+.3*cos(d.z*2.+d.w*90.)));
+    return vec2(.30+.28*vn(u*150.,vec2(150))+.16*vn(u*44.,vec2(44))+.34*max(b,e),max(b*fract(c.w*37.),e));}
   float a=vn(u*6.,vec2(6)),b=vn(u*13.+5.,vec2(13)),c=vn(u*31.+9.,vec2(31)),d=vn(u*70.,vec2(70));return vec2(a*.42+b*.28+c*.2+d*.1,smoothstep(.55,.75,b*.6+c*.4));
 }
 void main(){const float e=1./${TEX}.;vec2 a=pat(n),x=pat(n+vec2(e,0))-pat(n-vec2(e,0)),y=pat(n+vec2(0,e))-pat(n-vec2(0,e));o=vec4(a.x,.5+vec2(x.x,y.x)*1.2,a.y);}`;
@@ -468,12 +511,22 @@ vec3 bump(vec3 N,vec3 P,vec2 w,vec2 s){
   vec3 a=dFdx(P),b=dFdy(P);vec2 c=dFdx(w),d=dFdy(w);vec3 e=cross(b,N),f=cross(N,a);vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y;
   float m=max(dot(T,T),dot(B,B)),g=dot(cross(a,b),N)<0.?-1.:1.;return nrm(N-g*(T*s.x+B*s.y)/sqrt(m+1e-20));}`;
 
+// while a stretch of reef changes to a finer or simpler model both are drawn, each on its own share of the pixels: x = how far, y = 1 the old one, -1 the new one
+const FADE = /*glsl*/`
+#ifdef FADE
+uniform vec2 uX;
+#define FADED if((ign(gl_FragCoord.xy)-uX.x)*uX.y<0.)discard;
+#else
+#define FADED
+#endif
+`;
 const V_HARD = VIN + /*glsl*/`out vec3 P,N;out vec4 c,k;out vec3 w;flat out float ly;
 void main(){P=position;N=nor.xyz;c=col;k=acc;w=vec3(ext.xy*.001,nor.w);ly=ext.z;gl_Position=proj(P);}`;
-const F_HARD = LIT + PAT + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in float ly;
+const F_HARD = LIT + PAT + FADE + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in float ly;
 void main(){
+  FADED
   float D=distance(P,uC.xyz);vec3 V=nrm(eyeP()-P),n=nrm(N);vec4 t;float man=ly>4.5&&ly<5.5?1.:0.,L=ly,gl=.16;
-  if(ly>7.5){L=ly-8.;t=wpat(n,P,w.x,L,D,1.7);
+  if(ly>15.5){L=ly-16.;t=wpat(n,P,w.x,L,D,1.7);
     // close by the single polyps show as well: the same pattern 3.7 times finer, gone before it reaches the size of a pixel
     if(D<3.4){float f=smoothstep(3.4,1.8,D);vec4 y=wpat(n,P,w.x*3.7,L,D,.9*f);t.r=mix(t.r,t.r*.62+y.r*.42,f);}}
   else{t=texture(tK,vec3(w.xy,ly));n=bump(n,P,w.xy,(t.gb*2.-1.)*(1.9-man*1.5));}
@@ -504,15 +557,16 @@ void sway(inout vec3 P,inout vec3 N,float b,float e){
 }`;
 const V_SOFT = VIN + SWAY + /*glsl*/`out vec3 P,N;out vec4 c,k;out vec3 w;flat out float ly;
 void main(){P=position;N=nor.xyz;sway(P,N,ext.w*.001,acc.a);c=col;k=acc;w=vec3(ext.xy*.001,nor.w);ly=ext.z;gl_Position=proj(P);}`;
-const F_SOFT = LIT + PAT + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in float ly;
+const F_SOFT = LIT + PAT + FADE + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec3 w;flat in float ly;
 void main(){
-  float L=mod(ly,8.),tl=floor(ly/8.)/8.;vec4 t=texture(tK,vec3(w.xy,L));
-  float lace=L>2.5&&L<4.5?1.:0.,al=1.;
+  FADED
+  float L=mod(ly,16.),tl=floor(ly/16.)/8.,puff=step(8.5,L);vec4 t=texture(tK,vec3(w.xy,L));
+  float lace=L>2.5&&L<4.5||puff>.5?1.:0.,al=1.;
   if(lace>.5){al=sat((t.a-.34)*2.4+.5);}
   if(al<.12)discard;
-  vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);n=bump(n,P,w.xy,(t.gb*2.-1.)*(lace>.5?.8:1.1));
+  vec3 V=nrm(eyeP()-P),n=nrm(N);if(puff<.5)n=facing(n,V);n=bump(n,P,w.xy,(t.gb*2.-1.)*(lace>.5?.8:1.1));
   // thin flesh lets the light through: where it is seen edge on it is paler and glows
-  float th=1.-abs(dot(n,V));th*=th;
+  float th=1.-abs(dot(n,V));th*=th*(1.-.7*puff);
   vec3 a=c.rgb*c.rgb*mix(.42,1.18,t.r);if(L<2.5)a=mix(a,k.rgb*k.rgb,t.a*.7);a=mix(a,sqrt(a),.22*th);
   o=vec4(lit(a,P,n,V,.26,min(tl+.3*th,.9),a*wUp*(.10+.16*th)*c.a,c.a,w.z,distance(P,uC.xyz),1.),al);
 }`;
@@ -520,103 +574,123 @@ void main(){
 const V_ROCK = VIN + /*glsl*/`out vec3 P,N;out vec4 c,k;out vec2 w;void main(){P=position;N=nor.xyz;c=col;k=acc;w=vec2(acc.a,nor.w);gl_Position=proj(P);}`;
 const F_ROCK = LIT + PAT + /*glsl*/`in vec3 P,N;in vec4 c,k;in vec2 w;
 void main(){
-  float D=distance(P,uC.xyz),px=pix(D);bool fine=D<mix(5.,15.,uL.x);vec3 V=nrm(eyeP()-P),n=nrm(N),a;vec4 z=noid(P,.45,D),y=uL.x>.5?noid(P+.37,3.1,D):vec4(.5,.5,z.a,z.g);
+  float D=distance(P,uC.xyz),px=pix(D);vec3 V=nrm(eyeP()-P),n=nrm(N),rn=n;vec4 z=noid(P,.45,D),y=uL.x>.5?noid(P+.37,3.1,D):vec4(.5,.5,z.a,z.g);
   float bk=(w.x*255.-127.)*.01+(z.b-.5)*.5+(y.b-.5)*.22,aa=.02+px*1.5,sand=1.-smoothstep(-aa,aa,bk);
-  // ripples left by the swell: crests across its path, some 18 cm apart (estimate), with forks
-  vec3 dir=vec3(${f1(SWELL.dir[0])},0,${f1(SWELL.dir[1])});float q=(dot(P,dir)+(z.r-.5)*.62)*35.,f=1.-smoothstep(.012,.05,px),r=sin(q)*.5+.5;
-  vec3 sa=mix(vec3(.40,.262,.158),vec3(.57,.405,.275),y.r)*(.70+.30*r*f)*(.86+.28*z.g)*(.80+.34*smoothstep(-.02,-.6,bk)),sn=nrm(n-dir*cos(q)*.42*(.6+.4*r)*f+(y.brb-.5)*.22);
-  // old reef rock: pink and mauve coralline algae in small crisp patches, brown turf in the hollows, everything knobbly and bored through
-  float cr=z.r*.75+z.g*.3+(y.b-.5)*.30,e1=smoothstep(.46,.66,cr);
-  vec3 b=c.rgb*c.rgb,cu=k.rgb*k.rgb,rn=n;vec4 t=vec4(.5,.5,.5,.4);
-  if(fine)t=wpat(rn,P,1.7,8.,D,2.3*(1.-sand));
-  float pit=smoothstep(.12,.55,t.r)*(.35+.65*smoothstep(.22,.52,y.g)),pk=t.a*smoothstep(.36,.58,y.b*.5+z.a*.5);
-  vec3 ro=mix(b,cu,e1*.75)*(.30+.65*y.r+.30*t.r);ro=mix(ro,mix(vec3(.37,.092,.125),vec3(.215,.112,.235),smoothstep(.4,.6,z.b))*(.55+.85*t.r),.72*pk);
-  ro=mix(vec3(.062,.050,.026)*(.5+.9*y.r),ro,mix(.22,1.,pit)+.2*sat(-n.y))*(.70+.5*z.b);
-  rn=nrm(rn+(y.brb-.5)*.6);
-  a=mix(ro,sa,sand);n=nrm(mix(rn,sn,sand));
-  o=vec4(lit(a,P,n,V,mix(.12,.10,sand),0.,vec3(0),c.a*mix(.45+.55*pit,1.,sand),w.y,D,1.-sand),1);
+  vec4 t=vec4(.5,.5,.5,.4);if(D<mix(6.,20.,uL.x))t=wpat(rn,P,1.7,sand>.5?10.:8.,D,sand>.5?.8:1.5+.8*smoothstep(5.,1.5,D));
+  // ripples left by the swell: crests across its path, some 18 cm apart (estimate), with forks; steep on one side, chips and grit in the troughs
+  vec3 dir=vec3(${f1(SWELL.dir[0])},0,${f1(SWELL.dir[1])});float q=(dot(P,dir)+(z.r-.5)*.62)*35.,f=1.-smoothstep(.012,.05,px),q1=q+.45*sin(q),r=sin(q1)*.5+.5;
+  vec3 sa=mix(vec3(.40,.262,.158),vec3(.57,.405,.275),y.r)*(.62+.38*r*f)*(.86+.28*z.g)*(.80+.34*smoothstep(-.02,-.6,bk))*(.72+.56*t.r);
+  sa=mix(sa,mix(vec3(.62,.50,.42),vec3(.30,.17,.15),step(.5,t.a)),smoothstep(.1,.4,t.a)*.6*(1.-.6*r)*sand);
+  vec3 sn=nrm(mix(n,rn,.7)-dir*cos(q1)*(1.+.45*cos(q))*.40*f+(y.brb-.5)*.16);
+  // old reef rock: short brown turf with dust in its hollows, plates of pink and mauve crust with pale growing edges, and patches of whatever lives here (k)
+  float e=z.r*.8+z.g*.35+(y.b-.5)*.35,cv=t.a+(e-.56)*1.5,pk=smoothstep(.50,.55,cv),lv=smoothstep(.60,.66,(1.-t.a)*.55+y.g*.45+(z.a-.5)*1.1);
+  vec3 b=c.rgb*c.rgb,ro=b*(.30+1.15*t.r)*(.72+.56*y.r);
+  ro=mix(ro,vec3(.34,.275,.185)*(.6+.6*y.r),.45*smoothstep(.35,.9,n.y)*smoothstep(.55,.25,t.r));
+  ro=mix(ro,mix(vec3(.330,.135,.150),vec3(.225,.135,.235),smoothstep(.40,.60,z.b))*(.62+.62*t.r)*(1.+.75*smoothstep(.62,.52,cv)),pk*.9);
+  ro=mix(ro,k.rgb*k.rgb*(.45+.95*t.r),lv*(1.-pk*.8));
+  rn=nrm(rn+(y.brb-.5)*.5);
+  vec3 a=mix(ro,sa,sand);n=nrm(mix(rn,sn,sand));
+  o=vec4(lit(a,P,n,V,mix(.10,.10,sand),0.,vec3(0),c.a*mix(.40+.85*t.r,1.,sand),w.y,D,1.-sand),1);
 }`;
 
 // ---- one growing buffer per material: 32 bytes a vertex
 class Bag {
-  constructor(n, ni) { this.P = new Float32Array(n * 3); this.N = new Int8Array(n * 4); this.C = new Uint8Array(n * 4); this.A = new Uint8Array(n * 4); this.E = new Int16Array(n * 4); this.I = new Uint32Array(ni); this.n = 0; this.ni = 0; this.max = n; this.maxI = ni; this.J = new Uint32Array(Math.ceil(ni * .5)); this.nj = 0; this.units = []; } // units: [first index, count, sector, distance, ring, first index and count in J for the light tier, size]
-  geo(I) { const g = new BufferGeometry(), v = this.n, a = (k, A, s, m) => g.setAttribute(k, this.at[k] || (this.at[k] = new BufferAttribute(A.subarray(0, v * s), s, m))); this.at = this.at || {}; a('position', this.P, 3, false); a('nor', this.N, 4, true); a('col', this.C, 4, true); a('acc', this.A, 4, true); a('ext', this.E, 4, false); g.setIndex(new BufferAttribute(I, 1)); return g; }
+  constructor(n, ni) { this.P = new Float32Array(n * 3); this.N = new Int8Array(n * 4); this.C = new Uint8Array(n * 4); this.A = new Uint8Array(n * 4); this.E = new Int16Array(n * 4); this.I = new Uint32Array(ni); this.n = 0; this.ni = 0; this.max = n; this.maxI = ni; this.units = []; } // units: [stretch, first index and count for each of the three levels]
+  attrs() { const v = this.n, a = (A, s, m) => new BufferAttribute(A.slice(0, v * s), s, m); return { position: a(this.P, 3, false), nor: a(this.N, 4, true), col: a(this.C, 4, true), acc: a(this.A, 4, true), ext: a(this.E, 4, false) }; }
 }
-const SEC = 30, BIN = 5, NEARR = 5.6, sector = (x, z) => ((Math.floor((Math.atan2(x, z) / TAU + 1) * SEC)) % SEC + SEC) % SEC;
+// The reef is cut into stretches: strips along the way (XB), each cut across (ZB). Every stretch shows one of three levels of detail, chosen by its distance from the viewer
+const XB = [-62, -9, -5, -2.3, .4, 3.1, 5.8, 10, 62], ZB = [-62, -12, -6, -3.6, -2.2, -.8, .6, 2, 3.4, 4.8, 6.2, 7.6, 9, 10.4, 11.8, 13.2, 15, 18, 24, 62], NZ = ZB.length - 1, NS = (XB.length - 1) * NZ;
+const find = (B, x) => { let i = 0; while (i < B.length - 2 && x > B[i + 1]) i++; return i; }, stretch = (x, z) => find(XB, x) * NZ + find(ZB, z);
+const REACH = [2.3, 6.6]; // metres up to which the fine and the middle models are drawn
+const LOW = new Uint8Array(NS); // the finest level a stretch ever needs, seen from anywhere on the way
+for (let c = 0; c < NS; c++) { let m = 1e9; const i = Math.floor(c / NZ), j = c % NZ; for (const p of WAY) m = Math.min(m, Math.hypot(Math.max(XB[i] - p[0], 0, p[0] - XB[i + 1]), Math.max(ZB[j] - p[2], 0, p[2] - ZB[j + 1]))); LOW[c] = m < REACH[0] ? 0 : m < REACH[1] ? 1 : 2; }
 
 // ---- voxels for the light bake
-const VX = .14, VW = 176, VH = 64, VO = -VW * VX / 2, VY = -3.4;
+const VX = .14, VW = 184, VH = 80, VO = .4 - VW * VX / 2, VZ = 5 - VW * VX / 2, VY = -5.6;
+
+// light that falls through the holes in the arch, as a flat picture turned about its axis towards the viewer
+const V_BEAM = /*glsl*/`uniform vec4 B[${HOLES.length}];out vec3 q;out vec3 c;
+void main(){vec4 b=B[gl_InstanceID];float x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/8.;
+  vec3 m=b.xyz+wL*mix(-3.7,.9,y),e=eyeP(),s=nrm(cross(wL,m-e));vec3 P=m+s*x*b.w*(1.5-.25*y);vec3 v=P-e;float D=length(v);
+  q=vec3(x,y,0.);q.z=dot(P.xz-wL.xz/wL.y*P.y,vec2(.8,.6))*.55+uTime*.006;
+  c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.17*smoothstep(.55,1.7,length(cross(wL,m-e))));gl_Position=proj(P);}`;
+const F_BEAM = /*glsl*/`in vec3 q;in vec3 c;
+void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*smoothstep(0.,.35,q.y)*smoothstep(1.,.72,q.y)*clamp(k*1.5-.35,.15,2.2)),0);}`;
 
 export function create(ctx) {
   const R = rng(ctx.seed * 6151 + 11), objects = [], jobs = [], focus = new Float32Array([anemones[0], anemones[1], anemones[2]]), rr = ctx.rr; ctx.ground = ground; canReady = false;
-  const rock = new Bag(26000, 150000), hard = new Bag(205000, 540000), soft = new Bag(100000, 270000), bags = [hard, soft, rock];
+  const rock = new Bag(60000, 360000), hard = new Bag(330000, 1500000), soft = new Bag(190000, 720000), bags = [hard, soft, rock];
   for (const b of LUMPS.slice(0, 9)) ctx.addSolid(b[0], b[1], b[2], Math.max(b[3], b[5]) * .92);
   for (let i = 1; i < ARCH.length - 1; i++) ctx.addSolid(ARCH[i][0], ARCH[i][1], ARCH[i][2], ARCH[i][3] + .2);
   ctx.addSolid(HEAD[0], drop(HEAD[0], HEAD[1]) + .3, HEAD[1], 1.0);
 
   // ---- pattern textures
-  const tex = new WebGLArrayRenderTarget(TEX, TEX, 9, { format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 2 });
+  const NT = 11, tex = new WebGLArrayRenderTarget(TEX, TEX, NT, { format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, anisotropy: 2 });
   tex.texture.mipmapsAutoUpdate = false; const kU = { value: 0 }, tri = new BufferGeometry(); tri.setDrawRange(0, 3);
   const pq = fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: 'precision highp float;out vec2 n;void main(){n=vec2(gl_VertexID&1,gl_VertexID>>1)*2.;gl_Position=vec4(n*2.-1.,0,1);}', fragmentShader: F_PAT, uniforms: { K: kU }, depthTest: false, depthWrite: false, blending: NoBlending })), 0), pc = new Camera(); pc.matrixAutoUpdate = pc.matrixWorldAutoUpdate = false;
-  for (let k = 0; k < 9; k++) jobs.push(() => { kU.value = k; rr.setRenderTarget(tex, k); rr.render(pq, pc); rr.setRenderTarget(null); if (k == 8) { pq.geometry.dispose(); pq.material.dispose(); } });
-  { const f = () => { const gl = rr.getContext(), T = gl.TEXTURE_2D_ARRAY; rr.state.bindTexture(T, rr.properties.get(tex.texture).__webglTexture); gl.generateMipmap(T); rr.state.unbindTexture(); }; f.gpu = 1; jobs.push(f); } // the smaller copies of all nine in a step of their own, after which the film rests a little
+  for (let k = 0; k < NT; k++) jobs.push(() => { kU.value = k; rr.setRenderTarget(tex, k); rr.render(pq, pc); rr.setRenderTarget(null); if (k == NT - 1) { pq.geometry.dispose(); pq.material.dispose(); } });
+  { const f = () => { const gl = rr.getContext(), T = gl.TEXTURE_2D_ARRAY; rr.state.bindTexture(T, rr.properties.get(tex.texture).__webglTexture); gl.generateMipmap(T); rr.state.unbindTexture(); }; f.gpu = 1; jobs.push(f); } // the smaller copies of all of them in a step of their own, after which the film rests a little
 
-  const uL = new Float32Array([1, 2.3, 1.15, .74]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } };
-  const mats = [ctx.mat({ vs: V_HARD, fs: F_HARD, uniforms }), ctx.mat({ vs: V_SOFT, fs: F_SOFT, uniforms, blend: 'cut' }), ctx.mat({ vs: V_ROCK, fs: F_ROCK, uniforms })];
-  const parts = []; // per draw: mesh, sector starts, sector spheres
-  bags.forEach((b, j) => { for (let ring = 0; ring < 2; ring++) { const m = ctx.mesh(ctx.empty(), mats[j], [ORD.SOLID, ORD.CUT, ORD.SOLID + 2][j] + ring); m.visible = false; objects.push(m); parts.push({ m, bag: b, ring, at: new Uint32Array(SEC * 2 + 1), atL: new Uint32Array(SEC * 2 + 1), atM: new Uint32Array(SEC * 2 + 1), s: new Float32Array(SEC * BIN * 4).fill(-1), on: new Uint8Array(SEC), ready: false }); } });
+  // ---- what is drawn: per material a few meshes that share one set of buffers and each show one run of the index list; hard and soft growth has a second
+  // set for the stretches that are just changing their level of detail
+  const uL = new Float32Array([1, 2.3, 1.15, .74]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } }, X0 = new Float32Array([0, 1]), X1 = new Float32Array([0, -1]);
+  const make = (j, x) => { const u = x ? { ...uniforms, uX: { value: x } } : uniforms, defs = x ? '#define FADE' : ''; return ctx.mat(j == 0 ? { vs: V_HARD, fs: F_HARD, uniforms: u, defs } : j == 1 ? { vs: V_SOFT, fs: F_SOFT, uniforms: u, defs, blend: 'cut' } : { vs: V_ROCK, fs: F_ROCK, uniforms: u }); };
+  const parts = bags.map((bag, j) => { const pool = (n, x) => { const m = make(j, x), L = []; for (let i = 0; i < n; i++) { const o = ctx.mesh(ctx.empty(), m, [ORD.SOLID, ORD.CUT, ORD.SOLID + 2][j]); o.visible = false; objects.push(o); L.push(o); } return L; };
+    return { bag, at: [0, 1, 2].map(() => new Uint32Array(NS + 1)), main: pool([16, 14, 8][j]), old: j < 2 ? pool(5, X0) : null, fresh: j < 2 ? pool(5, X1) : null, ready: false }; });
+  { const g = new InstancedBufferGeometry(), I = []; for (let i = 0; i < 8; i++) { const v = i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.instanceCount = HOLES.length; objects.push(ctx.mesh(g, ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add', uniforms: { B: { value: new Float32Array(HOLES.flat()) } } }), ORD.SHAFT + 1)); }
 
-  // ---- rock: surface nets over a polar grid
-  const NA = 120, RR = [0], YY = []; { let r = .42; while (r < 62) { RR.push(r); r += r * mix(.17, .078, smooth(.8, 2.2, r)) * mix(1, 2.1, smooth(7, 26, r)); } }
-  { let y = -30; while (y < 5.2) { YY.push(y); y += y < -3 ? Math.max(.2, (-2.7 - y) * .3) : y < 1.4 ? .16 : .16 + (y - 1.4) * .25; } }
-  const NR = RR.length, NY = YY.length, F = new Float32Array(NA * NR * NY), ix = (a, i, k) => (a * NR + i) * NY + k, Hc = new Float32Array(NA * NR), Mc = new Float32Array(NA * NR);
-  const SL = 16; for (let q = 0; q < SL; q++) jobs.push(() => {
+  // ---- rock: surface nets over a grid of confocal ellipses round the way (its ends are the focal points): cells are small and square all along it and grow with the
+  // distance from it. Column a runs round, row i outwards; row 0 is the way itself, where columns a and NA - a are the same points
+  const NA = 240, FH = 7.6, FX = .4, FZ = 4.9, nu = new Float64Array(NA + 1), mu = [0], YY = [];
+  { let s = 0; const w = (a) => 1 / Math.max(.42, Math.abs(Math.sin((a + .5) / NA * TAU))), W = []; for (let a = 0; a < 4096; a++) { s += Math.max(.42, Math.abs(Math.sin((a + .5) / 4096 * TAU))); W.push(s); } let j = 0; for (let a = 1; a < NA; a++) { while (W[j] < s * a / NA) j++; nu[a] = (j + (s * a / NA - (W[j - 1] || 0)) / (W[j] - (W[j - 1] || 0))) / 4096 * TAU; } nu[NA] = TAU; nu[NA / 2] = Math.PI; for (let a = 1; a < NA / 2; a++) nu[NA - a] = TAU - nu[a]; }
+  { let m = 0, d = .0185; while (m < 2.85) { m += d; mu.push(m); if (m > .36) d *= 1.085; } }
+  { let y = -32; while (y < 5.2) { YY.push(y); y += y < -5.2 ? Math.max(.17, (-4.6 - y) * .27) : y < 1.4 ? .155 : .16 + (y - 1.4) * .25; } }
+  const gx = (n, m) => FX + FH * Math.sinh(m) * Math.sin(n), gz = (n, m) => FZ + FH * Math.cosh(m) * Math.cos(n);
+  const NR = mu.length, NY = YY.length, F = new Float32Array(NA * NR * NY), ix = (a, i, k) => (a * NR + i) * NY + k;
+  const SL = 30; for (let q = 0; q < SL; q++) jobs.push(() => {
     for (let a = Math.floor(q * NA / SL); a < Math.floor((q + 1) * NA / SL); a++) for (let i = 0; i < NR; i++) {
-      const g = (a + .5) / NA * TAU, x = Math.sin(g) * RR[i], z = Math.cos(g) * RR[i], h = seabed(x, z), m = M[0], c = a * NR + i; Hc[c] = h; Mc[c] = m; let near = Math.abs(z - 9.4) < 3 && Math.abs(x - .4) < 6; for (const l of LUMPS) if (Math.hypot(x - l[0], z - l[2]) < Math.max(l[3], l[5]) + 1) near = true;
-      for (let k = 0; k < NY; k++) { const y = YY[k]; let d = (y - h) * .75; if (near && y > -4) d = solids3(x, y, z, d, true); if (d < .5 && d > -.5) d += skin(x, y, z) * Math.max(m, smooth(-1.7, -1.2, y)); F[c * NY + k] = d; }
+      const x = gx(nu[a], mu[i]), z = gz(nu[a], mu[i]), h = seabed(x, z), m = M[0], w = M[2], c = a * NR + i; let by = Math.abs(z - 9.6) < 4 && Math.abs(x - .4) < 6; for (const l of LUMPS) if (Math.hypot(x - l[0], z - l[2]) < Math.max(l[3], l[5]) + 1) by = true;
+      for (let k = 0; k < NY; k++) { const y = YY[k]; let d = (y - h) * .75 * w; if (by) d = solids3(x, y, z, d, true); if (d < .5 && d > -.5) d += skin(x, y, z) * Math.max(m, smooth(-1.7, -1.2, y)); F[c * NY + k] = d; }
     }
   });
   const cellV = new Int32Array(NA * NR * NY).fill(-1);
-  for (let q = 0; q < 4; q++) jobs.push(() => { // one vertex in every cell the surface passes through
-    for (let a = q * NA / 4; a < (q + 1) * NA / 4; a++) for (let i = 0; i < NR - 1; i++) {
+  for (let q = 0; q < 8; q++) jobs.push(() => { // one vertex in every cell the surface passes through
+    for (let a = q * NA / 8; a < (q + 1) * NA / 8; a++) for (let i = 0; i < NR - 1; i++) {
       const b = (a + 1) % NA, c0 = ix(a, i, 0), c1 = ix(b, i, 0), c2 = ix(a, i + 1, 0), c3 = ix(b, i + 1, 0);
       for (let k = 0; k < NY - 1; k++) {
         const f0 = F[c0 + k], f1 = F[c1 + k], f2 = F[c2 + k], f3 = F[c3 + k], g0 = F[c0 + k + 1], g1 = F[c1 + k + 1], g2 = F[c2 + k + 1], g3 = F[c3 + k + 1], s = f0 < 0;
         if ((f1 < 0) == s && (f2 < 0) == s && (f3 < 0) == s && (g0 < 0) == s && (g1 < 0) == s && (g2 < 0) == s && (g3 < 0) == s) continue;
         let n = 0, A = 0, I = 0, Y = 0; const e = (p, q, a0, i0, y0, a1, i1, y1) => { if ((p < 0) != (q < 0)) { const t = p / (p - q); A += a0 + (a1 - a0) * t; I += i0 + (i1 - i0) * t; Y += y0 + (y1 - y0) * t; n++; } };
         e(f0, f1, 0, 0, 0, 1, 0, 0); e(f2, f3, 0, 1, 0, 1, 1, 0); e(g0, g1, 0, 0, 1, 1, 0, 1); e(g2, g3, 0, 1, 1, 1, 1, 1); e(f0, f2, 0, 0, 0, 0, 1, 0); e(f1, f3, 1, 0, 0, 1, 1, 0); e(g0, g2, 0, 0, 1, 0, 1, 1); e(g1, g3, 1, 0, 1, 1, 1, 1); e(f0, g0, 0, 0, 0, 0, 0, 1); e(f1, g1, 1, 0, 0, 1, 0, 1); e(f2, g2, 0, 1, 0, 0, 1, 1); e(f3, g3, 1, 1, 0, 1, 1, 1);
-        const g = (a + .5 + A / n) / NA * TAU, r = mix(RR[i], RR[i + 1], I / n), v = rock.n++; if (v >= rock.max) throw Error('reef: rock buffer full'); cellV[c0 + k] = v; rock.P[v * 3] = Math.sin(g) * r; rock.P[v * 3 + 1] = mix(YY[k], YY[k + 1], Y / n); rock.P[v * 3 + 2] = Math.cos(g) * r;
-        
+        const g = mix(nu[a], nu[a + 1], A / n), r = mix(mu[i], mu[i + 1], I / n), v = rock.n++; if (v >= rock.max) throw Error('reef: rock buffer full'); cellV[c0 + k] = v; rock.P[v * 3] = gx(g, r); rock.P[v * 3 + 1] = mix(YY[k], YY[k + 1], Y / n); rock.P[v * 3 + 2] = gz(g, r);
       }
     }
   });
   const rockN = new Float32Array(rock.max * 3);
-  for (let q = 0; q < 4; q++) jobs.push(() => {
-    const P = rock.P, I = rock.I; let u = null; const quad = (a, b, c, d, dx, dy, dz) => {
+  for (let q = 0; q < 6; q++) jobs.push(() => {
+    const P = rock.P, I = rock.I, quad = (a, b, c, d, dx, dy, dz) => {
       if (a < 0 || b < 0 || c < 0 || d < 0) return; let ax = P[c * 3] - P[a * 3], ay = P[c * 3 + 1] - P[a * 3 + 1], az = P[c * 3 + 2] - P[a * 3 + 2], bx = P[d * 3] - P[b * 3], by = P[d * 3 + 1] - P[b * 3 + 1], bz = P[d * 3 + 2] - P[b * 3 + 2], nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
       if (nx * dx + ny * dy + nz * dz < 0) { const t = b; b = d; d = t; nx = -nx; ny = -ny; nz = -nz; } for (const q of [a, b, c, d]) { rockN[q * 3] += nx; rockN[q * 3 + 1] += ny; rockN[q * 3 + 2] += nz; }
-      const e = rock.ni; if (ax * ax + ay * ay + az * az < bx * bx + by * by + bz * bz) { I[e] = a; I[e + 1] = b; I[e + 2] = c; I[e + 3] = a; I[e + 4] = c; I[e + 5] = d; } else { I[e] = b; I[e + 1] = c; I[e + 2] = d; I[e + 3] = b; I[e + 4] = d; I[e + 5] = a; } rock.ni += 6; u[1] += 6; };
-    for (let a = q * NA / 4; a < (q + 1) * NA / 4; a++) {
-      const p = (a + NA - 1) % NA, g = (a + .5) / NA * TAU, sx = Math.sin(g), cz = Math.cos(g);
-      for (let ring = 0; ring < 2; ring++) {
-        u = [rock.ni, 0, Math.floor(a * SEC / NA), 0, ring]; rock.units.push(u);
-        for (let i = 0; i < NR - 1; i++) { if ((RR[i] < NEARR ? 0 : 1) != ring) continue; for (let k = 0; k < NY - 1; k++) {
-          const c = ix(a, i, k), f = F[c], s = f < 0, sg = s ? 1 : -1;
-          if (i && (F[c + 1] < 0) != s) quad(cellV[ix(p, i - 1, k)], cellV[ix(a, i - 1, k)], cellV[c], cellV[ix(p, i, k)], 0, sg, 0);
-          if (k && (F[ix(a, i + 1, k)] < 0) != s) quad(cellV[ix(p, i, k - 1)], cellV[c - 1], cellV[c], cellV[ix(p, i, k)], sx * sg, 0, cz * sg);
-          if (i && k && (F[ix((a + 1) % NA, i, k)] < 0) != s) quad(cellV[ix(a, i - 1, k - 1)], cellV[c - 1], cellV[c], cellV[ix(a, i - 1, k)], cz * sg, 0, -sx * sg);
-        } } }
+      const e = rock.ni; if (ax * ax + ay * ay + az * az < bx * bx + by * by + bz * bz) { I[e] = a; I[e + 1] = b; I[e + 2] = c; I[e + 3] = a; I[e + 4] = c; I[e + 5] = d; } else { I[e] = b; I[e + 1] = c; I[e + 2] = d; I[e + 3] = b; I[e + 4] = d; I[e + 5] = a; } rock.ni += 6; };
+    for (let a = q * NA / 6; a < (q + 1) * NA / 6; a++) {
+      const p = (a + NA - 1) % NA, half = a < NA / 2; // on row 0 the cells across the way are the mirrored ones, and one half does the work
+      for (let i = 0; i < NR - 1; i++) { if (!i && !half) { /* only the outward faces below */ } const sn = Math.sin(nu[a]), cs = Math.cos(nu[a]), S = Math.sinh(mu[i]), C = Math.cosh(mu[i]), ox = C * sn, oz = S * cs, tx = S * cs, tz = -C * sn, i1 = i ? i - 1 : 0, pp = i ? p : NA - a, aa = i ? a : NA - 1 - a;
+        for (let k = 0; k < NY - 1; k++) {
+          const c = ix(a, i, k), s = F[c] < 0, sg = s ? 1 : -1;
+          if ((i || half && a) && (F[c + 1] < 0) != s) quad(cellV[ix(pp, i1, k)], cellV[ix(aa, i1, k)], cellV[c], cellV[ix(p, i, k)], 0, sg, 0);
+          if (k && (F[ix(a, i + 1, k)] < 0) != s) quad(cellV[ix(p, i, k - 1)], cellV[c - 1], cellV[c], cellV[ix(p, i, k)], ox * sg, 0, oz * sg);
+          if ((i || half) && k && (F[ix((a + 1) % NA, i, k)] < 0) != s) quad(cellV[ix(aa, i1, k - 1)], cellV[c - 1], cellV[c], cellV[ix(aa, i1, k)], tx * sg, 0, tz * sg);
+        } }
     }
-    if (q < 3) return; // the hole right below the viewer
-    const mid = rock.n++; P[mid * 3] = 0; P[mid * 3 + 1] = field(0, -2, 0) > 0 ? drop(0, 0, 0) : -1.9; P[mid * 3 + 2] = 0; rockN[mid * 3 + 1] = 1; for (let a = 0; a < NA; a++) { let v = -1, w = -1; const b = (a + 1) % NA; for (let k = 0; k < NY; k++) { if (cellV[ix(a, 0, k)] >= 0) v = cellV[ix(a, 0, k)]; if (cellV[ix(b, 0, k)] >= 0) w = cellV[ix(b, 0, k)]; } if (v < 0 || w < 0) continue; rock.units.push([rock.ni, 3, Math.floor(a * SEC / NA), 0, 0]); I[rock.ni++] = mid; I[rock.ni++] = v; I[rock.ni++] = w; }
-    for (let v = 0; v < rock.n; v++) { const k = 1 / (Math.hypot(rockN[v * 3], rockN[v * 3 + 1], rockN[v * 3 + 2]) || 1); rockN[v * 3] *= k; rockN[v * 3 + 1] *= k; rockN[v * 3 + 2] *= k; for (let j = 0; j < 3; j++) rock.N[v * 4 + j] = Math.round(rockN[v * 3 + j] * 127); rock.N[v * 4 + 3] = 127; }
+    if (q == 5) for (let v = 0; v < rock.n; v++) { const k = 1 / (Math.hypot(rockN[v * 3], rockN[v * 3 + 1], rockN[v * 3 + 2]) || 1); rockN[v * 3] *= k; rockN[v * 3 + 1] *= k; rockN[v * 3 + 2] *= k; for (let j = 0; j < 3; j++) rock.N[v * 4 + j] = Math.round(rockN[v * 3 + j] * 127); rock.N[v * 4 + 3] = 127; }
   });
-  for (let q = 0; q < 3; q++) jobs.push(() => { // rock colours: bare limestone, algal crusts, turf, and further out the mottled tints of living cover too small to model
-    const crust = [0x9a6470, 0x8a6a34, 0x6a7440, 0x946478, 0xa06c48, 0x74783e].map(hx), lime = hx(0x8d7c62), pink = hx(0x9a5a72), turf = hx(0x5c5a30), live = [0x7a6430, 0x4c5a80, 0x5c7a44, 0x94607a, 0x8a6a3c].map(hx), c = [0, 0, 0];
-    for (let v = Math.floor(rock.n * q / 3); v < Math.floor(rock.n * (q + 1) / 3); v++) {
-      const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = Math.hypot(x, z), ny = rockN[v * 3 + 1], sb = seabed(x, z), rk = M[0], a = smooth(-.1, .5, n3(x * .9, y * .9 + 20, z * .9)), b = smooth(0, .5, n3(x * 1.7 + 9, y * 1.7, z * 1.7)) * smooth(-.2, .7, ny), far = smooth(6, 14, r) * .75, f = live[Math.floor((n3(x * .35, y * .35, z * .35) * .5 + .5) * 14.9) % 5], g = .8 + .5 * n3(x * 1.3, y * 1.3 + 4, z * 1.3);
-      for (let j = 0; j < 3; j++) { c[j] = mix(mix(mix(lime[j], pink[j], a * .6), turf[j], b * .7), f[j] * 1.2, far); rock.C[v * 4 + j] = Math.round(255 * Math.sqrt(cl(c[j] * g, 0, 1))); }
-      rock.C[v * 4 + 3] = 255; { const q = cl((n3(x * .42 + 70, y * .42, z * .42) * .5 + .5) * 6 - .5, 0, 4.999), i = Math.floor(q), t = smooth(.35, .65, q - i); for (let j = 0; j < 3; j++) rock.A[v * 4 + j] = Math.round(255 * Math.sqrt(mix(crust[i][j], crust[i + 1][j], t))); } const sand = mix(1.28, cl(M[1], -1.27, 1.28), smooth(.3, .6, ny) * smooth(.45, .15, y - sb) * smooth(.6, -.1, edge(x, z))); rock.A[v * 4 + 3] = Math.round(127 + 100 * sand);
+  for (let q = 0; q < 4; q++) jobs.push(() => { // rock colours: turf over limestone; what creeps over it: corals in the light, sponges in vivid colours where no light reaches; far away the mottled tints of growth too small to model
+    const turf = [0x7d6a48, 0x6c6238, 0x86704e, 0x5e6440].map(hx), crust = [0x8a6a34, 0x6a7440, 0x946478, 0xa06c48, 0x5c7880, 0x74783e].map(hx), shade = [0xc4501c, 0x9c2436, 0xd89a2c, 0x6c3a86, 0xd0683c, 0xb03458].map(hx), live = [0x7a6430, 0x4c5a80, 0x5c7a44, 0x94607a, 0x8a6a3c].map(hx);
+    const blend = (T, f, j) => { f = cl(f * T.length - .5, 0, T.length - 1.001); const i = Math.floor(f); return mix(T[i][j], T[i + 1][j], smooth(.3, .7, f - i)); };
+    for (let v = Math.floor(rock.n * q / 4); v < Math.floor(rock.n * (q + 1) / 4); v++) {
+      const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], w = near(x, null, z), ny = rockN[v * 3 + 1], sb = seabed(x, z), a = n3(x * .5, y * .5 + 20, z * .5) * .5 + .5, b = n3(x * .42 + 70, y * .42, z * .42) * .5 + .5, far = smooth(5, 12, w) * .7, g = .85 + .4 * n3(x * 1.3, y * 1.3 + 4, z * 1.3), dim = smooth(.15, -.35, ny);
+      for (let j = 0; j < 3; j++) { rock.C[v * 4 + j] = Math.round(255 * Math.sqrt(cl(mix(blend(turf, a, j), blend(live, b, j) * 1.1, far) * g, 0, 1))); rock.A[v * 4 + j] = Math.round(255 * Math.sqrt(mix(blend(crust, b, j), blend(shade, a, j), dim))); }
+      rock.C[v * 4 + 3] = 255; const sand = mix(1.28, cl(M[1], -1.27, 1.28), smooth(.3, .6, ny) * smooth(.45, .15, y - sb) * smooth(1.5, .6, edge(x, z))); rock.A[v * 4 + 3] = Math.round(127 + 100 * sand);
     }
   });
 
@@ -626,54 +700,58 @@ export function create(ctx) {
   // ---- stamping: one colony in world space
   const placed = [];
   const U = [0, 0, 0], X = [0, 0, 0], Z = [0, 0, 0];
-  let cap = 1; const spent = [0, 0, 0, 0, 0, 0, 0, 0], LIMIT = [88000, 36000, 36000, 15000, 19000, 6000, 11000, 3000]; // triangles: hard near, far, soft near, far, then the same for crusts and carpets
+  let cap = 1, last = 0; const spent = [0, 0, 0, 0, 0, 0, 0, 0], LIMIT = [250000, 40000, 100000, 16000, 70000, 12000, 30000, 2000]; // triangles of the finest models: hard near the way, far, soft near, far, then the same for crusts and carpets
   // the frame of a colony: U out of the rock (g = how far it is drawn upright), X and Z across
   const frame = (n, g, yaw) => {
     let ux = n[0] * (1 - g), uy = n[1] * (1 - g) + g, uz = n[2] * (1 - g), k = 1 / (Math.hypot(ux, uy, uz) || 1); U[0] = ux * k; U[1] = uy * k; U[2] = uz * k;
     let cx = Math.cos(yaw), cz = Math.sin(yaw); k = cx * U[0] + cz * U[2]; X[0] = cx - U[0] * k; X[1] = -U[1] * k; X[2] = cz - U[2] * k; k = 1 / (Math.hypot(X[0], X[1], X[2]) || 1); X[0] *= k; X[1] *= k; X[2] *= k; Z[0] = X[1] * U[2] - X[2] * U[1]; Z[1] = X[2] * U[0] - X[0] * U[2]; Z[2] = X[0] * U[1] - X[1] * U[0];
   };
   const bb = new Float32Array(6);
-  // copy prototype q into bag b, in the frame, with these colours; its triangles go to list T (I or J) from place at
-  function lay(b, d, q, T, at, x, y, z, scale, sq, c, tint, ph, uo, uw, bs) {
-    const close = x * x + z * z < 30, v0 = b.n, uk = d.tile ? (d.free ? 0 : d.tile * scale) : 0, tl = d.soft ? Math.round((d.tl || .3) * 8) * 8 : 0;
+  // copy prototype q into bag b, in the frame, with these colours
+  function lay(b, d, q, x, y, z, scale, sq, c, tint, ph, uo, uw) {
+    const v0 = b.n, at = b.ni, T = b.I, uk = d.tile ? (d.free ? 0 : d.tile * scale) : 0, tl = d.soft ? Math.round((d.tl || .3) * 8) * 16 : 0;
     for (let v = 0; v < q.n; v++) {
       const px = q.p[v * 3] * scale, py = q.p[v * 3 + 1] * scale * sq, pz = q.p[v * 3 + 2] * scale, nx = q.nn[v * 3], ny = q.nn[v * 3 + 1], nz = q.nn[v * 3 + 2], o = v0 + v, wx = x + X[0] * px + U[0] * py + Z[0] * pz, wy = y + X[1] * px + U[1] * py + Z[1] * pz, wz = z + X[2] * px + U[2] * py + Z[2] * pz;
       b.P[o * 3] = wx; b.P[o * 3 + 1] = wy; b.P[o * 3 + 2] = wz; for (let j = 0; j < 3; j++) b.N[o * 4 + j] = Math.round((X[j] * nx + U[j] * ny + Z[j] * nz) * 127); b.N[o * 4 + 3] = 127;
       if (wx < bb[0]) bb[0] = wx; if (wx > bb[3]) bb[3] = wx; if (wy < bb[1]) bb[1] = wy; if (wy > bb[4]) bb[4] = wy; if (wz < bb[2]) bb[2] = wz; if (wz > bb[5]) bb[5] = wz;
-      const t = q.t[v], lay = q.l[v], foot = d.soft ? 1 : smooth(-.02, .05 + .09 * d.w * scale, py), mot = d.soft ? 1 : (1 + .26 * n3(wx * 5.1, wy * 5.1, wz * 5.1) + (close ? .16 * n3(wx * 14, wy * 14 + 7, wz * 14) : 0)) * mix(.70, 1, foot), pic = lay == L.fan || lay == L.feather, wp = d.wp && (lay == L.pores || lay == L.skin || lay == L.sponge || d.lay);
+      const t = q.t[v], lay = q.l[v], foot = d.soft ? 1 : smooth(-.02, .05 + .09 * d.w * scale, py), mot = d.soft ? 1 : (1 + .26 * n3(wx * 5.1, wy * 5.1, wz * 5.1) + .16 * n3(wx * 14, wy * 14 + 7, wz * 14)) * mix(.70, 1, foot), pic = lay == L.fan || lay == L.feather || lay == L.polyp, wp = d.wp && (lay == L.pores || lay == L.skin || lay == L.sponge || d.lay);
       for (let j = 0; j < 3; j++) { b.C[o * 4 + j] = Math.round(255 * Math.sqrt(cl((t > 1.5 ? c[2][j] : mix(c[0][j], c[1][j], t)) * tint[j] * mot, 0, 1))); b.A[o * 4 + j] = Math.round(255 * Math.sqrt(cl(c[2][j], 0, 1))); }
       b.C[o * 4 + 3] = Math.round(255 * cl(q.a[v] * mix(.48, 1, foot), 0, 1)); b.A[o * 4 + 3] = d.soft ? ph : lay == L.mantle ? ph : lay == L.skin ? 50 : lay == L.pores ? 40 + 130 * smooth(.45, 1, Math.min(t, 1)) : lay == L.sponge ? 110 : 215;
       b.E[o * 4] = wp ? d.tile * 1000 : Math.round(cl(pic ? q.u[v * 2] : q.u[v * 2] * (uk || 4) + uo, -32, 32) * 1000); b.E[o * 4 + 1] = Math.round(cl(pic ? q.u[v * 2 + 1] : q.u[v * 2 + 1] * (uk || 4) + uw, -32, 32) * 1000);
-      b.E[o * 4 + 2] = lay + (wp ? 8 : tl); b.E[o * 4 + 3] = Math.round(cl(q.b[v] * bs, 0, 5) * 1000);
+      b.E[o * 4 + 2] = lay + (wp ? 16 : tl); b.E[o * 4 + 3] = Math.round(cl(q.b[v] * scale, 0, 5) * 1000);
     }
     for (let j = 0; j < q.i.length; j++) T[at + j] = q.i[j] + v0;
-    b.n += q.n;
+    b.n += q.n; b.ni += q.i.length;
   }
-  function stamp(kind, x, y, z, n, scale, { yaw = R() * TAU, pal, lod, sink = 0, up, sq = 1, own } = {}) {
-    const d = K[kind], r = Math.hypot(x, y, z), far = r / Math.sqrt(Math.max(kind == 'bush' || kind == 'finger' ? .5 : .4, d.w * scale * 1.6)), l = lod ?? (far < 3.3 ? 0 : far < 9.5 ? 1 : 2), v = own ? 0 : Math.floor(R() * proto[kind][l].length), q = own ? own[0] : proto[kind][l][v], b = d.soft ? soft : hard;
-    // the light tier draws the next simpler model instead, and leaves out small things far away
-    const q2 = own ? own[1] : l < 2 && kind != 'worm' ? proto[kind][l + 1][v] : null;
-    const bk = (own && kind != 'porites' ? 4 : 0) + (d.soft ? 2 : 0) + (Math.hypot(x, z) < NEARR ? 0 : 1), nq2 = q2 ? q2.n : 0, iq2 = q2 ? q2.i.length : 0; if (b.n + q.n + nq2 > b.max || b.ni + q.i.length > b.maxI || b.nj + iq2 > b.J.length || kind != 'worm' && spent[bk] + q.i.length / 3 > LIMIT[bk] * cap) return false;
+  // free = metres of open water this one leaves round the way
+  function stamp(kind, x, y, z, n, scale, { yaw = R() * TAU, pal, sink = 0, up, sq = 1, own, free = .55 } = {}) {
+    const d = K[kind], w = near(x, y, z) - d.w * scale, best = own || w < REACH[0] + .6 ? 0 : w < REACH[1] + .5 ? 1 : 2, v = own ? 0 : Math.floor(R() * proto[kind][0].length), q = own || proto[kind].map((l) => l[v]), b = d.soft ? soft : hard;
+    const bk = (own && kind != 'porites' ? 4 : 0) + (d.soft ? 2 : 0) + (w < 3.4 ? 0 : 1), cost = q[best].i.length / 3; let nv = 0, ni = 0; for (let l = best; l < 3; l++) if (q[l]) { nv += q[l].n; ni += q[l].i.length; }
+    if (b.n + nv > b.max || b.ni + ni > b.maxI || kind != 'worm' && spent[bk] + cost > LIMIT[bk] * cap) return false;
     const c = d.pal[pal ?? Math.floor(R() * d.pal.length)].map(rich); frame(n, up ?? d.up, yaw);
-    if (kind == 'finger' && r < 12) sink -= seat(x, y, z, scale);
-    const hue = .86 + .24 * R(), warm = .94 + .12 * R(), T = [hue * warm, hue, hue / warm], ph = Math.round(R() * 255), uo = R() * 3, uw = R() * 3, i0 = b.ni, j0 = b.nj;
-    spent[bk] += q.i.length / 3; bb[0] = bb[1] = bb[2] = 1e9; bb[3] = bb[4] = bb[5] = -1e9; x -= U[0] * sink; y -= U[1] * sink; z -= U[2] * sink;
-    lay(b, d, q, b.I, i0, x, y, z, scale, sq, c, T, ph, uo, uw, scale); b.ni += q.i.length;
-    if (q2) { lay(b, d, q2, b.J, j0, x, y, z, scale, sq, c, T, ph, uo, uw, scale); b.nj += iq2; }
-    const mx = (bb[0] + bb[3]) / 2, mz = (bb[2] + bb[5]) / 2, dist = Math.hypot(mx, mz); b.units.push([i0, q.i.length, sector(mx, mz), dist, dist < NEARR ? 0 : 1, q2 ? j0 : -1, iq2, d.w * scale * (kind == 'tree' || kind == 'anemone' ? 4 : 1) / Math.max(dist, 1)]);
+    if (kind == 'finger' && w < 9) sink -= seat(x, y, z, scale);
+    const hue = .86 + .24 * R(), warm = .94 + .12 * R(), T = [hue * warm, hue, hue / warm], ph = Math.round(R() * 255), uo = R() * 3, uw = R() * 3, u = [0], v0 = b.n, i0 = b.ni;
+    bb[0] = bb[1] = bb[2] = 1e9; bb[3] = bb[4] = bb[5] = -1e9; x -= U[0] * sink; y -= U[1] * sink; z -= U[2] * sink;
+    for (let l = best; l < 3; l++) {
+      const a = b.ni; if (q[l]) lay(b, d, q[l], x, y, z, scale, sq, c, T, ph, uo, uw); if (l == best) { for (let j = 0; j < l; j++) u.push(a, b.ni - a);
+        // nothing within arm's reach of the way
+        for (const p of WAY) { const e = Math.max(bb[0] - p[0], 0, p[0] - bb[3]), f = Math.max(bb[1] - p[1], 0, p[1] - bb[4]), g = Math.max(bb[2] - p[2], 0, p[2] - bb[5]); if (e * e + f * f + g * g < free * free) { b.n = v0; b.ni = i0; return false; } } }
+      u.push(a, b.ni - a);
+    }
+    spent[bk] += cost; last = v0; const mx = (bb[0] + bb[3]) / 2, mz = (bb[2] + bb[5]) / 2; u[0] = stretch(mx, mz); b.units.push(u);
     placed.push([mx, mz, d.w * scale * (kind == 'crust' ? .45 : kind == 'mat' ? .35 : 1), bb[4], kind, kind == 'anemone' || kind == 'worm' || kind == 'star' ? 0 : 1, y, z]); return true;
   }
   // ---- growth that follows the rock. probe: height of the rock's own triangles over the tangent plane at px, pz in the frame, seen from h0
-  const TG = 64, TC = .44, tg = { at: new Int32Array(TG * TG + 1), list: null };
+  const TG = 72, TC = .4, TX = .4 - TG * TC / 2, TZ = 5 - TG * TC / 2, tg = { at: new Int32Array(TG * TG + 1), list: null }, tx = (v) => Math.floor((v - TX) / TC), tz = (v) => Math.floor((v - TZ) / TC);
   jobs.push(() => { // a grid of the rock triangles within 14 m
-    const P = rock.P, I = rock.I, c = (v) => Math.floor(v / TC) + TG / 2; for (let pass = 0; pass < 2; pass++) {
-      for (let t = 0; t < rock.ni; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3; if (Math.abs(P[a]) > 13.5 || Math.abs(P[a + 2]) > 13.5) continue; const x0 = c(Math.min(P[a], P[b], P[d])), x1 = c(Math.max(P[a], P[b], P[d])), z0 = c(Math.min(P[a + 2], P[b + 2], P[d + 2])), z1 = c(Math.max(P[a + 2], P[b + 2], P[d + 2])); if (x0 < 0 || z0 < 0 || x1 >= TG || z1 >= TG) continue;
+    const P = rock.P, I = rock.I; for (let pass = 0; pass < 2; pass++) {
+      for (let t = 0; t < rock.ni; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3, x0 = tx(Math.min(P[a], P[b], P[d])), x1 = tx(Math.max(P[a], P[b], P[d])), z0 = tz(Math.min(P[a + 2], P[b + 2], P[d + 2])), z1 = tz(Math.max(P[a + 2], P[b + 2], P[d + 2])); if (x0 < 0 || z0 < 0 || x1 >= TG || z1 >= TG) continue;
         for (let k = z0; k <= z1; k++) for (let i = x0; i <= x1; i++) { const q = k * TG + i; if (pass) tg.list[--tg.at[q]] = t; else tg.at[q]++; } }
       if (!pass) { let n = 0; for (let q = 0; q <= TG * TG; q++) { n += tg.at[q]; tg.at[q] = n; } tg.list = new Int32Array(n); } }
   });
   const probe = (x, y, z, px, pz, h0) => {
-    const ox = x + X[0] * px + Z[0] * pz + U[0] * h0, oy = y + X[1] * px + Z[1] * pz + U[1] * h0, oz = z + X[2] * px + Z[2] * pz + U[2] * h0, dx = -U[0], dy = -U[1], dz = -U[2], far = h0 * 2.2, P = rock.P, I = rock.I, c = (v) => Math.floor(v / TC) + TG / 2; let best = far;
-    const x0 = c(Math.min(ox, ox + dx * far)), x1 = c(Math.max(ox, ox + dx * far)), z0 = c(Math.min(oz, oz + dz * far)), z1 = c(Math.max(oz, oz + dz * far));
+    const ox = x + X[0] * px + Z[0] * pz + U[0] * h0, oy = y + X[1] * px + Z[1] * pz + U[1] * h0, oz = z + X[2] * px + Z[2] * pz + U[2] * h0, dx = -U[0], dy = -U[1], dz = -U[2], far = h0 * 2.2, P = rock.P, I = rock.I; let best = far;
+    const x0 = tx(Math.min(ox, ox + dx * far)), x1 = tx(Math.max(ox, ox + dx * far)), z0 = tz(Math.min(oz, oz + dz * far)), z1 = tz(Math.max(oz, oz + dz * far));
     for (let k = Math.max(0, z0); k <= Math.min(TG - 1, z1); k++) for (let i = Math.max(0, x0); i <= Math.min(TG - 1, x1); i++) for (let m = tg.at[k * TG + i], e = tg.at[k * TG + i + 1]; m < e; m++) { // ray against triangle
       const t = tg.list[m], a = I[t] * 3, b = I[t + 1] * 3, d = I[t + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[d] - ax, vy = P[d + 1] - ay, vz = P[d + 2] - az, hx = dy * vz - dz * vy, hy = dz * vx - dx * vz, hz = dx * vy - dy * vx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-9) continue;
       const sx = ox - ax, sy = oy - ay, sz = oz - az, u = (sx * hx + sy * hy + sz * hz) / det; if (u < -1e-4 || u > 1.0001) continue; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (dx * qx + dy * qy + dz * qz) / det; if (v < -1e-4 || u + v > 1.0001) continue; const w = (vx * qx + vy * qy + vz * qz) / det; if (w > 0 && w < best) best = w; }
@@ -682,7 +760,7 @@ export function create(ctx) {
   const seat = (x, y, z, s) => { let a = 0, m = 0; for (let i = 0; i < 9; i++) { const q = i * 2.39996, e = .19 * s * Math.sqrt((i + .5) / 9), h = Math.max(-.05, probe(x, y, z, Math.cos(q) * e, Math.sin(q) * e, .3)); a += h / 9; if (h > m) m = h; } return cl(.7 * m + .3 * a, 0, .08 * s); };
   // a living crust: a lobed sheet with knobs and hollows of its own, dark between them, thinning out at a pale rim that is still growing
   function crust(x, y, z, n, size, pal) {
-    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * d.pal.length); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 36 : 28, rg = [0, .22, .42, .60, .76, .90, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .012 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .30 : .02;
+    const d = K.crust, yaw = R() * TAU; pal ??= Math.floor(R() * 8); frame(n, 0, yaw); const head = d.lay[pal] < 2, nv = size > .26 ? 36 : 28, rg = [0, .22, .42, .60, .76, .90, 1.0], H = [], ph = R() * 9, w3 = .05 + .08 * R(), a0 = R() * 40, amp = head ? .012 : pal > 7 ? .022 : .055, fq = head ? 5 : 10 + 4 * R(), hi = head ? size * .30 : .02;
     const out = (a) => size * (1 + w3 * Math.sin(a * 2 + ph * 3) + .07 * Math.sin(a * 3 + ph) + .04 * Math.sin(a * 5 + ph * 2.3) + .16 * n3(Math.cos(a) * 2.2 + a0, Math.sin(a) * 2.2, ph) + .08 * n3(Math.cos(a) * 5 + a0, Math.sin(a) * 5, ph));
     for (let i = 0; i < 7; i++) { H.push([]); for (let j = 0; j < nv; j++) { const a = j / nv * TAU, r = rg[i] * out(a); H[i].push(!i && j ? H[0][0] : probe(x, y, z, Math.cos(a) * r, Math.sin(a) * r, Math.min(.35, size * .8))); } }
     // where the rock falls away the sheet hangs over a little and no more
@@ -690,123 +768,129 @@ export function create(ctx) {
     const make = (rows, st) => { const s = new Soup(), m = nv / st; s.sheet(rows.length - 1, m, d.lay[pal], -1, (u, v, o) => {
       const i = rows[Math.round(u * (rows.length - 1))], q = rg[i], j = (Math.round(v * m) * st) % nv, a = j / nv * TAU, r = q * out(a), X1 = Math.cos(a) * r, Z1 = Math.sin(a) * r, e = 1 - q ** 5, b = 1 - 1.7 * Math.abs(n3(X1 * fq + a0, H[i][j] * fq, Z1 * fq)), k = n3(X1 * 5 + a0, 3, Z1 * 5);
       o[0] = X1; o[2] = Z1; o[1] = H[i][j] + (i == 6 ? -.03 : .010 + (hi * Math.sqrt(Math.max(0, 1 - q ** 3)) + amp * Math.max(0, b) + .010) * e); o[3] = X1; o[4] = Z1; o[5] = i == 6 ? .8 : cl(.12 + .55 * Math.max(0, b) + .22 * k + (i == 5 ? .22 : 0), 0, 1); o[6] = i == 6 ? .55 : .50 + .5 * cl(b + .25, 0, 1); }, true); return s.done(); };
-    return stamp('crust', x, y, z, n, 1, { yaw, pal, own: [make([0, 1, 2, 3, 4, 5, 6], 1), make([0, 2, 4, 6], 2)], lod: 0 });
+    return stamp('crust', x, y, z, n, 1, { yaw, pal, own: [make([0, 1, 2, 3, 4, 5, 6], 1), make([0, 2, 4, 6], 2), size > .24 ? make([0, 4, 6], 4) : null] });
   }
   // a carpet of button polyps: each a shallow cup of tentacles round a coloured mouth disc, some 4 cm across (estimate, the large end)
   function mat(x, y, z, n, count, pal, big = 1) {
     const yaw = R() * TAU; frame(n, 0, yaw); const pts = [], pitch = .040 * big, a0 = R() * 9; for (let i = 0; i < count; i++) { const r = Math.sqrt(i + .3) * pitch * .56 * (1 + .18 * Math.sin(i * 2.39996 * 2 + a0)), a = i * 2.39996 + (R() - .5) * .35, px = Math.cos(a) * r, pz = Math.sin(a) * r, h = probe(x, y, z, px, pz, .25); if (h > -.2) pts.push([px, h, pz, big * (.0165 + .008 * R()), R() * 6, (R() - .5) * .7, (R() - .5) * .7]); }
     const make = (m, st, g) => { const s = new Soup(); for (let i = 0; i < pts.length; i += st) { const p = pts[i], v0 = s.count, r = p[3] * g, h = .016 + .4 * r, d = nr(p[5], 1, p[6]); s.v(p[0], p[1] + h * .62, p[2], d[0], d[1], d[2], p[0] * 60, p[2] * 60, 1, .85, .012, L.skin);
       for (let j = 0; j < m; j++) { const a = p[4] + j / m * TAU, c = Math.cos(a), e = Math.sin(a), q = r * (j & 1 && m > 6 ? .72 : 1); s.v(p[0] + c * q, p[1] + h - (c * d[0] + e * d[2]) * r, p[2] + e * q, d[0] - c * .45, d[1], d[2] - e * .45, p[0] * 60 + c, p[2] * 60 + e, 0, j & 1 && m > 6 ? .6 : 1, .018, L.skin); s.i.push(v0, v0 + 1 + (j + 1) % m, v0 + 1 + j); } } return s.done(); };
-    return stamp('mat', x, y, z, n, 1, { yaw, pal, own: [make(Math.hypot(x, y, z) < 4 ? 10 : 6, 1, 1.05), make(4, 2, 1.45)], lod: 0 });
+    return stamp('mat', x, y, z, n, 1, { yaw, pal, own: [make(10, 1, 1.05), make(4, 2, 1.45), null] });
   }
   const norm = (x, y, z) => { const e = .06; return nr(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)); };
   // hang: a colony under whatever lies above height y0; set (below): on top of whatever lies below it
   const hang = (kind, x, z, y0, scale, o = {}) => { let y = y0; for (let i = 0; i < 90; i++) { const d = field(x, y, z); if (d < .005) break; y += Math.max(.01, d * .7); } if (y > y0 + 4) return; stamp(kind, x, y, z, norm(x, y, z), scale, { sink: .03 * scale, up: 0, ...o }); };
   // finger corals need rock under them: from the sand they are moved up the bank until they stand on it
   const ROCK = .34, ashore = (p) => { for (let i = 0; i < 16; i++) { const b = bank(p[0], p[1]); if (b >= ROCK) return; const e = .08, u = bank(p[0] + e, p[1]) - bank(p[0] - e, p[1]), v = bank(p[0], p[1] + e) - bank(p[0], p[1] - e), k = Math.min(.12, ROCK + .02 - b) / (Math.hypot(u, v) || 1); p[0] += u * k; p[1] += v * k; } };
-  const later = [], put = (...a) => later.push(a), set = (kind, x, z, scale, o = {}) => { if (kind == 'finger') { const p = [x, z]; ashore(p); x = p[0]; z = p[1]; } const y = drop(x, z, o.y0 ?? 2.6, o.arch !== false); if (o.lod === 0 && Math.hypot(x, y, z) > 3.45 && 'finger bush comb'.includes(kind)) o.lod = 1; stamp(kind, x, y, z, o.n || norm(x, y, z), scale, { sink: (K[kind].sink || .03) * scale, ...o }); };
-  // wall: a colony on the first rock a look from the viewer meets, in compass direction deg (from +z towards +x) at height y
-  const wall = (kind, deg, y, scale, o = {}) => { const a = deg * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a); let t = 1.5; for (let i = 0; i < 160 && t < 14; i++) { const d = field(dx * t, y, dz * t); if (d < .006) break; t += Math.max(.012, d * .7); } if (t < 14) { const x = dx * t, z = dz * t, n = norm(x, y, z); if (kind == 'mat') mat(x, y, z, n, scale, o.pal); else if (kind == 'crust') crust(x, y, z, n, scale, o.pal); else stamp(kind, x, y, z, n, scale, { sink: .03 * scale, ...o }); } };
+  const later = [], put = (...a) => later.push(a), set = (kind, x, z, scale, o = {}) => { if (kind == 'finger') { const p = [x, z]; ashore(p); x = p[0]; z = p[1]; } const y = drop(x, z, o.y0 ?? 2.6, o.arch !== false); stamp(kind, x, y, z, o.n || norm(x, y, z), scale, { sink: (K[kind].sink || .03) * scale, ...o }); };
+  // shoot: a colony on the first rock a look from a point meets, in compass direction yaw (from +z towards +x), pitch degrees up; wall: the same, level, from the middle of the garden at height y
+  const shoot = (kind, e, yaw, pitch, scale, o = {}, far = 14) => { const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, dx = Math.sin(a) * Math.cos(b), dy = Math.sin(b), dz = Math.cos(a) * Math.cos(b); let t = o.t0 || 0; for (let i = 0; i < 240 && t < far; i++) { const d = field(e[0] + dx * t, e[1] + dy * t, e[2] + dz * t); if (d < .006) break; t += Math.max(.012, d * .6); }
+    if (t >= far) return; const x = e[0] + dx * t, y = e[1] + dy * t, z = e[2] + dz * t, n = norm(x, y, z); if (kind == 'mat') mat(x, y, z, n, scale, o.pal); else if (kind == 'crust') crust(x, y, z, n, scale, o.pal); else stamp(kind, x, y, z, n, scale, { sink: .03 * scale, ...o }); };
+  const wall = (kind, deg, y, scale, o = {}) => shoot(kind, [0, y, 0], deg, 0, scale, { t0: 1.5, ...o });
   const fanYaw = Math.atan2(-SWELL.dir[0], SWELL.dir[1]) ; // blade broadside to the swell
 
-  let hero = null;
+  let hero = null, heroAt = 0;
   jobs.push(() => { // the composed views, by hand
     for (let i = 0; i < nAnemones; i++) stamp('anemone', anemones[i * 4], anemones[i * 4 + 1] - .13, anemones[i * 4 + 2], [0, 1, 0], anemones[i * 4 + 3] / .25, { pal: i % 3, lod: i < 3 ? 0 : 1 });
-    stamp('porites', HEAD[0], drop(HEAD[0], HEAD[1]) - .1, HEAD[1], [0, 1, 0], .78, { pal: 0, yaw: 0, own: hero = [P.porites(rng(5), 0, true), P.porites(rng(5), 1, true)] });
+    stamp('porites', HEAD[0], drop(HEAD[0], HEAD[1]) - .1, HEAD[1], [0, 1, 0], .78, { pal: 0, yaw: 0, own: hero = [P.porites(rng(5), 0, true), P.porites(rng(5), 1, true), P.porites(rng(5), 1)], free: .4 }); heroAt = last;
     // front: tables at two heights on the left, a thicket on the right of the channel
-    put('table', -1.95, 4.5, .95, { pal: 0, lod: 0 }); put('table', -1.35, 6.3, .62, { pal: 1 }); put('table', 2.65, 5.3, .8, { pal: 3 });
-    put('staghorn', 2.6, 1.6, 1.15, { pal: 1, lod: 0 }); put('staghorn', 2.7, .85, 1.0, { pal: 1, lod: 0 }); put('staghorn', 2.6, 3.75, 1.1, { pal: 0, lod: 0 }); put('staghorn', -2.2, -.35, 1.1, { pal: 4, lod: 0 }); put('staghorn', -2.8, -.9, 1.1, { pal: 4 });
-    put('brain', -1.55, 2.35, .36, { pal: 2, lod: 0 }); put('comb', 1.5, 3.65, .26, { pal: 3, lod: 0 }); put('brain', 3.2, -1.9, .46, { pal: 2, lod: 0 });
-    put('clam', 1.50, 1.38, .42, { pal: 0, lod: 0, yaw: 2.05, up: 0, sink: -.03, n: [-.27, .93, -.25] }); put('clam', -1.2, -3.5, FORMS.clam.gigas * .8, { pal: 1, lod: 0, yaw: 2.4 }); put('clam', -1.62, 1.5, .24, { pal: 2, lod: 0, yaw: 1.2 });
-    put('plates', 1.55, 4.7, 1.3, { pal: 0 }); put('plates', -2.35, 3.75, 1.2, { pal: 2, lod: 0 }); put('barrel', -3.0, 7.0, .95, { pal: 0, y0: .6 }); put('barrel', 4.3, -.9, .9, { pal: 0, lod: 0 });
-    put('leather', 1.95, -1.35, 1.05, { pal: 0, lod: 0 }); put('leather', 2.35, -1.75, .8, { pal: 1, lod: 0 }); put('leather', -2.6, -1.85, 1.0, { pal: 2, lod: 0 });
+    put('table', -1.95, 4.5, .95, { pal: 0 }); put('table', -1.35, 6.3, .62, { pal: 1 }); put('table', 2.65, 5.3, .8, { pal: 3 });
+    put('staghorn', 2.6, 1.6, 1.15, { pal: 1 }); put('staghorn', 2.7, .85, 1.0, { pal: 1 }); put('staghorn', 2.6, 3.75, 1.1, { pal: 0 }); put('staghorn', -2.2, -.35, 1.1, { pal: 4 }); put('staghorn', -2.8, -.9, 1.1, { pal: 4 });
+    put('brain', -1.55, 2.35, .36, { pal: 2 }); put('comb', 1.5, 3.65, .26, { pal: 3 }); put('brain', 3.2, -1.9, .46, { pal: 2 });
+    put('clam', 1.50, 1.38, .42, { pal: 0, yaw: 2.05, up: 0, sink: -.03, n: [-.27, .93, -.25] }); put('clam', -1.2, -3.5, FORMS.clam.gigas * .8, { pal: 1, yaw: 2.4 }); put('clam', -1.62, 1.5, .24, { pal: 2, yaw: 1.2 });
+    put('plates', 1.55, 4.7, 1.3, { pal: 0 }); put('plates', -2.35, 3.75, 1.2, { pal: 2 }); put('barrel', -3.0, 7.0, .95, { pal: 0, y0: .6 }); put('barrel', 4.3, -.9, .9, { pal: 0 });
+    put('leather', 1.95, -1.35, 1.05, { pal: 0 }); put('leather', 2.35, -1.75, .8, { pal: 1 }); put('leather', -2.6, -1.85, 1.0, { pal: 2 });
     // right: a fire-coloured fan beside the barrel, a pink and gold bed below it
-    put('fan', 4.75, -.15, 1.25, { pal: 1, yaw: fanYaw + 1.3, lod: 0 }); put('finger', 2.3, -.1 - .9, 1.25, { pal: 3, lod: 0 }); put('finger', 2.75, -1.35, 1.1, { pal: 4, lod: 0 }); put('bush', 3.3, -.35, 1.3, { pal: 0, lod: 0 }); put('finger', 3.45, .35, 1.4, { pal: 2, lod: 0 });
+    put('fan', 4.75, -.15, 1.25, { pal: 1, yaw: fanYaw + 1.3 }); put('finger', 2.3, -.1 - .9, 1.25, { pal: 3 }); put('finger', 2.75, -1.35, 1.1, { pal: 4 }); put('bush', 3.3, -.35, 1.3, { pal: 0 }); put('finger', 3.45, .35, 1.4, { pal: 2 });
     // behind: gold scrolls and a magenta bed to the right, neon cushions round the clam, a violet fan on the skyline
-    put('plates', 2.05, -3.0, 1.45, { pal: 0, lod: 0 }); put('bush', 1.55, -3.35, 1.35, { pal: 0, lod: 0 }); put('bush', 1.95, -3.65, 1.2, { pal: 0, lod: 0 }); put('finger', 2.55, -2.45, 1.4, { pal: 1, lod: 0 }); put('comb', 2.75, -3.2, .36, { pal: 0, lod: 0 });
-    put('finger', -.35, -3.85, 1.3, { pal: 0, lod: 0 }); put('finger', .05, -4.0, 1.2, { pal: 3, lod: 0 }); put('finger', -1.95, -3.75, 1.35, { pal: 5, lod: 0 }); put('comb', -2.15, -3.2, .3, { pal: 4, lod: 0 }); put('fan', .65, -5.6, 1.45, { pal: 0, yaw: Math.atan2(-5.6, .65) + 1.4, lod: 0 }); put('table', -1.0, -4.8, .8, { pal: 4, lod: 0 });
+    put('plates', 2.05, -3.0, 1.45, { pal: 0 }); put('bush', 1.55, -3.35, 1.35, { pal: 0 }); put('bush', 1.95, -3.65, 1.2, { pal: 0 }); put('finger', 2.55, -2.45, 1.4, { pal: 1 }); put('comb', 2.75, -3.2, .36, { pal: 0 });
+    put('finger', -.35, -3.85, 1.3, { pal: 0 }); put('finger', .05, -4.0, 1.2, { pal: 3 }); put('finger', -1.95, -3.75, 1.35, { pal: 5 }); put('comb', -2.15, -3.2, .3, { pal: 4 }); put('fan', .65, -5.6, 1.45, { pal: 0, yaw: Math.atan2(-5.6, .65) + 1.4 }); put('table', -1.0, -4.8, .8, { pal: 4 });
     // left
-    put('finger', -1.75, -.55, 1.2, { pal: 2, lod: 0 }); put('finger', -2.05, .15, 1.15, { pal: 0, lod: 0 }); put('fan', -3.9, .35, 1.05, { pal: 3, yaw: fanYaw + .3, lod: 0 }); put('tubes', -2.5, -.2, 1.25, { pal: 2, lod: 0 });
+    put('finger', -1.75, -.55, 1.2, { pal: 2 }); put('finger', -2.05, .15, 1.15, { pal: 0 }); put('fan', -3.9, .35, 1.05, { pal: 3, yaw: fanYaw + .3 }); put('tubes', -2.5, -.2, 1.25, { pal: 2 });
     // fans and whips on the pinnacle and along the lip, against the blue
-    for (const [x, z, s, p] of [[-3.55, 4.75, 1.0, 0], [-4.35, 5.0, 1.25, 1], [-5.6, 2.6, 1.2, 3], [-6.1, 1.2, .95, 2], [-3.3, 8.2, 1.2, 3], [-1.9, 10.4, 1.1, 0]]) put('fan', x, z, s, { pal: p, yaw: fanYaw + (R() - .5) * .3, lod: 0 });
-    for (const [x, z, s, p] of [[-4.6, 3.4, 1.1, 0], [-5.9, .1, 1.2, 2], [-2.6, 7.9, 1.0, 1], [5.4, 5.4, 1.1, 0]]) put('whip', x, z, s, { pal: p, lod: 0 });
+    for (const [x, z, s, p] of [[-3.55, 4.75, 1.0, 0], [-4.35, 5.0, 1.25, 1], [-5.6, 2.6, 1.2, 3], [-6.1, 1.2, .95, 2], ]) put('fan', x, z, s, { pal: p, yaw: fanYaw + (R() - .5) * .3 });
+    for (const [x, z, s, p] of [[-4.6, 3.4, 1.1, 0], [-5.9, .1, 1.2, 2], [-2.6, 7.4, 1.0, 1], [5.4, 5.4, 1.1, 0]]) put('whip', x, z, s, { pal: p });
     for (const [x, z, s, p] of [[-3.75, 5.35, 1.2, 0], [3.1, 2.0, 1.1, 2], [-3.0, -3.0, 1.1, 0], [3.0, -5.3, 1.2, 1], [1.75, 6.2, 1.0, 0], [-.3, 9.5, 1.3, 2]]) put('feather', x, z, s * .2, { pal: p, y0: 3.5 });
-    for (const [x, z, s, p] of [[.9, 9.6, .8, 2], [2.0, 9.4, .9, 1]]) put('table', x, z, s, { pal: p, y0: 3.5, lod: 1 }); put('fan', -1.2, 9.3, .9, { pal: 1, y0: 3.5, yaw: fanYaw, lod: 0 }); put('fan', 1.5, 9.1, .8, { pal: 2, y0: 3.5, yaw: fanYaw, lod: 0 });
-    put('staghorn', -.35, -4.35, 1.25, { pal: 0 }); put('staghorn', .35, -4.7, 1.2, { pal: 0 }); put('staghorn', -.1, -5.1, 1.2, { pal: 0 }); put('table', 1.1, -4.0, .85, { pal: 1, lod: 0 }); put('fan', -1.7, -5.2, 1.2, { pal: 1, yaw: Math.atan2(-5.2, -1.7) + 1.8, lod: 0 });
+    //ARCHTOP
+    put('staghorn', -.35, -4.35, 1.25, { pal: 0 }); put('staghorn', .35, -4.7, 1.2, { pal: 0 }); put('staghorn', -.1, -5.1, 1.2, { pal: 0 }); put('table', 1.1, -4.0, .85, { pal: 1 }); put('fan', -1.7, -5.2, 1.2, { pal: 1, yaw: Math.atan2(-5.2, -1.7) + 1.8 });
     // the slope right below on the left, seen from closest
-    put('bush', -1.3, 1.5, 1.0, { pal: 0, lod: 0 }); put('comb', -.98, 2.2, .2, { pal: 0, lod: 0 }); put('comb', -1.22, 2.0, .15, { pal: 0, lod: 0 }); put('finger', -.9, 1.72, .8, { pal: 1, lod: 0 }); put('staghorn', -1.7, .75, .8, { pal: 3, lod: 0 }); put('leather', -1.75, 1.95, .8, { pal: 0, lod: 0 }); put('finger', -1.5, 1.1, 1.0, { pal: 2, lod: 0 }); put('finger', -1.05, 3.0, .95, { pal: 0, lod: 0 }); put('finger', 1.65, 1.85, 1.0, { pal: 4, lod: 0 }); put('bush', 2.0, 3.3, 1.15, { pal: 3, lod: 0 }); put('finger', 1.75, 4.05, 1.1, { pal: 3, lod: 0 }); put('plates', -1.35, 2.75, .7, { pal: 1, lod: 0 }); put('tree', -1.55, .35, .8, { pal: 1, lod: 0, up: .8 });
+    put('bush', -1.3, 1.5, 1.0, { pal: 0 }); put('comb', -.98, 2.2, .2, { pal: 0 }); put('comb', -1.22, 2.0, .15, { pal: 0 }); put('finger', -.9, 1.72, .8, { pal: 1 }); put('staghorn', -1.7, .75, .8, { pal: 3 }); put('leather', -1.75, 1.95, .8, { pal: 0 }); put('finger', -1.5, 1.1, 1.0, { pal: 2 }); put('finger', -1.05, 3.0, .95, { pal: 0 }); put('finger', 1.65, 1.85, 1.0, { pal: 4 }); put('bush', 2.0, 3.3, 1.15, { pal: 3 }); put('finger', 1.75, 4.05, 1.1, { pal: 3 }); put('plates', -1.35, 2.75, .7, { pal: 1 }); put('tree', -1.55, .35, .8, { pal: 1, up: .8 });
     for (const [x, z, s] of [[.55, 1.9, .13], [-.75, 3.7, .12], [-.9, -1.9, .14]]) put('star', x, z, s, { sink: 0, pal: 0 });
-    put('tubes', -1.75, 3.2, 1.2, { pal: 0, lod: 0 }); put('tubes', 2.95, -.75, 1.2, { pal: 1, lod: 0 });
+    put('tubes', -1.75, 3.2, 1.2, { pal: 0 }); put('tubes', 2.95, -.75, 1.2, { pal: 1 });
   });
   jobs.push(() => { // soft corals and carpets on the faces turned towards the viewer: [kind, compass degrees, height, size, colours]
     for (const [k, a, y, s, p] of [['tree', 226, -.95, 1.35, 1], ['tree', 231, -.62, 1.2, 0], ['tree', 221, -.55, 1.0, 3], ['tree', 236, -1.05, 1.3, 0], ['tree', 217, -1.0, 1.1, 2], ['tree', 241, -.7, 1.0, 1], ['mat', 228, -1.32, 46, 0], ['mat', 234, -.3, 40, 2],
       ['tree', 152, -.75, 1.3, 2], ['tree', 156, -.45, 1.1, 0], ['tree', 148, -.95, 1.2, 1], ['tree', 159, -.9, 1.2, 0], ['tree', 327, -.35, 1.4, 0], ['tree', 322, .1, 1.3, 1], ['tree', 329, .3, 1.1, 2], ['tree', 319, -.45, 1.3, 3], ['tree', 63, -1.15, .9, 1], ['tree', 55, -1.2, .8, 0],
       ['tree', 346, -.6, 1.6, 0], ['tree', 344, .1, 1.5, 1], ['tree', 17, -.5, 1.7, 1], ['tree', 20, .2, 1.5, 2]]) wall(k, a, y, s, k == 'mat' ? { pal: p } : { pal: p, up: .2 }); });
   for (let q = 0; q < 9; q++) jobs.push(() => { for (let i = Math.floor(later.length * q / 9); i < Math.floor(later.length * (q + 1) / 9); i++) set(...later[i]);
-    if (q == 8) for (const [k, x, z, y, s, p] of [['tree', -1.3, 9.0, -.6, 1.7, 0], ['tree', -.5, 9.3, -.4, 2.0, 1], ['tree', .3, 9.2, -.4, 1.8, 2], ['tree', 1.1, 9.4, -.4, 2.0, 3], ['tree', 1.7, 9.3, -.6, 1.6, 0], ['tree', .7, 9.9, -.4, 1.6, 0], ['tree', 3.0, 1.5, -1.35, .8, 0], ['tree', 3.3, 1.8, -1.35, 1.0, 1], ['tree', 3.1, 2.4, -1.3, .8, 2], ['tubes', 3.5, 2.6, -1.35, .7, 0]]) hang(k, x, z, y, s, { pal: p, lod: s > 1.2 ? 1 : 0 }); });
+    if (q == 8) for (const [k, x, z, y, s, p] of [['tree', 3.0, 1.5, -1.35, .8, 0], ['tree', 3.3, 1.8, -1.35, 1.0, 1], ['tree', 3.1, 2.4, -1.3, .8, 2], ['tubes', 3.5, 2.6, -1.35, .7, 0], ['sun', 3.2, 2.9, -1.3, 1.4, 0]]) hang(k, x, z, y, s, { pal: p }); });
+  //ARCH
   jobs.push(() => { // worms on the Porites head next to the viewer
-    const q = hero[0]; let c = 0; const y0 = drop(HEAD[0], HEAD[1]) - .1; for (const u of hard.units) if (u[3] && Math.abs(u[1] - q.i.length) < 3) { const P0 = hard.P, a = hard.I[u[0]]; for (let t = 0; t < 400 && c < 34; t++) { const v = a + Math.floor(R() * q.n); if (v >= hard.n) continue; const x = P0[v * 3], y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (Math.hypot(x - HEAD[0], z - HEAD[1]) > .9 || hard.N[v * 4 + 1] < 10) continue; stamp('worm', x, y, z, [hard.N[v * 4] / 127, hard.N[v * 4 + 1] / 127, hard.N[v * 4 + 2] / 127], .027 + .010 * R(), { lod: 0, sink: .003 }); c++; } break; }
+    const q = hero[0], P0 = hard.P; for (let t = 0, c = 0; t < 400 && c < 34; t++) { const v = heroAt + Math.floor(R() * q.n), x = P0[v * 3], y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (hard.N[v * 4 + 1] < 10) continue; stamp('worm', x, y, z, [hard.N[v * 4] / 127, hard.N[v * 4 + 1] / 127, hard.N[v * 4 + 2] / 127], .027 + .010 * R(), { sink: .003 }); c++; }
   });
   // the garden: rock vertices are already spread evenly over the view, so darts thrown at them fill it evenly
   const order = []; const free = (x, y, z, w, f = .68) => { for (const p of placed) { const dx = p[0] - x, dz = p[1] - z, m = (p[2] + w) * f; if (dx * dx + dz * dz < m * m && Math.abs(p[6] - y) < p[2] + w) return false; } return true; };
-  jobs.push(() => { for (let v = 0; v < rock.n; v++) if (rock.A[v * 4 + 3] > 138) order.push(v); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; } });
+  jobs.push(() => { for (let v = 0; v < rock.n; v++) if (rock.A[v * 4 + 3] > 138 && rock.P[v * 3 + 1] > -11) order.push(v); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; } });
   // the clownfish need open water round their hosts
   const host = (x, z, w) => { for (let i = 0; i < nAnemones; i++) if (Math.hypot(x - anemones[i * 4], z - anemones[i * 4 + 2]) < anemones[i * 4 + 3] + .1 + w) return true; return false; };
   // the slopes closest to the viewer, where the eye rests: small colonies side by side, in drifts of one kind and colour
-  const SLOPE = [[48, 128, 0], [146, 214, 1], [236, 262, 2], [286, 338, 3]], SETS = [['finger', 3, 'bush', 0, 'mat', 1, 'tree', 1], ['bush', 0, 'finger', 5, 'mat', 3, 'comb', 0], ['tree', 0, 'finger', 2, 'mat', 4, 'bush', 3], ['finger', 1, 'mat', 2, 'tree', 3, 'finger', 4]];
-  for (let q = 0; q < 6; q++) jobs.push(() => { for (const [a0, a1, o] of SLOPE) for (let deg = a0 + q * 1.3; deg < a1; deg += 7.8) {
-    const y = -1.78 + 1.0 * R() * R() + .12 * q, a = deg * Math.PI / 180, dx = Math.sin(a), dz = Math.cos(a); let t = 1.45; for (let i = 0; i < 90 && t < 5.4; i++) { const f = field(dx * t, y, dz * t); if (f < .006) break; t += Math.max(.012, f * .7); }
-    const x = dx * t, z = dz * t, set = SETS[(Math.floor(deg / 23) + o) % 4], j = Math.floor((n3(x * 1.1 + 5, y, z * 1.1) * .5 + .5) * 3.99) * 2, kind = set[j], s = { finger: .75, bush: .75, mat: .6, tree: .7, comb: .2 }[kind] * (.8 + .6 * R()); if (t > 5.3 || bank(x, z) < (kind == 'finger' ? ROCK - .07 : .22) || host(x, z, .16) || !free(x, y, z, .15)) continue;
-    const n = norm(x, y, z); if (kind == 'mat') mat(x, y, z, n, 24 + Math.floor(20 * R()), set[j + 1]); else stamp(kind, x, y, z, n, s, { sink: .015 * s, pal: set[j + 1], lod: 1 });
+  const SETS = [['finger', 3, 'bush', 0, 'mat', 1, 'tree', 1], ['bush', 0, 'finger', 5, 'mat', 3, 'comb', 0], ['tree', 0, 'finger', 2, 'mat', 4, 'bush', 3], ['finger', 1, 'mat', 2, 'tree', 3, 'finger', 4]];
+  for (let q = 0; q < 8; q++) jobs.push(() => { for (let zz = -3.6 + q * .11; zz < 12.2; zz += .44) for (const side of [-1, 1]) {
+    const y = -1.78 + 1.0 * R() * R() + .09 * q, x0 = lane(Math.max(zz, -2.4)); let t = .5; for (let i = 0; i < 90 && t < 4; i++) { const f = field(x0 + side * t, y, zz); if (f < .006) break; t += Math.max(.012, f * .6); }
+    const x = x0 + side * t, z = zz, set = SETS[(Math.floor(zz / 1.7 + 9) + side + 1) % 4], j = Math.floor((n3(x * 1.1 + 5, y, z * 1.1) * .5 + .5) * 3.99) * 2, kind = set[j], s = { finger: .75, bush: .75, mat: .6, tree: .7, comb: .2 }[kind] * (.8 + .6 * R()); if (t > 3.9 || bank(x, z) < (kind == 'finger' ? ROCK - .07 : .22) || host(x, z, .16) || !free(x, y, z, .15)) continue;
+    const n = norm(x, y, z); if (kind == 'mat') mat(x, y, z, n, 24 + Math.floor(20 * R()), set[j + 1]); else stamp(kind, x, y, z, n, s, { sink: .015 * s, pal: set[j + 1] });
   } });
-  let dart = 0; const WAVES = 34;
+  let dart = 0; const WAVES = 44;
   // who grows where: patches of the same kind, tables and thickets in the light, plates on slopes, soft corals, fans and sponges on walls and under ledges
-  const pick = (x, y, z, n, r, big) => {
+  const pick = (x, y, z, n, w, big) => {
     const a = n3(x * .55 + 40, y * .4, z * .55) * .5 + .5, c = n3(x * .5, y * .4 + 60, z * .5 + 20) * .5 + .5, e = edge(x, z), q = R();
-    if (n[1] < .05) return q < .6 ? 'tree' : q < .8 ? 'tubes' : r > 3 ? 'fan' : 'tree';
-    if (n[1] < .45) return e > -2 && q < .35 ? 'fan' : q < .5 ? 'plates' : q < .72 ? 'tree' : q < .84 ? 'tubes' : 'comb';
+    if (n[1] < .05) return q < .5 ? 'tree' : q < .66 ? 'sun' : q < .82 ? 'tubes' : 'fan';
+    if (n[1] < .45) return e > -2 && q < .4 ? 'fan' : q < .5 ? 'plates' : q < .72 ? 'tree' : q < .84 ? 'tubes' : 'comb';
     if (big) { if (e > -1.2 && q < .5) return q < .28 ? 'fan' : 'whip'; return a < .36 ? 'staghorn' : a < .54 ? (q < .85 ? 'table' : 'porites') : a < .60 ? (q < .4 ? 'porites' : 'plates') : a < .7 ? (q < .6 ? 'plates' : 'table') : q < .5 ? 'staghorn' : 'table'; }
     if (e > -.8 && q < .3) return q < .15 ? 'fan' : 'whip';
     return c < .3 ? (q < .4 ? 'bush' : q < .8 ? 'finger' : 'comb') : c < .42 ? (q < .35 ? 'brain' : 'finger') : c < .56 ? (q < .4 ? 'leather' : q < .8 ? 'finger' : 'bush') : c < .7 ? (q < .35 ? 'comb' : q < .6 ? 'bush' : q < .88 ? 'finger' : 'feather') : q < .4 ? 'finger' : q < .62 ? 'plates' : q < .74 ? 'leather' : q < .8 ? 'barrel' : q < .9 ? 'bush' : 'brain';
   };
   const tone = (kind, x, z) => { const m = K[kind].pal.length; return R() < .2 ? Math.floor(R() * m) : Math.floor((n3(x * .42 + kind.length * 7.7, kind.charCodeAt(0), z * .42) * .5 + .5) * m * 2.999) % m; }; // neighbours of a kind mostly share a colour
-  // (large growth keeps out of the channel in front: the turtle and the manta come in along it)
-  const next = () => order[(dart++) % order.length], CR = [], BIG = Math.round(WAVES * .4), CUT = 4, THIN = 14 * CUT; // the thin growth goes in quarters, its tests are the longest
+  // (large growth keeps out of the channel: the turtle and the manta come in along it)
+  const next = () => order[(dart++) % order.length], CR = [], BIG = Math.round(WAVES * .4), CUT = 5, THIN = 20 * CUT; // the thin growth goes in small steps, its tests are the longest
   for (let w = 0; w < WAVES + THIN; w++) jobs.push(() => {
     if (w >= BIG && w < BIG + THIN) { // thin growth over the bare rock before the small colonies: crusts, then carpets of polyps
-      const q = Math.floor((w - BIG) / CUT); cap = 1; for (let i = 0; i < 220 / CUT; i++) {
-        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = Math.hypot(x, z), ny = rockN[v * 3 + 1]; if (r > 12 || r < 1.2 || ny < -.3 || bank(x, z) < .3 || host(x, z, .02)) continue; const near = r < NEARR;
-        const m = q >= 10; if (m && (r > 6.5 || R() < .4)) continue; const size = m ? .22 : (.17 + .36 * R() * R()) * (near ? .85 : 1.1); let ok = true;
+      const q = Math.floor((w - BIG) / CUT); cap = 1; for (let i = 0; i < 260 / CUT; i++) {
+        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), ny = rockN[v * 3 + 1]; if (r > 8 || y < -7 || bank(x, z) < .3 && edge(x, z) < .4 || host(x, z, .02)) continue; const close = r < 3.6;
+        const m = q >= 15; if (m && (r > 4 || R() < .4)) continue; const size = m ? .22 : (.17 + .36 * R() * R()) * (close ? .85 : 1.1); let ok = true;
         for (let j = 0; j < CR.length; j++) { const p = CR[j], a = p[0] - x, b = p[2] - z, c = p[1] - y, e = (p[3] + size) * .86, h = a * a + b * b; if (h < e * e && h + c * c < e * e) { ok = false; break; } } if (!ok) continue;
         // small colonies are spared close to the viewer only
-        for (let j = 0; j < placed.length; j++) { const p = placed[j]; if (p[2] <= .3 && r > 4.5 || !p[5]) continue; const a = p[0] - x, b = p[1] - z, e = p[2] <= .3 ? p[2] * .6 + size * .75 : p[2] * .85 + (p[4] == 'porites' || p[4] == 'clam' ? size : 0); if (a * a + b * b < e * e && p[4] != 'crust' && Math.abs(p[6] - y) < p[2]) { ok = false; break; } } if (!ok) continue;
-        const n = [rockN[v * 3], ny, rockN[v * 3 + 2]], pal = Math.floor((n3(x * .5 + 9, y * .5, z * .5) * .5 + .5) * 12 + R() * 2) % 8;
+        for (let j = 0; j < placed.length; j++) { const p = placed[j]; if (p[2] <= .3 && !close || !p[5]) continue; const a = p[0] - x, b = p[1] - z, e = p[2] <= .3 ? p[2] * .6 + size * .75 : p[2] * .85 + (p[4] == 'porites' || p[4] == 'clam' ? size : 0); if (a * a + b * b < e * e && p[4] != 'crust' && Math.abs(p[6] - y) < p[2]) { ok = false; break; } } if (!ok) continue;
+        const n = [rockN[v * 3], ny, rockN[v * 3 + 2]], pal = ny < .1 ? 8 + Math.floor(R() * 4) : Math.floor((n3(x * .5 + 9, y * .5, z * .5) * .5 + .5) * 12 + R() * 2) % 8;
         if (m ? mat(x, y, z, n, 26 + Math.floor(26 * R()), undefined) : crust(x, y, z, n, size, pal)) CR.push([x, y, z, size]); }
       return;
     }
-    const big = w < BIG, m = big ? 210 : 700; cap = big ? mix(.45, .60, w / BIG) : 1;
+    const big = w < BIG, m = big ? 210 : 620; cap = big ? mix(.45, .60, w / BIG) : 1;
     for (let i = 0; i < m && dart < 1e6; i++) {
-      const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = Math.hypot(x, z); const bk = r < NEARR ? 0 : 1; if (spent[bk] > LIMIT[bk] * cap * .995 && spent[bk + 2] > LIMIT[bk + 2] * cap * .995 || r > 34 || r < 1.55 || y < -13 || Math.hypot(x, y, z) < 1.5) continue;
+      const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), bk = r < 3.4 ? 0 : 1; if (spent[bk] > LIMIT[bk] * cap * .995 && spent[bk + 2] > LIMIT[bk + 2] * cap * .995 || r > 32) continue;
       const n = [rockN[v * 3], rockN[v * 3 + 1], rockN[v * 3 + 2]], kind = pick(x, y, z, n, r, big), d = K[kind]; if (n[1] < d.slope[0] || n[1] > d.slope[1] || kind == 'finger' && bank(x, z) < ROCK) continue;
-      const grow = 1 + smooth(5, 26, r) * 1.1; let s = mix(d.r[0], d.r[1], big ? .35 + .65 * R() : R() * R()) * grow; const wd = d.w * s; if (wd * 1.2 > r - 1.0) continue;
-      const head = r < 5 && (kind == 'comb' || kind == 'brain' || kind == 'porites'); // close to the viewer no massive head swallows its neighbours
-      if (host(x, z, wd) || !free(x, y, z, wd, head ? .95 : .68) || z > 2 && z < 13 && wd > .25 && Math.abs(x - lane(z)) < wd + .8) continue; const h = (kind == 'whip' ? 1.6 : kind == 'fan' ? 1 : kind == 'table' ? .55 : .5) * s; if (Math.hypot(x, y + h, z) < 1.25) continue;
+      const grow = 1 + smooth(4, 24, r) * 1.1; let s = mix(d.r[0], d.r[1], big ? .35 + .65 * R() : R() * R()) * grow; const wd = d.w * s;
+      const head = r < 3 && (kind == 'comb' || kind == 'brain' || kind == 'porites'); // close to the viewer no massive head swallows its neighbours
+      if (host(x, z, wd) || !free(x, y, z, wd, head ? .95 : .68) || z > 2 && z < 12 && y < .4 && wd > .25 && Math.abs(x - lane(z)) < wd + .8) continue;
       if (kind == 'staghorn' || kind == 'bush' || kind == 'finger' || kind == 'comb' && !big) { // thickets: several colonies of one clone side by side
-        const c = kind == 'staghorn' ? 3 : 2 + Math.floor(R() * 3), a = R() * 6, pal = tone(kind, x, z); for (let q = 0; q < c; q++) { const e = q ? wd * (kind == 'staghorn' ? .8 : 1.5) : 0, X = x + Math.cos(a + q * 2.2) * e, Z = z + Math.sin(a + q * 2.2) * e; if (q && (Math.hypot(X, Z) < 1.6 || bank(X, Z) < (kind == 'finger' ? ROCK : .15) || host(X, Z, wd))) continue; const Y = q ? drop(X, Z, y + .7) : y; if (Math.abs(Y - y) > .8 || q && head && !free(X, Y, Z, wd, .72)) continue; stamp(kind, X, Y, Z, q ? norm(X, Y, Z) : n, s * (.75 + .4 * R()), { sink: (d.sink || .04) * s, pal }); } continue;
+        const c = kind == 'staghorn' ? 3 : 2 + Math.floor(R() * 3), a = R() * 6, pal = tone(kind, x, z); for (let q = 0; q < c; q++) { const e = q ? wd * (kind == 'staghorn' ? .8 : 1.5) : 0, X = x + Math.cos(a + q * 2.2) * e, Z = z + Math.sin(a + q * 2.2) * e; if (q && (bank(X, Z) < (kind == 'finger' ? ROCK : .15) || host(X, Z, wd))) continue; const Y = q ? drop(X, Z, y + .7) : y; if (Math.abs(Y - y) > .8 || q && head && !free(X, Y, Z, wd, .72)) continue; stamp(kind, X, Y, Z, q ? norm(X, Y, Z) : n, s * (.75 + .4 * R()), { sink: (d.sink || .04) * s, pal }); } continue;
       }
       stamp(kind, x, y, z, n, s, { sink: (d.sink || .04) * s, pal: tone(kind, x, z), yaw: kind == 'fan' ? fanYaw + (R() - .5) * .5 : R() * TAU });
     }
   });
   // contact shade: the rock is darker right round the foot of every colony, where little light gets in
-  for (let q = 0; q < 6; q++) jobs.push(() => { for (let v = Math.floor(rock.n * q / 6), e = Math.floor(rock.n * (q + 1) / 6); v < e; v++) {
-    const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2]; if (x * x + z * z > 90) continue; let k = 1;
+  for (let q = 0; q < 8; q++) jobs.push(() => { for (let v = Math.floor(rock.n * q / 8), e = Math.floor(rock.n * (q + 1) / 8); v < e; v++) {
+    const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2]; if (near(x, null, z) > 6) continue; let k = 1;
     for (let j = 0; j < placed.length; j++) { const p = placed[j]; if (!p[5]) continue; const a = p[0] - x, b = p[1] - z, w = p[2] * .8 + .13, h = a * a + b * b; if (h > w * w) continue; const c = p[6] - y; if (c > w + .2 || c < -w - .2) continue; k = Math.min(k, mix(.38, 1, smooth(w * .45, w, Math.sqrt(h + c * c * .5)))); }
     if (k < 1) rock.C[v * 4 + 3] = Math.round(255 * k); } });
-  if (ctx.report) jobs.push(() => ctx.report({ spent, verts: [hard.n, soft.n, rock.n], light: [hard.nj / 3, soft.nj / 3], placed }));
+  //DBG
+  jobs.push(() => { if (typeof window != 'undefined' && window.run) console.log('REEF spent ' + spent.map(Math.round) + ' verts ' + [hard.n, soft.n, rock.n] + ' idx ' + [hard.ni, soft.ni, rock.ni] + ' placed ' + placed.length + ' ' + JSON.stringify(placed.reduce((o, p) => { o[p[4]] = (o[p[4]] || 0) + 1; return o; }, {}))); });
+  //DBG
   for (let q = 0; q < 4; q++) jobs.push(() => { for (let j = q * CN / 4; j < (q + 1) * CN / 4; j++) for (let i = 0; i < CN; i++) CAN[j * CN + i] = seabed(CO + i * CS, CO + j * CS); });
-  jobs.push(() => { // height map for swimmers
-    for (let v = 0; v < rock.n; v++) { const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2]; if (Math.abs(x) > 21 || Math.abs(z) > 21 || (Math.abs(z - 9.4) < 1.7 && x > -3.2 && x < 3.8 && y > seabed(x, z) + .5)) continue; const i = Math.round((x - CO) / CS), j = Math.round((z - CO) / CS); if (i >= 0 && j >= 0 && i < CN && j < CN) { const k = j * CN + i; if (y > CAN[k]) CAN[k] = y; } }
-    for (const p of placed) if (p[5]) { const r = p[2] * (p[4] == 'whip' || p[4] == 'fan' ? .5 : .95), i0 = Math.max(0, Math.floor((p[0] - r - CO) / CS)), i1 = Math.min(CN - 1, Math.ceil((p[0] + r - CO) / CS)), j0 = Math.max(0, Math.floor((p[1] - r - CO) / CS)), j1 = Math.min(CN - 1, Math.ceil((p[1] + r - CO) / CS)); if (Math.abs(p[1] - 9.4) < 1.7 && Math.abs(p[0]) < 3.4) continue; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(CO + i * CS - p[0], CO + j * CS - p[1]) < r + CS * .5) CAN[j * CN + i] = Math.max(CAN[j * CN + i], p[3]); }
+  jobs.push(() => { // height map for swimmers; the arch is left out, they may go through it
+    const gate = (x, z, r) => Math.abs(z - 9.6) < r && x > -3.3 && x < 4;
+    for (let v = 0; v < rock.n; v++) { const x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2]; if (Math.abs(x) > 21 || Math.abs(z) > 21 || gate(x, z, 2.3) && y > seabed(x, z) + .5) continue; const i = Math.round((x - CO) / CS), j = Math.round((z - CO) / CS); if (i >= 0 && j >= 0 && i < CN && j < CN) { const k = j * CN + i; if (y > CAN[k]) CAN[k] = y; } }
+    for (const p of placed) if (p[5]) { const r = p[2] * (p[4] == 'whip' || p[4] == 'fan' ? .5 : .95), i0 = Math.max(0, Math.floor((p[0] - r - CO) / CS)), i1 = Math.min(CN - 1, Math.ceil((p[0] + r - CO) / CS)), j0 = Math.max(0, Math.floor((p[1] - r - CO) / CS)), j1 = Math.min(CN - 1, Math.ceil((p[1] + r - CO) / CS)); if (gate(p[0], p[1], 2.3)) continue; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (Math.hypot(CO + i * CS - p[0], CO + j * CS - p[1]) < r + CS * .5) CAN[j * CN + i] = Math.max(CAN[j * CN + i], p[3]); }
     // no step steeper than 1.6 : 1, so a gently climbing fish always clears it
     const s = CS * 1.6; for (let t = 0; t < 2; t++) { for (let j = 0; j < CN; j++) for (let i = 1; i < CN; i++) CAN[j * CN + i] = Math.max(CAN[j * CN + i], CAN[j * CN + i - 1] - s); for (let j = 0; j < CN; j++) for (let i = CN - 2; i >= 0; i--) CAN[j * CN + i] = Math.max(CAN[j * CN + i], CAN[j * CN + i + 1] - s); for (let j = 1; j < CN; j++) for (let i = 0; i < CN; i++) CAN[j * CN + i] = Math.max(CAN[j * CN + i], CAN[(j - 1) * CN + i] - s); for (let j = CN - 2; j >= 0; j--) for (let i = 0; i < CN; i++) CAN[j * CN + i] = Math.max(CAN[j * CN + i], CAN[(j + 1) * CN + i] - s); }
     canReady = true;
@@ -814,51 +898,65 @@ export function create(ctx) {
 
   // ---- light: voxels of how much stuff is where, then a walk towards the sun and a few towards the open water from every vertex
   let vox = new Float32Array(VW * VW * VH);
-  const splat = (b, gain, u0, u1) => { const P = b.P, I = b.I; for (let t = u0; t < u1; t += 3) {
-    const a = I[t] * 3, d = I[t + 1] * 3, c = I[t + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2]; if (Math.abs(ax) > 12 || Math.abs(az) > 12 || ay < VY - 1) continue; const ux = P[d] - ax, uy = P[d + 1] - ay, uz = P[d + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az, cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx, area = Math.sqrt(cx * cx + cy * cy + cz * cz) * .5, m = Math.max(1, Math.ceil(Math.sqrt(area) / VX * 1.8)), w = area / (m * m) * gain / (VX * VX);
-    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { let p = (i + .33) / m, q = (j + .33) / m; if (p + q > 1) { p = 1 - p; q = 1 - q; } const X = Math.floor((ax + ux * p + vx * q - VO) / VX), Y = Math.floor((ay + uy * p + vy * q - VY) / VX), Z = Math.floor((az + uz * p + vz * q - VO) / VX); if (X >= 0 && Y >= 0 && Z >= 0 && X < VW && Y < VH && Z < VW) vox[(Y * VW + Z) * VW + X] += w; }
+  const splat = (b, gain, u0, u1) => { const P = b.P, I = b.I; for (const u of b == rock ? [[0, u0, u1 - u0]] : b.units.slice(u0, u1)) for (let t = u[1], e = t + u[2]; t < e; t += 3) { // each colony once, in its finest model
+    const a = I[t] * 3, d = I[t + 1] * 3, c = I[t + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2]; if (Math.abs(ax - VO - VW * VX / 2) > 13 || Math.abs(az - VZ - VW * VX / 2) > 13 || ay < VY - 1) continue; const ux = P[d] - ax, uy = P[d + 1] - ay, uz = P[d + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az, cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx, area = Math.sqrt(cx * cx + cy * cy + cz * cz) * .5, m = Math.max(1, Math.ceil(Math.sqrt(area) / VX * 1.8)), w = area / (m * m) * gain / (VX * VX);
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { let p = (i + .33) / m, q = (j + .33) / m; if (p + q > 1) { p = 1 - p; q = 1 - q; } const X = Math.floor((ax + ux * p + vx * q - VO) / VX), Y = Math.floor((ay + uy * p + vy * q - VY) / VX), Z = Math.floor((az + uz * p + vz * q - VZ) / VX); if (X >= 0 && Y >= 0 && Z >= 0 && X < VW && Y < VH && Z < VW) vox[(Y * VW + Z) * VW + X] += w; }
   } };
-  for (let q = 0; q < 8; q++) jobs.push(() => { const c = (n, i) => Math.floor(n / 3 * i / 8) * 3; splat(rock, 1.6, c(rock.ni, q), c(rock.ni, q + 1)); splat(hard, .42, c(hard.ni, q), c(hard.ni, q + 1)); splat(soft, .16, c(soft.ni, q), c(soft.ni, q + 1)); if (q == 7) for (let i = 0; i < vox.length; i++) if (vox[i] > 0) vox[i] = Math.min(vox[i], 2.2); });
-  const march = (x, y, z, dx, dy, dz, t0, step, n, grow) => { let s = 0, t = t0; for (let i = 0; i < n; i++) { const X = ((x + dx * t - VO) / VX) | 0, Y = ((y + dy * t - VY) / VX) | 0, Z = ((z + dz * t - VO) / VX) | 0; if (Y >= VH || X < 0 || Z < 0 || X >= VW || Z >= VW) break; if (Y >= 0) s += vox[(Y * VW + Z) * VW + X] * step / VX; if (s > 5) return 0; t += step; step *= grow; } return Math.exp(-s); };
+  for (let q = 0; q < 10; q++) jobs.push(() => { const c = (n, i, k = 1) => Math.floor(n / k * i / 10) * k; splat(rock, 1.6, c(rock.ni, q, 3), c(rock.ni, q + 1, 3)); splat(hard, .55, c(hard.units.length, q), c(hard.units.length, q + 1)); splat(soft, .16, c(soft.units.length, q), c(soft.units.length, q + 1)); if (q == 9) for (let i = 0; i < vox.length; i++) if (vox[i] > 0) vox[i] = Math.min(vox[i], 2.2); });
+  const march = (x, y, z, dx, dy, dz, t0, step, n, grow) => { let s = 0, t = t0; for (let i = 0; i < n; i++) { const X = ((x + dx * t - VO) / VX) | 0, Y = ((y + dy * t - VY) / VX) | 0, Z = ((z + dz * t - VZ) / VX) | 0; if (Y >= VH || X < 0 || Z < 0 || X >= VW || Z >= VW) break; if (Y >= 0) s += vox[(Y * VW + Z) * VW + X] * step / VX; if (s > 5) return 0; t += step; step *= grow; } return Math.exp(-s); };
   const DIRS = [[0, 1, 0], [.8, .5, .3], [-.5, .5, .75], [-.62, .5, -.62], [.45, .5, -.8]].map((d) => nr(...d));
   const bake = (b, v0, v1, own) => { const W = ctx.water.W, lx = W[12], ly = W[13], lz = W[14]; for (let v = v0; v < v1; v++) {
-    const x = b.P[v * 3], y = b.P[v * 3 + 1], z = b.P[v * 3 + 2]; if (Math.abs(x) > 11.6 || Math.abs(z) > 11.6 || y < VY) continue; const nx = b.N[v * 4] / 127, ny = b.N[v * 4 + 1] / 127, nz = b.N[v * 4 + 2] / 127, nl = nx * lx + ny * ly + nz * lz, o = own;
+    const x = b.P[v * 3], y = b.P[v * 3 + 1], z = b.P[v * 3 + 2]; if (Math.abs(x - VO - VW * VX / 2) > 12.6 || Math.abs(z - VZ - VW * VX / 2) > 12.6 || y < VY) continue; const nx = b.N[v * 4] / 127, ny = b.N[v * 4 + 1] / 127, nz = b.N[v * 4 + 2] / 127, nl = nx * lx + ny * ly + nz * lz, o = own;
     b.N[v * 4 + 3] = Math.round(127 * march(x + nx * o, y + ny * o, z + nz * o, lx, ly, lz, nl > .1 || !b.thin ? o * .9 : o * 1.3, VX * .8, 44, 1.035));
     let a = 0, w = 0; for (const d of DIRS) { let ex = d[0] + nx * .8, ey = d[1] + ny * .8, ez = d[2] + nz * .8; const l = 1 / (Math.hypot(ex, ey, ez) || 1); ex *= l; ey *= l; ez *= l; const g = Math.max(0, ex * nx + ey * ny + ez * nz) + .12; a += g * march(x + nx * o, y + ny * o, z + nz * o, ex, ey, ez, o * .8, VX, 7, 1.3); w += g; }
     b.C[v * 4 + 3] = Math.round(b.C[v * 4 + 3] * mix(.40, 1, a / w));
   } };
   soft.thin = true;
-  for (const [b, m, own] of [[rock, 6, .2], [hard, 24, .19], [soft, 10, .17]]) for (let q = 0; q < m; q++) jobs.push(() => bake(b, Math.floor(b.n * q / m), Math.floor(b.n * (q + 1) / m), own));
+  for (const [b, m, own] of [[rock, 8, .2], [hard, 44, .19], [soft, 20, .17]]) for (let q = 0; q < m; q++) jobs.push(() => bake(b, Math.floor(b.n * q / m), Math.floor(b.n * (q + 1) / m), own));
 
-  // ---- index order: ring, compass sector, near to far; written twice so any arc of sectors is one unbroken range. The light tier follows in the same buffer
-  // light = the simpler models everywhere; mid (near ring only) = simpler models for what is neither close nor large in view
-  for (const pt of parts) { let u, I, n = 0, e = 0, lo, hi; const N = [0, 0], light = (a, t) => a[5] >= 0 && (t || pt.ring || a[3] > 2.9 && a[7] < .17), gone = (a, t) => (t || pt.ring) && a[5] < 0 && pt.bag != rock && a[7] < .035;
+  // ---- index lists: one for each level of detail, in the order of the stretches, so that neighbours along the way are one run
+  const box = new Float32Array(NS * 6), ball4 = new Float32Array(NS * 4).fill(-1); for (let i = 0; i < NS * 6; i++) box[i] = i % 6 < 3 ? 1e9 : -1e9;
+  for (const pt of parts) { const b = pt.bag; let I, n = 0, by, k = 0;
     jobs.push(() => {
-      u = pt.bag.units.filter((a) => a[4] == pt.ring && a[1] > 0).sort((a, b) => a[2] - b[2] || a[3] - b[3]); for (const a of u) { n += a[1]; for (let t = 0; t < 2; t++) if (!gone(a, t)) N[t] += light(a, t) ? a[6] : a[1]; }
-      I = new Uint32Array((n + N[1] + (pt.ring ? 0 : N[0])) * 2); lo = new Float32Array(SEC * BIN * 3).fill(1e9); hi = new Float32Array(SEC * BIN * 3).fill(-1e9);
+      if (b == rock) { const cnt = new Uint32Array(NS + 1), P = b.P, S = b.I, of = (t) => stretch(P[S[t] * 3], P[S[t] * 3 + 2]); for (let t = 0; t < b.ni; t += 6) cnt[of(t) + 1] += 6; for (let c = 0; c < NS; c++) cnt[c + 1] += cnt[c]; const w = cnt.slice(), J = new Uint32Array(b.ni); for (let t = 0; t < b.ni; t += 6) { const c = of(t); for (let j = 0; j < 6; j++) J[w[c]++] = S[t + j]; } b.I = J; b.units = []; for (let c = 0; c < NS; c++) if (cnt[c + 1] > cnt[c]) b.units.push([c, cnt[c], cnt[c + 1] - cnt[c]]); }
+      by = b.units.sort((p, q) => p[0] - q[0]); const top = b == rock ? 1 : 3;
+      for (let l = 0; l < 3; l++) { const at = pt.at[l]; let j = 0; for (let c = 0; c < NS; c++) { at[c] = n; while (j < by.length && by[j][0] == c) { if (l < top && l >= (top > 1 ? LOW[c] : 0)) n += by[j][2 + l * 2]; j++; } } at[NS] = n; }
+      I = new Uint32Array(n); n = 0;
     });
-    for (let q = 0; q < 6; q++) jobs.push(() => { const P = pt.bag.P, src = pt.bag.I; let k = 0;
-      for (let s = 0; s < SEC; s++) { const mine = s >= q * 5 && s < q * 5 + 5; if (mine) pt.at[s] = e; while (k < u.length && u[k][2] == s) { const a = u[k++]; if (!mine) continue; for (let i = 0; i < a[1]; i++) { const v = src[a[0] + i], r = Math.hypot(P[v * 3], P[v * 3 + 2]), w = (s * BIN + Math.min(BIN - 1, Math.floor(pt.ring ? Math.log(Math.max(r, NEARR) / NEARR) * 2.1 : r / NEARR * BIN))) * 3; I[e++] = v; for (let j = 0; j < 3; j++) { const q = P[v * 3 + j]; if (q < lo[w + j]) lo[w + j] = q; if (q > hi[w + j]) hi[w + j] = q; } } } }
-    });
+    for (let l = 0; l < (b == rock ? 1 : 3); l++) for (let q = 0; q < 4; q++) jobs.push(() => { const P = b.P;
+      for (let e = Math.floor(by.length * (q + 1) / 4), j = Math.floor(by.length * q / 4); j < e; j++) { const u = by[j], c = u[0]; if (b != rock && l < LOW[c]) continue; const a = u[1 + l * 2], m = u[2 + l * 2]; I.set(b.I.subarray(a, a + m), n); n += m;
+        if (l == (b == rock ? 0 : LOW[c])) for (let i = a; i < a + m; i++) { const v = b.I[i] * 3; for (let j = 0; j < 3; j++) { const q = P[v + j]; if (q < box[c * 6 + j]) box[c * 6 + j] = q; if (q > box[c * 6 + 3 + j]) box[c * 6 + 3 + j] = q; } } } });
     jobs.push(() => {
-      I.copyWithin(n, 0, n); for (let s = SEC; s <= SEC * 2; s++) pt.at[s] = n + (s < SEC * 2 ? pt.at[s - SEC] : n); let f = 2 * n;
-      for (let t = 1; t >= pt.ring; t--) { const at = t ? pt.atL : pt.atM, f0 = f, m = N[t]; let k = 0;
-        for (let s = 0; s < SEC; s++) { at[s] = f; while (k < u.length && u[k][2] == s) { const a = u[k++]; if (gone(a, t)) continue; const l = light(a, t), b = l ? a[5] : a[0], c = l ? a[6] : a[1]; I.set((l ? pt.bag.J : pt.bag.I).subarray(b, b + c), f); f += c; } }
-        I.copyWithin(f0 + m, f0, f0 + m); for (let s = SEC; s <= SEC * 2; s++) at[s] = m + (s < SEC * 2 ? at[s - SEC] : f0 + m); f = f0 + 2 * m; }
-      if (pt.ring) pt.atM = pt.atL;
-      for (let s = 0; s < SEC * BIN; s++) { const a = hi[s * 3] - lo[s * 3], b = hi[s * 3 + 1] - lo[s * 3 + 1], c = hi[s * 3 + 2] - lo[s * 3 + 2]; if (a < 0) continue; for (let j = 0; j < 3; j++) pt.s[s * 4 + j] = (lo[s * 3 + j] + hi[s * 3 + j]) / 2; pt.s[s * 4 + 3] = Math.hypot(a, b, c) / 2 + (pt.bag == soft ? .12 : .02); }
-      const g = pt.bag.geo(I); g.boundingSphere = pt.m.geometry.boundingSphere; pt.m.geometry = g; pt.ready = n > 0; u = I = lo = hi = null;
+      const at = b.attrs(), ix = new BufferAttribute(I, 1); for (const o of [...pt.main, ...(pt.old || []), ...(pt.fresh || [])]) { const g = new BufferGeometry(); for (const k in at) g.setAttribute(k, at[k]); g.setIndex(ix); g.boundingSphere = o.geometry.boundingSphere; g.setDrawRange(0, 3); o.geometry = g; }
+      pt.ready = n > 0; I = by = null; b.P = b.N = b.C = b.A = b.E = b.I = b.units = null;
     });
   }
-  jobs.push(() => { vox = tg.list = null; for (const b of bags) b.I = b.J = null; }); // no longer needed
+  jobs.push(() => { vox = tg.list = null; for (let c = 0; c < NS; c++) { const o = c * 6; if (box[o] > box[o + 3]) continue; let r = 0; for (let j = 0; j < 3; j++) { ball4[c * 4 + j] = (box[o + j] + box[o + 3 + j]) / 2; r += (box[o + 3 + j] - box[o + j]) ** 2; } ball4[c * 4 + 3] = Math.sqrt(r) / 2 + .1; } });
 
-  // the arc of sectors in view, as one draw range
-  function cull(pt, cam) {
-    const S = pt.s, on = pt.on; let any = 0; for (let s = 0; s < SEC; s++) { let o = 0; for (let k = s * BIN * 4, e = k + BIN * 4; k < e && !o; k += 4) if (S[k + 3] > 0 && inView(cam, S[k], S[k + 1], S[k + 2], S[k + 3])) o = 1; on[s] = o; any += o; }
-    if (!any) { pt.m.visible = false; return; }
-    pt.m.visible = true; let best = 0, end = 0, run = 0; for (let s = 0; s < SEC * 2; s++) { if (on[s % SEC]) run = 0; else if (++run > best) { best = run; end = s; } } // longest gap ends at sector `end`
-    if (best >= SEC) best = 0; const a = best ? (end + 1) % SEC : 0, b = a + SEC - best, g = pt.m.geometry, at = quality < .5 ? pt.atL : quality < .8 ? pt.atM : pt.at; g.drawRange.start = at[a]; g.drawRange.count = at[b] - at[a];
+  // ---- every frame: which stretches are in view, at which level, and the runs of the index lists that show them
+  const lev = new Uint8Array(NS), to = new Uint8Array(NS), vis = new Uint8Array(NS), runs = new Int32Array(200); let quality = ctx.quality, snap = true, turn = 1;
+  // stretches with vis = want, at the level in A, go to the meshes of a pool; gap = how many indices of hidden stretches may be drawn along to save a draw
+  function show(pool, at, A, want, gap) {
+    let n = 0; for (let l = 0; l < 3; l++) { const T = at[l]; let s = -1, e = 0; for (let c = 0; c < NS; c++) { const a = T[c], b = T[c + 1]; if (a == b) continue; const v = vis[c];
+      if (v && (!want || v == want) && A[c] == l) { if (s >= 0 && a - e > gap) { runs[n++] = s; runs[n++] = e; s = -1; } if (s < 0) s = a; e = b; } else if (v && s >= 0) { runs[n++] = s; runs[n++] = e; s = -1; } }
+      if (s >= 0) { runs[n++] = s; runs[n++] = e; } }
+    if (n > pool.length * 2 && gap < 1e8) return show(pool, at, A, want, 1e9);
+    for (let i = 0; i < pool.length; i++) { const o = pool[i], on = i * 2 < n; o.visible = on; if (on) { const r = o.geometry.drawRange, last = i == pool.length - 1; r.start = runs[i * 2]; r.count = runs[last && n > pool.length * 2 ? n - 1 : i * 2 + 1] - r.start; } }
   }
-  let quality = ctx.quality; uL[0] = quality < .5 ? 0 : quality < .8 ? .6 : 1; // under .8 simpler models for what is far or small, under .5 for everything and fewer texture reads, under .15 no far soft corals
-  return { objects, jobs, dive: 0, focus, setQuality(q) { quality = q; uL[0] = q < .5 ? 0 : q < .8 ? .6 : 1; }, update(dt, time, cam) { for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p.ready) { cull(p, cam); if (quality < .15 && p.bag == soft && p.ring) p.m.visible = false; } } } };
+  const ZERO = new Uint8Array(NS);
+  function update(dt, time, cam) {
+    if (!parts[2].ready) return; const d0 = REACH[0] * (quality < .5 ? .3 : quality < .8 ? .65 : 1), d1 = REACH[1] * (quality < .5 ? .45 : quality < .8 ? .75 : 1), idle = turn >= 1 || snap; let any = 0;
+    if (!idle) { turn += dt / 1.1; if (turn >= 1) for (let c = 0; c < NS; c++) lev[c] = to[c]; }
+    for (let c = 0; c < NS; c++) {
+      const k = c * 4, r = ball4[k + 3]; if (r < 0) { vis[c] = 0; continue; } const v = inView(cam, ball4[k], ball4[k + 1], ball4[k + 2], r) ? 1 : 0;
+      if (idle) { const o = c * 6, x = Math.max(box[o] - cam[0], 0, cam[0] - box[o + 3]), y = Math.max(box[o + 1] - cam[1], 0, cam[1] - box[o + 4]), z = Math.max(box[o + 2] - cam[2], 0, cam[2] - box[o + 5]), d = Math.sqrt(x * x + y * y + z * z), was = lev[c]; let l = d < d0 * (was < 1 ? 1.12 : 1) ? 0 : d < d1 * (was < 2 ? 1.06 : 1) ? 1 : 2; if (l < LOW[c]) l = LOW[c];
+        to[c] = l; if (l != was) { if (snap || !v) lev[c] = l; else any = 1; } }
+      vis[c] = v ? lev[c] != to[c] && turn < 1 ? 2 : 1 : 0;
+    }
+    if (idle && any) { turn = 0; for (let c = 0; c < NS; c++) if (vis[c] && lev[c] != to[c]) vis[c] = 2; } if (idle) snap = false;
+    X0[0] = X1[0] = turn;
+    for (let i = 0; i < 3; i++) { const p = parts[i]; if (i == 2) { show(p.main, p.at, ZERO, 0, 3000); continue; } show(p.main, p.at, lev, 1, 1500); show(p.old, p.at, lev, 2, 0); show(p.fresh, p.at, to, 2, 0); }
+  }
+  const setQuality = (q) => { quality = q; uL[0] = q < .5 ? 0 : q < .8 ? .6 : 1; }; setQuality(quality); // under .8 simpler models for what is further off, under .5 for nearly everything and fewer texture reads
+  return { objects, jobs, dive: 0, focus, setQuality, start() { snap = true; }, update };
 }

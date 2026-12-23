@@ -3,8 +3,8 @@
 // through the keys, so speed never jumps. After the last key he stays where he is. On the mountain y is added to the height of his eyes over the snow.
 import { ground as SITE } from '../peak/site.js';
 export const PATHS = [
-  // Coral Garden: along the sand channel, a stop for turtle and manta, then on through the arch to the edge of the reef
-  [[0, 0, .05, -2.3], [10, .05, 0, -1.2], [22, .1, 0, 0], [36, .3, .02, 1.4], [50, .5, .05, 2.7], [60, .65, -.15, 5.0], [70, .8, -.42, 8.3], [80, 1.0, -.35, 11.2]],
+  // Coral Garden: along the sand channel, a stop for turtle and manta, then on through the arch and out over the edge of the reef
+  [[0, 0, .05, -2.3], [10, .05, 0, -1.2], [22, .1, 0, 0], [36, .3, .02, 1.4], [49, .45, .05, 2.8], [58, .56, -.12, 5.0], [66, .62, -.42, 7.55], [73, .67, -.45, 9.8], [79, .82, -.3, 11.6], [87, 1.0, -.1, 12.9]],
   // Giants of the Blue: a long slow glide through open water
   [[0, 0, 0, 0], [20, .5, .15, 3.6], [40, 1.0, 0, 7.6], [60, .4, .35, 11.2], [84, -1.2, .9, 16]],
   // The Midnight Zone: sinking forward through the living lights
