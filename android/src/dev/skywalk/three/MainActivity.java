@@ -1,7 +1,6 @@
 package dev.skywalk.three;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.hardware.Sensor;
@@ -12,13 +11,13 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
-import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -30,7 +29,8 @@ import java.io.IOException;
 public class MainActivity extends Activity {
     // The page is served from the APK under an https origin so the browser engine treats it as a secure context.
     private static final String HOST = "skywalk.app";
-    private static boolean lost; // the page's process was killed for memory: start again, lighter
+    private static int lost; // how often the page's process was killed for memory: start again, lighter each time
+    private static long lostAt;
     private WebView web;
     private Head head;
 
@@ -59,12 +59,31 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         if (head.available()) web.addJavascriptInterface(head, "Sky");
+        web.addJavascriptInterface(new App(this), "App");
         web.setWebViewClient(new Client(this));
         setContentView(web);
         web.requestFocus();
-        if (state == null || lost) web.loadUrl("https://" + HOST + "/index.html?mm=" + screenWidthMm() + (lost ? "&lost=1" : ""));
-        else web.restoreState(state);
-        lost = false;
+        load();
+    }
+
+    /** Opens the page from the app's side: unlike a reload by the page itself, this lifts the browser's block on WebGL after a graphics reset. */
+    private void load() {
+        if (web != null) web.loadUrl("https://" + HOST + "/index.html?mm=" + screenWidthMm() + (lost > 0 ? "&lost=" + Math.min(lost, 5) : ""));
+    }
+
+    /** What the page may ask of the app: a fresh start, and which browser engine it runs in. */
+    private static class App implements Runnable {
+        final MainActivity a;
+        App(MainActivity a) { this.a = a; }
+        @JavascriptInterface
+        public void again() { a.runOnUiThread(this); }
+        @JavascriptInterface
+        public String view() {
+            android.content.pm.PackageInfo p = WebView.getCurrentWebViewPackage();
+            return p == null ? "no WebView" : p.packageName + " " + p.versionName + ", Android " + Build.VERSION.RELEASE + ", " + Build.MODEL;
+        }
+        @Override
+        public void run() { a.load(); }
     }
 
     /** Long side of the screen in millimetres, or 0 if the phone reports nonsense. */
@@ -126,35 +145,14 @@ public class MainActivity extends Activity {
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
             if (a.web != v) return true;
             a.web = null;
-            lost = true;
+            long now = SystemClock.elapsedRealtime();
+            if (now - lostAt > 600000) lost = 0; // the last time is long ago: start counting afresh
+            lostAt = now;
+            lost++;
             ((ViewGroup) v.getParent()).removeView(v);
             v.destroy();
             a.recreate();
             return true;
-        }
-
-        @Override
-        public void onPageFinished(WebView v, String url) {
-            if (url != null && url.contains("index.html"))
-                v.evaluateJavascript("(function(){var g=document.createElement('canvas').getContext('webgl2');if(!g)return false;"
-                        + "var k=!!g.getExtension('EXT_color_buffer_float'),x=g.getExtension('WEBGL_lose_context');if(x)x.loseContext();return k})()",
-                        (ValueCallback<String>) new GpuCheck(a));
-        }
-    }
-
-    @SuppressWarnings("rawtypes")
-    private static class GpuCheck implements ValueCallback {
-        final MainActivity a;
-        GpuCheck(MainActivity a) { this.a = a; }
-
-        @Override
-        public void onReceiveValue(Object ok) {
-            if ("true".equals(ok)) return;
-            new AlertDialog.Builder(a)
-                    .setTitle("WebGL 2 not available")
-                    .setMessage("This phone's Android System WebView does not offer WebGL 2 with floating-point render targets. "
-                            + "Update \"Android System WebView\" and Chrome in the Play Store, then reopen the app.")
-                    .setPositiveButton("OK", null).show();
         }
     }
 
@@ -184,11 +182,5 @@ public class MainActivity extends Activity {
         head.stop();
         if (web != null) web.onPause();
         super.onPause();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        if (web != null) web.saveState(out);
     }
 }

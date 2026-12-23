@@ -11,27 +11,27 @@ import {
 import { MM, MQ, SD, LD, NO1, OB } from './data.js';
 import * as BK from './bake.js';
 import * as SH from './shaders.js';
+import { open, rescue, fresh, fine } from './rescue.js';
 import { createSea, SCENES, NDIVE } from './ocean/index.js';
 
 const $ = (s) => document.querySelectorAll(s);
 const cv = $('#v')[0], mob = navigator.maxTouchPoints > 0;
-let rr = null, loop = true;
-try { rr = new WebGLRenderer({ canvas: cv, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) {}
-if (!rr || !rr.extensions.has('EXT_color_buffer_float')) { $('#e')[0].style.display = 'grid'; throw new Error('no WebGL 2 float targets'); }
+let loop = true;
+const [glc, FULL] = open(cv), rr = new WebGLRenderer({ canvas: cv, context: glc, antialias: false, alpha: false, depth: false, stencil: false });
 rr.autoClear = false; rr.outputColorSpace = LinearSRGBColorSpace; rr.info.autoReset = false;
 rr.debug.checkShaderErrors = false;
 // baked textures die with the context, so start over if the system drops it, at the stop where it happened. When it happens
 // again within one visit the phone is short of memory: go lighter (LOST > 0), and in the end leave the dives out (LOST > 2)
 let LOST = 0, BACK = -1, gone = false;
 try { const v = sessionStorage.sky3dlost; if (v) { LOST = +v.split(',')[0] || 0; BACK = +v.split(',')[1]; sessionStorage.sky3dlost = LOST + ',-1'; }
-  else if (/[?&]lost=1/.test(location.search)) { LOST = 1; sessionStorage.sky3dlost = '1,-1'; } // the Android app says so when the whole page had to be restarted
+  else if ((LOST = +(/[?&]lost=(\d)/.exec(location.search) || [0, 0])[1])) sessionStorage.sky3dlost = LOST + ',-1'; // the Android app says so when the whole page had to be restarted
   } catch (e) {}
 if (LOST) setTimeout(() => { if (!gone) { LOST = 0; try { sessionStorage.sky3dlost = '0,-1'; } catch (e) {} } }, 400000); // held out for a whole round: forgive
 cv.addEventListener('webglcontextlost', () => {
   if (gone) return; gone = true; try { sessionStorage.sky3dlost = (LOST + (document.hidden ? 0 : 1)) + ',' + cur; } catch (e) {}
-  setTimeout(() => location.reload(), 1200);
+  if (LOST > 4) rescue(true, 'the graphics chip keeps restarting'); else setTimeout(fresh, 1200);
 });
-cv.addEventListener('webglcontextrestored', () => location.reload());
+cv.addEventListener('webglcontextrestored', fresh);
 //DBG
 rr.debug.checkShaderErrors = true;
 if (/cap|hook/.test(location.search)) { // cap = the test script drives every frame, hook = it only listens in
@@ -65,7 +65,7 @@ if (/cap|hook/.test(location.search)) { // cap = the test script drives every fr
 const UL = new Float32Array(24), UR = new Float32Array(24), U = { value: UL };
 const cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
 const world = new Scene(); world.matrixAutoUpdate = world.matrixWorldAutoUpdate = false;
-const HDR = { format: RGBFormat, type: UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F', minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false };
+const HDR = { ...(FULL ? { format: RGBFormat, type: UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F' } : { format: RGBAFormat, type: HalfFloatType }), minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false };
 const mat = (vertexShader, fragmentShader, uniforms, blend = 1) => new RawShaderMaterial({
   glslVersion: GLSL3, vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false, transparent: blend > 0,
   blending: blend ? CustomBlending : NoBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: blend == 2 ? OneFactor : OneMinusSrcAlphaFactor });
@@ -82,27 +82,29 @@ const put = (o, order) => { o.frustumCulled = false; o.matrixAutoUpdate = o.matr
 // ---- baked textures (GPU, at start-up)
 const jobs = [];
 const cube = (n, src, o) => {
+  if (LOST) n >>= 1; // short of memory or time: a quarter of it
   //DBG
   n = +(/bk=(\d+)/.exec(location.search) || [0, n])[1];
   //DBG
   const rt = new WebGLCubeRenderTarget(n, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, mipmapsAutoUpdate: false, depthBuffer: false, anisotropy: 4, ...o });
-  bakeInto(rt, src, 6); return rt.texture;
+  bakeInto(rt, src, 6, 1, 4); return rt.texture;
 };
 const bakes = new Scene();
-function bakeInto(rt, src, layers, batch = 1) {
+function bakeInto(rt, src, layers, batch = 1, strips = 1) {
   const f = { value: 0 }, m = mat('precision highp float;out vec2 n;void main(){n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;gl_Position=vec4(n,0,1);}', src, { face: f }, 0);
   const q = put(new Mesh(gTri, m)); bakes.add(q);
-  for (let i = 0; i < layers; i += batch) jobs.push(() => {
+  for (let i = 0; i < layers; i += batch) for (let s = 0; s < strips; s++) jobs.push(() => {
+    const h = rt.height / strips; rt.scissorTest = strips > 1; rt.scissor.set(0, h * s, rt.width, h);
     for (let k = i; k < i + batch; k++) {
-      f.value = k; if (k == layers - 1) rt.texture.mipmapsAutoUpdate = true;
+      f.value = k; if (k == layers - 1 && s == strips - 1) rt.texture.mipmapsAutoUpdate = true;
       rr.setRenderTarget(rt, k); rr.render(q, cam);
     }
-    if (i + batch >= layers) m.dispose();
+    if (i + batch >= layers && s == strips - 1) m.dispose();
   });
 }
 const flat = (w, h, src, o) => {
   const rt = new WebGLRenderTarget(w, h, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, mipmapsAutoUpdate: false, ...o });
-  bakeInto(rt, src, 1); return rt.texture;
+  bakeInto(rt, src, 1, 1, h > 512 ? 16 : 1); return rt.texture;
 };
 const n3 = new WebGL3DRenderTarget(64, 64, 64, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, mipmapsAutoUpdate: false, depthBuffer: false });
 n3.texture.wrapS = n3.texture.wrapT = n3.texture.wrapR = RepeatWrapping;
@@ -113,7 +115,7 @@ const tT = { value: flat(128, 32, BK.AIR, { type: HalfFloatType }) };
 const tA = { value: cube(1024, BK.TERRA_A) }, tB = { value: cube(1024, BK.TERRA_B) }, tC = { value: cube(1024, BK.CLOUD, { format: RGFormat }) };
 const tM = { value: cube(1024, BK.MOON) }, tG = { value: cube(1024, BK.GIANT) };
 const tR = { value: flat(2048, 1, BK.RING, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
-const tX = { value: flat(2048, 2048, BK.GALAXY, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
+const tX = { value: flat(LOST ? 1024 : 2048, LOST ? 1024 : 2048, BK.GALAXY, { minFilter: LinearMipmapLinearFilter, generateMipmaps: true }) };
 
 // ---- real sky catalogue (already rotated into the scene frame)
 const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
@@ -980,18 +982,26 @@ function view(t, x, y, w, h, clear) {
   rr.setClearColor(0, 0);
   const all = new Scene(); all.children = [bakes, world, mNeb, fin, ...downs, ...ups];
   await rr.compileAsync(all, cam);
+  let many = 1, done = 0;
   for (const j of jobs) {
     j();
     //DBG
     if (location.search.includes('time')) { const t0 = performance.now(); rr.setRenderTarget(null); rr.getContext().readPixels(0, 0, 1, 1, 6408, 5121, new Uint8Array(4)); console.log('bake', jobs.indexOf(j), (performance.now() - t0) | 0); }
     //DBG
-    if (loop) await new Promise(requestAnimationFrame);
+    // the next strip only when this one is finished; as many a frame as the chip manages
+    if (loop && ++done >= many) {
+      done = 0; const y = glc.fenceSync(glc.SYNC_GPU_COMMANDS_COMPLETE, 0); glc.flush(); let w = 0;
+      do await new Promise(requestAnimationFrame); while (y && w++ < 300 && !glc.isContextLost() && glc.getSyncParameter(y, glc.SYNC_STATUS) != glc.SIGNALED);
+      glc.deleteSync(y); many = w < 2 ? Math.min(many * 2, 8) : Math.max(1, many >> 1);
+    }
+    if (gone) return;
   }
   if (!DT) pickTarget();
   // the big steps of the first dive go under the title card, where nothing moves yet; the rest follows while the film runs
   const t0 = performance.now();
   if (loop && diveOf(cur) < 0 && pend < 0) while (sea.share(0) < 1 && !sea.ready(0) && !sea.failed(0) && performance.now() - t0 < 4000) { sea.work(0, 12); await new Promise(requestAnimationFrame); }
-  begin(performance.now() - t0);
+  if (gone) return;
+  fine(); begin(performance.now() - t0);
   last = 0; if (loop) requestAnimationFrame(frame);
   //DBG
   window.__ready = true;

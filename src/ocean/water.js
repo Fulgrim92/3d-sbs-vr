@@ -288,7 +288,6 @@ const F_SNOW = /*glsl*/`flat in vec4 c;void main(){vec2 q=gl_PointCoord*2.-1.;fl
 const V_MASK = /*glsl*/`void main(){float a=float(gl_VertexID>>1)*6.2831853/48.,e=sqrt(max(uQ.y,0.)),r=(gl_VertexID&1)==0?e*1.0022:max(4.,e*4.);
   vec2 p=vec2(cos(a),sin(a))*r;gl_Position=uQ.y>0.?vec4(p.x/uU.w+uP.x,p.y/uF.w,-1,1):vec4(2,2,2,1);}`;
 
-const HDR = { format: RGBFormat, type: UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F' };
 const cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
 let shared = null; // the light maps are the same for every dive and drawn once per frame
 
@@ -299,6 +298,7 @@ function net(a, b) {
 }
 // one sea: its slopes, and the light it throws. cells = net size, res = pixels of the light map, most = waves used
 function sea(rr, cells, wres, res, most) {
+  const HDR = rr.extensions.has('EXT_color_buffer_float') ? { format: RGBFormat, type: UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F' } : { format: RGBAFormat, type: HalfFloatType };
   const K = new Float32Array(NW * 4), f0 = new Float32Array(NW), wv = new Float32Array(NW); let a = 12345 + most; const rnd = () => (a = (a * 48271) % 2147483647) / 2147483647;
   // wavelengths from 1/2 to 1/15 of a 7 m tile, spread round the wind; slopes chosen so the sea focuses at a few metres
   for (let i = 0; i < NW; i++) {
