@@ -369,7 +369,7 @@ void main(){
   if(k.w>.02&&id==0&&M.z>.6)a=mix(a,mix(vec3(.10,.022,.020),vec3(.008,.003,.003),smoothstep(.5205,.5225,M.y)),sat(k.w*4.)*smoothstep(.5180,.5195,M.y)*smoothstep(.5275,.5262,M.y)*smoothstep(.612,.630,M.z)); // the open mouth
 #endif
 #if WHO!=2
-  a*=vec3(.76,.77,.79);
+  a*=vec3(.88,.885,.90);
 #endif
   if(id==1){float r=q.y; // ear: pale hollow, dark rim; the leopard's back of the ear is black with a grey patch
 #if WHO==2
@@ -407,19 +407,23 @@ const F_ROCK = /*glsl*/`in vec3 P,N;in vec2 e;void main(){float D=distance(P,uC.
   k=mix(k,vec3(.22,.15,.07),smoothstep(.62,.76,b.g*.6+a.b*.5)*.4);n=nrm(n+(b.rgb-.5)*.75+(c.rgb-.5)*.5);
   float s=smoothstep(.62,.80,N.y+(b.r-.5)*.5+(a.g-.5)*.4)*e.x;s=max(s,smoothstep(.30,.10,e.y+(b.r-.5)*.10+(a.r-.5)*.30));gAO=.55+.45*sat(e.y*2.+s);gWrap=.22*s;k=mix(k,vec3(.86,.88,.92),s);n=nrm(mix(n,N,s*.6));o=vec4(shade(k,P,n,V,.12+.15*s,0.,vec3(0)),1);}`;
 
-// ---- the leopard's day, again and again: [what, ...]. go x z speed (stop here?), look at something for some seconds, sit, lie, wait
-const LEDGE = { x: -6.3, z: 2.85, ax: -.414, az: -.910, L: 1.40, W: .88 }; // centre, long axis, half length and half width
+// ---- the leopard's morning: [what, ...]. go x z speed (stop here?), look at something for some seconds, sit, lie, wait. The first part is timed to the
+// viewer's way (ocean/path.js): along the skyline as the sun reaches it, down the slope, behind the chorten, a rest on the rock at the edge while he stands
+// six metres off, then past him and up again. After 'again' it comes back every few minutes and keeps its distance, for he now stands at the edge himself.
+const LEDGE = { x: -2.62, z: 9.32, ax: -.88, az: -.47, s: .80 }; // the rock at the edge: centre, long axis, size
 const lx = (a, c) => LEDGE.x + LEDGE.ax * a - LEDGE.az * c, lz = (a, c) => LEDGE.z + LEDGE.az * a + LEDGE.ax * c; // a along, c towards the viewer
 const DAY = [
-  ['place', -24.6, 12.6, 1.9], ['wait', 16.4], ['show'], ['go', -21.4, 11.3, 1], ['go', -20.5, 9.6, .95], ['go', -19.2, 8.4, 1], ['go', -16.9, 8.1, 1], ['go', -15.1, 7, 1], ['go', -14.1, 5.2, .9, 1], ['tail', .55, .8], ['look', 'eye', 5.5, -.42, .05], ['tail', .3, .25], ['look', 'herd', 1.4, -.15, 0],
-  ['go', -11.4, 4.6, .9], ['go', -8.4, 5.3, .9], ['go', lx(-1.55, -.35), lz(-1.55, -.35), .85], ['go', lx(.42, .02), lz(.42, .02), .75, 1], ['look', 'herd', 1.8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'eye', 6, .15, 0], ['look', 'sun', 3, .2, 0], ['look', 'eye', 2, .1, 0],
-  ['lie', 1], ['look', 'eye', 9, .2, 0], ['yawn'], ['look', 'far', 6, .22, 0], ['look', 'herd', 9, .22, 0], ['look', 'eye', 10, .1, 0], ['look', 'sun', 11, .25, 0], ['doze', 12], ['look', 'eye', 8, .2, 0], ['look', 'herd', 12, .2, 0], ['yawn'], ['look', 'far', 9, .2, 0], ['look', 'eye', 7, .15, 0],
-  ['lie', 0], ['look', 'far', 3, .1, 0], ['sit', 0], ['tail', .35, .3], ['look', 'eye', 2.5, -.2, .02], ['go', lx(2.1, -.15), lz(2.1, -.15), .7], ['go', -8.6, -.4, .85], ['go', -11.6, -1.5, .9], ['go', -15.5, -1.8, .95], ['go', -18.9, -1.3, .9, 1], ['look', 'eye', 6, -.3, .04], ['go', -21.4, -1.5, .95], ['go', -25, -2.4, 1, 1], ['hide'], ['wait', 34]];
+  ['place', -21.9, 13.2, 2.2], ['wait', 15.2], ['show'], ['go', -19.9, 11.0, 1.1], ['go', -18.9, 8.4, 1.0], ['go', -16.4, 7.0, 1.2], ['go', -13.4, 5.9, 1.2], ['go', -11.0, 5.3, 1.1, 1], ['tail', .55, .8], ['look', 'eye', 4.2, -.42, .05], ['tail', .3, .25],
+  ['go', -8.6, 8.1, 1.05], ['go', -6.5, 9.55, 1], ['go', lx(1.75, -.72), lz(1.75, -.72), .95], ['go', lx(1.0, -.12), lz(1.0, -.12), .85], ['go', lx(-.22, .02), lz(-.22, .02), .75, 1], ['look', 'sun', .8, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'sun', 1.6, .2, 0], ['look', 'eye', 7, .15, 0], ['yawn'], ['look', 'sun', 2.6, .22, 0], ['look', 'eye', 1.6, .1, 0],
+  ['sit', 0], ['tail', .35, .3], ['go', -1.75, 8.75, .55], ['go', -2.35, 7.35, .8], ['go', -2.95, 5.7, .95], ['go', -4.2, 4.3, .95], ['go', -7.0, 3.9, 1.05], ['go', -9.6, 5.4, 1.05], ['go', -12.0, 8.9, 1, 1], ['look', 'eye', 7, -.3, .04], ['go', -15.4, 9.0, 1], ['go', -19.0, 8.0, .95, 1], ['look', 'far', 4, .1, 0], ['look', 'eye', 5, -.2, .03], ['go', -20.6, 10.0, .95], ['go', -22.6, 12.6, 1, 1], ['hide'], ['wait', 34], ['again'],
+  ['place', -21.4, 2.2, 1.6], ['show'], ['go', -19, 3.2, 1], ['go', -15.4, 3.4, 1.1], ['go', -12.2, 3.0, 1], ['go', -10.2, 3.1, .85, 1], ['look', 'herd', 2, .1, 0], ['sit', 1], ['tail', .5, .9], ['look', 'eye', 6, .15, 0], ['look', 'sun', 3, .2, 0], ['lie', 1], ['look', 'eye', 9, .2, 0], ['yawn'], ['look', 'far', 6, .22, 0], ['look', 'herd', 9, .22, 0], ['look', 'eye', 10, .1, 0], ['look', 'sun', 11, .25, 0], ['doze', 12], ['look', 'eye', 8, .2, 0], ['look', 'herd', 12, .2, 0], ['yawn'], ['look', 'far', 9, .2, 0], ['look', 'eye', 7, .15, 0],
+  ['lie', 0], ['look', 'far', 3, .1, 0], ['sit', 0], ['tail', .35, .3], ['go', -11.4, .4, .9], ['go', -15.5, -1.4, .95], ['go', -18.9, -1.3, .9, 1], ['look', 'eye', 6, -.3, .04], ['go', -21.4, -1.5, .95], ['go', -25, -2.4, 1, 1], ['hide'], ['wait', 34]];
+const AGAIN = DAY.findIndex((s) => s[0] == 'again') + 1;
 
 export function create(ctx) {
   const objects = [], jobs = [], air = ctx.water, rnd = rng(ctx.seed * 31 + 5), range = (a, b) => a + (b - a) * rnd(), base = (x, z) => (ctx.snow || ctx.ground || SITE)(x, z), NS = 6, Lg = LEDGE;
   // ground with the ledge on it: level where the leopard lies, flush with the slope behind it
-  let top = -1.45; const cut = [[-6, 1.40], [31, 1.20], [62, .98], [92, .88], [124, 1.02], [152, 1.24], [184, 1.34], [217, 1.12], [268, .86], [318, 1.12]].map(([a, d]) => [Math.cos(a * PI / 180) / d, Math.sin(a * PI / 180) / d]); // broken along straight joints
+  let top = -1.45; const cut = [[-6, 1.40], [31, 1.20], [62, .98], [92, .88], [124, 1.02], [152, 1.24], [184, 1.34], [217, 1.12], [268, .86], [318, 1.12]].map(([a, d]) => [Math.cos(a * PI / 180) / d / LEDGE.s, Math.sin(a * PI / 180) / d / LEDGE.s]); // broken along straight joints
   const edge = (x, z) => { const dx = x - Lg.x, dz = z - Lg.z, a = dx * Lg.ax + dz * Lg.az, c = dx * -Lg.az + dz * Lg.ax; let e = 0; for (let i = 0; i < 10; i++) { const q = cut[i][0] * a + cut[i][1] * c; if (q > e) e = q; } return e; };
   const slabY = (x, z) => top + .018 * Math.sin(x * 5.1 + z * 2) * Math.sin(z * 4.3 - 1), H = (x, z) => { const g = base(x, z), dx = x - Lg.x, dz = z - Lg.z; if (dx * dx + dz * dz > 5) return g; const e = edge(x, z); return e >= 1.14 ? g : Math.max(g, mix(slabY(x, z), g, sm(.94, 1.14, e))); };
   // bones of all animals in one small texture
@@ -446,7 +450,7 @@ export function create(ctx) {
   const paint = (S, G, coat) => { const [rx, ry, rw, rh] = G.l.r, tall = rh > rw * 1.05, o = new Array(7), step = Math.max(3, Math.round(1100 / rw)); for (let r = 0; r < rh; r += step) jobs.push(() => { for (let j = r; j < Math.min(rh, r + step); j++) for (let i = 0; i < rw; i++) { const u = (i + .5 - 1.5) / (rw - 3), v = (j + .5 - 1.5) / (rh - 3); gridAt(G, tall ? v : u, tall ? u : v, o); col[3] = 0; coat(S, spots, o, G.l); const q = ((ry + j) * AT + rx + i) * 4; for (let c = 0; c < 3; c++) px[q + c] = Math.sqrt(cl(col[c], 0, 1)) * 255; px[q + 3] = col[3] * 255; } }); };
   for (const G of GL) paint(LEO, G, coatLeo); for (const G of GS) paint(SHEEP, G, coatSheep); jobs.push(() => { tC.needsUpdate = true; });
   jobs.push(() => { // the ledge, once the ground is known: a top with a worn edge and a broken front that goes down into the snow
-    top = base(lx(-.2, -Lg.W * .8), lz(-.2, -Lg.W * .8)) + .20; const na = 42, prof = [[.0, 0], [.35, 0], [.65, 0], [.87, -.004], [.955, -.024], [.985, -.075], [.99, -.16], [1.04, -.20], [1.055, -.32], [1.05, -.42], [1.13, -.50], [1.24, -1.0]], pt = [], q = [], I = [], c = [];
+    top = Math.max(base(lx(.2, .5), lz(.2, .5)), base(lx(-.4, .3), lz(-.4, .3))) + .25; const na = 42, prof = [[.0, 0], [.35, 0], [.65, 0], [.87, -.004], [.955, -.024], [.985, -.075], [.99, -.16], [1.04, -.20], [1.055, -.32], [1.05, -.42], [1.13, -.50], [1.24, -1.0]], pt = [], q = [], I = [], c = [];
     for (let r = 0; r < prof.length; r++) for (let a = 0; a <= na; a++) { const w = a % na / na * 2 * PI, ca = Math.cos(w), sa = Math.sin(w), R = 1 / edge(lx(ca, sa), lz(ca, sa)), ro = 1 + (r > 3 ? .030 * Math.sin(w * 5 + r * 1.7) + .025 * Math.sin(w * 11 + r * 2.9) + .02 * Math.sin(w * 17 + r) : 0), k = prof[r][0] * R * ro, x = lx(ca * k, sa * k), z = lz(ca * k, sa * k), y = slabY(x, z) + prof[r][1] * (1 + .22 * Math.sin(w * 3 + 2)); pt.push(x, y, z); q.push(0, 0, 0, 0); c.push(sm(.25, .8, prof[r][0]), cl((y - base(x, z)) / .5, 0, 1), 1, 1); }
     for (let r = 0; r + 1 < prof.length; r++) for (let a = 0; a < na; a++) { const i = r * (na + 1) + a, j = i + na + 1; I.push(i, j, i + 1, i + 1, j, j + 1); }
     const n = normals({ p: pt, i: I }); if (n[1] < 0) { for (let k = 0; k < I.length; k += 3) { const t = I[k]; I[k] = I[k + 1]; I[k + 1] = t; } }
@@ -459,8 +463,8 @@ export function create(ctx) {
   const KIND = [[1.05, 1, 1, 1.0], [.96, .62, .75, 1.06], [.88, .30, .30, 1.12], [.86, .26, .22, 1.05], [.90, .30, .28, 1.0], [.52, .04, .12, 1.2]];
   // places on the rim: as far out as the viewer can still see their feet
   const rim = new Float32Array(33), rimAt = (z) => { const k = cl((z + 5) * 2, 0, 31.99), i = k | 0; return mix(rim[i], rim[i + 1], k - i); };
-  const HOME = [[-1.9, .9], [.4, 1.9], [2.2, .55], [4.2, 1.6], [6.3, .8], [6.9, 1.7]];
-  for (let r = 0; r < 33; r += 11) jobs.push(() => { for (let i = r; i < r + 11; i++) { const z = i / 2 - 5; let x = 6; for (; x < 24; x += .1) { const y = base(x, z) + .06; let seen = Math.abs(base(x + .2, z) - base(x - .2, z)) < .24; for (let k = 5; k < 20 && seen; k++) { const f = k / 20; if (base(x * f, z * f) > y * f) seen = false; } if (!seen) break; } rim[i] = Math.min(x, 13); } if (r > 21) reset(); });
+  const HOME = [[.3, .9], [2.0, 2.0], [3.7, .7], [5.3, 2.1], [7.1, 1.1], [7.6, 2.0]];
+  for (let r = 0; r < 33; r += 11) jobs.push(() => { for (let i = r; i < r + 11; i++) { const z = i / 2 - 5; let x = 6; for (; x < 24; x += .1) { const y = base(x, z) + .06; let seen = Math.abs(base(x + .2, z) - base(x - .2, z)) < .24; for (let k = 5; k < 20 && seen; k++) { const f = k / 20; if (base(x * f, z * f) > y * f || base(x * f, 4 + (z - 4) * f) > .1 + (y - .1) * f) seen = false; } if (!seen) break; } rim[i] = Math.min(x, 13); } if (r > 21) reset(); });
   for (let i = 0; i < NS; i++) { const q = new Quad(SHEEP, base, KIND[i][0]), d = q.D = row(i + 1); q.kind = KIND[i]; q.mode = 0; q.tm = 0; q.next = 0; q.lookX = q.lookY = q.lookZ = 0; q.seen = 0; q.quick = 9; q.acc = .7; q.row = i + 1; q.sd = rnd() * 100; q.home = HOME[i]; q.jump = 0; q.hopRest = 0; d.set([KIND[i][1], KIND[i][2], 0, rnd(), KIND[i][3], KIND[i][3] * .99, KIND[i][3] * .97, 1], 70 * 4); herd.push(q); }
   leo.D.set([0, 0, 0, 0, 1, 1, 1, 1], 70 * 4);
   let idx = 0, tm = 0, last = -1, shown = false, since = 1e9, tgt = 0, gn = 0, tilt = 0, yawn = -1, doze = 0, flick = 3, blinkT = 2, ready = false, clock = 0;
@@ -473,12 +477,12 @@ export function create(ctx) {
   // ---- the leopard: reads the list above
   function brain(dt, t) {
     const s = DAY[idx], w = s[0]; tm += dt; let done = false; if (shown) since += dt;
-    if (w == 'place') { if (idx || leo.x != s[1]) leo.place(s[1], s[2], s[3]); done = true; } else if (w == 'wait') done = tm > s[1]; else if (w == 'show') { shown = true; since = 0; done = true; } else if (w == 'hide') { shown = false; done = true; }
+    if (w == 'place') { if (idx || leo.x != s[1]) leo.place(s[1], s[2], s[3]); done = true; } else if (w == 'again') done = true; else if (w == 'wait') done = tm > s[1]; else if (w == 'show') { shown = true; since = 0; done = true; } else if (w == 'hide') { shown = false; done = true; }
     else if (w == 'go') { if (tm <= dt) { leo.go = true; leo.goX = s[1]; leo.goZ = s[2]; leo.vg = s[3]; leo.stopAt = !!s[4]; leo.far = 1e9; tgt = 4; gn = -.14; tilt = 0; leo.curlG = .35; leo.swishG = .18; } else done = s[4] ? !leo.go && leo.still() : leo.far < .55 + leo.v * .35; if (s[4] && leo.far < 1.6) gn = -.05; }
     else if (w == 'look') { tgt = TG[s[1]]; gn = s[3]; tilt = s[4]; done = tm > s[2]; } else if (w == 'tail') { leo.curlG = s[1]; leo.swishG = s[2]; done = true; }
     else if (w == 'sit') { leo.sitG = s[1]; done = Math.abs(leo.sit - s[1]) < .01; } else if (w == 'lie') { leo.lieG = s[1]; if (s[1]) { leo.curlG = .15; leo.swishG = .35; } done = Math.abs(leo.lie - s[1]) < .01; }
     else if (w == 'yawn') { if (tm <= dt) yawn = 0; done = tm > 2.6; } else if (w == 'doze') { doze = sm(0, 2, tm) * sm(s[1], s[1] - .8, tm); gn = mix(.2, -.25, doze); done = tm > s[1]; if (done) doze = 0; }
-    if (done) { idx = (idx + 1) % DAY.length; tm = 0; }
+    if (done) { if (++idx == DAY.length) idx = AGAIN; tm = 0; }
     leo.lowG = tilt; leo.neckG = gn; let x, y, z;
     if (tgt == 0) { x = cam[0]; y = cam[1]; z = cam[2]; } else if (tgt == 1) { x = A[8]; y = A[9] + .5; z = A[10]; } else if (tgt == 2) { x = leo.x + air.sun[0] * 50; y = leo.yA + air.sun[1] * 50; z = leo.z + air.sun[2] * 50; } else if (tgt == 3) { x = 30 * Math.sin(t * .11); y = -4; z = 60; }
     if (tgt == 4) { const a = leo.go ? leo.yaw + cl(wrap(Math.atan2(leo.goX - leo.x, leo.goZ - leo.z) - leo.yaw), -.6, .6) * .8 : leo.yaw; leo.hyG = a + .20 * Math.sin(t * .9) * Math.sin(t * .37); leo.hpG = -.12 + .06 * Math.sin(t * .6) + LEO.headTilt; } else leo.lookAt(x, y, z, .02 * Math.sin(t * .8) - doze * .35);
