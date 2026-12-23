@@ -1,0 +1,17 @@
+# makes film/film.html: the experience with the recorder built in and nothing hidden outside the view
+import os,shutil,subprocess,sys
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D=sys.argv[1]
+shutil.rmtree(D+'/src',ignore_errors=True); os.makedirs(D,exist_ok=True); shutil.copytree(R+'/src',D+'/src')
+for f in('build.mjs','package.json'): shutil.copy(R+'/'+f,D)
+if not os.path.exists(D+'/node_modules'): os.symlink(R+'/node_modules',D+'/node_modules')
+def sub(f,a,b):
+    p=D+'/src/'+f; t=open(p).read(); assert t.count(a)==1,(f,a,t.count(a)); open(p,'w').write(t.replace(a,b))
+sub('ocean/core.js',"const f = x * cam[3] + y * cam[4] + z * cam[5], d = x * x + y * y + z * z;\n  return","const f = x * cam[3] + y * cam[4] + z * cam[5], d = x * x + y * y + z * z; if (globalThis.FILM) return f > -r * 1.7 - 1;\n  return")
+sub('ocean/core.js',"if (d > r * r * 1.5 && Math","if (globalThis.FILM ? f < -r * 1.7 - 1 : d > r * r * 1.5 && Math")
+sub('peak/terrain.js',"    for (let s = 0; s < NS; s++) { let d = az","    if (globalThis.FILM) { for (let s = 0; s < NS; s++) objects[s].visible = true; for (const m of nmesh) m.visible = true; for (const m of land) m.visible = true; return; }\n    for (let s = 0; s < NS; s++) { let d = az")
+sub('ocean/abyss.js',"stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam[5] < .75;","stacks[5].visible = globalThis.FILM || cam[5] > -.75; stacks[6].visible = globalThis.FILM || cam[5] < .75;")
+sub('main.js',"const free = mode || !hasO || !head, a","const free = !globalThis.FILM && (mode || !hasO || !head), a")
+sub('main.js',"\n  eye(UL, mono ? 0 : -swap,","\n  if (globalThis.FILM) return filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);\n  eye(UL, mono ? 0 : -swap,")
+sub('main.js',"function resize() {\n","function resize() {\n  if (globalThis.FILM) return;\n")
+open(D+'/src/main.js','a').write('\n//DBG\n'+open(R+'/film/rig.js').read()+'\n//DBG\n')
+subprocess.run(['node','build.mjs'],cwd=D,env={**os.environ,'KEEP':'1'},check=True)

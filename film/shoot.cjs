@@ -1,0 +1,12 @@
+// node film/shoot.cjs page.html out stop from frames fps [face=1280] [eye=1920] : films one stretch as VR180. out.png = single picture, out.mp4 = film
+const http = require('http'), fs = require('fs'), { spawn } = require('child_process'), { chromium } = require('playwright');
+const [, , page, out, stop, from, n, fps, face = 1280, eye = 1920] = process.argv, W = +eye, args = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W * 2 + 'x' + W, '-r', fps, '-i', '-'];
+const enc = out.endsWith('.png') ? ['-vf', 'vflip', '-frames:v', '1'] : ['-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', process.env.PRESET || 'veryfast', '-crf', process.env.CRF || '19', '-maxrate', '45M', '-bufsize', '45M', '-g', String(fps * 1), '-bf', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart'];
+const ff = spawn('ffmpeg', [...args, ...enc, out], { stdio: ['pipe', 'inherit', 'inherit'] }); let got = 0;
+const srv = http.createServer((q, r) => { if (q.method == 'POST') { const L = []; q.on('data', (d) => L.push(d)); q.on('end', () => { const b = Buffer.concat(L); if (!ff.stdin.write(b)) ff.stdin.once('drain', () => r.end()); else r.end(); if (++got % 20 == 0) console.log(out.split('/').pop(), got + '/' + n); }); } else if (q.url.startsWith('/film')) { r.setHeader('content-type', 'text/html'); r.end(fs.readFileSync(page)); } else { r.statusCode = 404; r.end(); } });
+srv.listen(0, '127.0.0.1', async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await (await b.newContext({ viewport: { width: 400, height: 200 } })).newPage(); p.setDefaultTimeout(0);
+  p.on('pageerror', (e) => console.log('[e]', e.message.slice(0, 400))); p.on('console', (m) => { if (/error|warn/i.test(m.type()) && !/404|GPU stall|parallel/.test(m.text())) console.log('[c]', m.text().slice(0, 400)); });
+  await p.goto(`http://127.0.0.1:${srv.address().port}/film?cap&q=.2&mode=0&stop=0&mm=155`); await p.waitForFunction(() => window.__ready, null, { timeout: 0 });
+  const ms = await p.evaluate((a) => __film(...a), [+stop, +from, +n, +fps, +face, W, W]); console.log(out.split('/').pop(), 'ms per frame', ms | 0); await b.close(); srv.close(); ff.stdin.end(); ff.on('close', (c) => process.exit(c));
+});
