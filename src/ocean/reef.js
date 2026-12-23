@@ -616,13 +616,13 @@ const V_BEAM = /*glsl*/`uniform vec4 B[${HOLES.length}];out vec3 q;out vec3 c;
 void main(){vec4 b=B[gl_InstanceID];float x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/8.;
   vec3 m=b.xyz+wL*mix(-3.7,.9,y),e=eyeP(),s=nrm(cross(wL,m-e));vec3 P=m+s*x*b.w*(1.5-.25*y);vec3 v=P-e;float D=length(v);
   q=vec3(x,y,0.);q.z=dot(P.xz-wL.xz/wL.y*P.y,vec2(.8,.6))*.55+uTime*.006;
-  c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.16*smoothstep(.6,2.4,length(cross(wL,m-e))));gl_Position=proj(P);}`;
+  c=sunAt(P)*phase(dot(v/max(D,1e-3),wL))*exp(-wC*D)*(.135*smoothstep(.6,2.4,length(cross(wL,m-e))));gl_Position=proj(P);}`;
 const F_BEAM = /*glsl*/`in vec3 q;in vec3 c;
 void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec4(c*(x*x*x*smoothstep(0.,.55,q.y)*smoothstep(1.,.72,q.y)*clamp(k*2.2-1.,.10,2.4)),0);}`;
 
 export function create(ctx) {
   const R = rng(ctx.seed * 6151 + 11), objects = [], jobs = [], focus = new Float32Array([anemones[0], anemones[1], anemones[2]]), rr = ctx.rr; ctx.ground = ground; canReady = false;
-  const rock = new Bag(40000, 240000), hard = new Bag(330000, 1500000), soft = new Bag(190000, 720000), bags = [hard, soft, rock];
+  const rock = new Bag(40000, 240000), hard = new Bag(290000, 1500000), soft = new Bag(180000, 720000), bags = [hard, soft, rock];
   for (const b of LUMPS.slice(0, 9)) ctx.addSolid(b[0], b[1], b[2], Math.max(b[3], b[5]) * .92);
   for (let i = 1; i < ARCH.length - 1; i++) ctx.addSolid(ARCH[i][0], ARCH[i][1], ARCH[i][2], ARCH[i][3] + .2);
   ctx.addSolid(HEAD[0], drop(HEAD[0], HEAD[1]) + .3, HEAD[1], 1.0);
@@ -847,6 +847,7 @@ export function create(ctx) {
   jobs.push(() => { for (const [a, z, s, p] of [[-62, 8.75, .62, 1], [-88, 8.6, .8, 3], [48, 8.7, .6, 3], [74, 8.55, .85, 1], [96, 8.7, .75, 0], [-104, 10.9, .9, 0], [82, 11.0, .9, 2], [-50, 10.9, .7, 1]]) shoot('fan', [.62, -.45, z], [Math.sin(a * .01745), Math.cos(a * .01745), 0], s, { pal: p, yaw: 0, up: 0 }, 3.4); });
   // the wall, seen from the end of the way: a hanging garden of fans, whips, sponges and soft corals that goes down into the blue
   const face = (x, y, z, n) => { const c = n3(x * .5 + 3, y * .5, z * .5) * .5 + .5, q = R(), p = Math.floor(c * 11.9) % 4, g = 1 + .4 * smooth(3, 9, near(x, y, z)), k = bank(x, z) < .3 && edge(x, z) < .5 ? null : n[1] > .6 ? (q < .35 ? ['plates', 1.1 * g, { pal: p }] : q < .6 ? ['finger', 1.2, { pal: p }] : q < .85 ? ['bush', 1.3, { pal: p }] : ['barrel', .75 * g, { pal: p & 1 }]) : q < .34 ? ['fan', (.8 + .7 * R()) * g, { pal: p, yaw: Math.atan2(n[2], n[0]) + (R() - .5) * .8, up: .55 }] : q < .60 ? ['tree', (1.2 + .8 * R()) * g, { pal: p, up: .25 }] : q < .70 ? ['whip', .9 * g, { pal: p % 3, up: .5 }] : q < .80 ? ['tubes', 1.3, { pal: p % 3 }] : q < .88 ? ['plates', 1.1 * g, { pal: p, up: .3 }] : ['crust', .2 + .2 * R(), { pal: 8 + Math.floor(R() * 4) }]; return k && free(x, y, z, k[0] == 'crust' ? .1 : K[k[0]].w * k[1], .6) ? k : null; };
+  jobs.push(() => { for (const [a, b, l, p, k] of [[34, -14, 1.45, 1, 'fan'], [27, -34, 1.5, 0, 'fan'], [22, -15, 1.7, 3, 'fan'], [47, -30, 1.2, 2, 'fan'], [40, 0, 1.3, 1, 'whip'], [30, -24, 1.9, 1, 'tree'], [41, -22, 1.8, 0, 'tree'], [52, -12, 1.6, 2, 'tree']]) shoot((x, y, z, n) => [k, l, { pal: p, yaw: Math.atan2(n[2], n[0]) + .35, up: .5 }], [1, -.1, 12.9], aim(a, b), 1, {}, 15); });
   for (let q = 0; q < 8; q++) jobs.push(() => { for (let a = 14 + q * 1.1; a < 122; a += 8.5) shoot(face, [1, -.1, 12.9], aim(a, 4 - q * 8.5 + (R() - .5) * 5), 1, {}, 15); for (let a = -178 + q * 2; a < -60; a += 14) shoot(face, [1, -.1, 12.9], aim(a, -6 - q * 7 + (R() - .5) * 5), 1, {}, 8); });
   jobs.push(() => { // worms on the Porites head next to the viewer
     const q = hero[0], P0 = hard.P; for (let t = 0, c = 0; t < 400 && c < 34; t++) { const v = heroAt + Math.floor(R() * q.n), x = P0[v * 3], y = P0[v * 3 + 1], z = P0[v * 3 + 2]; if (hard.N[v * 4 + 1] < 10) continue; stamp('worm', x, y, z, [hard.N[v * 4] / 127, hard.N[v * 4 + 1] / 127, hard.N[v * 4 + 2] / 127], .027 + .010 * R(), { sink: .003 }); c++; }
