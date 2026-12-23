@@ -27,7 +27,7 @@ import { ball } from '../ocean/mesh.js';
 
 const RAD = Math.PI / 180, TAU = Math.PI * 2, cl = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const NC = 640, NS = 16, NR = 46, RM = 30, RF = 2300, R1 = 62000, LR = Math.log(R1 / RM), RP = 60, LP = Math.log(R1 / RP), KW = .3, TH0 = PEAK.az * RAD; // far land: columns, sectors, rows, radii (height chart, first row, last row, first sample of the profile)
-const DEEP = -1100; // below this the clouds hide everything
+const DEEP = -980; // below this the clouds hide everything
 const TW = 3072, TH = 448, MW = 2048, MH = 1280, R0 = 32;
 const MC = 320, MR = 52, MS = 10, MZ = 4, M0 = 33, M1 = 2560, LM = Math.log(M1 / M0), XW = 1536, XH = 640; // middle land: columns, rings, sectors, centre, radii, size of its maps
 const colAz = (c) => { const x = c / NC * TAU; return TH0 + x - KW * Math.sin(x); };
@@ -201,8 +201,10 @@ void main(){
   float b=y+.20*p.x-.12*p.y+90.*ns(p/1100.+33.);float tone=.5+.22*sin(b*TAU/270.+.6)+.13*sin(b*TAU/97.)+.12*sin(b*TAU/41.+ns(p/300.)*3.)+.15*ns(p/90.)-.32*cav;
   o=vec4(sn,mix(tone,H.g,sm(.4,.6,sn)),0,1);}`;
 
-const V_FAR = /*glsl*/`in vec2 T;out vec3 P;out vec2 t;flat out float e;void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;gl_Position=proj(P);}`;
-const F_FAR = /*glsl*/`in vec3 P;in vec2 t;flat in float e;uniform sampler2D t1,t2;
+const V_FAR = /*glsl*/`in vec2 T;out vec3 P;out vec2 t;out vec4 f;flat out float e;
+// f = the mist that lies on the clouds and laps against the rock: its colour, and how thick it is here
+void main(){P=position;t=T;e=asin(L_SUN.y)*57.2958;f=vec4(haze(.3*(sunAt(vec3(P.x,CLOUD_Y,P.z))*.55*sat(L_SUN.y*9.+.3)+ambient(vec3(0,.8,0))),P),(P.y-CLOUD_Y)/170.);gl_Position=proj(P);}`;
+const F_FAR = /*glsl*/`in vec3 P;in vec2 t;in vec4 f;flat in float e;uniform sampler2D t1,t2;
 void main(){
   vec4 a=texture(t1,t);vec2 b=texture(t2,t).rg;vec3 N,V=normalize(eyeP()-P);N.xz=a.xy*2.-1.;
 #if MID
@@ -213,7 +215,7 @@ void main(){
   N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
   gAO=a.z;gShadow=0.;gSun=smoothstep(-.32,.32,e-(a.w*26.-6.));gWrap=.22*k;gRim=.3;
   vec3 r=mix(vec3(.045,.044,.048),vec3(.195,.17,.15),b.y),s=mix(vec3(.86,.88,.92),vec3(.42,.62,.74),b.y);
-  o=vec4(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),1);
+  float m=f.w-b.x*.25;m=sq(sat((1.-m)/1.2));o=vec4(mix(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),f.rgb,m),1);
 }`;
 
 // heights are kept as the difference from the smooth plan, which half floats hold to a third of a millimetre
@@ -343,7 +345,7 @@ export function create(ctx) {
       // rows next to a skyline move onto it
       let top = -1; for (let j = 2; j < NR - 1; j++) { const g = (r) => Math.log(r / RP) / LP * PROF - .5, r = rows[j * NC + c], a = Math.ceil(g((rows[(j - 1) * NC + c] + r) / 2)), b = Math.floor(g((r + rows[(j + 1) * NC + c]) / 2)); let best = -9, at = 0; for (let k = Math.max(a, 0); k <= b; k++) { const e = pr[o + k] / rk(k); if (e > best) { best = e; at = k; } } if (at > a && at < b && best > top) rows[j * NC + c] = rk(at); top = Math.max(top, best); }
       // behind a skyline one row goes to where the land comes into sight again, so that nothing hidden is stretched over the picture
-      top = -1; for (let k = 1, j = 2; k < PROF - 1; k++) { const e = pr[o + k] / rk(k); if (e > top) { top = e; if (pr[o + k + 1] / rk(k + 1) < e) { let m = k + 1; while (m < PROF && pr[o + m] / rk(m) < e) m++; if (m < PROF - 2 && m > k + 2) { while (j < NR - 2 && rows[(j + 1) * NC + c] < rk(m)) j++; if (rows[j * NC + c] > rk(k) * 1.0005) rows[j * NC + c] = rk(m) * .9995; else if (j < NR - 2 && rows[(j + 2) * NC + c] > rk(m)) rows[(j + 1) * NC + c] = rk(m) * .9995; } k = m - 1; } } }
+      top = -1; let k0 = 0; while (rk(k0) < RF * 1.08) top = Math.max(top, pr[o + k0] / rk(k0++)); for (let k = k0, j = 2; k < PROF - 1; k++) { const e = pr[o + k] / rk(k); if (e > top) { top = e; if (pr[o + k + 1] / rk(k + 1) < e) { let m = k + 1; while (m < PROF && pr[o + m] / rk(m) < e) m++; if (m < PROF - 2 && m > k + 2) { while (j < NR - 2 && rows[(j + 1) * NC + c] < rk(m)) j++; if (rows[j * NC + c] > rk(k) * 1.0005) rows[j * NC + c] = rk(m) * .9995; else if (j < NR - 2 && rows[(j + 2) * NC + c] > rk(m)) rows[(j + 1) * NC + c] = rk(m) * .9995; } k = m - 1; } } }
     }
   });
   gpu(() => {

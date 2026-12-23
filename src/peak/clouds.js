@@ -44,12 +44,12 @@ void main(){
   vec4 L=textureLod(tC,(p+w)/TL+K[0].xy,max(log2(sp*512./TL),0.)),m=textureLod(tC,q,max(log2(sp*512./TM)-.4,0.));
   float k=.25+1.9*L.a*L.a;
   l=vec4((L.rg-.5)*GM*(AL/TL)/(AM/TM),L.b,k);l2=m.a;
-  float y=(L.a-.42)*AL+(m.a-.40)*AM*k;
-  P=vec3(p.x,CLOUD_Y+y-160.*smoothstep(2600.,1200.,r),p.y);
+  float y=(L.a-.42)*AL+(m.a-.40)*AM*k,nr=mix(.5,1.,smoothstep(500.,3000.,r));y*=nr;
+  P=vec3(p.x,CLOUD_Y+y,p.y);
   vec3 v=P-eyeP();float D=length(v);v/=D;Tr=through(P);Tr*=1.-smoothstep(24000.,54000.,r);
   In=mix(skyLut(v,.012),sky(v),smoothstep(12000.,50000.,r))*(1.-Tr);Su=sunAt(P)*peaks(P);
   // how squarely the smooth surface faces the eye: crests fade where it turns away
-  vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),smoothstep(1150.,2300.,r),y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
+  vec2 g=l.xy+(m.rg-.5)*GM*k;e=vec4(dot(normalize(vec3(-g.x,1.,-g.y)),-v)/(-v.y+.012),1.,y/AM,mix(.80,1.,smoothstep(7000.,15000.,r)));
   gl_Position=proj(P);
 }`;
 const F_SEA = /*glsl*/`in vec3 P,Tr,In,Su;in vec4 u,l;in vec4 e;in float l2;
@@ -79,10 +79,10 @@ void main(){
   float a=K[1].z+position.x,r=position.y;vec2 p=vec2(sin(a),cos(a))*r;
   vec4 z=noi(vec3(p/15000.,K[1].w),0.)-.5;vec2 w=z.xz*900.,q=(p+w)/TM+K[0].zw;
   vec4 L=textureLod(tC,(p+w)/TL+K[0].xy,max(log2(position.z*512./TL),0.)),m=textureLod(tC,q,max(log2(position.z*512./TM),3.));
-  vec3 P=vec3(p.x,CLOUD_Y+(L.a-.42)*AL+(m.a-.40)*AM*(.25+1.9*L.a*L.a)+75.+.004*r-160.*smoothstep(2600.,1200.,r),p.y);
+  vec3 P=vec3(p.x,CLOUD_Y+((L.a-.42)*AL+(m.a-.40)*AM*(.25+1.9*L.a*L.a))*mix(.5,1.,smoothstep(500.,3000.,r))+75.+.004*r,p.y);
   vec3 v=normalize(P-eyeP()),T=through(P);float f=sat(dot(v,L_SUN));
   c=(sunAt(P)*peaks(P)*(.15+.22*pow(f,5.)+.30*pow(f,28.))+ambient(vec3(0,.7,0))*.3183*.95)*T+skyLut(v,.012)*(1.-T);
-  u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.46*smoothstep(1300.,2600.,r)*smoothstep(30000.,14000.,r));gl_Position=proj(P);
+  u=vec4(p/3300.+K[0].zw*2.,uTime*.006,.46*smoothstep(500.,1600.,r)*smoothstep(30000.,14000.,r));gl_Position=proj(P);
 }`;
 const F_MIST = /*glsl*/`in vec3 c;in vec4 u;void main(){vec4 n=noi(u.xyz,0.);float A=u.w*smoothstep(.30,.85,n.r*.75+n.b*.25);o=vec4(c,1)*A;}`;
 
@@ -222,12 +222,12 @@ export function create(ctx) {
 
   // the sea
   const SP = 128, STEP = 2.62 / SP, sea = add(mat({ vs: V_SEA, fs: F_SEA, blend: 'mix' }), ORD.MIX - 4), mist = add(mat({ vs: V_MIST, fs: F_MIST, blend: 'mix' }), ORD.MIX - 3);
-  const rings = (sea, SP, RG, STEP) => jobs.push(() => { const R = [1100, 1600]; for (let j = 0; j <= RG - 2; j++) R.push(2200 * Math.pow(58000 / 2200, j / (RG - 2))); R.reverse();
+  const rings = (sea, SP, RG, STEP) => jobs.push(() => { const R = []; for (let j = 0; j <= RG; j++) R.push(250 * Math.pow(58000 / 250, Math.pow(j / RG, .92))); R.reverse();
     const p = new Float32Array((SP + 1) * (RG + 1) * 3), I = new Uint16Array(SP * RG * 6); let k = 0, q = 0;
     for (let j = 0; j <= RG; j++) for (let i = 0; i <= SP; i++) { p[k++] = (i - SP / 2) * STEP; p[k++] = R[j]; p[k++] = Math.abs(R[Math.min(RG, j + 1)] - R[Math.max(0, j - 1)]) / 2; }
     for (let j = 0; j < RG; j++) for (let i = 0; i < SP; i++) { const v = j * (SP + 1) + i; I.set([v, v + 1, v + SP + 1, v + SP + 1, v + 1, v + SP + 2], q); q += 6; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = sea.geometry.boundingSphere; sea.geometry = g; });
-  rings(sea, SP, 62, STEP); rings(mist, SP / 2, 28, STEP * 2);
+  rings(sea, SP, 70, STEP); rings(mist, SP / 2, 30, STEP * 2);
 
   // little helper: triangles from lists of numbers
   const fill = (o, p, q, c, I) => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); if (q) g.setAttribute('part', new BufferAttribute(new Float32Array(q), 4)); if (c) g.setAttribute('color', new BufferAttribute(new Float32Array(c), 4)); if (I) g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = o.geometry.boundingSphere; o.geometry = g; };
