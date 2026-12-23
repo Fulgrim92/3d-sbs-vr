@@ -94,33 +94,35 @@ void main(){
   o=vec4(c,al);
 }`;
 
-// ---- ocean world with single-scattering air
+// ---- ocean world with single-scattering air. Heights are in planet radii / 6: the air thins by e every .018, cloud tops reach CT
 export const F_TERRA = RAY + TN + /*glsl*/`uniform samplerCube tA,tB,tC;uniform sampler2D tT;
-const vec3 bR=vec3(1.35,4.3,9.6)*.8,bM=vec3(2.),bO=vec3(.6,1.35,.05);
-const float SUN=4.4,PHI=1.8;const vec3 WB=vec3(1.04,1.12,1.30);
+const vec3 bR=vec3(1.35,4.3,9.6)*1.33,bM=vec3(3.),bO=vec3(1.,2.25,.08);
+const float SUN=4.4,PHI=1.8,CT=.034,AT=6.13;const vec3 WB=vec3(1.04,1.12,1.30);
 vec3 T0(float g){return mix(vec3(1.,.42,.16),vec3(1.),smoothstep(-.02,.22,g));}
-vec3 air(float mu,float h){return texture(tT,vec2((mu+.36)/1.36,clamp(h/.2,.01,.99))).rgb;}
+vec3 air(float mu,float h){return texture(tT,vec2((mu+.36)/1.36,clamp(h/.13,.01,.99))).rgb;}
 void main(){
   vec3 rd=ray(),ro=eyeP(),l=normalize(-TE),k=ro-TE;
   vec4 h=sph(ro,rd,TE,6.);
-  float ha=sqrt(max(6.2*6.2-h.y,0.));
-  if(h.y>6.2*6.2||h.z+ha<0.){discard;}
+  float ha=sqrt(max(AT*AT-h.y,0.));
+  if(h.y>AT*AT||h.z+ha<0.){discard;}
   float tm=uC.w,rot=tm*.02+PHI;bool hit=h.y<36.&&h.x>0.;
   float t0=max(h.z-ha,0.),t1=hit?h.x:h.z+ha,tc=clamp(h.z,t0,t1);
   // march with samples packed round the densest point of the path
-  float u0=-sqrt(tc-t0),u1=sqrt(t1-tc),du=(u1-u0)/9.;
+  float u0=-sqrt(tc-t0),u1=sqrt(t1-tc),du=(u1-u0)*.125;
   float c=dot(rd,l),pR=.0597*(1.+c*c),g=.76,pM=.1194*(1.-g*g)*(1.+c*c)/((2.+g*g)*pow(1.+g*g-2.*g*c,1.5));
   vec2 od=vec2(0);float oz=0.;vec3 S=vec3(0);
-  for(int i=0;i<9;i++){
+  for(int i=0;i<8;i++){
     float u=u0+(float(i)+.5)*du,t=tc+u*abs(u),dt=2.*abs(u)*du;
     vec3 p=k+rd*t;float r=length(p),z=max(r-6.,0.),mu=dot(p,l)/r;
-    vec2 d=exp(-z/vec2(.03,.012))*dt;float y=(z-.075)/.03;float dz=exp(-y*y)*dt;
+    vec2 d=exp(-z/vec2(.018,.008))*dt;float y=(z-.045)/.018;float dz=exp(-y*y)*dt;
     od+=d*.5;oz+=dz*.5;
     vec3 T=air(mu,z),V=exp(-(bR*od.x+bM*od.y+bO*oz));
     S+=V*(T*(bR*d.x*pR+bM*d.y*pM)+bR*d.x*.012*smoothstep(-.2,.25,mu)*vec3(.5,.75,1));
     od+=d*.5;oz+=dz*.5;
   }
   vec3 V=exp(-(bR*od.x+bM*od.y+bO*oz)),col=S*SUN*mix(vec3(.97,1.0,1.22),vec3(.86,1.18,1.04),V.b)*(hit?mix(.40,1.,smoothstep(24.,35.9,h.y)):1.);
+  // three wavelengths alone would turn deep twilight violet: the eye sees it blue
+  col-=vec3(.85,0,.12)*max(min(col.r,col.b)-col.g*.8,0.);
   float cover=hit?h.w:0.,lg=dot(normalize(k+rd*h.z),l);
   // map lookups stay outside the branch so their filtering is well defined at the limb
   vec3 p=normalize(k+rd*h.x),m=ry(p,rot);
@@ -129,7 +131,7 @@ void main(){
   float near=smoothstep(.0022,.0006,px),nr2=smoothstep(.0007,.0002,px);vec3 d1=vec3(0),d2=vec3(0);
   if(near>0.){d1=tn(m*27.,27.).rbr-.5;d2=tn(m*83.,83.).brb-.5;}
   vec3 mw=m+(d1*.0045+d2*.0022)*near;vec4 A=texture(tA,mw),B=texture(tB,mw);
-  float lc0=log2(max(px*660./sqrt(max(dot(p,-rd),.05)),1.));
+  float nv=max(dot(p,-rd),.02),lc0=log2(max(px*400./sqrt(max(nv,.05)),1.));
   if(hit){
     float ndl=dot(p,l);vec3 lm=ry(l,rot),vm=ry(-rd,rot);
     vec3 alb=A.rgb*A.rgb;float sea=mix(A.a,smoothstep(.36,.64,A.a+(d2.x+d1.y*.5)*.5*A.a*(1.-A.a)*4.),near);
@@ -137,55 +139,67 @@ void main(){
     float shore=smoothstep(.02,.4,A.a)*smoothstep(.98,.6,A.a)*near;alb=mix(alb,vec3(.40,.37,.27),shore*.16*(1.-sea));
     alb=mix(vec3(dot(alb,vec3(.3,.6,.1))),alb,1.08);
     vec3 N=normalize(m+(B.rgb-.5)/1.4);
-    if(near>0.){vec3 dt=d1+d2*.8+(tn(m*230.,230.).rbr-.5)*.6*nr2;N=normalize(N+(B.rgb-.5)*.25*near+dt*near*.10*(1.-sea));alb*=1.+(dt.x*.5+dt.y*.35)*near*(1.-sea*.85);}
+    if(near>0.){vec3 dt=d1+d2*.9;N=normalize(N+(B.rgb-.5)*.25*near+dt*near*.11*(1.-sea));alb*=1.+(dt.x*.5+dt.y*.35)*near*(1.-sea*.85);}
     // low sun: the light turns gold, then rose, and the white balance lets it
     vec3 wb=mix(vec3(1.22,1.0,.92),WB,smoothstep(.0,.4,ndl)),T=air(ndl,.0)*wb;
-    // cloud deck floats above the ground, so it parallaxes in stereo
-    vec4 hc=sph(ro,rd,TE,6.035);
-    vec3 mc=ry(normalize(k+rd*max(hc.x,0.)),rot+tm*.0035),lc=ry(l,rot+tm*.0035);
+    // the cloud deck turns a little faster than the ground. Close by it has height: the ray walks down through it in four steps
+    // until it meets a cloud top, so towers stand up, hide what is behind them and part in stereo
+    float cr=rot+tm*.0035;vec4 hc=sph(ro,rd,TE,6.+CT);
+    vec3 mt=ry(normalize(k+rd*max(hc.x,0.)),cr),mb=ry(p,cr),lc=ry(l,cr),mc=mix(mt,mb,.45);
+    vec3 wq=near>0.?(tn(mb*27.,27.).rbr-.5)*.006*near:vec3(0);
+    if(near>0.){
+      float s=.1,e0=1.,s0=0.;
+      for(int i=0;i<4;i++){float e1=1.-s-smoothstep(.02,.95,textureLod(tC,mix(mt,mb,s)+wq,lc0).r);if(e1<0.){s=mix(s0,s,e0/(e0-e1));break;}s0=s;e0=e1;s+=.23;}
+      mc=mix(mc,mix(mt,mb,min(s,.8)),near);
+    }
     // lo = which way, and how far, a shadow falls for a unit of height
-    vec3 lo=-(lc-mc*dot(mc,lc))/max(ndl,.20);
-    vec3 wq=near>0.?(tn(mc*27.,27.).rbr-.5)*.0075*near:vec3(0);
+    vec3 lo=-(lc-mc*dot(mc,lc))/max(ndl,.16);
     vec2 cl=textureLod(tC,mc+wq,lc0).rg;
-    float c1=textureLod(tC,mc+wq-lo*.007,lc0).r,c2=textureLod(tC,mc+wq-lo*.020,lc0).r;
-    float th=cl.r,lit=clamp(.70+th*.55+(th-c1)*3.2+(th-c2)*1.8,.16,1.7);cl.r=smoothstep(.08,.46,th);
+    float c1=textureLod(tC,mc+wq-lo*.005,lc0).r,c2=textureLod(tC,mc+wq-lo*.012,lc0+2.3).r;
+    float th=cl.r,lit=.56+th*.34+(th-c1)*2.0+(th-c2)*1.3;cl.r=smoothstep(.01,.80,th);
     float ci=cl.g*cl.g*(1.5-cl.g*.5)*(1.-cl.r);
     if(near>0.){
       // close by the edges boil up into heaps, each with a sunny and a shaded side
-      float g1=tn(mc*43.,43.).g,g2=tn(mc*131.,131.).g,g3=tn(mc*131.-lo*.42,131.).g,e=g1-.42+.7*(g2-.42)+.6*(tn(mc*390.,390.).g-.42)*nr2;
-      float x=th+e*.62*smoothstep(.0,.16,th)*(1.2-th);
-      cl.r=mix(cl.r,smoothstep(.09,.36,x),near);lit*=1.+(clamp((g2-g3)*2.2,-.4,.4)+(sat(x*1.25)-.60)*.9)*near;ci*=1.+(e-.1)*1.1*near;}
-    float sh=1.-.80*smoothstep(.10,.45,textureLod(tC,ry(p,rot+tm*.0035)+wq-lo*.013,lc0).r);
+      float g2=tn(mc*61.,61.).g,g3=tn(mc*61.-lo*.16,61.).g,e=(g2-.42)*1.1+(tn(mc*230.,230.).g-.42)*(.4+.5*nr2);
+      float x=th+e*.50*smoothstep(.0,.16,th)*(1.25-th);
+      cl.r=mix(cl.r,smoothstep(.06,.36,x),near);lit+=(clamp((g2-g3)*2.4,-.4,.4)+(sat(x)-.55)*.9)*near;}
+    lit=clamp(lit,.13,1.45);
+    float sh=1.-.82*smoothstep(.10,.42,textureLod(tC,mb+wq-lo*.0065,lc0).r);
     float df=max(dot(N,lm),0.)*smoothstep(-.02,.12,ndl);
     vec3 amb=vec3(.10,.17,.32)*smoothstep(-.22,.35,ndl)*.55+vec3(.0040,.0062,.0120);
     vec3 e=T*df*sh*(SUN*.318)+amb;
     vec3 gc=alb*e;
     // sea: Fresnel sky reflection and the sun's glitter: a tight core in a wide sheen, streaked by wind and slicks
-    float nv=max(dot(p,-rd),.02),F=.02+.98*pow(1.-nv,5.);
+    float F=.02+.98*pow(1.-nv,5.);
     vec3 rn=tn(m*vec3(27.,43.,27.)+tm*.004,43.).rbg-.5,H=normalize(lm+vm);
-    float nh=max(dot(normalize(m+rn*.035*(.3+near)),H),0.),sl=1.+rn.x*1.3*(.35+near*.65),a2=mix(.020,.0085,near)*sl,dd=nh*nh*(a2-1.)+1.,a3=.055,d3=nh*nh*(a3-1.)+1.;
+    float nh=max(dot(normalize(m+rn*.030*(.3+near)),H),0.),sl=max(1.+(rn.x+d1.y*.9)*1.5*(.35+near*.65),.15),a2=mix(.020,.0070,near)*sl,dd=nh*nh*(a2-1.)+1.,a3=.045,d3=nh*nh*(a3-1.)+1.;
     float F2=.02+.98*pow(1.-max(dot(H,vm),0.),5.);
-    gc+=sea*sh*T*vec3(1.06,1.,.88)*SUN*F2*(a2/(dd*dd)*.65+a3/(d3*d3)*.30*sl)*.0796/max(nv+.08,.1)*max(ndl,0.)*1.5;
+    gc+=sea*sh*T*vec3(1.06,1.,.88)*SUN*F2*(a2/(dd*dd)*.50+a3/(d3*d3)*.30*sl)*.0796/max(nv+.08,.1)*max(ndl,0.)*1.5;
     gc+=sea*F*vec3(.12,.22,.42)*smoothstep(-.15,.4,ndl)*.7;
     // clouds: relief from the density gradient towards the sun
-    vec3 Tc=air(ndl,.04);Tc=mix(Tc*wb,vec3(1.,.62,.44)*Tc.r,smoothstep(.22,.0,ndl)*.55);
-    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*1.1;
+    vec3 Tc=air(ndl,.025);Tc=mix(Tc*mix(wb,vec3(1.10,1.09,1.12),.7),vec3(1.,.62,.44)*Tc.r,smoothstep(.22,.0,ndl)*.55);
     float night=smoothstep(.04,-.12,ndl);
+    vec3 cc=Tc*(max(ndl,0.)*.86+.13*smoothstep(-.06,.2,ndl))*lit*(SUN*.205)+amb*mix(1.1,.6+.5*sat(lit),near)+vec3(.0045,.0065,.0110)*night*lit;
     float cd=cl.r;
-    vec3 lights=mix(vec3(1,.52,.18),vec3(1,.83,.58),B.a)*(B.a*B.a*B.a*10.+B.a*.34)*night;
+    // towns: warm streets round white hearts; close by they break up into single quarters
+    float cy=B.a*mix(1.,sat(.25+(d2.x+d1.z*.6)*3.6)*1.7,near);
+    vec3 lights=mix(vec3(1,.50,.17),vec3(1,.84,.62),sat(cy*1.2))*(cy*cy*cy*10.+cy*.30)*night;
     gc+=lights;
     gc=mix(gc,cc,cd*.97);gc=mix(gc,cc*1.1+amb*.4,sat(ci*.62));
     gc+=lights*cd*.05;
+    // northern lights: a ragged green ring round each pole, on the dark side
+    float au=(abs(p.y)-.925-.012*sin(m.x*17.+tm*.05)-.008*sin(m.z*41.-tm*.07))/.010;au=au>0.?exp(-au*.8):exp(-au*au);
+    gc+=vec3(.10,.75,.34)*au*(.55+.45*sin(m.x*63.+m.z*47.+tm*.2))*night*.12;
     col+=gc*pow(V,vec3(.42,.46,.50))*cover;
   }else{
     // the edge of the air from the side: a white seam of dense air, sheets of haze, blue thinning into black, and over the night the green and red airglow
     float hc=sqrt(h.y)-6.;float nt=smoothstep(.12,-.25,lg),dy=smoothstep(-.16,.1,lg),cs=step(0.,h.z)*smoothstep(12.,3.,length(k)-6.);
-    col*=1.+cs*(.16*sin(hc*330.+1.)*exp(-hc*26.)+.08*sin(hc*760.)*exp(-hc*40.));
-    vec3 a=(hc-vec3(.108,.150,.071))/vec3(.0075,.026,.0035);a=exp(-a*a);
+    col*=1.+cs*(.16*sin(hc*550.+1.)*exp(-hc*43.)+.08*sin(hc*1260.)*exp(-hc*66.));
+    vec3 a=(hc-vec3(.080,.103,.046))/vec3(.0050,.014,.0024);a=exp(-a*a);
     col+=(vec3(.20,.72,.26)*a.x*.055*(nt*.85+.10)+vec3(.55,.15,.10)*a.y*.018*(nt*.8+.2)+vec3(.35,.70,1.)*a.z*.07*dy*(1.2-dy)*T0(lg))*cs;
   }
   // the seam of dense air right on the edge, on both sides of it
-  float sm=hit?smoothstep(34.6,36.,h.y):exp(-(sqrt(h.y)-6.)*48.);
+  float sm=hit?smoothstep(35.2,36.,h.y):exp(-(sqrt(h.y)-6.)*80.);
   col+=vec3(.42,.68,1.)*T0(lg)*sm*sm*.17*smoothstep(-.16,.1,lg)*step(0.,h.z)*smoothstep(12.,3.,length(k)-6.);
   float ex=1.-dot(V,vec3(.3,.45,.25));
   o=vec4(col,max(cover,ex));

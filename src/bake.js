@@ -126,23 +126,31 @@ void main(){
   float city=sat(hab*(.25+.75*reg)*(metro*(.30+sp*3.2)+web*(.16+sp*2.2)+dots*.6*sat(.35+metro))*1.35);
   o=vec4((nn-m)*1.4+.5,city);
 }`;
+// weather: r = height of the cloud tops (0 = clear), g = thin high ice cloud
 export const CLOUD = HEAD + /*glsl*/`
+// distance to the nearest of scattered points, 0 at their hearts
+float ce(vec3 p){vec3 i=floor(p),f=p-i;float d=9.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){vec3 g=vec3(x,y,z),q=g+h33(i+g+70.)-f;d=min(d,dot(q,q));}return sqrt(d);}
 void main(){
   vec3 m=dirOf(),q=m;
   // a handful of cyclones wind the weather up
   const vec4 S[8]=vec4[8](vec4(.55,.52,.66,.23),vec4(-.7,.5,.5,.2),vec4(.2,-.58,.79,.24),vec4(-.35,-.62,-.7,.22),vec4(.86,-.42,-.3,.17),vec4(-.15,.66,-.73,.25),vec4(-.92,-.3,.25,.13),vec4(.72,.27,-.64,.12));
   float eye=1.,cy=0.;
-  for(int i=0;i<8;i++){vec3 c=normalize(S[i].xyz);q=twist(q,c,S[i].w,sign(c.y)*3.1);float d=dot(m-c,m-c)/(S[i].w*S[i].w);eye*=1.-.9*exp(-d*260.);cy+=exp(-d*3.);}
-  vec3 w=vec3(fb(q*2.+9.,4),fb(q*2.+29.,4),fb(q*2.+49.,4)),v=normalize(mix(m,q,.45));
+  for(int i=0;i<8;i++){vec3 c=normalize(S[i].xyz);q=twist(q,c,S[i].w,sign(c.y)*3.4);float d=dot(m-c,m-c)/(S[i].w*S[i].w);eye*=1.-.9*exp(-d*260.);cy+=exp(-d*2.2);}
+  vec3 w=vec3(fb(q*2.+9.,4),fb(q*2.+29.,4),fb(q*2.+49.,4)),v=normalize(mix(m,q,.6));
   float lat=abs(m.y);
-  float cov=.17*exp(-pow((m.y-.06)/.1,2.))+.13*exp(-pow((lat-.74)/.2,2.))-.10*exp(-pow((lat-.36)/.13,2.))-.06+.09*cy;
-  // the big systems follow the wound-up flow; heaps and wisps are laid on afterwards, so nothing smears
-  float big=fb(q*vec3(2.3,3.4,2.3)+w*1.1,5),mid=fb(v*vec3(8,11,8)+w*2.4,6),fine=fb(m*44.+w*4.,6);
-  float pf=gn(m*63.+w*7.)+.5*gn(m.yzx*117.+w*9.);
-  float d=big*1.2+cov+mid*.62,c=smoothstep(-.03,1.05,d+fine*.40+pf*.07);
-  // broken cumulus fields fill the gaps
-  float f=smoothstep(-.12,.22,fb(m*3.7+w*.8+90.,4)+cov*.5);c=max(c,smoothstep(.0,1.1,fine*1.05+pf*.40+mid*.55+big*.35+f*.36-.24)*.85);
-  float ci=smoothstep(.0,.5,rg(q*vec3(4,12,4)+w*2.8+70.,6)-.66+big*.6+fine*.35)*.62;
+  float cov=.15*exp(-pow((m.y-.06)/.1,2.))+.15*exp(-pow((lat-.72)/.2,2.))-.09*exp(-pow((lat-.36)/.13,2.))-.02+.17*cy;
+  // long fronts: thin folds of the flow drawn out into arcs, with a sharp leading edge and a ragged tail
+  float big=fb(q*vec3(2.3,3.6,2.3)+w*1.2,5),fr=1.-abs(gn(q*vec3(1.9,3.4,1.9)+w*1.5+5.));fr=smoothstep(.72,1.,fr);
+  float mid=fb(v*vec3(8,12,8)+w*2.6,5),fine=fb(v*37.+w*4.+mid,4);
+  float d=big*1.15+cov+fr*.34*sat(.6+big*2.+cov*2.)+mid*.55;
+  float c=smoothstep(.03,.50,d+fine*.30);c*=.42+.58*smoothstep(-.05,1.05,d*.9+mid*.8+fine*.75);
+  // over the quiet seas thin sheets split into cells, elsewhere fair-weather heaps stand in rows along the wind
+  float f=fb(m*3.1+w*.9+90.,4)+cov*.3,k=ce(m*78.+w*8.+fine*1.3);
+  float sheet=smoothstep(.12,.40,f)*smoothstep(.74,.22,k+fine*.5)*.48;
+  float st=.5+.5*sin(dot(v,normalize(vec3(.4,.9,.2)))*150.+w.x*30.),heap=smoothstep(.26,1.05,fine*1.5+mid*.6+st*.24+smoothstep(-.02,-.3,f)*.25+.04)*.85;
+  c=max(c,max(sheet,heap));
+  // ice cloud is combed out by the high winds
+  float ci=smoothstep(.02,.55,fb(q*vec3(3,7,3)+w*2.+70.,3)+big*.5+fr*.25)*(.45+.55*sat(.5+1.4*fb(q*vec3(9,46,9)+w*vec3(6,20,6),4)))*.8;
   o=vec4(c*eye,ci,0,1);
 }`;
 export const MOON = HEAD + /*glsl*/`
@@ -253,11 +261,11 @@ void main(){
 // sunlight left after crossing the air: x = sun height, y = altitude
 export const AIR = HEAD + /*glsl*/`
 void main(){
-  float mu=mix(-.36,1.,n.x*.5+.5);float h=(n.y*.5+.5)*.2;
-  float r=6.+h,b=r*mu,L=-b+sqrt(max(b*b-r*r+6.2*6.2,0.)),dt=L/40.;vec3 od=vec3(0);
+  float mu=mix(-.36,1.,n.x*.5+.5);float h=(n.y*.5+.5)*.13;
+  float r=6.+h,b=r*mu,L=-b+sqrt(max(b*b-r*r+6.13*6.13,0.)),dt=L/40.;vec3 od=vec3(0);
   for(int i=0;i<40;i++){float t=(float(i)+.5)*dt,q=max(sqrt(r*r+t*t+2.*t*r*mu)-6.,-.02);
-    od+=vec3(exp(-q/.03),exp(-q/.012),exp(-pow((q-.075)/.03,2.)))*dt;}
+    od+=vec3(exp(-q/.018),exp(-q/.008),exp(-pow((q-.045)/.018,2.)))*dt;}
   float mh=-sqrt(max(1.-36./(r*r),0.));
-  vec3 T=exp(-(vec3(1.35,4.3,9.6)*od.x+vec3(2.4)*od.y+vec3(.6,1.35,.05)*od.z))*smoothstep(-.035,.012,mu-mh);
+  vec3 T=exp(-(vec3(2.25,7.2,16.)*od.x+vec3(3.6)*od.y+vec3(1.,2.25,.08)*od.z))*smoothstep(-.035,.012,mu-mh);
   o=vec4(T,1);
 }`;
