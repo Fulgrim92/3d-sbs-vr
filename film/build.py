@@ -13,5 +13,8 @@ sub('ocean/abyss.js',"stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam
 sub('main.js',"const free = mode || !hasO || !head, a","const free = !globalThis.FILM && (mode || !hasO || !head), a")
 sub('main.js',"\n  eye(UL, mono ? 0 : -swap,","\n  if (globalThis.FILM) return filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);\n  eye(UL, mono ? 0 : -swap,")
 sub('main.js',"function resize() {\n","function resize() {\n  if (globalThis.FILM) return;\n")
+sub('main.js',"    if (ph > DW[cur]) {","    if (!globalThis.FILM && ph > DW[cur]) {")
+sub('main.js',"Math.min(1, sf + dt / 3);","Math.min(1, sf + dt / 3); if (globalThis.FILM) sf = 1;")
+sub('main.js',"  snd.scene(pend >= 0 ? ''","  if (globalThis.FILM) { if (FILM.log) FILM.log.push([k >= 0 ? SID[k] : SPACE[cur], { ...SI }]); return; }\n  snd.scene(pend >= 0 ? ''")
 open(D+'/src/main.js','a').write('\n//DBG\n'+open(R+'/film/rig.js').read()+'\n//DBG\n')
 subprocess.run(['node','build.mjs'],cwd=D,env={**os.environ,'KEEP':'1'},check=True)
