@@ -51,11 +51,13 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private MediaPlayer mp;
     private volatile boolean ready, over, broken;
     private boolean playing, hold, mute, swap, tune, menu, dirty, first;
-    private int cur, want = -1, over1 = -1;
+    private int cur, want = -1, over1 = -1, told = -1;
     private float light, sheen, capA, menuYaw, wait, gone;
     private long last;
     private String title = "", text = "", small = "";
     private float capFor;
+    private boolean worn; // the phone sits in the headset and the head is still: the film may begin
+    private float still, yaw0, pitch0;
     private int said, nameId = -1;
     private float nameT;
 
@@ -100,7 +102,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         smooth(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, film);
         Matrix.setIdentityM(M, 0);
-        light = 0; dirty = true; last = 0; menu = false;
+        light = 0; dirty = true; last = 0; menu = false; worn = false; still = 0;
         load(cur, p.getInt("at", 0));
     }
     private int at(String n) { return GLES20.glGetUniformLocation(prog, n); }
@@ -128,6 +130,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     // ---- the films
     private void load(int k, int ms) {
         drop();
+        if (worn) eye.centre(); // the next scene begins wherever he is looking
         cur = k; ready = over = broken = false; playing = false; first = true; gone = 0; want = -1; said = 0; nameId = -1; nameT = 0;
         p.edit().putInt("scene", k).putInt("at", ms).apply();
         tex = new SurfaceTexture(film);
@@ -162,7 +165,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         int n = -1;
         if (k == BACK) n = films.next(cur, -1);
         else if (k == NEXT) n = films.next(cur, 1);
-        else if (k == HOLD) hold = !hold;
+        else if (k == HOLD) { if (worn) hold = !hold; else { worn = true; eye.centre(); } }
         else if (k == CENTRE) { eye.centre(); menu = false; }
         else if (k == ADJUST || k == DONE) tune = k == ADJUST;
         else if (k == OCEAN) { n = cur >= 2 && cur < 5 && films.has(cur + 1) ? cur + 1 : films.next(1, 1); }
@@ -187,9 +190,16 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         last = t;
         a.look(eye);
         for (Integer k; (k = asked.poll()) != null; ) act(k);
+        if (!worn) {
+            say("Put the phone into the headset", "", "Look straight ahead and hold still for a moment. The film starts by itself.", 1);
+            float v = (Math.abs(eye.yaw - yaw0) + Math.abs(eye.pitch - pitch0)) / dt;
+            still = Math.abs(eye.pitch) < .5f && v < .15f ? still + dt : 0;
+            yaw0 = eye.yaw; pitch0 = eye.pitch;
+            if (still > 2.5f) { worn = true; eye.centre(); }
+        }
         int ms = 0, len = 0;
-        if (mp != null && ready && !broken) try {
-            if (first) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; say(films.title(cur), "", films.info[cur] == null ? "" : films.info[cur].optString("text"), 11); }
+        if (mp != null && ready && !broken && worn) try {
+            if (first) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; say(films.title(cur), "", films.info[cur] == null ? "" : films.info[cur].optString("text"), 11); } else capFor = 0; }
             if (playing == hold && !over) { if (hold) mp.pause(); else mp.start(); playing = !hold; }
             ms = mp.getCurrentPosition(); len = mp.getDuration();
         } catch (IllegalStateException e) { broken = true; }
@@ -210,7 +220,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glUniformMatrix3fv(uH, 1, false, eye.h, 0);
         GLES20.glUniformMatrix4fv(uM, 1, false, M, 0);
         GLES20.glUniform4f(uL, glass.spacing, glass.wide, glass.high, glass.bend);
-        GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .45f * sheen * (tune ? .4f : 1)), sheen, capA * (1 - sheen), Math.min(1, wait / dwell()));
+        GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .45f * sheen * (tune ? .4f : 1)), sheen, capA * (1 - sheen), Math.max(0, Math.min(1, wait / dwell())));
         GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, 0, sheen);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
     }
@@ -247,7 +257,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         boolean open = menu ? eye.pitch < -.27f : eye.pitch < -.47f;
         if (open != menu) { menu = open; wait = 0; over1 = -1; dirty = true; if (open) menuYaw = eye.yaw; else tune = false; }
         sheen = Math.max(0, Math.min(1, sheen + (menu ? dt : -dt) / .3f));
-        if (!menu) return;
+        if (!menu || !worn) return;
         float d = eye.yaw - menuYaw;
         d = (float) Math.atan2(Math.sin(d), Math.cos(d));
         float x = (d / (2 * Glass.LONG) + .5f) * Glass.SIZE, y = (Glass.HIGH - eye.pitch) / (Glass.HIGH - Glass.LOW) * Glass.MENU + Glass.CAP;
@@ -256,7 +266,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         if (h != over1) { over1 = h; wait = 0; dirty = true; }
         if (h < 0) return;
         wait += dt;
-        if (wait > dwell()) { int k = acts.get(h); act(k); boolean again = k >= CLOSER && k <= MORE; wait = again ? 0 : -1.5f; }
+        if (wait > dwell()) { int k = acts.get(h); act(k); boolean again = k >= CLOSER && k <= MORE; wait = again ? 0 : -1e9f; } // the others only again after looking away
     }
 
     private String word(int k) {

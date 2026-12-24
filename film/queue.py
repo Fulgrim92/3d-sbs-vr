@@ -1,7 +1,8 @@
-# films every scene in pieces and joins them: python3 film/queue.py PAGE OUT [workers]. Finished pieces are kept, so it can be stopped and started again.
+# films every scene in pieces, then joins and compresses them: python3 film/queue.py PAGE OUT [workers]. Finished pieces are kept, so it can be stopped and started again.
 import json,os,subprocess,sys,threading,time
 R=os.path.dirname(os.path.abspath(__file__)); PAGE,OUT=sys.argv[1:3]; WORK=int(sys.argv[3]) if len(sys.argv)>3 else 2
 ORDER=[6,2,9,4,0,3,10,5,1,11,12,8,7,13]; LEN=[40,46,93,84,80,76,103,40,42,50,56,50,56,60]; FPS=30; PIECE=300
+HEVC=['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',os.environ.get('CRF','28'),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited','-tag:v','hvc1']
 os.makedirs(OUT+'/parts',exist_ok=True); lock=threading.Lock()
 def log(*a):
     with lock: open(OUT+'/log.txt','a').write(time.strftime('%d %H:%M:%S ')+' '.join(map(str,a))+'\n')
@@ -16,7 +17,7 @@ def piece(s,a,n):
     f=part(s,a); t=f.replace('.mp4','.tmp.mp4')
     if os.path.exists(f): return True
     for go in range(3):
-        t0=time.time(); r=run(['node',R+'/shoot.cjs',PAGE,t,str(s),str(a),str(n),str(FPS)],5400); k=frames(t) if r.returncode==0 else 0
+        t0=time.time(); r=run(['node','--expose-gc',R+'/shoot.cjs',PAGE,t,str(s),str(a),str(n),str(FPS)],5400); k=frames(t) if r.returncode==0 else 0
         if k==n: os.rename(t,f); log('piece',s+1,a,n,round((time.time()-t0)/n,2),'s/frame',round(os.path.getsize(f)*8/(n/FPS)/1e6,1),'Mbit/s'); return True
         log('FAILED',s+1,a,'code',r.returncode,'frames',k,(r.stdout+r.stderr)[-300:].replace('\n',' '))
     return False
@@ -24,16 +25,19 @@ def sound(s):
     j=f'{OUT}/{s+1:02d}.json'
     for go in range(3):
         if os.path.exists(j): return True
-        t=j.replace('.json','.tmp.json'); r=run(['node',R+'/shoot.cjs',PAGE,t,str(s)],900)
+        t=j.replace('.json','.tmp.json'); r=run(['node','--expose-gc',R+'/shoot.cjs',PAGE,t,str(s)],900)
         if r.returncode==0: os.rename(t.replace('.json','.wav'),j.replace('.json','.wav')); os.rename(t,j); log('sound',s+1,r.stdout.strip())
         else: log('SOUND FAILED',s+1,(r.stdout+r.stderr)[-300:].replace('\n',' '))
     return os.path.exists(j)
+busy=threading.Lock() # one scene is compressed at a time: it needs 1.3 GB
 def join(s):
+    with busy: join1(s)
+def join1(s):
     f=f'{OUT}/skywalk-{s+1:02d}.mp4'; L=[part(s,a) for k,a,n in jobs if k==s]
     if os.path.exists(f) or not all(map(os.path.exists,L)): return
     if not sound(s): return
     l=f'{OUT}/{s+1:02d}.txt'; open(l,'w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in L)); t=f.replace('.mp4','.tmp.mp4'); T=LEN[s]
-    r=run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a','-c:v','copy','-tag:v','hvc1','-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],600)
+    r=run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC,'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
     if r.returncode==0 and frames(t)==T*FPS: os.rename(t,f); log('SCENE DONE',s+1,round(os.path.getsize(f)/1e6,1),'MB')
     else: log('JOIN FAILED',s+1,r.stderr[-300:],frames(t))
 it=iter(jobs)
