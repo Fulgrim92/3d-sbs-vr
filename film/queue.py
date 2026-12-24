@@ -1,7 +1,7 @@
 # films every scene in pieces, then joins and compresses them: python3 film/queue.py PAGE OUT [workers]. Finished pieces are kept, so it can be stopped and started again.
 import json,os,subprocess,sys,threading,time
 R=os.path.dirname(os.path.abspath(__file__)); PAGE,OUT=sys.argv[1:3]; WORK=int(sys.argv[3]) if len(sys.argv)>3 else 2
-ORDER=[6,2,9,4,0,3,10,5,1,11,12,8,7,13]; LEN=[40,46,93,84,80,76,103,40,42,50,56,50,56,60]; FPS=30; PIECE=300
+ORDER=[6,2,9,4,0,3,10,5,1,11,12,8,7,13]; LEN=[40,46,93,84,80,76,103,40,42,50,56,50,56,60]; FPS=30; PIECE=150
 HEVC=['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',os.environ.get('CRF','28'),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited','-tag:v','hvc1']
 os.makedirs(OUT+'/parts',exist_ok=True); lock=threading.Lock()
 def log(*a):

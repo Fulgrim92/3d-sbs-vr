@@ -64,7 +64,7 @@ window.__film = async (stop, from, n, fps, size, W, H) => {
   globalThis.FILM = { dry: 9 }; filmSize(size, W, H); await filmStart(stop);
   for (let i = 0; i < from; i++) { FILM.dry = Math.min(9, from - i); __step(1 / fps); } FILM.dry = 0;
   const g = rr.getContext(), px = new Uint8Array(W * 2 * H * 4), T0 = performance.now();
-  for (let i = 0; i < n; i++) { __step(1 / fps); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, W * 2, H, g.RGBA, g.UNSIGNED_BYTE, px); const e = g.getError(); if (e) console.log('gl error', e); const r = await fetch('/frame?' + i, { method: 'POST', body: px }); await r.text(); }
+  for (let i = 0; i < n; i++) { __step(1 / fps); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, W * 2, H, g.RGBA, g.UNSIGNED_BYTE, px); const e = g.getError(); if (e) console.log('gl error', e); const r = await fetch('/frame?' + i, { method: 'POST', body: px }); await r.text(); if (window.gc) gc(); }
   return (performance.now() - T0) / n;
 };
 // everything but the picture: the sound of a scene, and which named animal is where (twice a second: kind, degrees to the right, degrees up)
