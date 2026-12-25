@@ -84,7 +84,7 @@ vec2 tile(vec2 p,int f){
 const RECT = [[0, 0, 1088, 1088], [0, 1088, 704, 1072], [704, 1088, 512, 1072], [1216, 1088, 704, 1072], [1088, 0, 832, 544], [1088, 544, 832, 544]];
 let fc = null; // everything the 360 recorder owns
 function filmSize(w) {
-  if (FMT == '180') return;
+  if (fc) { for (const k in fc) for (const o of [fc[k]].flat()) if (o && o.dispose && o.isRenderTarget) o.dispose(); fc = null; }
   const h = w * 9 / 8, s = w / 1920, one = (a, b, o) => new WebGLRenderTarget(a, b, { ...HDR, ...o }); if (!DT) pickTarget();
   const N = FSZ.map((n) => Math.round(n * s * (globalThis.FILM.sharp || 1) / 16) * 16), R = Math.round(FREF * s * (globalThis.FILM.sharp || 1));
   fc = { w, h, s, N, R, col: one(w, h, { format: RGBAFormat, type: HalfFloatType, internalFormat: null }), cube: [] };

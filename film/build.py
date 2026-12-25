@@ -19,7 +19,7 @@ ODS="""float odsR(float s){return uH.w*(1.-smoothstep(.85,.995,abs(s)));}
 vec3 odsP(vec3 e){float y=dot(e,uH.xyz);vec3 h=e-uH.xyz*y;float q=dot(h,h),r=odsR(y/sqrt(q+y*y+1e-12));q=max(q,r*r*1.0001+1e-12);return(cross(uH.xyz,h)*(r*sqrt(q-r*r))+h*(r*r))/q;}
 vec3 eyeD(vec3 d){vec3 x=cross(uH.xyz,d);return uC.xyz+uR.xyz*uR.w+x*(odsR(dot(d,uH.xyz)/length(d))/max(length(x),1e-4));}
 // a flat picture drawn on faces grows towards their edges: so must the sprites
-float spr(vec4 g){vec2 t=vec2((g.x/g.w-uP.x)*uU.w,g.y/g.w*uF.w);return uQ.z*pow(1.+dot(t,t),.75);}
+float spr(vec4 g){vec2 t=vec2((g.x/g.w-uP.x)*uU.w,g.y/g.w*uF.w);return uQ.z*pow(1.+min(dot(t,t),2.3),.75);}
 """
 sub('ocean/core.js',"uniform vec4 U[6];","uniform vec4 U[7];\n#define uH U[6]")
 sub('ocean/core.js',"vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}",ODS+"""#if FRAG && !CAST
@@ -33,6 +33,9 @@ sub('ocean/core.js',"fragmentShader: head + 'out vec4 o;\\n'","fragmentShader: '
 sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
 sub('ocean/water.js',"const BX = 56, BY = 42,","const BX = 120, BY = 120,") # the dark water's light is worked out at the corners of a net on the screen: finer, so that the faces fit
 sub('peak/camp.js',"(uR.xyz*u.x+vec3(0,1,0)*u.y)*.34;","(nrm(vec3(e.z,0,-e.x))*u.x+vec3(0,1,0)*u.y)*.34;") # the lamp's glow faces him, not the camera
+if os.environ.get('ODSTEST'): # a test: shows where big triangles bend the stereo. Brightness = how wrong the eye's place is, white = by the whole distance from the middle of the head
+    sub('ocean/core.js',"vec3 toView(vec3 p){vec3 e=p-uC.xyz;e-=odsP(e);","#if FRAG\nin vec3 zO;\n#define ZO(x)\n#else\nout vec3 zO;\n#define ZO(x) zO=x\n#endif\nvec3 toView(vec3 p){vec3 e=p-uC.xyz,z=odsP(e);e-=z;ZO(z);")
+    sub('ocean/core.js',"med + fs),","med + fs.replace(/void main\\(\\s*\\)/, 'void main0()') + '\\nvoid main(){main0();o=vec4(vec3(o.a*min(length(zO-eyeP()+uC.xyz)/max(abs(uH.w),1e-6),1.)),o.a);}'),")
 # space: rays start at eyeR(), points go through toEye(), round things are drawn square to their own direction (bill)
 P=D+'/src/shaders.js'; t=open(P).read()
 def rep(a,b,n=1):
