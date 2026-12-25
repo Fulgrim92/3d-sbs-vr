@@ -152,7 +152,7 @@ const col = [0, 0, 0, 0], set = (r, g, b) => { col[0] = r; col[1] = g; col[2] = 
 function coatLeo(S, spots, o, l) {
   let [x, y, z, nx, ny, nz] = o; const zz = z; if (l.head && z > .60) z = .60 + (z - .60) / .79; const ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 260, y * 45, z * 260) : vn(x * 260, y * 260, z * 45), big = vn(x * 9 + 5, y * 9, z * 9), inn = leg ? sm(.15, .75, -nx * Math.sign(x)) * .6 : 0;
   // smoky grey back, cream flanks, white belly, chest and inner legs
-  set(.205, .192, .172); to(.285, .262, .226, sm(.55, -.25, ny)); to(.160, .150, .136, sm(.6, 1, ny) * .5); if (l.tail) to(.315, .298, .27, .5);
+  set(.245, .243, .238); to(.335, .328, .312, sm(.55, -.25, ny)); to(.185, .182, .178, sm(.6, 1, ny) * .5); if (l.tail) to(.315, .298, .27, .5);
   const white = Math.max(leg ? 0 : sm(-.25, -.75, ny + (big - .5) * .3), inn * .85, leg ? sm(.09, .03, y) * .35 : 0); to(.55, .54, .51, white); for (let c = 0; c < 3; c++) col[c] *= .86 + .22 * st + .12 * (big - .5);
   const E = S.eye, u = ax - E[0], v = y - E[1] - .22 * u;
   if (l.head) to(.52, .505, .475, Math.max(sm(.570, .545, y) * sm(.57, .61, z) * .9, sm(.024, .012, Math.hypot(u * .8, y - E[1] - .025)) * .6, sm(.030, .018, Math.hypot(u * .7, y - E[1] + .026)) * .5)); // white muzzle, chin, and above and below the eye

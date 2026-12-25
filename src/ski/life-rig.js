@@ -211,7 +211,7 @@ void main(){
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
     float r=length(q.xy*vec2(PUPIL,1.)),r1=length(q.xy),b=smoothstep(-.05,.05,q.y-1.+k.z*1.6);vec3 i=I.rgb*(.55+.75*smoothstep(.30,.62,r1))*(.8+.4*noi(vec3(q.xy*.8,.3),0.).r);
     a=mix(mix(vec3(.004),i,smoothstep(.40,.50,r)),vec3(.006),smoothstep(.74,.86,r1));a=mix(a,vec3(.030,.026,.024),b);gl=(1.-b)*.96;fur=0.;gAO=.9;}
-  else if(id==3){a=mix(vec3(.13,.105,.08),vec3(.055,.047,.040),smoothstep(.1,.9,q.x))*(.7+.6*z.r);gl=.30;fur=0.;gWrap=.1;gAO=1.;}
+  else if(id==3){float r=sin(q.x*40.);a=mix(vec3(.25,.205,.15),vec3(.075,.062,.050),smoothstep(.25,.95,q.x))*(.7+.6*z.r)*mix(1.,.42+.58*r*r,1.-smoothstep(.6,.95,q.x));gl=.30;fur=0.;gWrap=.1;gAO=1.;}
   else if(id==4){a=mix(vec3(.105,.075,.052),vec3(.42,.36,.27),smoothstep(.72,1.,q.x))*(.65+.7*z.r);gl=.25;fur=0.;gWrap=.1;gAO=1.;}
   if(fur>0.){a*=1.+(z.r-.5)*.75+(y.b-.5)*.55+(w4.g-.5)*.35;n=nrm(n+(z.rgb-.5)*.45+(y.rgb-.5)*.60+(w4.rgb-.5)*.35);
     // powder that hangs in the coat, most on the legs, belly and muzzle
