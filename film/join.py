@@ -2,7 +2,7 @@
 """Makes finished films out of the pieces that the filming machines pushed: python3 film/join.py DIR JOBS.json SOUNDS STOP...
    DIR     work folder: DIR/hub.git (only the pieces, fetched when missing), DIR/skywalk-NN.mp4 (NN = stop of the film camera + 1)
    JOBS    film-job/jobs.json of the branch film-job: which pieces belong to a stop;  SOUNDS  folder with NN.wav
-   Every piece must be there and have all its pictures; the picture is copied as it is, the sound becomes AAC. The branches are film-w0 .. film-w4."""
+   Every piece must be there and have all its pictures; the picture is copied as it is, the sound becomes AAC. The branches are film-w0 .. film-w8."""
 import json, os, subprocess, sys
 D, JOBS, SND, STOPS = sys.argv[1], sys.argv[2], sys.argv[3], [int(a) for a in sys.argv[4:]]
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); HUB = D + '/hub.git'; os.makedirs(D, exist_ok=True)
@@ -13,7 +13,7 @@ if not os.path.exists(HUB):
     run('git', 'init', '-q', '--bare', HUB); git('remote', 'add', 'origin', run('git', '-C', R, 'remote', 'get-url', 'origin', text=True).stdout.strip())
     git('config', 'remote.origin.promisor', 'true'); git('config', 'remote.origin.partialclonefilter', 'blob:none')
 at = {}
-for w in range(5):
+for w in range(9):
     if git('fetch', '-q', '--depth=1', '--filter=blob:none', 'origin', 'film-w%d' % w).returncode: continue
     for l in git('ls-tree', 'FETCH_HEAD').stdout.decode().splitlines(): at.setdefault(l.split('\t')[1], l.split()[2])
 jobs = [j for j in json.load(open(JOBS))['jobs']]

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """One of several machines that film together: python3 film/worker.py K N [recorders, 4] [minutes, 110]
    Reads film-job/jobs.json from the branch film-job (list of pieces, each with its page), films every Nth piece starting with the Kth, then helps with what is left of the others.
+   K >= N: only helps, from the end of the list; up to HELP helpers (K = N .. N + HELP - 1) stay out of each other's way.
    Every finished piece is pushed at once to the branch film-wK, so nothing is lost when the machine stops: the same command goes on where it was. Ends after the given minutes, or with ALL_DONE.
    Uses only this repository, the browser and ffmpeg of the machine."""
 import json, os, shutil, subprocess, sys, threading, time
 K, N = int(sys.argv[1]), int(sys.argv[2]); WORK = int(sys.argv[3]) if len(sys.argv) > 3 else 4; END = time.time() + 60 * (float(sys.argv[4]) if len(sys.argv) > 4 else 110)
-R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W = os.environ.get('FILMDIR') or os.path.join(os.path.dirname(R), 'film-out'); ME = 'film-w%d' % K; lock = threading.RLock(); busy = set(); fails = {}
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W = os.environ.get('FILMDIR') or os.path.join(os.path.dirname(R), 'film-out'); ME = 'film-w%d' % K; HELP = 5; lock = threading.RLock(); busy = set(); fails = {}
 def sh(*a, cwd=R, ok=True, t=900):
     r = subprocess.run(a, cwd=cwd, capture_output=True, text=True, timeout=t)
     if ok and r.returncode: raise RuntimeError(' '.join(a)[:200] + ': ' + (r.stdout + r.stderr)[-500:])
@@ -60,7 +61,7 @@ def nextjob():
         if time.time() > END: return None
         J, d = look() if time.time() - state.get('t', 0) > 240 else (state['J'], state['d']); L = J['jobs']
         free = lambda j: j['id'] + '.mp4' not in d and j['id'] not in busy and fails.get(j['id'], 0) < 3 and j['id'] + '.mp4' not in mine
-        q = [j for i, j in enumerate(L) if i % N == K and free(j)] or [j for i, j in reversed(list(enumerate(L))) if free(j)]
+        q = [j for i, j in enumerate(L) if i % N == K and free(j)] or [j for i, j in reversed(list(enumerate(L))) if (len(L) - 1 - i) % HELP == K % HELP and free(j)] or [j for j in reversed(L) if free(j)]
         if q: busy.add(q[0]['id']); return q[0]
         return 'end' if J.get('final') else 'wait'
 def worker():
