@@ -31,7 +31,7 @@ function filmShot180(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv,
     const t = fmT[dv >= 0 ? 1 : 0][side ? 1 : 0], tw = t.width, th = t.height;
     A[0] = px + rx * o; A[1] = py + ry * o; A[2] = pz + rz * o; A[3] = dv >= 0 ? sea.time(dv) : time; A[7] = 0;
     for (let k = 0; k < 3; k++) { A[4 + k] = R[k]; A[8 + k] = V[k]; A[12 + k] = F[k]; }
-    A[11] = tx; A[15] = FT; A[16] = cx; A[17] = D; A[18] = 2 / tw; A[19] = 2 / th; A[20] = cur == SKY ? ov : 0; A[21] = 0; A[22] = 1; A[24] = ux; A[25] = uy; A[26] = uz; A[27] = 0;
+    A[11] = tx; A[15] = FT; A[16] = cx; A[17] = D; A[18] = 2 / tw; A[19] = 2 / th; A[20] = cur == SKY ? ov : 0; A[21] = 0; A[24] = ux; A[25] = uy; A[26] = uz; A[27] = A[28] = 0; A[29] = 2 / tw; A[30] = 2 / th; A[31] = 2 * FT / th;
     return { t, tw, th, F, tx, cx, c, X, Y };
   };
   U.value = UL; face(0, 0); if (dv >= 0) sea.pre(dv);
@@ -64,43 +64,45 @@ function filmShot180(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv,
 // EXACT STEREO ALL ROUND ("omnidirectional stereo"): both eyes sit on a small circle round the middle of the head, and every direction is
 // seen as if the head were turned that way. The shift is made in the shaders (film/build.py: odsP for points, eyeD for rays), with uH = up
 // axis and signed half eye distance; it fades to nothing between 58 and 84 degrees up and down, where "left" and "right" lose their meaning.
-// FACES: every eye draws six square flat pictures of 90 degrees and a little more (FTT), one after the other into one target per size,
-// each only as fine as the atlas can hold. The glow is computed on small cube maps, so nothing in it knows about edges.
-const FTT = 1.035, KM = 1 / 3; // e = t (4 - |t|) / 3: tangent t on a face -> place e, close to equal angles for equal steps
-//          right        up          forward      size class
-const F6 = [[[1, 0, 0], [0, 1, 0], [0, 0, 1], 0], [[0, 0, -1], [0, 1, 0], [1, 0, 0], 1], [[-1, 0, 0], [0, 1, 0], [0, 0, -1], 2], [[0, 0, 1], [0, 1, 0], [-1, 0, 0], 1], [[1, 0, 0], [0, 0, -1], [0, 1, 0], 2], [[1, 0, 0], [0, 0, 1], [0, -1, 0], 2]];
-const FSZ = [1280, 1152, 960], FREF = 1152, FCUB = 256; // pixels of the faces for an atlas 1920 wide (front; right and left; back, up, down), the size that fine things are measured by, the glow's cube
-const FFS = /*glsl*/`precision highp float;out vec4 o;const float FT=${FTT};
-// tile of the atlas (pixels from its top left corner, for a picture 1920 x 2160) -> direction. The inverse of atlas() in film/atlas.glsl
-float un(float e){float a=abs(e);return sign(e)*(2.-sqrt(4.-3.*min(a,1.3)));}
+// FACES: every eye draws six faces of 90 degrees, one after the other. Not flat pictures: every corner is put where the atlas wants it (film/build.py: warp), so no pixel is
+// drawn that the atlas cannot hold, and the middle is sharpest. The front goes over pixel for pixel; the coarser tiles are drawn a little finer and averaged.
+// The glow is computed on small cube maps, so nothing in it knows about edges.
+//          right        up          forward      kind
+const F6 = [[[1, 0, 0], [0, 1, 0], [0, 0, 1], 0], [[0, 0, -1], [0, 1, 0], [1, 0, 0], 1], [[-1, 0, 0], [0, 1, 0], [0, 0, -1], 2], [[0, 0, 1], [0, 1, 0], [-1, 0, 0], 1], [[1, 0, 0], [0, 0, -1], [0, 1, 0], 3], [[1, 0, 0], [0, 0, 1], [0, -1, 0], 3]];
+// kinds: pixels across and up for an atlas 1920 wide, how far the picture reaches (1 = 45 degrees, the rest is padding), samples of the atlas's pixel across and up
+const KIND = [[1088, 1088, 544 / 540, 544 / 540, 0, 0], [800, 1072, 1.012, 536 / 532, .25, 0], [640, 1072, 1.005, 536 / 532, .25, 0], [832, 768, 416 / 412, 1.022, 0, .25]];
+const FREF = 1 / 640, FCUB = 256; // the angle that fine things are measured by (radians, the same everywhere, so nothing changes at an edge); the glow's cube
+const FFS = /*glsl*/`precision highp float;out vec4 o;
+// tile of the atlas (pixels from its top left corner, for a picture 1920 x 2160) -> place e on the face; un() -> tangent. The inverse of atlas() in film/atlas.glsl
+vec2 un(vec2 e){return sign(e)*(2.-sqrt(4.-3.*min(abs(e),1.3)));}
 float uw(float w,float c){return (1.-sqrt(max(1.-4.*c*(w-c),0.)))/(2.*c);} // solves w = e + c (1 - e^2)
 vec2 tile(vec2 p,int f){
-  if(f==0)return vec2(un((p.x-544.)/540.),un((544.-p.y)/540.));
-  if(f>3){float w=f==4?(540.-p.y)/268.-1.:(p.y-548.)/268.-1.;return vec2(un((p.x-1504.)/412.),un(uw(w,.125))*(f==4?1.:-1.));}
-  float y=un((1624.-p.y)/532.);
-  if(f==2)return vec2(un((p.x-960.)/256.),y);
-  return f==1?vec2(un(uw((p.x-354.)/350.,.134)),y):vec2(-un(uw((1566.-p.x)/350.,.134)),y);}
+  if(f==0)return vec2(p.x-544.,544.-p.y)/540.;
+  if(f>3){float w=f==4?(540.-p.y)/268.-1.:(p.y-548.)/268.-1.;return vec2((p.x-1504.)/412.,uw(w,.125)*(f==4?1.:-1.));}
+  float y=(1624.-p.y)/532.;
+  if(f==2)return vec2((p.x-960.)/256.,y);
+  return f==1?vec2(uw((p.x-354.)/350.,.134),y):vec2(-uw((1566.-p.x)/350.,.134),y);}
 `;
 const RECT = [[0, 0, 1088, 1088], [0, 1088, 704, 1072], [704, 1088, 512, 1072], [1216, 1088, 704, 1072], [1088, 0, 832, 544], [1088, 544, 832, 544]];
 let fc = null; // everything the 360 recorder owns
 function filmSize(w) {
   if (fc) { for (const k in fc) for (const o of [fc[k]].flat()) if (o && o.dispose && o.isRenderTarget) o.dispose(); fc = null; }
-  const h = w * 9 / 8, s = w / 1920, one = (a, b, o) => new WebGLRenderTarget(a, b, { ...HDR, ...o }); if (!DT) pickTarget();
-  const N = FSZ.map((n) => Math.round(n * s * (globalThis.FILM.sharp || 1) / 16) * 16), R = Math.round(FREF * s * (globalThis.FILM.sharp || 1));
-  fc = { w, h, s, N, R, col: one(w, h, { format: RGBAFormat, type: HalfFloatType, internalFormat: null }), cube: [] };
-  for (let i = 0; i < NBL; i++) fc.cube.push(new WebGLCubeRenderTarget(FCUB >> i, { ...HDR, format: RGBAFormat, type: HalfFloatType, internalFormat: null }));
-  volT.setSize(Math.ceil(N[0] / VD) + 2, Math.ceil(N[0] / VD) + 1);
+  const h = w * 9 / 8, s = w / 1920, sh = s * (globalThis.FILM.sharp || 1), N = KIND.map((k) => [Math.round(k[0] * sh / 2) * 2, Math.round(k[1] * sh / 2) * 2]); if (!DT) pickTarget();
+  fc = { w, h, s, N, R: Math.round(1088 * s), a: FREF / sh, col: new WebGLRenderTarget(w, h, HALF), cube: [] };
+  for (let i = 0; i < NBL; i++) fc.cube.push(new WebGLCubeRenderTarget(FCUB >> i, HALF));
+  volT.setSize(Math.ceil(N[0][0] / VD) + 2, Math.ceil(N[0][0] / VD) + 1);
   const F = vec(0, 0, 0, 0), t = { value: null };
   fc.F = F; fc.t = t;
-  fc.put = quadPass(FFS + `uniform sampler2D t;uniform vec4 F;void main(){int f=int(F.x);vec2 p=vec2(gl_FragCoord.x,F.z-gl_FragCoord.y)/F.y;vec3 s=vec3(0);
-    for(int i=0;i<4;i++){vec2 q=tile(p+(vec2(i&1,i>>1)-.5)*.5/F.y,f)/FT;s+=texture(t,q*.5+.5).rgb;}o=vec4(s*.25,1);}`, { t, F });
+  fc.J = vec(1, 1, 0, 0); // reach of the picture, samples
+  fc.put = quadPass(FFS + `uniform sampler2D t;uniform vec4 F,J;void main(){int f=int(F.x);vec2 p=vec2(gl_FragCoord.x,F.z-gl_FragCoord.y)/F.y;vec3 s=vec3(0);
+    for(int i=0;i<2;i++)s+=texture(t,tile(p+(float(i)*2.-1.)*J.zw/F.y,f)/J.xy*.5+.5).rgb;o=vec4(s*.5,1);}`, { t, F, J: fc.J });
   // the direction of a pixel of a cube map's face i, viewer axes
   const CD = `uniform vec4 F;vec3 cd(vec2 q){int i=int(F.x);vec3 d=i==0?vec3(1,-q.y,-q.x):i==1?vec3(-1,-q.y,q.x):i==2?vec3(q.x,1,q.y):i==3?vec3(q.x,-1,-q.y):i==4?vec3(q.x,-q.y,1):vec3(-q.x,-q.y,-1);return d;}
     void ax(vec3 d,out vec3 X,out vec3 Y){X=normalize(cross(abs(d.y)>.9999?vec3(0,0,-1):vec3(0,1,0),d));Y=cross(d,X);}`;
   fc.X = vec(0, 0, 0, 0); fc.Y = vec(0, 0, 0, 0);
-  fc.bright = quadPass(`precision highp float;out vec4 o;uniform sampler2D t;uniform vec4 X,Y;${CD}
+  fc.bright = quadPass(`precision highp float;out vec4 o;uniform sampler2D t;uniform vec4 X,Y,J;${CD}
     vec3 k(vec3 c){c=clamp(c,0.,6e4);float l=max(max(c.r,c.g),c.b);return c*(smoothstep(.35,1.8,l)*.92+.05)/(1.+l*.10);}
-    void main(){vec3 s=vec3(0);for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec2 q=(gl_FragCoord.xy+(vec2(i,j)-1.5)*.27)/F.y*2.-1.;vec3 d=cd(q);s+=k(texture(t,vec2(dot(d,X.xyz),dot(d,Y.xyz))/(2.*${FTT})+.5).rgb);}o=vec4(s/16.,1);}`, { t, F, X: fc.X, Y: fc.Y });
+    void main(){vec3 s=vec3(0);for(int j=0;j<4;j++)for(int i=0;i<4;i++){vec2 q=(gl_FragCoord.xy+(vec2(i,j)-1.5)*.27)/F.y*2.-1.;vec3 d=cd(q);vec2 e=vec2(dot(d,X.xyz),dot(d,Y.xyz));e*=(4.-abs(e))/3.;s+=k(texture(t,e/J.xy*.5+.5).rgb);}o=vec4(s/16.,1);}`, { t, F, X: fc.X, Y: fc.Y, J: fc.J });
   const cb = (fs, bl) => { const u = { t: { value: null }, F: vec(0, 0, 0, 0) }; return quadPass(`precision highp float;out vec4 o;uniform samplerCube t;vec3 d,x,y;${CD}vec3 S(float a,float b){return texture(t,d+x*a+y*b).rgb;}
     void main(){d=normalize(cd(gl_FragCoord.xy/F.y*2.-1.));ax(d,x,y);x*=F.z;y*=F.z;${fs}}`, u, bl); };
   fc.down = cb('o=vec4(S(0.,0.)*.5+(S(-1.,-1.)+S(1.,-1.)+S(-1.,1.)+S(1.,1.))*.125,1);', 0);
@@ -112,10 +114,10 @@ function filmSize(w) {
     float z=fract(52.9829189*fract(dot(g,vec2(.06711056,.00583715)))),y=fract(52.9829189*fract(dot(g.yx+17.,vec2(.06711056,.00583715))));
     h=film(h*C.x);h=mix(h*12.92,1.055*pow(max(h,1e-5),vec3(1./2.4))-.055,step(.0031308,h))*C.y;o=vec4(h+(z+y-1.)/255.,1);}`;
   fc.C = vec(1, 1, 0, 0); fc.G = vec(0, s, h, 0);
-  fc.fin = quadPass(fs(`int f=p.y<1088.?(p.x<1088.?0:p.y<544.?4:5):p.x<704.?1:p.x<1216.?2:3;vec2 q=tile(p,f);
+  fc.fin = quadPass(fs(`int f=p.y<1088.?(p.x<1088.?0:p.y<544.?4:5):p.x<704.?1:p.x<1216.?2:3;vec2 q=un(tile(p,f));
     vec3 d=f==0?vec3(q,1):f==1?vec3(1,q.y,-q.x):f==2?vec3(-q.x,q.y,-1):f==3?vec3(-1,q.y,q.x):f==4?vec3(q.x,1,-q.y):vec3(q.x,-1,q.y);
     vec3 h=texelFetch(t,ivec2(g),0).rgb+texture(tB,d).rgb*C.w;`), { t: { value: fc.col.texture }, tB: { value: fc.cube[0].texture }, F: fc.G, C: fc.C });
-  // for the seam test (FMT=cube): the six flat pictures side by side, no glow
+  // for the seam test (FMT=cube): the six pictures side by side, no glow
   fc.flat = quadPass(fs('vec3 h=texture(t,(gl_FragCoord.xy-F.xw)/F.y).rgb;'), { t, tB: { value: null }, F: fc.H = vec(0, 1, 1, 0), C: fc.C });
   if (FMT == 'cube') rr.setSize(R * 6, R * 2, false); else rr.setSize(w * 2, h, false);
   rr.setPixelRatio(1); setSea(1);
@@ -123,31 +125,31 @@ function filmSize(w) {
 // where the time goes (SYNC=1): waits for the drawing and notes the time since the last call
 let lapT = 0; function lap(n) { const g = rr.getContext(), f = globalThis.FILM; g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); const t = performance.now(); if (n) (f.laps[n] = f.laps[n] || []).push(Math.round(t - lapT)); lapT = t; }
 function filmTarget(dive, c) { // one target per kind and size, made when first needed
-  const k = (dive ? 'd' : 's') + c, n = fc.N[c]; return fc[k] || (fc[k] = dive ? deepT(n, n, DT) : new WebGLRenderTarget(n, n, HDR));
+  const k = (dive ? 'd' : 's') + c, n = fc.N[c]; return fc[k] || (fc[k] = dive ? deepT(n[0], n[1], DT) : new WebGLRenderTarget(n[0], n[1], HDR));
 }
 function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex) {
   const fl = globalThis.FILM; if (fl.dry) { if (fl.dry < 4 && dv >= 0) { UL[3] = sea.time(dv); U.value = UL; sea.pre(dv); } return; }
   if (fl.yaw) { const c = Math.cos(fl.yaw / 57.29578), s = Math.sin(fl.yaw / 57.29578), a = [rx, ry, rz], b = [gx, gy, gz]; rx = a[0] * c - b[0] * s; ry = a[1] * c - b[1] * s; rz = a[2] * c - b[2] * s; gx = b[0] * c + a[0] * s; gy = b[1] * c + a[1] * s; gz = b[2] * c + a[2] * s; } // turned round, for the stereo test
   if (FMT == '180') return filmShot180(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);
   const A = UL, near = [], W3 = (v) => [v[0] * rx + v[1] * ux + v[2] * gx, v[0] * ry + v[1] * uy + v[2] * gy, v[0] * rz + v[1] * uz + v[2] * gz];
-  A[0] = px; A[1] = py; A[2] = pz; A[3] = dv >= 0 ? sea.time(dv) : time; A[7] = 0; A[11] = A[15] = FTT; A[16] = 0; A[17] = D; A[18] = A[19] = 2 / fc.R; A[20] = cur == SKY ? ov : 0; A[21] = 0;
+  A[0] = px; A[1] = py; A[2] = pz; A[3] = dv >= 0 ? sea.time(dv) : time; A[7] = 0; A[16] = 0; A[17] = D; A[28] = 1 / 3; A[31] = fc.a; A[20] = cur == SKY ? ov : 0; A[21] = 0;
   A[24] = ux; A[25] = uy; A[26] = uz; A[27] = 0; U.value = UL;
-  const aim = (i) => { const f = F6[i], R = W3(f[0]), V = W3(f[1]), F = W3(f[2]); for (let k = 0; k < 3; k++) { A[4 + k] = R[k]; A[8 + k] = V[k]; A[12 + k] = F[k]; } A[22] = fc.N[f[3]] / fc.R; return F; };
+  const aim = (i) => { const f = F6[i], R = W3(f[0]), V = W3(f[1]), F = W3(f[2]); for (let k = 0; k < 3; k++) { A[4 + k] = R[k]; A[8 + k] = V[k]; A[12 + k] = F[k]; } const n = fc.N[f[3]], q = KIND[f[3]]; A[11] = q[2]; A[15] = q[3]; A[18] = fc.a / q[2]; A[19] = fc.a / q[3]; A[29] = 2 / n[0]; A[30] = 2 / n[1]; fc.J.value.set(q.slice(2)); return F; };
   if (fl.sync) lap('update'); aim(0); if (dv >= 0) sea.pre(dv); if (fl.sync) { rr.setRenderTarget(filmTarget(false, 0)); lap('light'); }
   fc.C.value.set([ex, 1, 0, BLOOM]);
   for (let e = 0; e < 2; e++) {
     A[27] = (e * 2 - 1) * sep * .5 * swap;
     for (let i = 0; i < 6; i++) {
-      const f = F6[i], F = aim(i), t = filmTarget(dv >= 0, f[3]), n = t.width; if (fl.only != null && fl.only != i) continue;
+      const f = F6[i], F = aim(i), t = filmTarget(dv >= 0, f[3]), n = t.width, m = t.height; if (fl.only != null && fl.only != i) continue;
       if (dv < 0) {
-        const q = Math.acos(1 / Math.hypot(1, FTT, FTT));
+        const q = Math.acos(1 / Math.hypot(1, 1.04, 1.04));
         GRP.forEach((g, j) => { const x = g[0] - px, y = g[1] - py, z = g[2] - pz, d = Math.hypot(x, y, z); near[j] = d; const vis = d < g[3] * 1.2 || Math.acos(Math.max(-1, Math.min(1, (x * F[0] + y * F[1] + z * F[2]) / d))) < q + Math.asin(Math.min(1, g[3] / d)) + .02; for (let k = 4; k < g.length; k++) g[k].visible = vis; });
         GRP.forEach((g, j) => { let o = 10; near.forEach((d) => { if (d > near[j]) o += 10; }); for (let k = 4; k < g.length; k++) g[k].renderOrder = o + k; });
         mIce.visible = mIce.visible && ring; mIce2.visible = mRock.visible = mIce.visible && near[5] < 80; if (mRock.visible && !e) boulders(px, py, pz);
         mLine.visible = cur == SKY; mPhoto.visible = false; Z.value[0] = 0;
-        if (mNebC.visible) { const nw = Math.ceil(n / VD); Z.value[1] = nw; Z.value[2] = nw; view(volT, 0, 0, nw, nw, true); rr.render(mNeb, cam); }
+        if (mNebC.visible) { const nw = Math.ceil(n / VD), nh = Math.ceil(m / VD); Z.value[1] = nw; Z.value[2] = nh; view(volT, 0, 0, nw, nh, true); rr.render(mNeb, cam); }
       }
-      t.scissorTest = false; t.viewport.set(0, 0, n, n); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
+      t.scissorTest = false; t.viewport.set(0, 0, n, m); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
       fc.t.value = t.texture;
       if (FMT == 'cube') { fc.H.value.set([i * fc.R, fc.R, 1, (1 - e) * fc.R]); rr.setRenderTarget(null); rr.setViewport(i * fc.R, (1 - e) * fc.R, fc.R, fc.R); rr.render(fc.flat, cam); rr.setViewport(0, 0, fc.R * 6, fc.R * 2); continue; }
       const r = RECT[i], s = fc.s; fc.F.value.set([i, s, fc.h, 0]); view(fc.col, r[0] * s, fc.h - (r[1] + r[3]) * s, r[2] * s, r[3] * s, false); rr.render(fc.put, cam);

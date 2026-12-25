@@ -1,5 +1,5 @@
 # makes film/film.html: the experience with the recorder built in and nothing hidden outside the view
-import os,re,shutil,subprocess,sys
+import glob,os,re,shutil,subprocess,sys
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D=sys.argv[1]
 shutil.rmtree(D+'/src',ignore_errors=True); os.makedirs(D,exist_ok=True); shutil.copytree(R+'/src',D+'/src')
 for f in('build.mjs','package.json'): shutil.copy(R+'/'+f,D)
@@ -14,43 +14,63 @@ sub('peak/terrain.js',"    for (let s = 0; s < NS; s++) { let d = az","    if (g
 sub('ocean/abyss.js',"stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam[5] < .75;","stacks[5].visible = globalThis.FILM || cam[5] > -.75; stacks[6].visible = globalThis.FILM || cam[5] < .75;")
 # ---- stereo all round (film/rig.js explains it). uH = up axis of the picture, w = half the distance between the eyes, minus for the left eye.
 # odsP: how far this eye has moved for the point at e (from the middle of the head); eyeD: where this eye is for the direction d.
-# Both follow the same rule, so points and rays agree. uQ.z = pixels of this face / pixels that sizes are measured by (the same for all faces, so nothing changes at an edge)
+# Both follow the same rule, so points and rays agree.
+# ---- even pixels. A flat picture of 90 degrees wastes 40 percent of its pixels near the edges and is coarsest in the middle. So every corner is drawn where the atlas
+# wants it: tangent t at e = t (1 + k - k|t|), k = 1/3, straight on beyond the edge so that clipping still works. The meshes are fine enough for that; rays are worked out for each pixel.
+# uK = k, 2 / pixels across, 2 / pixels up, angle that fine things are measured by. uU.w and uF.w = how far the picture reaches (e of its edge).
 ODS="""float odsR(float s){return uH.w*(1.-smoothstep(.85,.995,abs(s)));}
 vec3 odsP(vec3 e){float y=dot(e,uH.xyz);vec3 h=e-uH.xyz*y;float q=dot(h,h),r=odsR(y/sqrt(q+y*y+1e-12));q=max(q,r*r*1.0001+1e-12);return(cross(uH.xyz,h)*(r*sqrt(q-r*r))+h*(r*r))/q;}
 vec3 eyeD(vec3 d){vec3 x=cross(uH.xyz,d);return uC.xyz+uR.xyz*uR.w+x*(odsR(dot(d,uH.xyz)/length(d))/max(length(x),1e-4));}
-// a flat picture drawn on faces grows towards their edges: so must the sprites
-float spr(vec4 g){vec2 t=vec2((g.x/g.w-uP.x)*uU.w,g.y/g.w*uF.w);return uQ.z*pow(1.+min(dot(t,t),2.3),.75);}
+vec2 warp(vec3 v){vec2 a=abs(v.xy);float z=max(v.z,1e-6),k=uK.x;return vec2(a.x<=v.z?v.x*(1.+k-k*a.x/z):sign(v.x)*(k*max(v.z,0.)+(1.-k)*a.x),a.y<=v.z?v.y*(1.+k-k*a.y/z):sign(v.y)*(k*max(v.z,0.)+(1.-k)*a.y));}
+vec2 bent(vec2 t){return warp(vec3(t,1));}
+vec2 unbent(vec2 e){float k=uK.x;if(k<.01)return e;vec2 a=min(abs(e),1.3);return sign(e)*((1.+k)-sqrt((1.+k)*(1.+k)-4.*k*a))/(2.*k);}
+vec3 rayQ(vec2 n){vec2 q=unbent(vec2((n.x-uP.x)*uU.w,n.y*uF.w));return uF.xyz+uR.xyz*q.x+uU.xyz*q.y;}
+// a sprite's size in this picture's pixels, across and up, for a size of 1 in pixels of the angle uK.w
+vec2 spr(vec4 g){vec2 t=unbent(vec2(g.x/g.w-uP.x,g.y/g.w)*vec2(uU.w,uF.w)),d=1.+uK.x-2.*uK.x*min(abs(t),vec2(1));return uK.w*sqrt((1.+min(dot(t,t),2.3))*(1.+min(t*t,vec2(1.3))))*d/(uK.yz*vec2(uU.w,uF.w));}
 """
-sub('ocean/core.js',"uniform vec4 U[6];","uniform vec4 U[7];\n#define uH U[6]")
+UU="uniform vec4 U[8];\n#define uH U[6]\n#define uK U[7]"
+PV="flat out vec2 zS;void main(){main0();vec2 z=spr(gl_Position);float m=max(z.x,z.y);gl_PointSize*=m;zS=m/z;}"; PF="flat in vec2 zS;\n#define PTC ((gl_PointCoord-.5)*zS+.5)\n"
+sub('ocean/core.js',"uniform vec4 U[6];",UU)
 sub('ocean/core.js',"vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}",ODS+"""#if FRAG && !CAST
-vec3 eyeP(){vec2 n=gl_FragCoord.xy*uP.zw/uQ.z-1.;return eyeD(normalize(uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w)));}
+vec3 rayF(){return normalize(rayQ(gl_FragCoord.xy*uK.yz-1.));} // direction of this pixel
+vec3 eyeP(){return eyeD(rayF());}
 #else
 vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}
 #endif""")
 sub('ocean/core.js',"vec3 toView(vec3 p){vec3 e=p-uC.xyz;return","vec3 toView(vec3 p){vec3 e=p-uC.xyz;e-=odsP(e);return")
-sub('ocean/core.js',"vertexShader: head + med + GLSL_PART + GLSL_SWIM + sw + vs,","vertexShader: '#define FRAG 0\\n' + head + med + GLSL_PART + GLSL_SWIM + sw + (/gl_PointSize/.test(vs) ? vs.replace(/void main\\(\\s*\\)/, 'void main0()') + '\\nvoid main(){main0();gl_PointSize*=spr(gl_Position);}' : vs),")
+sub('ocean/core.js',"vertexShader: head + med + GLSL_PART + GLSL_SWIM + sw + vs,","vertexShader: '#define FRAG 0\\n' + head + med + GLSL_PART + GLSL_SWIM + sw + (/gl_PointSize/.test(vs) ? vs.replace(/void main\\(\\s*\\)/, 'void main0()') + '\\n"+PV+"' : vs),")
 sub('ocean/core.js',"fragmentShader: head + 'out vec4 o;\\n'","fragmentShader: '#define FRAG 1\\n' + head + 'out vec4 o;\\n'")
+sub('ocean/core.js',"med + fs),","med + (/gl_PointCoord/.test(fs) ? '"+PF.replace('\n','\\n')+"' + fs.replace(/gl_PointCoord/g, 'PTC') : fs)),")
+sub('ocean/core.js',"vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.0000067-.4000013,v.z);}","vec4 projV(vec3 v){vec2 w=warp(v);return vec4(w.x/uU.w+v.z*uP.x,w.y/uF.w,v.z*1.0000067-.4000013,v.z);}")
+sub('ocean/core.js',"vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.00025003-.1000125,v.z);}","vec4 projV(vec3 v){vec2 w=warp(v);return vec4(w.x/uU.w+v.z*uP.x,w.y/uF.w,v.z*1.00025003-.1000125,v.z);}")
+sub('ocean/core.js',"vec3 rayN(vec2 n){return normalize(uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w));}","vec3 rayN(vec2 n){return normalize(rayQ(n));}")
+# skies on one big triangle: the direction is worked out in every pixel, not between the corners
+for f in glob.glob(D+'/src/*/*.js'):
+    s=open(f).read()
+    if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if 'ocean' not in f else s)
+    elif '*uU.w' in s and not f.endswith(('core.js','water.js')): print('look at',f,': it works with uU.w itself')
 sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
 sub('ocean/water.js',"const BX = 56, BY = 42,","const BX = 120, BY = 120,") # the dark water's light is worked out at the corners of a net on the screen: finer, so that the faces fit
 sub('peak/camp.js',"(uR.xyz*u.x+vec3(0,1,0)*u.y)*.34;","(nrm(vec3(e.z,0,-e.x))*u.x+vec3(0,1,0)*u.y)*.34;") # the lamp's glow faces him, not the camera
 if os.environ.get('ODSTEST'): # a test: shows where big triangles bend the stereo. Brightness = how wrong the eye's place is, white = by the whole distance from the middle of the head
     sub('ocean/core.js',"vec3 toView(vec3 p){vec3 e=p-uC.xyz;e-=odsP(e);","#if FRAG\nin vec3 zO;\n#define ZO(x)\n#else\nout vec3 zO;\n#define ZO(x) zO=x\n#endif\nvec3 toView(vec3 p){vec3 e=p-uC.xyz,z=odsP(e);e-=z;ZO(z);")
-    sub('ocean/core.js',"med + fs),","med + fs.replace(/void main\\(\\s*\\)/, 'void main0()') + '\\nvoid main(){main0();o=vec4(vec3(o.a*min(length(zO-eyeP()+uC.xyz)/max(abs(uH.w),1e-6),1.)),o.a);}'),")
+    sub('ocean/core.js',": fs)),",": fs).replace(/void main\\(\\s*\\)/, 'void main1()') + '\\nvoid main(){main1();o=vec4(vec3(o.a*min(length(zO-eyeP()+uC.xyz)/max(abs(uH.w),1e-6),1.)),o.a);}'),")
 # space: rays start at eyeR(), points go through toEye(), round things are drawn square to their own direction (bill)
 P=D+'/src/shaders.js'; t=open(P).read()
 def rep(a,b,n=1):
     global t; assert t.count(a)==n,(a,t.count(a)); t=t.replace(a,b)
-rep("uniform vec4 U[6];","uniform vec4 U[7];\n#define uH U[6]"); rep("vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}","vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}\n"+ODS)
-rep("+uU.xyz*q.y);}\n","+uU.xyz*q.y);}\nvec3 eyeR(){return eyeD(ray());}\n")
+rep("uniform vec4 U[6];",UU); rep("vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}","vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}\n"+ODS)
+rep("vec3 ray(){vec2 q=vec2((n.x-uP.x)*uU.w,n.y*uF.w);if(uQ.y>0.&&dot(q,q)>uQ.y)discard;return normalize(uF.xyz+uR.xyz*q.x+uU.xyz*q.y);}\n","vec3 ray(){return normalize(rayQ(n));}\nvec3 eyeR(){return eyeD(ray());}\n")
 L=t.split('\nexport const '); L=[l.replace('eyeP()','eyeR()') if re.match(r'\w+ = RAY',l) else l for l in L]; t='\nexport const '.join(L)
 rep("vec3 toView(vec3 e){return vec3(dot(e,uR.xyz),dot(e,uU.xyz),dot(e,uF.xyz));}\n","""vec3 toView(vec3 e){return vec3(dot(e,uR.xyz),dot(e,uU.xyz),dot(e,uF.xyz));}
+vec4 pv(vec3 v){vec2 w=warp(v);return vec4(w.x/uU.w+v.z*uP.x,w.y/uF.w,0,v.z);}
 vec3 toEye(vec3 p){vec3 e=p-uC.xyz;return toView(e-odsP(e))-vec3(uR.w,0,0);}
 // corner q of a square round v (view axes) that faces the eye and reaches the angle a (as a tangent)
-vec4 bill(vec3 v,vec2 q,float a){float l=length(v);vec3 d=v/l,X=normalize(cross(toView(uH.xyz),d)+vec3(1e-5,0,0)),Y=cross(d,X);v+=(X*q.x+Y*q.y)*(a*l);return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);}
+vec4 bill(vec3 v,vec2 q,float a){float l=length(v);vec3 d=v/l,X=normalize(cross(toView(uH.xyz),d)+vec3(1e-5,0,0)),Y=cross(d,X);v+=(X*q.x+Y*q.y)*(a*l);return pv(v);}
 """)
 rep("toView(pw-uC.xyz)-vec3(uR.w,0,0)","toEye(pw)",3); rep("toView(a.xyz-uC.xyz)-vec3(uR.w,0,0)","toEye(a.xyz)")
-rep("uniform vec4 B;out vec2 n;\nvec2 ext","uniform vec4 B;out vec2 n;\n#define BR (B.w+abs(uH.w))\nvec2 ext"); rep("if(dot(v,v)>B.w*B.w*1.01){","if(dot(v,v)>BR*BR*1.01){"); rep("if(v.z<-B.w){","if(v.z<-BR){"); rep("ext(v.x,v.z,B.w)/uU.w+uP.x,by=ext(v.y,v.z,B.w)/uF.w","ext(v.x,v.z,BR)/uU.w+uP.x,by=ext(v.y,v.z,BR)/uF.w")
-rep("gl_PointSize=rp*2.;gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);","gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);gl_PointSize=rp*2.*spr(gl_Position);")
+rep("uniform vec4 B;out vec2 n;\nvec2 ext","uniform vec4 B;out vec2 n;\n#define BR (B.w+abs(uH.w))\nvec2 ext"); rep("if(dot(v,v)>B.w*B.w*1.01){","if(dot(v,v)>BR*BR*1.01){"); rep("if(v.z<-B.w){","if(v.z<-BR){"); rep("ext(v.x,v.z,B.w)/uU.w+uP.x,by=ext(v.y,v.z,B.w)/uF.w","bent(ext(v.x,v.z,BR))/uU.w+uP.x,by=bent(ext(v.y,v.z,BR))/uF.w")
+rep("gl_PointSize=rp*2.;gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);","gl_Position=pv(v);vec2 z=spr(gl_Position);float m=max(z.x,z.y);gl_PointSize=rp*2.*m;zS=m/z;"); rep("flat out vec4 c;out float pr;","flat out vec4 c;out float pr;flat out vec2 zS;"); rep("flat in vec4 c;in float pr;out vec4 o;","flat in vec4 c;in float pr;out vec4 o;"+PF); rep("vec2 q=gl_PointCoord*2.-1.;","vec2 q=PTC*2.-1.;"); rep("vec4 cl(vec3 d){vec3 v=toView(d);return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);}","vec4 cl(vec3 d){return pv(toView(d));}")
 # distance instead of depth, which changes from face to face
 rep("px=max(v.z,1e-3)*uF.w*uP.w,rx","dv=length(v),px=dv*uF.w*uP.w,rx"); rep("float fd=smoothstep(.15,.4,v.z/uP.y)*hid*ed;","float fd=smoothstep(.15,.4,dv/uP.y)*hid*ed;"); rep("if(v.z<=0.||al<.004)","if(v.z<-.3*dv||al<.004)")
 rep("vec3 lv=toView(l);","vec3 X=normalize(cross(uH.xyz,rd)),lv=vec3(dot(l,X),dot(l,cross(rd,X)),dot(l,rd));"); rep("smoothstep(30.,6.,v.z)),al);","smoothstep(30.,6.,dv)),al);")
@@ -64,10 +84,11 @@ rep("  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w
 a=t.index("  vec2 k=cor();vec4 A=cl(a),B=cl(b);"); b=t.index("export const F_LINE"); t=t[:a]+"""  vec2 k=cor();float w=uF.w*uP.w;vec3 N=normalize(cross(a,b));len=length(b-a)/w;q=vec2((k.x*.5+.5)*len,k.y*2.);gl_Position=cl((k.x<0.?a:b)+N*(k.y*2.*w));
 }`;
 """+t[b:]
+rep("lb=fr;","lb=fr+.8;"); rep("lb=lg;","lb=lg+.5;") # grooves one pixel wide would crawl, and cost the film a fortune
 # inside the rings the near swarm reaches as far behind him as ahead
 rep("dot(k0,GB))+.2;const float W=.42;","dot(k0,GB));const float W=.60;"); open(P,'w').write(t)
 sub('main.js',"quads(30000), mat('#define NEARBY","quads(43000), mat('#define NEARBY"); sub('main.js',"const NRK = 170,","const NRK = 226,"); sub('main.js',"z = pz - 880, S = .45;","z = pz - 880, S = .6;"); sub('main.js',"* B[11]) + .22;","* B[11]);")
-sub('main.js',"const UL = new Float32Array(24), UR = new Float32Array(24)","const UL = new Float32Array(28), UR = new Float32Array(28)")
+sub('main.js',"const UL = new Float32Array(24), UR = new Float32Array(24)","const UL = new Float32Array(32), UR = new Float32Array(32)")
 # ---- the clock and the camera
 sub('main.js',"const free = mode || !hasO || !head, a","const free = !globalThis.FILM && (mode || !hasO || !head), a")
 sub('main.js',"\n  eye(UL, mono ? 0 : -swap,","\n  if (globalThis.FILM) return filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);\n  eye(UL, mono ? 0 : -swap,")
