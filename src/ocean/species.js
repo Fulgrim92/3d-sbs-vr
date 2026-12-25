@@ -251,7 +251,7 @@ fish('pilot', { L: .30, U: 1.0, St: .3, sweep: .18, bank: .25, ease: .2 },
 
 // ---- orca: the same animal as in The Salmon Run (orca.js)
 const ORCA = { L: OL, U: 2.6, St: .28, sweep: .19, bank: .5, bankMax: .5, ease: .8 };
-SP.orca = { spec: ORCA, build: orca, mat: (ctx) => ctx.mat({ swarm: true, vs: V_ORCA, fs: F_ORCA, defs: `#define LO ${OL.toFixed(2)}` }) };
+SP.orca = { spec: ORCA, build: (k) => orca(k * .82), mat: (ctx) => ctx.mat({ swarm: true, vs: V_ORCA, fs: F_ORCA, defs: `#define LO ${OL.toFixed(2)}` }) };
 
 // ---- northern gannet under water: wings folded half back as it plunges, a white dart with black tips
 SP.gannet = { spec: { L: .92, U: 6, St: .3, sweep: .1, bank: .2, ease: .12 }, hz: (u) => (u > 3 ? .01 : 1.6),
