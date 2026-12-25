@@ -67,10 +67,11 @@ vec3 wind(vec3 P){float g=sin(dot(P.xz,W[10].xy)*.21-uTime*1.7)+.6*sin(dot(P.xz,
 // (the skier, his poles, an animal beside him) comes from the small map with a fine edge. What stands farther off comes from the wide map in three steps of distance (8 to 20 m,
 // 20 to 55 m, beyond): first how far off it is on the average, then the map over a disc as wide as the blur at that distance; thin tips of far trees dissolve as they do in nature.
 float four(highp sampler2DShadow m,vec3 q,vec2 t){return(textureLod(m,q+vec3(t.x,t.y*.4,0),0.)+textureLod(m,q+vec3(-t.x*.4,t.y,0),0.)+textureLod(m,q+vec3(-t.x,-t.y*.4,0),0.)+textureLod(m,q+vec3(t.x*.4,-t.y,0),0.))*.25;}
+float nine(vec3 q){const float t=1./2048.;float s=0.;for(int i=0;i<9;i++)s+=textureLod(tSh,q+vec3(float(i%3)-1.,float(i/3)-1.,0)*t,0.);return s*.1111111;}
 float shadow(vec3 P){
   vec3 r=vec3(dot(vec4(P,1),W[17]),dot(vec4(P,1),W[18]),dot(vec4(P,1),W[19]));vec2 a=abs(r.xy);float g=max(a.x,a.y);if(g>.99)return 1.;
   vec3 q=vec3(dot(vec4(P,1),W[11]),dot(vec4(P,1),W[12]),dot(vec4(P,1),W[13]));a=abs(q.xy);float f=max(a.x,a.y),n=1.;r=r*.5+.5;
-  if(f<.98){q=q*.5+.5;q.z-=.0009;vec2 t=vec2(2./2048.);n=1.-four(tSh,q-vec3(0,0,.0889),t)+four(tSh,q,t);}
+  if(f<.98){q=q*.5+.5;q.z-=.0009;n=nine(q);if(n<.999)n+=1.-nine(q-vec3(0,0,.0889));}
   if(f>.8){vec3 p=r;p.z-=.0007;vec2 t=vec2(.7/4096.);n=mix(n,1.-four(tSf,p-vec3(0,0,.0121),t)+four(tSf,p,t),smoothstep(.8,.98,f));}
   // metres to the wide map: .5 / 170 across, .5 / 120 up, .5 / 330 in depth
   const vec2 M=vec2(.00294,.00417);const vec3 Z=vec3(.0121,.0303,.0833);
