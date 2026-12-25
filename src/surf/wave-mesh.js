@@ -2,8 +2,8 @@
 // round the lip, over the back and on to the horizon behind. Worked out afresh for every picture, in fill(t).
 // Per corner: position, normal, and
 //   d0 = (metres along the skin from the trough, up the face counts +;  metres behind the breaking point;  water in front of the eye if it looks straight in;  way of the sunlight through the water to here)
-//   d1 = (foam 0..1;  metres from the surfer's wake, measured along the skin;  seconds since he passed;  which part: 0 sea, 1 face and inside of the lip, 2 outside of the lip)
-//   d2 = (middle of the tube x, y;  its size;  how far it has collapsed 0..1)
+//   d1 = (foam 0..1;  metres from the surfer's wake, measured along the skin;  seconds since he passed;  1 on the face and the lip, 0 elsewhere)
+//   d2 = (middle of the tube x, y;  its size;  how much the pattern of the face counts 0..1)
 import { BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, DynamicDrawUsage, Sphere } from 'three';
 import { sect, rest, other, W1, G, TRAIN, NC, NF, NW, NT, NO, NB, TROUGH, WALL, OUTER, BACK, CORE, ease, n1 } from './wave-shape.js';
 import { shape, ride, board, at, arcs, speed } from './ride.js';
@@ -56,7 +56,7 @@ export function createSheet() {
         l0 = th; s0 = sp; if (i + ST >= NW) for (let jj = i + 1; jj < NW; jj++) { const u = o + (FF + TROUGH + jj) * STR; V[u + 8] = l0; V[u + 9] = s0; }
       }
       // foam and the rest
-      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.16 + .16 * n1(z / 23) + .08 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
+      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.24 + .20 * n1(z / 23) + .10 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
       for (let i = 0; i < M; i++) {
         const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 40, Ls = 0;
         if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2); f += (1 - f) * ease(.0, .7, m); }
@@ -64,7 +64,7 @@ export function createSheet() {
         else if (c >= 0 && c < TROUGH) { const e = -V[u + 6]; f = lace; f += (1 - f) * hit * Math.exp(-Math.max(0, e - 6 - 5 * m) / 2.5) * (.5 + .5 * m); }
         else if (c >= BACK && c < NC) { f = trail * ease(4, S.open + 8, s) * .9; L = 3; }
         else { const j = near(X); if (j >= 0) { const w = X - TRAIN[j][0], q = other(j, z, S), b = W1[1]; f = w > -3 ? ease(16 - 8 * b, 1, w) * b : b * .75 * Math.exp((w + 3) / 26) * Math.exp(-Math.max(0, q) / 90); f = Math.max(f, .5 * ease(-26, -2, q) * Math.exp(-w * w / 1.2)); } if (c < 0) f = Math.max(f, lace * ease(190, 60, X)); else f = Math.max(f, trail * .55 * Math.exp((X + 46) / 60)); }
-        V[u + 8] = L; V[u + 9] = Ls; V[u + 10] = Math.min(1, f); V[u + 11] = V[u + 6] - wa; V[u + 12] = wt; V[u + 13] = part; V[u + 14] = gx; V[u + 15] = gy; V[u + 16] = gk; V[u + 17] = m;
+        V[u + 8] = L; V[u + 9] = Ls; V[u + 10] = Math.min(1, f); V[u + 11] = V[u + 6] - wa; V[u + 12] = wt; V[u + 13] = part == 1 ? ease(0, 3, V[u + 6]) : part == 2 ? 1 - ease(.3, .95, (c - WALL) / (BACK - WALL)) : 0; V[u + 14] = gx; V[u + 15] = gy; V[u + 16] = gk; V[u + 17] = part == 1 ? ease(.3, 2.8, V[u + 6]) : part == 2 ? 1 - ease(.25, .95, (c - WALL) / (BACK - WALL)) : 0;
       }
     }
     // normals from the neighbours; where the crest is only one point wide, the next different points are used

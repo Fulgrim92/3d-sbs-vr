@@ -56,7 +56,7 @@ let NX = 0, NY = 1;
 export const W1 = [0, 0];
 export function other(j, z, S) { const w = TRAIN[j], s = S.bz + w[2] - z + 14 * n1(z / 60 + j * 31), b = ease(-4, 30, s), a = w[1] * (1 + .20 * n1(z / 88 + j * 17.3) + .10 * n1(z / 31 + j * 5.1)) * (1 + .12 * ease(-50, 0, s)); W1[0] = a * (1 - (.45 + .25 * ease(40, 260, s)) * b); W1[1] = b; return s; }
 export function rest(x, z, S) {
-  const X = x + S.world, t = S.t, far = 1 / (1 + (x * x + (z - S.bz) ** 2) / 90000), beach = 1 - ease(1050, 1350, X); let y = 0;
+  const X = x + S.world, t = S.t, far = 1 / (1 + (x * x + (z - S.bz) ** 2) / 90000), beach = 1 - ease(880, 1010, X); let y = 0;
   for (let j = 0; j < TRAIN.length; j++) { const u = x - S.cx - TRAIN[j][0]; if (u > 34 || u < -46) continue; const s = other(j, z, S), b = W1[1], st = ease(-60, 0, s), w = u > 0 ? 7.5 - 2.6 * st - 2.2 * b : 11; y += W1[0] * (sech2(u / w) - (u > 0 ? .16 * Math.exp(-((u - 13) ** 2) / 60) : .1 * Math.exp(-((u + 24) ** 2) / 120))) * (1 - ease(30, 34, u)) * (1 - ease(-42, -46, u)); }
   // low cross swell: 46, 31 and 21 m long, each at its own speed
   y += far * (.07 * Math.sin(X * .098 + z * .096 - 1.16 * t) + .05 * Math.sin(X * .187 - z * .083 - 1.42 * t + 2) + .035 * Math.sin(X * .21 + z * .213 - 1.71 * t + 4));
