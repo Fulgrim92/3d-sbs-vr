@@ -5,6 +5,7 @@
 import { ORD, rng } from '../ocean/core.js';
 import { ball, merge, place, paint, sheet, branch, revolve } from '../ocean/mesh.js';
 import { shore, ride, END, LEN } from './ride.js';
+import { Parts } from './land-parts.js';
 import { fbm, vn } from './land-isle.js';
 
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -34,7 +35,7 @@ void main(){vec3 E=nrm(eyeP()-P),n=nrm(N);float D=distance(P,eyeP());vec4 b=noid
   vec3 k=h*q.r*(.55+.75*b.g)*(.65+.7*c.g);n=nrm(n+(c.rbr-.5)*.9+(e.rbr-.5)*.7);gAO=q.g*(.5+.6*c.g);gRim=.8;o=vec4(shade(k,P,facing(n,E),E,.15,.1,vec3(0)),1);}`;
 
 export function createBed(ctx, G) {
-  const objects = [], jobs = [], rnd = rng(5), S = 24, R = 60, parts = [], m = ctx.mat({ vs: V, fs: F, uniforms: { G } }), mi = ctx.mat({ vs: VI, fs: FI, side: 'both', swarm: true }), way = [], q = [0, 0, 0];
+  const objects = [], jobs = [], rnd = rng(5), S = 24, R = 60, pieces = new Parts(G), m = ctx.mat({ vs: V, fs: F, uniforms: { G } }), mi = ctx.mat({ vs: VI, fs: FI, side: 'both', swarm: true }), way = [], q = [0, 0, 0];
   for (let t = 0; t <= LEN; t += .5) { ride(t, q); way.push([shore(t) + q[0], q[2]]); }
   const off = (x, z) => { let m = 1e9; for (const p of way) m = Math.min(m, Math.hypot(p[0] - x, p[1] - z)); return m; };
   const up = (g) => { for (let k = 0; k < g.i.length; k += 3) { const a = g.i[k] * 3, b = g.i[k + 1] * 3, c = g.i[k + 2] * 3, p = g.p; if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0) { const s = g.i[k + 1]; g.i[k + 1] = g.i[k + 2]; g.i[k + 2] = s; } } return g; };
@@ -53,13 +54,13 @@ export function createBed(ctx, G) {
   const list = new Map(), key = (i, j) => i + ',' + j; for (const [x, z] of way) for (let i = Math.floor((x - R) / S); i <= Math.floor((x + R) / S); i++) for (let j = Math.floor((z - R) / S); j <= Math.floor((z + R) / S); j++) list.set(key(i, j), [i, j]);
   const heads = [[], [], [], [], []];
   for (const [i, j] of list.values()) { const o = ctx.mesh(ctx.empty(), m, ORD.SOLID + 6); o.visible = false; objects.push(o); jobs.push(() => {
-    const cx = (i + .5) * S, cz = (j + .5) * S, d = off(cx, cz), n = d < 22 ? 64 : d < 42 ? 32 : 16, g = merge([up(sheet(n, n, false, (u, v) => { const x = (i + u) * S, z = (j + v) * S, e = Math.max(Math.abs(u - .5), Math.abs(v - .5)) > .4999; const y = bed(x, z) + (n > 32 ? .16 * vn(x * 1.1, z * 1.1) * ss(.0, .1, .5 - Math.max(Math.abs(u - .5), Math.abs(v - .5))) : 0); return [x, y - (e && n < 64 ? .05 : 0), z]; }))]); o.geometry = g; parts.push([o, cx, cz, S * .71]);
+    const cx = (i + .5) * S, cz = (j + .5) * S, d = off(cx, cz), n = d < 22 ? 64 : d < 42 ? 32 : 16, g = merge([up(sheet(n, n, false, (u, v) => { const x = (i + u) * S, z = (j + v) * S, e = Math.max(Math.abs(u - .5), Math.abs(v - .5)) > .4999; const y = bed(x, z) + (n > 32 ? .16 * vn(x * 1.1, z * 1.1) * ss(.0, .1, .5 - Math.max(Math.abs(u - .5), Math.abs(v - .5))) : 0); return [x, y - (e && n < 64 ? .05 : 0), z]; }))]); o.geometry = g; pieces.add(o, cx, bed(cx, cz), cz, S * .71 + 1);
     if (d < 48) for (let k = 0; k < 46; k++) { const x = (i + rnd()) * S, z = (j + rnd()) * S; if (fbm(x / 17 + 60, z / 17, 2) < -.05 + .5 * rnd() - .1) continue; const y = bed(x, z), t = rnd(), kd = t < .3 ? 0 : t < .5 ? 1 : t < .68 ? 2 : t < .88 ? 3 : 4; let s = kd == 3 ? .5 + .9 * rnd() : .3 + 1.1 * rnd() ** 2; s = Math.min(s, (-3.75 - y) / .9); if (s < .2) continue; if (Math.hypot(x - XE, z - ZE) < 34) continue; heads[kd].push([x, y - .06, z, s, rnd() * 6.283, rnd()]); }
   }); }
   // everything farther out, down to the horizon: one coarse sheet
   const wide = ctx.mesh(ctx.empty(), m, ORD.SOLID + 6); objects.push(wide); jobs.push(() => { wide.geometry = merge([up(sheet(70, 70, false, (u, v) => { const a = (u * 2 - 1), b = (v * 2 - 1), x = 360 + Math.sign(a) * Math.abs(a) ** 2.2 * 4000, z = 320 + Math.sign(b) * Math.abs(b) ** 2.2 * 6000, d = off(x, z); return [x, Math.min(bed(x, z), -5) - .6 - (d < 60 ? 4 : 0), z]; }))]); });
   return { objects, jobs, update(X, Z, sh, cam, hide) { // X, Z = his place in the world
-    for (const [o, cx, cz, r] of parts) o.visible = !hide && Math.hypot(cx - X, cz - Z) < R + r; wide.visible = !hide;
+    pieces.G.value[0] = sh; for (const p of pieces.list) p.near = Math.hypot(p.x - X, p.z - Z) < R + p.r; pieces.show(!hide, cam); for (const p of pieces.list) p.o.visible = p.on = p.on && p.near; wide.visible = !hide;
     for (let k = 0; k < 5; k++) { const s = sw[k]; let n = 0; if (!hide) for (const h of heads[k]) { const d = Math.hypot(h[0] - X, h[2] - Z); if (d > 40 || n >= CAP[k]) continue; const o = n++ * 4; s.A[o] = h[0] - sh; s.A[o + 1] = h[1]; s.A[o + 2] = h[2]; s.A[o + 3] = h[3] * ss(40, 34, d); s.Q[o] = s.Q[o + 2] = 0; s.Q[o + 1] = Math.sin(h[4] / 2); s.Q[o + 3] = Math.cos(h[4] / 2); s.D[o + 3] = h[5]; } for (; n < CAP[k]; n++) s.A[n * 4 + 3] = 0; s.commit(cam); }
   } };
 }

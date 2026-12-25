@@ -3,6 +3,7 @@
 import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, Sphere } from 'three';
 import { ORD, rng } from '../ocean/core.js';
 import { sheet, merge, tube, ball } from '../ocean/mesh.js';
+import { Parts, herd } from './land-parts.js';
 import { GLSL_MIST, C, NX, NZ, X0, Z0, fbm, vn } from './land-isle.js';
 
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -15,14 +16,14 @@ export function motuY(x, z) { let h = -1; for (const [a, b, l, w] of MOTU) { con
 const inst = (geo, list) => { const g = new InstancedBufferGeometry(); g.setIndex(geo.index); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const a = new Float32Array(list.length * 4), b = new Float32Array(list.length * 4); list.forEach((q, i) => { a.set(q.slice(0, 4), i * 4); b.set(q.slice(4, 8), i * 4); }); g.setAttribute('aP', new InstancedBufferAttribute(a, 4)); g.setAttribute('aS', new InstancedBufferAttribute(b, 4)); g.instanceCount = list.length; g.boundingSphere = new Sphere(); return g; };
 
 // coconut palm, 1 unit tall: a trunk that leans and rises again, 16 fronds with separate leaflets
-function palm(rnd) {
-  const P = [], lean = .16, top = [lean, .93, 0]; P.push(tube({ pts: [[0, -.02, 0, .017], [lean * .55, .3, 0, .0125], [lean * .95, .65, 0, .0105], [top[0], top[1], 0, .010]], seg: [7, 5], id: 0, flex: 0 }));
+function palm(rnd, M = 11, F = 17, wide = 1) {
+  const P = [], lean = .16, top = [lean, .93, 0]; P.push(tube({ pts: [[0, -.02, 0, .017], [lean * .55, .3, 0, .0125], [lean * .95, .65, 0, .0105], [top[0], top[1], 0, .010]], seg: M > 6 ? [7, 5] : [3, 3], id: 0, flex: 0 }));
   const p = [], q = [], I = [], n = [], v3 = (a, b, c, t, s, nx, ny, nz) => { p.push(a, b, c); q.push(t, s, 1, t); n.push(nx, ny, nz); return p.length / 3 - 1; };
-  for (let f = 0; f < 17; f++) {
-    const a = f * 2.4 + rnd() * .3, rise = 1.15 - 1.75 * (f / 16) + rnd() * .15, L = .40 + .06 * rnd(), ca = Math.cos(a), sa = Math.sin(a), M = 11; let x = 0, y = 0, e = rise, px = 0, py = 0;
+  for (let f = 0; f < F; f++) {
+    const a = f * 2.4 + rnd() * .3, rise = 1.15 - 1.75 * (f / (F - 1)) + rnd() * .15, L = .40 + .06 * rnd(), ca = Math.cos(a), sa = Math.sin(a); let x = 0, y = 0, e = rise, px = 0, py = 0;
     for (let k = 0; k <= M; k++) {
-      const t = k / M; px = x; py = y; x += Math.cos(e) * L / M; y += Math.sin(e) * L / M; e -= (.16 + .10 * t) * (1.1 - .3 * rnd());
-      if (k < 1) continue; const w = .15 * Math.sin(Math.PI * Math.min(1, t * .8 + .16)) * (.85 + .3 * rnd());
+      const t = k / M; px = x; py = y; x += Math.cos(e) * L / M; y += Math.sin(e) * L / M; e -= 11 / M * (.16 + .10 * t) * (1.1 - .3 * rnd());
+      if (k < 1) continue; const w = .15 * wide * Math.sin(Math.PI * Math.min(1, t * .8 + .16)) * (.85 + .3 * rnd());
       for (const s of [1, -1]) { // each leaflet hangs from the rib, swept towards the tip
         const o = (X, Y, Z) => [top[0] + ca * X - sa * Z, top[1] + Y, sa * X + ca * Z], A = o(px, py, 0), B = o(x, y, 0), D = o(x + w * .45, y - w * (.55 + .25 * rnd()), s * w), h = .5, nx = -sa * s * h * .5, nz = ca * s * h * .5;
         I.push(v3(...A, t, 0, nx, .85, nz), v3(...B, t, 0, nx, .85, nz), v3(...D, t, 1, nx, .85, nz));
@@ -113,20 +114,21 @@ const F_FAR = GLSL_MIST + /*glsl*/`in vec3 P,N;in vec4 k;void main(){vec3 V=norm
 export function createShore(ctx, G, isle) {
   const objects = [], jobs = [], rnd = rng(31), u = { G }, E = () => ctx.empty();
   const add = (o, order) => { const m = ctx.mesh(E(), ctx.mat({ uniforms: u, ...o }), order); objects.push(m); return m; };
-  const mPalm = add({ vs: V_PALM, fs: F_FLAT, side: 'both' }, ORD.SOLID + 4), mBush = add({ vs: V_BUSH, fs: F_FLAT }, ORD.SOLID + 4), mMotu = add({ vs: V_MOTU, fs: F_MOTU }, ORD.SOLID + 5), mLag = add({ vs: V_LAG, fs: F_LAG, side: 'both' }, ORD.SOLID + 7), mBrk = add({ vs: V_BRK, fs: F_BRK, side: 'both' }, ORD.SOLID + 5), mFar = add({ vs: V_FAR, fs: F_FAR, side: 'both' }, ORD.SOLID + 7);
+  const parts = new Parts(G), many = (n, o, order) => { const m = ctx.mat({ uniforms: u, ...o }); return Array.from({ length: n }, () => { const q = ctx.mesh(E(), m, order); objects.push(q); return q; }); };
+  const palms = { vs: V_PALM, fs: F_FLAT, side: 'both' }, mPalm = many(6, palms, ORD.SOLID + 4), mGrove = many(16, palms, ORD.SOLID + 4), mBush = many(6, { vs: V_BUSH, fs: F_FLAT }, ORD.SOLID + 4), mMotu = add({ vs: V_MOTU, fs: F_MOTU }, ORD.SOLID + 5), mLag = add({ vs: V_LAG, fs: F_LAG, side: 'both' }, ORD.SOLID + 7), mBrk = add({ vs: V_BRK, fs: F_BRK, side: 'both' }, ORD.SOLID + 5), mFar = add({ vs: V_FAR, fs: F_FAR, side: 'both' }, ORD.SOLID + 7);
   const mSpr = add({ vs: V_SPR, fs: F_SPR, blend: 'mix', side: 'both' }, ORD.MIX + 4), mFall = add({ vs: V_FALL, fs: F_FALL, blend: 'mix', side: 'both' }, ORD.WATER + 1);
   jobs.push(() => {
-    const L = [], B = [], put = (x, z, y, hmin, hmax) => L.push([x, y - .2, z, hmin + (hmax - hmin) * rnd(), rnd() * 6.283, rnd(), 0, 0]);
+    const L = [], far = [], B = [], put = (x, z, y, hmin, hmax, to = L) => to.push([x, y - .2, z, hmin + (hmax - hmin) * rnd(), rnd() * 6.283, rnd(), 0, 0]);
     for (const [a, b, l, w] of MOTU) for (let i = 0; i < l * 1.0; i++) { const x = a + (rnd() * 2 - 1) * w * 1.4, z = b + (rnd() * 2 - 1) * l, y = motuY(x, z); if (y < 1.25) continue; if (rnd() < .62) put(x, z, y, 9, 17); if (y > 1.7) B.push([x + 4 * rnd(), y + .4, z + 4 * rnd(), 1.6 + 2.4 * rnd(), 1 + .5 * rnd(), .75 + .4 * rnd(), 1 + .5 * rnd(), rnd() * 9]); }
-    for (let i = 0; i < 2600; i++) { const z = -3600 + 8600 * rnd(); let x = 1500, y; while (x < 3400 && (y = isle.height(x, z)) < 1.6) x += 8; x += 6 + 90 * rnd() ** 2; y = isle.height(x, z); if (y > 1 && y < 30) put(x, z, y, 10, 19); }
-    mPalm.geometry = inst(palm(rnd), L); mBush.geometry = inst(merge([ball({ sub: 3, disp: (x, y, z) => 1 + .30 * vn(x * 2.3 + 5, y * 2.3 + z * 3.1) + .2 * vn(x * 6 + 5, y * 5 + z * 7.1) })]), B);
+    for (let i = 0; i < 2600; i++) { const z = -3600 + 8600 * rnd(); let x = 1500, y; while (x < 3400 && (y = isle.height(x, z)) < 1.6) x += 8; x += 6 + 90 * rnd() ** 2; y = isle.height(x, z); if (y > 1 && y < 30) put(x, z, y, 10, 19, far); }
+    herd(parts, mPalm, palm(rnd, 8), L, 20); herd(parts, mGrove, palm(rnd, 4, 13, 1.25), far, 20); herd(parts, mBush, merge([ball({ sub: 2, disp: (x, y, z) => 1 + .30 * vn(x * 2.3 + 5, y * 2.3 + z * 3.1) + .2 * vn(x * 6 + 5, y * 5 + z * 7.1) })]), B, 6);
   });
   jobs.push(() => {
     const P = []; for (const [a, b, l, w] of MOTU) P.push(sheet(90, 26, false, (s, t) => { const z = b + (s * 2 - 1) * l * 1.15, x = a + (t * 2 - 1) * w * 1.9; return [x, motuY(x, z), z]; })); for (const p of P) turnUp(p); mMotu.geometry = merge(P);
     // the lagoon, from the reef to the beach
     const c = [], g = sheet(420, 40, false, (s, t) => { const z = -5200 + 12000 * s, x0 = reefX(z) + 26; let x1 = 1500; while (x1 < 3600 && isle.height(x1, z) < .4) x1 += 40; const e = ss(150, 60, Math.abs(z - PASS)), bay = Math.max(e, ss(260, 120, Math.abs(z - PASS)) * ss(.6, 1, t)); c.push(t, bay, 0, 1); return [x0 + (x1 + 60 - x0) * t, .22, z]; }); g.c = c; turnUp(g); mLag.geometry = merge([g]);
-    const zs = 700, strip = sheet(zs, 26, false, (s, t) => { const z = -3400 + 7800 * s; return [reefX(z), 0, z, t, 0, 0]; }); const list = []; for (let i = 0; i < ROWS; i++) list.push([i, 0, 0, 0, 0, 0, 0, 0]); const geo = merge([strip]); mBrk.geometry = inst(geo, list);
-    mSpr.geometry = inst(merge([sheet(zs, 8, false, (s, t) => { const z = -3400 + 7800 * s; return [reefX(z), 0, z, t, 0, 0]; })]), list);
+    const zs = 520, strip = sheet(zs, 18, false, (s, t) => { const z = -3400 + 7800 * s; return [reefX(z), 0, z, t, 0, 0]; }); const list = []; for (let i = 0; i < ROWS; i++) list.push([i, 0, 0, 0, 0, 0, 0, 0]); const geo = merge([strip]); mBrk.geometry = inst(geo, list);
+    mSpr.geometry = inst(merge([sheet(zs, 5, false, (s, t) => { const z = -3400 + 7800 * s; return [reefX(z), 0, z, t, 0, 0]; })]), list);
   });
   jobs.push(() => { // far islands: degrees round from +z, km away, half width and height in m
     const P = []; for (const [az, d, w, h, sd] of [[-11, 17, 3300, 820, 3], [-19.5, 23, 2600, 520, 9], [171, 26, 5200, 900, 5]]) { const a = az * Math.PI / 180, cx = Math.sin(a) * d * 1000, cz = Math.cos(a) * d * 1000, rx = Math.cos(a), rz = -Math.sin(a);
@@ -143,7 +145,7 @@ export function createShore(ctx, G, isle) {
       const f = sm[14]; P.push(sheet(8, 8, false, (s, t) => { const e = t * 2 - 1; return [f[0] + rx * 60 * e - dx / l * 24, f[1] - 10 + 75 * s, f[2] + rz * 60 * e - dz / l * 24, s, e, 0]; }, 2)); if (used.length == 2) break; }
     if (P.length) mFall.geometry = merge(P);
   });
-  return { objects, jobs };
+  return { objects, jobs, parts };
 }
 // sheets of ground: normals up
 function turnUp(g) { for (let k = 0; k < g.i.length; k += 3) { const a = g.i[k] * 3, b = g.i[k + 1] * 3, c = g.i[k + 2] * 3, p = g.p; if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0) { const s = g.i[k + 1]; g.i[k + 1] = g.i[k + 2]; g.i[k + 2] = s; } } }

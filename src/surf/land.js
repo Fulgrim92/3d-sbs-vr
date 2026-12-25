@@ -12,7 +12,7 @@ export function create(ctx, o = {}) {
   return { objects: all.flatMap((p) => p.objects), jobs: all.flatMap((p) => p.jobs || []), isle, dive: 5, setQuality() {}, start() { fresh = true; if (garden) garden.start(); },
     update(dt, time, cam) {
       if (fresh) { t0 = time - dt; fresh = false; } const t = time - t0, s = G.value[0] = shore(t), wet = ctx.water.wet > .5; G.value[1] = t;
-      isle.sun(ctx.water.sun); clouds.bake(ctx.water.sun); for (const m of dry) m.visible = !wet; // from below the water nothing of the land is seen
+      isle.sun(ctx.water.sun); clouds.bake(ctx.water.sun); for (const m of dry) m.visible = !wet; isle.parts.show(!wet, cam); coast.parts.show(!wet, cam); // from below the water nothing of the land is seen
       bed.update(cam[0] + s, cam[2], s, cam, garden && wet); if (garden) garden.update(dt, time, t, cam);
     } };
 }

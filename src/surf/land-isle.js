@@ -7,7 +7,8 @@
 // range of the real ones (Moorea's Tohiea 1207 m, Mouaroa 880 m).
 // Light: sky light is baked by looking round the horizon from every corner; shadows of the sun from the height of the horizon on the sun's side, so
 // they stay right while it climbs.
-import { BufferGeometry, BufferAttribute, Sphere } from 'three';
+import { BufferGeometry, BufferAttribute } from 'three';
+import { Parts, cut } from './land-parts.js';
 import { ORD, rng } from '../ocean/core.js';
 
 export const C = 12, NX = 500, NZ = 1020, X0 = 1500, Z0 = -5400; // cell size, grid, corner in the world
@@ -60,7 +61,7 @@ export function createIsle(ctx, G) {
       L[k * 4] = v / 8 * 255; const cv = (a + b + c + d) / 4 - h; L[k * 4 + 1] = cl(128 + cv * 9, 0, 255); L[k * 4 + 2] = cl(Math.log2(area[k] / 144) * 14, 0, 255); // sky, hollow or crest, size of the stream
     }
   });
-  const geoM = ctx.empty(), mat = ctx.mat({ vs: V_ISLE, fs: F_ISLE, uniforms: { G } }), mesh = ctx.mesh(geoM, mat, ORD.SOLID + 6); isle.objects.push(mesh);
+  const mat = ctx.mat({ vs: V_ISLE, fs: F_ISLE, uniforms: { G } }), parts = new Parts(G), meshes = Array.from({ length: 90 }, () => ctx.mesh(ctx.empty(), mat, ORD.SOLID + 6)); isle.parts = parts; isle.objects.push(...meshes);
   jobs.push(() => {
     const P = new Float32Array(n * 3), I = [], EYE = [[0, 0], [300, 300], [700, 650]];
     for (let j = 0, k = 0; j < NZ; j++) for (let i = 0; i < NX; i++, k++) { P[k * 3] = X0 + i * C; P[k * 3 + 1] = H[k]; P[k * 3 + 2] = Z0 + j * C; }
@@ -69,7 +70,7 @@ export function createIsle(ctx, G) {
       const k = j * NX + i, a = H[k], b = H[k + 1], c = H[k + NX], d = H[k + NX + 1]; if (Math.max(a, b, c, d) < -1) continue; const x = P[k * 3], z = P[k * 3 + 2], nx = (a - b + c - d) / (2 * C), nz = (a - c + b - d) / (2 * C); let ok = false; for (const e of EYE) { const u = e[0] - x, w = e[1] - z, l = Math.hypot(u, w); if ((nx * u + nz * w) / l > -.22 - a / l) ok = true; } if (!ok) continue;
       if (Math.abs(a - d) < Math.abs(b - c)) I.push(k, k + NX, k + NX + 1, k, k + NX + 1, k + 1); else I.push(k, k + NX, k + 1, k + 1, k + NX, k + NX + 1);
     }
-    geo = new BufferGeometry(); geo.setIndex(new BufferAttribute(new Uint32Array(I), 1)); geo.setAttribute('position', new BufferAttribute(P, 3)); geo.setAttribute('normal', new BufferAttribute(N, 4, true)); geo.setAttribute('color', new BufferAttribute(L, 4, true)); geo.setAttribute('hz', new BufferAttribute(hz, 1)); geo.boundingSphere = new Sphere(); mesh.geometry = geo;
+    geo = new BufferGeometry(); geo.setIndex(new BufferAttribute(new Uint32Array(I), 1)); geo.setAttribute('position', new BufferAttribute(P, 3)); geo.setAttribute('normal', new BufferAttribute(N, 4, true)); geo.setAttribute('color', new BufferAttribute(L, 4, true)); geo.setAttribute('hz', new BufferAttribute(hz, 1)); cut(parts, meshes, geo, 640);
   });
   // the horizon towards the sun, as the tangent of its height; worked out when the sun's side is known
   let done = false; isle.sun = (sun) => {
