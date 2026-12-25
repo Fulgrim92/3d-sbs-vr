@@ -43,7 +43,7 @@ void main(){vec3 p=position,n=normal;int id=partId(part);q=part;t=iD;M=p/LL;floa
 #endif
   }
   // the neck leads every turn
-  float nk=smoothstep(.27,.09,s)*(1.-up);if(nk>0.){vec3 r=vec3(0,0,.24*LL);hinge(p,n,r,vec3(0,1,0),iC.z*.60*nk);hinge(p,n,r,vec3(1,0,0),-(iC.w*.45+.05*sin(iC.x-1.)*on)*nk);}
+  float nk=smoothstep(.27,.09,s)*(1.-up);if(nk>0.){vec3 r=vec3(0,0,.24*LL);hinge(p,n,r,vec3(0,1,0),iC.z*.38*nk);hinge(p,n,r,vec3(1,0,0),-(iC.w*.12+.05*sin(iC.x-1.)*on)*nk);}
   vec4 pt=part;pt.w=0.;
 #if SEALY
   swimSide(p,n,pt,LL,vec4(iC.x,on*.85,iC.zw),SUBCAR,1.15,.16);
@@ -66,12 +66,12 @@ void main(){gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.
 #else
   // a Steller sea lion: buff on the back, tawny on the flanks, chocolate under the chest and towards the flippers, clouded by the moult
   c=mix(mix(vec3(.165,.100,.060),vec3(.24,.150,.090),b.g),mix(vec3(.34,.245,.150),vec3(.47,.365,.240),b.r),smoothstep(-.60,.50,q.y+(a.r-.5)*1.0+(b.b-.5)*.35))*mix(.72,1.12,t.w);
-  c=mix(c,c*vec3(.60,.56,.52),smoothstep(.48,.70,a.b)*.55);c*=1.-.30*smoothstep(.55,.85,s);
+  c=mix(c,c*vec3(.56,.51,.46),smoothstep(.46,.66,a.b)*.65);c*=.78+.50*smoothstep(.30,.70,noid(M*vec3(1.,1.,.55)+t.w*9.,4.5,D/LL).g);c*=1.-.30*smoothstep(.55,.85,s);
 #endif
   if(arm||foot){float h=smoothstep(.10,.42,q.w+(b.r-.5)*.25);if(foot)h=1.;c=mix(c,mix(vec3(.040,.032,.030),vec3(.085,.068,.060),b.g),h);
     // naked skin over long fingers
     n=nrm(n+fw*sin(q.y*28.+a.r*3.)*.20*h*smoothstep(.02,.2,q.y)+(vec3(b.r,b.b,b.g)-.5)*.25*h);gAO*=1.-.22*h*(.5+.5*cos(q.y*28.+a.r*3.+1.6));}
-  c*=mix(1.,.74+.52*f.r,.4+.6*fine);c*=mix(vec3(1.),vec3(.50,.475,.46),wet);g=mix(.12,.70,wet);
+  c*=mix(1.,.74+.52*f.r,.4+.6*fine);c*=mix(vec3(1.),vec3(.50,.475,.46),wet);g=mix(.12,.80,wet);
   if(id==0){
     // loose hide lies in soft folds round the neck, deep where it bends or sits up
     float lo=smoothstep(.10,.16,s)*smoothstep(.40,.27,s)*(.22+.45*t.x+.9*max(sd*bn,0.))+smoothstep(.40,.5,s)*smoothstep(.85,.7,s)*.5*max(sd*bn,0.),z=M.z*LL*(SEALY==1?13.:10.)+(a.g-.5)*3.2+M.y*LL*2.5,x=fract(z)-.5,cr=exp(-sq((.5-abs(x))/.20))*min(lo,.7)*(.55+.9*b.r)*smoothstep(1.,.4,q.y)*(1.-smoothstep(.015,.05,pm));
@@ -89,7 +89,7 @@ void main(){gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.
   }
   n=nrm(n+(vec3(f.r,f.g,f.b)-.5)*.30*(1.-wet*.35)*fine+(vec3(b.r,b.b,b.g)-.5)*.16+(vec3(a.r,a.b,a.g)-.5)*.12);gWrap=.2*(1.-wet)+.08;
   // wet fur lies flat and shines like silk; the eye is a dark mirror
-  float nv=1.-sat(dot(n,V));vec3 R=reflect(-V,n),em=mirrorOf(P,R)*(.030+.26*sq(sq(nv)))*wet*(1.-.75*air)+wUp*.22*nv*nv*smoothstep(-.1,.8,N.y)*(1.-air);
+  float nv=1.-sat(dot(n,V));vec3 R=reflect(-V,n),em=mirrorOf(P,R)*(.050+.30*sq(sq(nv)))*wet*(1.-.75*air)+wUp*.26*nv*nv*smoothstep(-.1,.8,N.y)*(1.-air);
   if(id==8)c*=.55;if(id==9){c=vec3(.52,.47,.38);g=.3;em*=0.;}
   if(id==5){n=nrm(N);R=reflect(-V,n);vec3 e=vec3(abs(M.x)-EY.x,M.y-EY.y,M.z-.5+EY.z)/EY.w;float lid=smoothstep(.58,.72,e.y-.12*e.z)+smoothstep(-.60,-.72,e.y);lid=min(lid,1.);c=mix(vec3(.034,.020,.012),vec3(.003,.003,.004),smoothstep(-.1,.5,dot(n,V)));c=mix(c,vec3(.022,.017,.014),lid);g=mix(1.3,.6,lid);gWrap=0.;em=mix(mirrorOf(P,R)*(.035+.5*sq(sq(1.-sat(dot(n,V)))))+sunAt(P)*pow(max(dot(n,nrm(wL+V)),0.),260.)*.9,skyB(R,1.)*.06,air)*(1.-lid);}
   gRim=1.15;gCau=1.35;o=vec4(shade(c,P,n,V,g,arm||foot?.06:.02,em),1);}`;
