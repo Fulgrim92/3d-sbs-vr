@@ -11,7 +11,8 @@ const { sin, exp, min } = Math;
 // what the pictures show, in seconds since arrival: see the headers of ocean/more-reef.js, more-blue.js and more-dark.js. [from, to]
 export const SHOW = { silversides: [0, 14], eagleRays: [20, 34], bumpheads: [44, 62], tornado: [92, 110], // reef
   gannets: [42, 68], devilRays: [70, 94], orcas: [94, 110], // giants
-  alarms: [24, 50, 71], squid: [44, 62] }; // midnight
+  alarms: [24, 50, 71], squid: [44, 62], // midnight
+  lava: [45, 88] }; // vents
 
 const crunch = (len, n, f0) => [1, len, function* (x, y, r) { // a beak on rock: grains that break, close together, then a rattle of crumbs
   for (let i = 0; i < n; i++) { const u = R(), t = .01 + (len - .15) * u ** 1.4, g = R() ** 1.6 * smooth(t * 40) * (1 - .7 * u); ring(x, r, t, g, f0 * 2.6 ** R(), R(.0008, .0035), 0, .0002); if (i % 40 == 0) yield; }
@@ -27,6 +28,10 @@ export const MAKE = {
   chirp: [1, .4, function* (x, y, r) { for (let k = 0; k < 5; k++) { ring(x, r, .01 + k * .041, .7 + .1 * k, 470 + 14 * k, .008, 0, .001); ring(x, r, .01 + k * .041, .3, 860, .005, 0, .001); } finish(.5, r, .05, x); yield; }],
   click0: [1, 2.3, function* (x, y, r) { let t = .02, d = .11; while (t < 2.2) { tick(x, r, t, R(.7, 1) * smooth(t * 3) * smooth((2.3 - t) * 3)); t += d; d = .0042 + .11 * exp(-t * 2.6) * R(.93, 1.07); } finish(.5, r, .05, x); yield; }], // it comes nearer: the train ends in a buzz
   click1: [1, 1.6, function* (x, y, r) { for (let t = .02; t < 1.5; t += .038 * R(.9, 1.12)) tick(x, r, t, R(.6, 1) * smooth(t * 5) * smooth((1.55 - t) * 3), 2900); finish(.5, r, .05, x); yield; }],
+  skin: [2, 6.3, function* (x, y, r) { // glass that tears and snaps: the skin of young lava in cold water. Knots of cracks, dull ones between them
+    for (let k = 0; k < 17; k++) { const t0 = R(0, 6.2), p = R(.2, .8), n = R(5, 26) | 0, c = R(500, 1900), g = R(.35, 1); for (let i = 0; i < n; i++) { const t = (t0 + .9 * R() ** 2) % 6.2, a = g * R() ** 1.5, f = c * 2 ** R(-.6, 1.1), d = R(.0012, .006); ring(x, r, t, a * p, f, d, 0, .0004); ring(y, r, t, a * (1 - p), f, d, 0, .0004); } yield; }
+    for (let k = 0; k < 9; k++) { const t = R(0, 5.8), f = R(85, 170), a = R(.5, 1.1), p = R(.3, .7); ring(x, r, t, a * p, f, .07, -.8, .006); ring(y, r, t, a * (1 - p), f, .07, -.8, .006); } finish(.5, r, .05, x, y);
+  }],
   sperm: [1, .25, function* (x, y, r) { thump(x, r, .004, 1); finish(.6, r, .05, x); yield; }],
   creak: [1, 3.4, function* (x, y, r) { let t = .02, d = .3; while (t < 3.2) { thump(x, r, t, .8 * R(.7, 1) * (.4 + .6 * exp(-t))); t += d; d = .022 + .3 * exp(-t * 2.2); yield; } finish(.5, r, .1, x); }],
   coda: [1, 1.7, function* (x, y, r) { for (const t of [.02, .42, .82, 1.0, 1.18]) thump(x, r, t, 1); finish(.6, r, .1, x); yield; }],
@@ -88,5 +93,8 @@ export const sea = {
     K.rare(8, 6, 13, () => hit('chirp', 0, R(.05, .1), R(.42, .6), i % 2 ? l : r));                                                                                                            // a low grunt: eelpouts live here (that they call is a guess)
     for (let k = 0; k < 10; k++) cue(24 + k * 1.02, (d) => hit('sperm', d, .03 + .06 * smooth(k / 5) * smooth((10 - k) / 5), .8, dull)); cue(58, (d) => hit('coda', d, .07, .85, dull));
     K.rare(20, 24, 34, () => sweep(0, 4, 50, 110, .7, .9, l, .5));
+    { const [a, b] = SHOW.lava, w = at(.6, .55, 1), hot = () => S.within([a, b + 9], 4, 3), u = K.gain(0); K.link(u, w); K.on(() => K.to(u.gain, hot(), .3));                                    // pillow lava breaks out on the right: it swells, tears, and boils the water at its skin
+      K.bed(K.run('skin'), 2600, 0, u, () => .5, .3); K.bed(K.noise, 95, -2, u, () => .5 + .5 * K.drift(1.7), .4); K.bed(K.noise, 520, .8, u, () => .16 * K.drift(2.3), .3, () => 420 + 260 * K.drift(3.4));
+      cue(a - .6, (d) => { sweep(d, 3.5, 60, 190, .7, 1.3, w, .3); K.shot('b', .8, .3, w, d + .5, .4); }); for (let t = a + 2.5; t < b; t += R(1.6, 4.2)) cue(t, (d) => { K.shot('b', R(.4, .75), R(.10, .22), w, d, R(.3, .8)); sweep(d, R(1.2, 2.4), 70, 170, .8, .6, w, .3); }); }
   }
 };
