@@ -54,15 +54,16 @@ export class Actor {
     this.st = []; const D2 = [0, 0, 0];
     for (let l = 0; l < 4; l++) {
       const E = []; let on = true, from = T0 - 5, settle = 1e9; const O1 = off[l]; let last = F[0] - O1[0], fr = last - Math.floor(last); if (V[0] > .2 && fr > duty[0]) { on = false; from = 0; }
-      const land = (t) => { on = true; from = t; settle = 1e9; }, lift = (t) => { on = false; E.push([from, t]); };
+      const land = (t) => { on = true; from = t; settle = 1e9; }, lift = (t) => { on = false; E.push([from, t]); up = t; }; let up = -9;
       for (let i = 1; i < N; i++) {
         const t = T0 + i * DT, x = F[i] - O1[i], f = x - Math.floor(x), was = last - Math.floor(last), m = forced(l, t), step = Math.floor(x) > Math.floor(last); last = x;
         if (m == 0) { if (on) lift(t); } else if (m == 1) { if (!on) land(t); }
         else if (V[i] < .12) { if (!on) { if (settle > 1e8) settle = t + .16 + .05 * l; if (t > settle) land(t); } }
-        else if (on) { if (f > duty[i] && !(step && f < .5)) lift(t); } else if (step || (f < duty[i] && was < duty[i])) land(t);
+        else if (on) { const gone = L[i] - L[from < T0 ? 0 : this.ix(from)]; if ((f > duty[i] && !(step && f < .5)) || gone > leg * (from < T0 ? .5 + .1 * l : mix(1.4, 1.5, run[i]))) lift(t); } else if ((step || (f < duty[i] && was < duty[i])) && t - up > .09) land(t); // no foot stays behind longer than the leg can reach: while the gait changes the beat alone would let it
       }
       E.push(on ? [from, 1e6] : [1e5, 1e6]);
-      const SL = E.map(([a, b]) => { const tm = b > 1e5 && a > -1e5 ? Math.min(a + .12, this.t1) : a < T0 ? Math.max(T0, b - .1) : (a + b) / 2; this.foot(l, tm, D2); return [a, b, D2[0], D2[1], D2[2], this.yaw]; }); this.st.push(SL);
+      // a foot is set down where the body stands right above it in the middle of the way it goes over that foot
+      const SL = E.map(([a, b]) => { const way = (t) => { this.seat(t); return this.rd(L); }, la = way(Math.max(a, T0)), lb = way(Math.min(b, this.t1)), lm = b > 1e5 ? mix(la, lb, .75) : a < T0 ? mix(la, lb, .3) : (la + lb) / 2; let i = this.ix(Math.max(a, T0)); while (i < N - 1 && L[i] < lm) i++; const tm = lb - la < .02 ? (b > 1e5 ? Math.min(a + .12, this.t1) : Math.max(T0, b - .1)) : T0 + (i ? i - 1 + cl((lm - L[i - 1]) / Math.max(L[i] - L[i - 1], 1e-6), 0, 1) : 0) * DT; this.foot(l, tm, D2); return [a, b, D2[0], D2[1], D2[2], this.yaw]; }); this.st.push(SL);
       for (const e of SL) if (e[0] > T0 && e[0] < 1e4) this.steps.push([e[0], e[2], e[3], e[4], l, this.V[this.ix(e[0])], e[5], 0, l]);
       for (const e of SL) if (e[1] > T0 && e[1] < 1e4 && this.V[this.ix(e[1])] > 3) this.steps.push([e[1], e[2], e[3], e[4], l, this.V[this.ix(e[1])], e[5], 1, l]);
     }
@@ -72,7 +73,8 @@ export class Actor {
     const lev = (l) => { let y = 0; for (const e of [-.45, -.15, .15, .45]) { this.along(l + e * h * 1.3, P2); y += H(P2[0], P2[1]) * .25; } return y - this.sink * .8; };
     for (let i = 0; i < N; i++) { sA[i] = lev(L[i]); sB[i] = lev(L[i] - LB); }
     const at = (a, t) => a[this.ix(t)];
-    for (const p of hops) { const a0 = at(sA, p.t), a1 = at(sA, p.t + p.T), b0 = at(sB, p.t), b1 = at(sB, p.t + p.T); for (let i = this.ix(p.t); i <= this.ix(p.t + p.T); i++) { const u = (T0 + i * DT - p.t) / p.T; hop[i] = sm(0, .12, u) * sm(1, .88, u); if (this.over) { sA[i] = mix(a0, a1, u) + this.over(u); sB[i] = mix(b0, b1, u) + this.over(u); } else { sA[i] = Math.max(sA[i], mix(a0, a1, u)); sB[i] = Math.max(sB[i], mix(b0, b1, u)); } } } smoothen(sA, 3); smoothen(sB, 3);
+    // a leap is one arc from edge to landing: the ground below only counts where it would touch the belly
+    for (const p of hops) { const a0 = at(sA, p.t), a1 = at(sA, p.t + p.T), b0 = at(sB, p.t), b1 = at(sB, p.t + p.T); for (let i = this.ix(p.t); i <= this.ix(p.t + p.T); i++) { const u = (T0 + i * DT - p.t) / p.T; hop[i] = sm(0, .12, u) * sm(1, .88, u); if (this.over) { sA[i] = mix(a0, a1, u) + this.over(u); sB[i] = mix(b0, b1, u) + this.over(u); } else { const low = p.H * 4 * u * (1 - u) + .5 * h * Math.sin(PI * u); sA[i] = Math.max(sA[i] - low, mix(a0, a1, u)); sB[i] = Math.max(sB[i] - low, mix(b0, b1, u)); } } } smoothen(sA, 3); smoothen(sB, 3);
     for (let i = 0; i < N; i++) {
       const t = T0 + i * DT, w = tb[i], b = run[i], f = F[i] * TAU, st = 1 - hop[i], free = b * st * w, a1 = mix(mix(g0.bob, g1.bob, sm(.75, 1.15, V[i] / Math.sqrt(G * h))), g2.bob, b) * h * w * st, cr = this.crouch ? this.crouch(t) : 0; let air = 0;
       if (free > .01) { const e0 = g2.off[3] + duty[i], e1 = Math.min(g2.off[0], g2.off[1]), T1 = Math.max(0, e1 - e0) / Math.max(hz[i], .5), x = F[i] - Math.floor(F[i]), u = (x - e0) / (e1 - e0); if (u > 0 && u < 1) air = G * T1 * T1 / 8 * 1.25 * Math.pow(4 * u * (1 - u), 1.25); }
@@ -109,7 +111,8 @@ export class Actor {
   // ---- everything about time t into the row D
   pose(t, D) {
     const S = this.S, s = this.scale, h = this.h, LB = this.LB; this.D = D; this.seat(t); const ph = this.rd(this.F) * TAU, w = this.rd(this.wt), run = this.nr = this.rd(this.run), hop = this.hopW = this.rd(this.hop), v = this.v = this.rd(this.V); this.frame(this.rd(this.L)); const sA = this.rd(this.sA), sB = this.rd(this.sB), br = Math.sin(t * 2.6 + this.seed) * .003 * s;
-    const yA = this.ya = sA + this.rd(this.yA) + br, yB = this.yb = sB + this.rd(this.yB) + br, dy = cl(yA - yB, -LB * .93, LB * .93), hl = Math.sqrt(LB * LB - dy * dy); this.px = this.x - this.dx * hl; this.pz = this.z - this.dz * hl; const el = this.el = Math.atan2(dy, hl), g = GAIT[this.gait || (S.hoof ? 'hoof' : 'run')], k = run * w * (1 - hop);
+    let yA = sA + this.rd(this.yA) + br, yB = sB + this.rd(this.yB) + br; { const m = (yA + yB) / 2, d = (yA - yB) / LB, e = LB * .5 * (Math.abs(d) < .45 ? d : Math.sign(d) * (.45 + .32 * Math.tanh((Math.abs(d) - .45) / .32))); yA = this.ya = m + e; yB = this.yb = m - e; } // chest and hips never further apart than the back is long
+    const dy = cl(yA - yB, -LB * .93, LB * .93), hl = Math.sqrt(LB * LB - dy * dy); this.px = this.x - this.dx * hl; this.pz = this.z - this.dz * hl; const el = this.el = Math.atan2(dy, hl), g = GAIT[this.gait || (S.hoof ? 'hoof' : 'run')], k = run * w * (1 - hop);
     this.liftA = Math.max(0, yA - sA - S.A[1] * s); this.liftB = Math.max(0, yB - sB - S.B[1] * s);
     // the back: gathered while the hind feet reach forward, stretched in the long flight
     let fl = (S.flex ?? (S.hoof ? .24 : S.id ? .33 : .40)) * g.flex * k * (Math.cos(ph - .93 * TAU) - .15); for (const p of this.hp) { const u = (t - p.t) / p.T; if (u > -.6 && u < 1.6) fl += (.34 * sm(-.5, -.25, u) * sm(.02, -.2, u) - .30 * sm(-.05, .2, u) * sm(.75, .4, u) + .32 * sm(.55, .95, u) * sm(1.5, 1.05, u)) * (S.hoof ? .6 : 1); }
@@ -121,7 +124,7 @@ export class Actor {
   }
   blink(t) { const u = (t + this.seed * 3.1) % 2.9; return u < .16 ? Math.sin(PI * u / .16) : 0; }
   headed(t, ph, k, wk) {
-    const S = this.S, D = this.D, J = S.ax.joints, q = this.L4, lw = this.look ? (this.look(t, q), cl(q[3], 0, 1)) : 0, base = this.neck + (this.neckAt ? this.neckAt(t) : 0) + (S.neck0 || 0) * Math.max(k, this.hopW); let yl = .05 * Math.sin(t * .9 + this.seed), pl = S.tilt * .4 + (this.neckAt ? this.neckAt(t) * .6 : 0) + this.el * .55;
+    const S = this.S, D = this.D, J = S.ax.joints, q = this.L4, lw = this.look ? (this.look(t, q), cl(q[3], 0, 1)) : 0, base = this.neck + (this.neckAt ? this.neckAt(t) : 0) + (S.neck0 || 0) * Math.max(k, this.hopW); let yl = .05 * Math.sin(t * .9 + this.seed), pl = S.tilt * .4 + (S.up || 0) * Math.max(k, this.hopW) + (this.neckAt ? this.neckAt(t) * .6 : 0) + this.el * .55;
     if (lw > 0) { this.at(CH, J[3], 1); const dx = q[0] - O[0], dy = q[1] - O[1] - (J[5][1] - J[3][1]) * this.scale, dz = q[2] - O[2]; yl = mix(yl, cl(wrap(Math.atan2(dx, dz) - this.yaw), -(this.turn || 1.5), this.turn || 1.5), lw); pl = mix(pl, cl(Math.atan2(dy, Math.hypot(dx, dz)), -.7, .7) + S.tilt * .6, lw); }
     const nod = .02 * wk * Math.cos(ph * 2 + 1) + .07 * k * Math.cos(ph - .45 * TAU), np = base + this.el * .35 + nod, up = this.hopW;
     R[0] = this.yaw + yl * .28; R[1] = mix(this.el, np, .55); R[2] = 0; qyp(D, NK1 * 8); this.at(CH, J[3], 1); this.pin(NK1, J[3], 1); R[0] = this.yaw + yl * .62; R[1] = np; qyp(D, NK2 * 8); this.at(NK1, J[4], 1); this.pin(NK2, J[4], 1);
@@ -135,7 +138,7 @@ export class Actor {
     for (let i = 0; i < 8; i++) {
       let up = this.yp, pit; if (long) { // where the hips went .04 s per joint ago
         const l = L0 - this.LB - Math.max(this.v, 1) * .035 * i; this.along(l, P); const ax = P[0], az = P[1]; this.along(l - .5, P); if (Math.abs(ax - P[0]) + Math.abs(az - P[1]) > .05) up = y0 + wrap(Math.atan2(ax - P[0], az - P[1]) - y0) * .8; up += (sw * (.10 + .055 * i) * Math.sin(t * 1.55 - i * .62) + .05 * Math.sin(ph - i * .55) * wk + .10 * Math.sin(ph * .5 - i * .45 + this.seed) * k);
-        pit = mix(tp[i], id == 0 ? .10 - .02 * i : -.12, Math.max(k, this.hopW * .8)) + (id == 0 ? .30 : .20) * Math.sin(ph - i * .55 - 1.2) * k + this.el * .5 * (1 - i / 8); for (const p of this.hp) { const u = (t - p.t) / p.T; if (u > -.2 && u < 1.4) pit += .55 * Math.sin((u - i * .07) * PI * 1.3) * sm(-.2, .1, u) * sm(1.4, 1, u); }
+        pit = mix(tp[i], id == 0 ? .10 - .02 * i : -.12, Math.max(k, this.hopW * .8)) + (id == 0 ? .30 : .20) * Math.sin(ph - i * .55 - 1.2) * k + (id == 3 ? .70 : id == 2 ? .30 : .15) * wk + this.el * .5 * (1 - i / 8); for (const p of this.hp) { const u = (t - p.t) / p.T; if (u > -.2 && u < 1.4) pit += .55 * Math.sin((u - i * .07) * PI * 1.3) * sm(-.2, .1, u) * sm(1.4, 1, u); }
         const x = O[0], y = O[1], z = O[2], sn = cl((this.H(x - Math.sin(up) * len, z - Math.cos(up) * len) + .05 * s - y) / len, -.98, .9); if (Math.sin(pit) < sn) pit = Math.asin(sn); O[0] = x; O[1] = y; O[2] = z; }
       else pit = mix(-1.0 + .25 * Math.max(0, Math.sin(t * 9 + this.seed) - .6), .85, Math.max(k, this.hopW)) + this.el; // the flap: up in flight
       R[0] = up; R[1] = -pit; qyp(D, (TAIL + i) * 8); this.pin(TAIL + i, S.tj[i], 1); this.at(TAIL + i, S.tj[i + 1], 1); }
@@ -152,19 +155,25 @@ export class Actor {
       const lim = h * 1.15, m0 = -Math.min(va * (b - a), lim), m1 = -Math.min(vb * (b - a), lim), u2 = u * u, u3 = u2 * u, a0 = 2 * u3 - 3 * u2 + 1, a1 = u3 - 2 * u2 + u, a2 = 3 * u2 - 2 * u3, a3 = u3 - u2; Fx = D3[0] + ax * a0 + bx * a2 + hx * (m0 * a1 + m1 * a3); Fz = D3[2] + az * a0 + bz * a2 + hz * (m0 * a1 + m1 * a3);
       const L = GAIT[this.nr > .5 ? this.gait || (S.hoof ? 'hoof' : 'run') : this.wt[this.i0] > .9 ? 'trot' : 'walk'].lift, win = Math.pow(Math.sin(PI * u), .8), up = (fr ? this.liftA : this.liftB) * sm(0, .25, u) * sm(1, .78, u); Fy = mix(y0, B[3], a2) + L[fr ? 0 : 1] * h * mix(1, .95, this.hopW) * win + up; Fy = Math.max(Fy, this.H(Fx, Fz) - this.sink + .3 * L[0] * h * win); if (this.free) Fy = Math.max(Fy, (fr ? this.ya : this.yb) - h * .62 * win - 9 * (1 - this.hopW));
       e1 = Math.sin(PI * Math.pow(u, .62)); e2 = Math.sin(PI * Math.min(1, u * 1.25)); fold = e1 * run; }
-    this.wx = Fx; this.wy = Fy; this.wz = Fz; const root = fr ? c[1] : c[0]; this.at(par, root, sd); const fwd = (Fx - O[0]) * hx + (Fz - O[2]) * hz, th = cl(Math.atan2(-fwd, Math.max(O[1] - Fy, .05 * s)), -1.1, 1.1); let o = 0; R[2] = 0;
+    const root = fr ? c[1] : c[0]; this.at(par, root, sd);
+    if (u >= 0) { // on a steep slope the snow behind can be as high as the hips: a trailing foot is drawn in under the body, never lifted over the back
+      const hh = root[1] * s, k = sm(0, .15, u) * sm(1, .85, u), q = k * sm(-.52 * hh, .10 * hh, Fy - O[1]); if (q > 0) { const x = O[0] + hx * hh * .12, z = O[2] + hz * hh * .12; Fx = mix(Fx, x, q); Fz = mix(Fz, z, q); Fy = mix(Fy, Math.min(Fy, Math.max(O[1] - .62 * hh, this.H(Fx, Fz) - this.sink)), q); } }
+    this.wx = Fx; this.wy = Fy; this.wz = Fz; const fwd = (Fx - O[0]) * hx + (Fz - O[2]) * hz, th = cl(Math.atan2(-fwd, Math.max(O[1] - Fy, .05 * s)), -1.1, 1.1); let o = 0; R[2] = 0;
     if (fr) { R[0] = 0; R[1] = -(S.hoof ? .30 : .40) * th; qyp(T, 0); mul(D, b0 * 8, D, par * 8, T, 0); this.at(par, c[0], sd); O[1] += .016 * s * (u < 0 ? 1 : .3); this.pin(b0, c[0], sd); this.at(b0, root, sd); o = 1; }
     const rx = O[0], ry = O[1], rz = O[2], j3 = c[o + 2], j4 = c[o + 3], j5 = c[o + 4], bA = b0 + o, slope = cl(this.el, -.6, .6) * (u < 0 ? .8 : .4); Q[0] = rx; Q[1] = ry; Q[2] = rz;
     let al = th * (fr ? .62 : .70) + (fr ? mix(1.15, 1.75, run) * e1 : mix(.55, .95, run) * e1);
-    R[0] = yaw; R[1] = slope - (fr ? 1.0 : .8) * e2 - .4 * fold; qyp(D, (bA + 3) * 8); O[0] = (j4[0] - j5[0]) * sd; O[1] = j4[1] - j5[1]; O[2] = j4[2] - j5[2]; rot(D, (bA + 3) * 8); const mx = Q[9] = Fx + O[0] * s, my = Q[10] = Fy + O[1] * s, mz = Q[11] = Fz + O[2] * s;
+    R[0] = yaw; R[1] = slope - (fr ? 1.0 : .8) * e2 - .4 * fold; qyp(D, (bA + 3) * 8); O[0] = (j4[0] - j5[0]) * sd; O[1] = j4[1] - j5[1]; O[2] = j4[2] - j5[2]; rot(D, (bA + 3) * 8); let mx = Q[9] = Fx + O[0] * s, my = Q[10] = Fy + O[1] * s, mz = Q[11] = Fz + O[2] * s;
     const la = (fr ? S.lf0 : S.lh0) * s, lb = (fr ? S.lf1 : S.lh1) * s, dm = (la + lb) * .992, d0 = Math.abs(la - lb) * 1.02 + .10 * la; let dx = 0, dy = 0, dz = 0, d = 0;
     for (let n = 0; n < 3; n++) { // a leg that cannot reach lifts its heel first
       R[1] = slope * .5 - al; qyp(D, (bA + 2) * 8); O[0] = (j3[0] - j4[0]) * sd; O[1] = j3[1] - j4[1]; O[2] = j3[2] - j4[2]; rot(D, (bA + 2) * 8); dx = mx + O[0] * s - rx; dy = my + O[1] * s - ry; dz = mz + O[2] * s - rz; d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d <= dm) break; if (n < 2) al += cl((d - dm) / (.16 * h), 0, .6) * (fwd < 0 ? 1 : -.6); }
+    if (!fr && u >= 0) { // the heel stays well under the hip while the leg swings through, so the thigh points forward and down, not over the back
+      const q = Math.max(0, dy + .56 * (la + lb)) * sm(0, .18, u) * sm(1, .82, u); if (q > 0) { dy -= q; my -= q; Q[10] -= q; Fy -= q; d = Math.sqrt(dx * dx + dy * dy + dz * dz); } }
     let nd = d; if (d > dm) nd = dm; else if (d < d0) nd = d0; dx /= d; dy /= d; dz /= d;
     if (!fr && u >= 0) { const q = Math.max(0, (S.id == 5 ? .52 : .66) * (la + lb) - d) * sm(0, .15, u) * sm(1, .85, u); d += q; nd = Math.max(nd, d); Q[9] += dx * q; Q[10] += dy * q; Q[11] += dz * q; Fx += dx * q; Fy += dy * q; Fz += dz * q; } // a thigh never rises over the back
     if (d > dm + .01 * s) { const q = d - dm; Q[9] -= dx * q; Q[10] -= dy * q; Q[11] -= dz * q; Fx -= dx * q; Fy -= dy * q; Fz -= dz * q; } // never pulled apart
     d = nd; Q[6] = rx + dx * d; Q[7] = ry + dy * d; Q[8] = rz + dz * d;
-    const q = (la * la - lb * lb + d * d) / (2 * d), H = Math.sqrt(Math.max(la * la - q * q, 0)), out = .16 * sd, pf = fr ? -1 : 1; let ex = hx * pf + hz * out, ey = fr ? 0 : .15, ez = hz * pf - hx * out; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = H / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); Q[3] = rx + dx * q + ex * n; Q[4] = ry + dy * q + ey * n; Q[5] = rz + dz * q + ez * n;
+    // knee in front of the line from hip to heel, elbow behind that from shoulder to wrist, turned with that line: so they never flip over, however far the leg swings
+    const q = (la * la - lb * lb + d * d) / (2 * d), H = Math.sqrt(Math.max(la * la - q * q, 0)), out = .16 * sd, pf = fr ? -1 : 1, df = dx * hx + dz * hz; let ex = -dy * hx * pf + hz * out, ey = df * pf, ez = -dy * hz * pf - hx * out; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = H / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); Q[3] = rx + dx * q + ex * n; Q[4] = ry + dy * q + ey * n; Q[5] = rz + dz * q + ez * n;
     this.aim(bA, par, c[o], c[o + 1], sd, 0); this.aim(bA + 1, par, c[o + 1], j3, sd, 3); this.aim(bA + 2, bA + 2, j3, j4, sd, 6); O[0] = Fx; O[1] = Fy; O[2] = Fz; this.pin(bA + 3, j5, sd); const W = this.W || (this.W = new Float32Array(16)); W[i * 4] = Fx; W[i * 4 + 1] = Fy; W[i * 4 + 2] = Fz; W[i * 4 + 3] = u;
   }
   aim(b, ref, p, q, sd, i) { const D = this.D; for (let k = 0; k < 4; k++) T[4 + k] = D[ref * 8 + k]; O[0] = (q[0] - p[0]) * sd; O[1] = q[1] - p[1]; O[2] = q[2] - p[2]; rot(T, 4);
@@ -202,7 +211,7 @@ void main(){
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
     float r=length(q.xy*vec2(PUPIL,1.)),r1=length(q.xy),b=smoothstep(-.05,.05,q.y-1.+k.z*1.6);vec3 i=I.rgb*(.55+.75*smoothstep(.30,.62,r1))*(.8+.4*noi(vec3(q.xy*.8,.3),0.).r);
     a=mix(mix(vec3(.004),i,smoothstep(.40,.50,r)),vec3(.006),smoothstep(.74,.86,r1));a=mix(a,vec3(.030,.026,.024),b);gl=(1.-b)*.96;fur=0.;gAO=.9;}
-  else if(id==3){a=mix(vec3(.13,.105,.08),vec3(.055,.047,.040),smoothstep(.1,.9,q.x))*(.7+.6*z.r);gl=.30;fur=0.;gWrap=.1;gAO=1.;}
+  else if(id==3){float r=sin(q.x*40.);a=mix(vec3(.25,.205,.15),vec3(.075,.062,.050),smoothstep(.25,.95,q.x))*(.7+.6*z.r)*mix(1.,.42+.58*r*r,1.-smoothstep(.6,.95,q.x));gl=.30;fur=0.;gWrap=.1;gAO=1.;}
   else if(id==4){a=mix(vec3(.105,.075,.052),vec3(.42,.36,.27),smoothstep(.72,1.,q.x))*(.65+.7*z.r);gl=.25;fur=0.;gWrap=.1;gAO=1.;}
   if(fur>0.){a*=1.+(z.r-.5)*.75+(y.b-.5)*.55+(w4.g-.5)*.35;n=nrm(n+(z.rgb-.5)*.45+(y.rgb-.5)*.60+(w4.rgb-.5)*.35);
     // powder that hangs in the coat, most on the legs, belly and muzzle
