@@ -84,6 +84,7 @@ vec2 tile(vec2 p,int f){
   return f==1?vec2(uw((p.x-354.)/350.,.134),y):vec2(-uw((1566.-p.x)/350.,.134),y);}
 `;
 const RECT = [[0, 0, 1088, 1088], [0, 1088, 704, 1072], [704, 1088, 512, 1072], [1216, 1088, 704, 1072], [1088, 0, 832, 544], [1088, 544, 832, 544]];
+const CF = new Float32Array(12); // place and axes of the face being drawn, for leaving out what it does not show
 let fc = null; // everything the 360 recorder owns
 function filmSize(w) {
   if (fc) { for (const k in fc) for (const o of [fc[k]].flat()) if (o && o.dispose && o.isRenderTarget) o.dispose(); fc = null; }
@@ -119,7 +120,7 @@ function filmSize(w) {
     vec3 h=texelFetch(t,ivec2(g),0).rgb+texture(tB,d).rgb*C.w;`), { t: { value: fc.col.texture }, tB: { value: fc.cube[0].texture }, F: fc.G, C: fc.C });
   // for the seam test (FMT=cube): the six pictures side by side, no glow
   fc.flat = quadPass(fs('vec3 h=texture(t,(gl_FragCoord.xy-F.xw)/F.y).rgb;'), { t, tB: { value: null }, F: fc.H = vec(0, 1, 1, 0), C: fc.C });
-  if (FMT == 'cube') rr.setSize(R * 6, R * 2, false); else rr.setSize(w * 2, h, false);
+  if (FMT == 'cube') rr.setSize(fc.R * 6, fc.R * 2, false); else rr.setSize(w * 2, h, false);
   rr.setPixelRatio(1); setSea(1);
 }
 // where the time goes (SYNC=1): waits for the drawing and notes the time since the last call
@@ -149,6 +150,7 @@ function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ri
         mLine.visible = cur == SKY; mPhoto.visible = false; Z.value[0] = 0;
         if (mNebC.visible) { const nw = Math.ceil(n / VD), nh = Math.ceil(m / VD); Z.value[1] = nw; Z.value[2] = nh; view(volT, 0, 0, nw, nh, true); rr.render(mNeb, cam); }
       }
+      if (dv >= 0) { for (let k = 0; k < 3; k++) { CF[k] = A[k]; CF[3 + k] = F[k]; CF[6 + k] = A[4 + k]; CF[9 + k] = A[8 + k]; } for (const o of globalThis.filmParts || []) o.face(CF); }
       t.scissorTest = false; t.viewport.set(0, 0, n, m); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
       fc.t.value = t.texture;
       if (FMT == 'cube') { fc.H.value.set([i * fc.R, fc.R, 1, (1 - e) * fc.R]); rr.setRenderTarget(null); rr.setViewport(i * fc.R, (1 - e) * fc.R, fc.R, fc.R); rr.render(fc.flat, cam); rr.setViewport(0, 0, fc.R * 6, fc.R * 2); continue; }
@@ -162,9 +164,11 @@ function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ri
     for (let i = NBL - 1; i > 0; i--) for (let c = 0; c < 6; c++) { const u = fc.up.material.uniforms; u.t.value = fc.cube[i].texture; u.F.value.set([c, FCUB >> (i - 1), px1 * (1 << i), 0]); rr.setRenderTarget(fc.cube[i - 1], c); rr.render(fc.up, cam); }
     fc.G.value[0] = e * fc.w; rr.setRenderTarget(null); rr.setViewport(e * fc.w, 0, fc.w, fc.h); rr.render(fc.fin, cam); rr.setViewport(0, 0, fc.w * 2, fc.h); if (fl.sync) { rr.setRenderTarget(fc.cube[0], 0); lap(e + ' glow'); }
   }
+  for (const o of globalThis.filmParts || []) o.face(null);
 }
 // a scene always runs from its first moment, so that pieces filmed one by one fit together
 async function filmStart(stop) {
+  if (globalThis.filmParts) filmParts.clear();
   globalThis.FILM = globalThis.FILM || {}; const k = diveOf(stop); if (k >= 0) await __load(k); head = false; hasO = false; mode = 0; auto = true; depth = .05; swap = 1;
   time = 0; for (let i = 0; i < stop; i++) time += DW[i]; ov = stop == SKY ? 1 : 0; pend = -1; fadeT = 1; go(stop, 2); return k;
 }
@@ -177,6 +181,7 @@ window.__film = async (stop, from, n, fps, W, o = {}) => {
   for (let i = 0; i < n; i++) { __step(1 / fps); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, W * 2, H, g.RGBA, g.UNSIGNED_BYTE, px); const e = g.getError(); if (e) console.log('gl error', e); const r = await fetch('/frame?' + i, { method: 'POST', body: px }); await r.text(); if (window.gc) gc(); if (!i && n > 1) T0 = performance.now(); }
   const ms = (performance.now() - T0) / Math.max(1, n - 1); return o.sync ? Math.round(ms) + ' ' + Object.entries(FILM.laps).map(([k, v]) => k + ' ' + v.slice(n > 1 ? 1 : 0).join('/')).join(', ') : ms;
 };
+window.__lens = () => Array.from(DW); // seconds of every stop, for film/queue.py
 // everything but the picture: the sound of a scene, and which named animal is where (twice a second: kind, degrees to the right, degrees up)
 window.__track = async (stop, fps) => {
   globalThis.FILM = { dry: 9, log: [] }; const k = await filmStart(stop), sec = DW[stop], names = [], N = Math.round(sec * fps), o = new Float32Array(3), Q = new Float32Array(6);

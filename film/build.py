@@ -12,6 +12,22 @@ sub('ocean/core.js',"if (d > r * r * 1.5 && Math","if (!globalThis.FILM && d > r
 sub('ocean/core.js',"|| cnt[l] >= cap[l])) l++;","|| !globalThis.FILM && cnt[l] >= cap[l])) l++;") # and the fine models are not rationed
 sub('peak/terrain.js',"    for (let s = 0; s < NS; s++) { let d = az","    if (globalThis.FILM) { for (let s = 0; s < NS; s++) objects[s].visible = true; for (const m of nmesh) m.visible = true; for (const m of land) m.visible = true; return; }\n    for (let s = 0; s < NS; s++) { let d = az")
 sub('ocean/abyss.js',"stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam[5] < .75;","stacks[5].visible = globalThis.FILM || cam[5] > -.75; stacks[6].visible = globalThis.FILM || cam[5] < .75;")
+# ---- but what a face does not show is not sent through it: filmFace(cam) is called before every face (cam = place, forward, right, up), and with null for everything (shadows, the next picture)
+sub('ocean/core.js',"export class Swarm {","""const filmAll = new Set(); globalThis.filmParts = filmAll; // things with a face(cam)
+// can a ball be seen in the picture of 90 degrees that looks along cam? (plus a little for the padding and the eyes' distance)
+export function inFace(c, x, y, z, r) { if (!c) return true; x -= c[0]; y -= c[1]; z -= c[2]; const f = 1.04 * (x * c[3] + y * c[4] + z * c[5]) + r * 1.45 + .2; return Math.abs(x * c[6] + y * c[7] + z * c[8]) < f && Math.abs(x * c[9] + y * c[10] + z * c[11]) < f; }
+// instances of 16 numbers in the order they were written: only those in the face stay
+export function sift(s, b, m, n, c, R) { const L = b.array, F = s.full || (s.full = new Map()); let o = F.get(b); if (!o) F.set(b, o = new Float32Array(L.length)); if (s.fresh) { o.set(L.subarray(0, n * 16)); m.userData.on = m.visible; } if (!m.userData.on) return; let k = 0;
+  for (let i = 0; i < n; i++) { const j = i * 16; if (!inFace(c, o[j], o[j + 1], o[j + 2], o[j + 3] * R)) continue; for (let e = 0, q = k * 16; e < 16; e++) L[q + e] = o[j + e]; k++; } m.visible = k > 0; m.geometry.instanceCount = k; if (k) b.needsUpdate = true; }
+export class Swarm {
+  face(c) { for (let l = 0; l < this.levels; l++) sift(this, this.bufs[l], this.objects[l], this.cnt[l], c, this.radius); this.fresh = false; }""")
+sub('ocean/core.js',"if (c) bufs[l].needsUpdate = true; }\n","if (c) bufs[l].needsUpdate = true; } this.fresh = true; filmAll.add(this);\n")
+# the live version makes animals coarser when there are too many near ones for the headset; the film need not
+sub('ocean/abyss.js',"function fit(s, far0, far1) {","function fit(s, far0, far1) { if (globalThis.FILM) return;")
+sub('ocean/school.js',"function fit(s) {","function fit(s) { if (globalThis.FILM) return trim(s);")
+# the reef's stretches
+sub('ocean/reef.js',"import { ORD, inView,","import { ORD, inFace, inView,")
+sub('ocean/reef.js',"    X0[0] = X1[0] = turn;\n","    X0[0] = X1[0] = turn; globalThis.filmParts.add(me); runsFor(); }\n  const all = new Uint8Array(NS), me = { face(c) { all.set(vis); if (c) for (let i = 0; i < NS; i++) { const k = i * 4; if (vis[i] && !inFace(c, ball4[k], ball4[k + 1], ball4[k + 2], ball4[k + 3])) vis[i] = 0; } runsFor(); vis.set(all); } };\n  function runsFor() {\n")
 # ---- stereo all round (film/rig.js explains it). uH = up axis of the picture, w = half the distance between the eyes, minus for the left eye.
 # odsP: how far this eye has moved for the point at e (from the middle of the head); eyeD: where this eye is for the direction d.
 # Both follow the same rule, so points and rays agree.

@@ -34,3 +34,22 @@ head's full rotation, but keep in mind that depth is only exact with a level hea
 - `python3 film/build.py DIR` then `node film/shoot.cjs DIR/test.html out.png STOP FRAME 1 30 0 960` (a quick look; without `0 960` the full size)
 - `python3 film/look.py out.png 0,90,180,270 0 100 view.png` = what the glasses show, both eyes side by side
 - `FMT=180` before shoot.cjs: the half sphere format of the first films
+- several pictures from one start (much quicker): `node film/shoot.cjs DIR/test.html out.png 3:1500,7:900:4 0 1 30 0 960` -> out-3-1500.png ...; `7:900:4` = four frames in a row, for the time.
+  It prints milliseconds and processor seconds per frame; one recorder keeps one core busy, so the processor seconds are the honest number while others work beside it. `SYNC=1` lists every face
+- `FMT=cube` then `python3 film/seams.py`: how well the faces agree along the twelve edges
+- `YAW=90 FMT=180` then `python3 film/stereo.py`: disparities against ordinary stereo with the head turned that way
+- `ODSTEST=1` before build.py: every surface shows how wrong its stereo is (black = right)
+- `python3 film/queue.py PAGE OUT 3` films everything; it asks the page how many stops there are and how long they are
+
+## What a scene has to keep to, so that it works all round
+
+The recorder draws six pictures per eye, and the shaders move every CORNER of a mesh by its own eye distance and bend the picture a little. Hence:
+
+1. Every vertex goes through `toView()` and `projV()`, every ray starts at `eyeP()` (exact in the fragment shader; in a vertex shader it is the middle of the head) and runs along `rayN()` or away from the
+   point drawn. Never work with uU.w, uF.w or gl_FragCoord yourself.
+2. Triangles near him must be small: corners at most about 15 degrees apart as he sees them, so .3 m on ground 1.5 m below him, 1 m at 4 m. Far away it does not matter. Large flat grounds under his feet are wrong.
+3. Billboards face the PLACE of the head (made from the direction to the thing), not the camera's right and up: those jump at the edges of the faces.
+4. Points (gl_PointSize, gl_PointCoord) are corrected by the recorder. Keep them under about 20 pixels, larger ones are cut at the edges of the faces.
+5. Nothing on the screen as a whole: no vignette, no blur by neighbouring pixels, no size or level of detail by the pixels' derivatives that must match across an edge; `pix()` is the same everywhere.
+6. Nothing left out because it is behind him. `inView()` always says yes in the film; what depends on `cam[3..5]` (where he looks) must not make things vanish. `Swarm` leaves out what a face does not show by itself;
+   other heavy things can do the same: `globalThis.filmParts?.add({ face(cam) {} })`, called before every face, with null = show everything (`inFace` in film/build.py).
