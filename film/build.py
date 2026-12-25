@@ -28,6 +28,20 @@ sub('ocean/school.js',"function fit(s) {","function fit(s) { if (globalThis.FILM
 # the reef's stretches
 sub('ocean/reef.js',"import { ORD, inView,","import { ORD, inFace, inView,")
 sub('ocean/reef.js',"    X0[0] = X1[0] = turn;\n","    X0[0] = X1[0] = turn; globalThis.filmParts.add(me); runsFor(); }\n  const all = new Uint8Array(NS), me = { face(c) { all.set(vis); if (c) for (let i = 0; i < NS; i++) { const k = i * 4; if (vis[i] && !inFace(c, ball4[k], ball4[k + 1], ball4[k + 2], ball4[k + 3])) vis[i] = 0; } runsFor(); vis.set(all); } };\n  function runsFor() {\n")
+sub('peak/terrain.js',"import { ORD, rng, fix } from '../ocean/core.js';","import { ORD, rng, fix, split } from '../ocean/core.js';")
+# ---- the picture is bent at the corners of the triangles only, so large triangles near him would not meet at the edges of the faces: they are split
+sub('ocean/core.js',"export class Swarm {","""// P = positions, I = triangles; every edge longer than far(x, y, z of its middle) is halved until none is left. Both triangles at an edge decide alike, so no gaps open
+export function split(P, I, far) { P = Array.from(P); I = Array.from(I); for (let go = 0, more = true; more && go < 6; go++) { more = false; const M = new Map(), J = [];
+  const mid = (a, b) => { const k = a < b ? a + '_' + b : b + '_' + a; let m = M.get(k); if (m === undefined) { a *= 3; b *= 3; const x = (P[a] + P[b]) / 2, y = (P[a + 1] + P[b + 1]) / 2, z = (P[a + 2] + P[b + 2]) / 2; m = Math.hypot(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]) > far(x, y, z) ? P.push(x, y, z) / 3 - 1 : -1; M.set(k, m); } if (m >= 0) more = true; return m; };
+  for (let i = 0; i < I.length; i += 3) { let a = I[i], b = I[i + 1], c = I[i + 2], x = mid(a, b), y = mid(b, c), z = mid(c, a); const n = (x >= 0) + (y >= 0) + (z >= 0);
+    if (!n) { J.push(a, b, c); continue; } if (n == 3) { J.push(a, x, z, x, b, y, z, y, c, x, y, z); continue; }
+    for (let k = 0; k < 2 && !(n == 1 ? x >= 0 : x >= 0 && y >= 0); k++) [a, b, c, x, y, z] = [b, c, a, y, z, x]; // turned until the split edges come first
+    if (n == 1) J.push(a, x, c, x, b, c); else J.push(x, b, y, a, x, y, a, y, c); }
+  I = J; } return [new Float32Array(P), new Uint32Array(I)]; }
+export class Swarm {""")
+sub('peak/terrain.js',"    const pa = new BufferAttribute(P, 3); for (let s = 0; s < QN; s++) {","    for (let s = 0; s < QN; s++) {")
+sub('peak/terrain.js',"      const g = new BufferGeometry(); g.setAttribute('position', pa); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = nmesh[s]","      const [P2, I2] = split(P, I, (x, y, z) => .09 * Math.hypot(x, z - Math.max(ZA, Math.min(ZB, z)), 1.5)); const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P2, 3)); g.setIndex(new BufferAttribute(I2, 1)); g.boundingSphere = nmesh[s]")
+sub('ocean/abyss.js',"a = 11, rows = 8, p = []","a = 48, rows = 40, p = []")
 # ---- stereo all round (film/rig.js explains it). uH = up axis of the picture, w = half the distance between the eyes, minus for the left eye.
 # odsP: how far this eye has moved for the point at e (from the middle of the head); eyeD: where this eye is for the direction d.
 # Both follow the same rule, so points and rays agree.
