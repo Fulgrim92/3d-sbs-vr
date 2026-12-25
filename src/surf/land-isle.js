@@ -66,9 +66,11 @@ export function createIsle(ctx, G) {
     const P = new Float32Array(n * 3), I = [], EYE = [[0, 0], [300, 300], [700, 650]];
     for (let j = 0, k = 0; j < NZ; j++) for (let i = 0; i < NX; i++, k++) { P[k * 3] = X0 + i * C; P[k * 3 + 1] = H[k]; P[k * 3 + 2] = Z0 + j * C; }
     // only what can face him: the far flanks are left out
-    for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
-      const k = j * NX + i, a = H[k], b = H[k + 1], c = H[k + NX], d = H[k + NX + 1]; if (Math.max(a, b, c, d) < -1) continue; const x = P[k * 3], z = P[k * 3 + 2], nx = (a - b + c - d) / (2 * C), nz = (a - c + b - d) / (2 * C); let ok = false; for (const e of EYE) { const u = e[0] - x, w = e[1] - z, l = Math.hypot(u, w); if ((nx * u + nz * w) / l > -.22 - a / l) ok = true; } if (!ok) continue;
-      if (Math.abs(a - d) < Math.abs(b - c)) I.push(k, k + NX, k + NX + 1, k, k + NX + 1, k + 1); else I.push(k, k + NX, k + 1, k + 1, k + NX, k + NX + 1);
+    // and beyond FAR one square stands for four (one column of both, so that no gap opens)
+    const FAR = globalThis.FILM ? 2900 : 3900, half = Math.round((FAR - X0) / C / 2) * 2;
+    for (const [e, i0, i1] of [[1, 0, half + 2], [2, half, NX - 1]]) for (let j = 0; j < NZ - e; j += e) for (let i = i0; i < i1 && i < NX - e; i += e) {
+      const n1 = NX * e, k = j * NX + i, a = H[k], b = H[k + e], c = H[k + NX * e], d = H[k + NX * e + e]; if (Math.max(a, b, c, d) < -1) continue; const x = P[k * 3], z = P[k * 3 + 2], nx = (a - b + c - d) / (2 * C * e), nz = (a - c + b - d) / (2 * C * e); let ok = false; for (const E of EYE) { const u = E[0] - x, w = E[1] - z, l = Math.hypot(u, w); if ((nx * u + nz * w) / l > -.22 - a / l) ok = true; } if (!ok) continue;
+      if (Math.abs(a - d) < Math.abs(b - c)) I.push(k, k + n1, k + n1 + e, k, k + n1 + e, k + e); else I.push(k, k + n1, k + e, k + e, k + n1, k + n1 + e);
     }
     geo = new BufferGeometry(); geo.setIndex(new BufferAttribute(new Uint32Array(I), 1)); geo.setAttribute('position', new BufferAttribute(P, 3)); geo.setAttribute('normal', new BufferAttribute(N, 4, true)); geo.setAttribute('color', new BufferAttribute(L, 4, true)); geo.setAttribute('hz', new BufferAttribute(hz, 1)); cut(parts, meshes, geo, 640);
   });
