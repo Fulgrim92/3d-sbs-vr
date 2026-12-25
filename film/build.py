@@ -16,5 +16,8 @@ sub('main.js',"function resize() {\n","function resize() {\n  if (globalThis.FIL
 sub('main.js',"    if (ph > DW[cur]) {","    if (!globalThis.FILM && ph > DW[cur]) {")
 sub('main.js',"Math.min(1, sf + dt / 3);","Math.min(1, sf + dt / 3); if (globalThis.FILM) sf = 1;")
 sub('main.js',"  snd.scene(pend >= 0 ? ''","  if (globalThis.FILM) { if (FILM.log) FILM.log.push([k >= 0 ? SID[k] : SPACE[cur], { ...SI }]); return; }\n  snd.scene(pend >= 0 ? ''")
+sub('ocean/water.js',"if (turn++ % 3 == 0)","if (globalThis.FILM || turn++ % 3 == 0)") # the sunbeams move in every picture
+sub('ocean/water.js',"slow = sea(rr, 64, 64, 96, 11)","slow = sea(rr, 320, 128, 384, 11)") # and are drawn from a finer net, so they do not flicker; the softness stays the same (4 times the size = 2 steps smaller)
+sub('ocean/water.js',"max(c*DP*1.45,.17)*z*T*96.","max(c*DP*1.45,.17)*z*T*384."); sub('ocean/water.js',"log2(max(w*60./wTile,2.))","log2(max(w*240./wTile,8.))"); sub('ocean/water.js',"textureLod(tL,cuv(P)*.6,2.)","textureLod(tL,cuv(P)*.6,4.)"); sub('ocean/reef.js',"uTime*.004),1.5)","uTime*.004),3.5)")
 open(D+'/src/main.js','a').write('\n//DBG\n'+open(R+'/film/rig.js').read()+'\n//DBG\n')
 subprocess.run(['node','build.mjs'],cwd=D,env={**os.environ,'KEEP':'1'},check=True)
