@@ -40,7 +40,7 @@ function skiPart(id, s) {
 }
 function handParts(id, s) {
   const P = [], C = TAN, tb = (pts, seg = [8, 9]) => P.push(col(tube({ pts, seg, id, flex: 0 }), C, .16));
-  P.push(sleeve(id, [[0, .050, .050], [.05, .047, .045], [.075, .037, .036], [.10, .041, .044]], 14, DARK, .12, .03)); // gauntlet
+  P.push(sleeve(id, [[0, .041, .041], [.05, .041, .041], [.075, .037, .036], [.10, .041, .044]], 14, DARK, .12, .03)); // gauntlet
   P.push(col(place(loft({ len: .115, keys: [[0, .021, .040, -.043, 3], [.3, .025, .045, -.046, 3], [.75, .024, .041, -.042, 2.6], [1, .021, .033, -.034, 2.2]], seg: [12, 18], nose: .2, tail: .1, id }), { move: [.022, 0, .125] }), (x, y, z) => [...(x > .040 ? DARK : TAN), .16])); // back of the hand
   for (let i = 0; i < 4; i++) { const y = .034 - i * .0225, r = .0128 - (i == 3 ? .0016 : 0), f = i == 1 ? .004 : i == 3 ? -.008 : 0; tb([[.034, y, .160, r], [.030, y - .001, .190 + f, r * 1.04], [.004, y - .003, .206 + f, r], [-.022, y - .004, .194 + f, r * .98], [-.030, y - .004, .170, r * .9]]); }
   tb([[.004, .030, .105, .016], [-.018, .040, .135, .0155], [-.020, .046, .165, .0145], [-.006, .048, .190, .012]]);
@@ -64,14 +64,14 @@ function build() {
     // shin with its gaiter, knee, thigh
     P.push(sleeve(SHIN[i], [[-.09, .070, .085], [-.02, .083, .095], [.03, .078, .086], [.22, .073, .080], [.38, .077, .086], [.50, .070, .074]].map((k) => [k[0] + .09, k[1], k[2]]), 44, (x, y, z) => [...(z < .018 ? DARK : PANTS), .12], .12, .035, [.012, .09]));
     P.push(sleeve(THIGH[i], [[0, .074, .078], [.10, .086, .090], [.30, .100, .104], [.52, .115, .120]], 44, PANTS, .12, .030, [.08, .10]));
-    P.push(sleeve(FORE[i], [[0, .050, .054], [.07, .060, .064], [.18, .054, .058], [.245, .049, .052], [.275, .046, .049]], 36, (x, y, z) => [...(z > .255 ? DARK : MUSTARD), .12], .12, .045, [.05, .02]));
+    P.push(sleeve(FORE[i], [[0, .050, .054], [.07, .060, .064], [.18, .056, .059], [.245, .053, .054], [.275, .052, .053]], 36, (x, y, z) => [...(z > .25 ? DARK : MUSTARD), .12], .12, .045, [.05, .02]));
     P.push(...handParts(HAND[i], s), ...polePart(POLE[i]));
     P.push(sleeve(ARM[i], [[-.04, .064, .066], [.06, .068, .072], [.20, .062, .066], [.34, .060, .062]].map((k) => [k[0] + .04, k[1], k[2]]), 40, MUSTARD, .12, .035, [.06, .05]));
   }
   // the front of the jacket: hem, belly, up to where his own chin would hide it
   P.push(sleeve(HIP, [[-.17, .186, .142], [-.13, .198, .152], [.02, .190, .150], [.16, .184, .148], [.30, .172, .135]].map((k) => [k[0] + .17, k[1], k[2]]), 40, (x, y, z) => { const zip = Math.abs(x) < .006 && y > 0, hem = z < .018, pocket = y > 0 && Math.abs(Math.abs(x) - .105 + (z - .2) * .25) < .004 && z > .10 && z < .25; return [...(zip ? CREAM : hem || pocket ? DARK : MUSTARD), zip ? .45 : .12]; }, .12, .022, [.03, .15]));
   // chest and shoulders end well below his chin
-  P.push(sleeve(CHEST, [[-.30, .170, .130], [-.12, .188, .140], [.0, .205, .135], [.07, .200, .120], [.12, .120, .100]].map((k) => [k[0] + .30, k[1], k[2]]), 44, (x, y, z) => [...(Math.abs(x) < .006 && y > 0 ? CREAM : MUSTARD), .12], .12, .014, [.1, .07]));
+  P.push(sleeve(CHEST, [[-.30, .170, .130], [-.12, .188, .140], [.0, .196, .128], [.07, .170, .105], [.10, .130, .085]].map((k) => [k[0] + .30, k[1], k[2]]), 44, (x, y, z) => [...(Math.abs(x) < .006 && y > 0 ? CREAM : MUSTARD), .12], .12, .014, [.1, .10]));
   S.push(sleeve(CHEST, [[.25, .08, .08], [.42, .08, .09]].map((k) => [k[0] - .25, k[1], k[2]]), 6, DARK, .1), place(ball({ r: .135, sub: 3, id: CHEST, squash: [.95, 1.1, 1.12] }), { move: [0, .06, .30] }));
   return [merge(P), merge(S.map((p) => (p.c ? p : col(p, DARK, .1))))];
 }
@@ -100,7 +100,7 @@ export function createGear(ctx, land) {
       const hip = add(add(pelvis, R, s * .09), [0, 1, 0], .02), knee = joint(an, hip, .44, .47, un1(add(add(H, R, s * .18 + T * .25), [0, .15, 0])));
       set(SHIN[i], an, sub(knee, an), H); set(THIGH[i], knee, sub(hip, knee), add(H, [0, 1, 0]));
     }
-    const chest = add(add(add(E, H, -.13), [0, 1, 0], -.36), R, -.03 * T); set(HIP, add(pelvis, [0, 1, 0], .02), sub(chest, pelvis), H); set(CHEST, add(chest, un1(sub(chest, pelvis)), -.22), sub(chest, pelvis), H);
+    const chest = add(add(add(E, H, -.09), [0, 1, 0], -.52), R, -.03 * T); set(HIP, add(pelvis, [0, 1, 0], .02), sub(chest, pelvis), H); set(CHEST, add(chest, un1(sub(chest, pelvis)), -.22), sub(chest, pelvis), H);
     // hands, and the poles that swing forward and touch the snow where a new turn begins
     const ph = rhythm(z), amp = cl(sway(z) / 3, 0, 1);
     for (let i = 0; i < 2; i++) {
@@ -109,7 +109,7 @@ export function createGear(ctx, land) {
       const back = un1(add(add([0, -.50, 0], H, -.80), R, s * (.16 + .1 * fly))), ahead = un1(add(add([0, -.93, 0], H, .42), R, s * .10)); let dir = un1(add(back, sub(ahead, back), sw * .9));
       for (let n = 0; n < 2; n++) { const tip = add(h, dir, 1.04), g = ground(tip[0], tip[2]) + .10 - .22 * touch; if (tip[1] < g && fly < .5) { tip[1] = g; dir = un1(sub(tip, h)); } }
       const sh = add(add(add(E, R, s * .20 - .03 * T), [0, 1, 0], -.43), H, -.10), wr = add(add(h, H, -.13), [0, 1, 0], .005), el = joint(sh, wr, .30, .27, un1(add(add([0, -1, 0], R, s * .75), H, -.35)));
-      set(FORE[i], el, sub(wr, el), [0, 1, 0]); const zf = un1(sub(h, el)), yh = [-dir[0], -dir[1], -dir[2]], fw = un1(add(zf, yh, -dot(zf, yh) * .85)); set(HAND[i], add(h, fw, -.175), fw, yh); set(ARM[i], sh, sub(el, sh), H);
+      const zf = un1(sub(h, el)), yh = [-dir[0], -dir[1], -dir[2]], fw = un1(add(zf, yh, -dot(zf, yh) * .85)); set(HAND[i], add(h, fw, -.175), fw, yh); const cuff = add(h, fw, -.135), fz = un1(sub(cuff, el)); set(FORE[i], add(cuff, fz, -.275), fz, [0, 1, 0]); set(ARM[i], sh, sub(el, sh), H);
       const X = B, k = HAND[i] * 12, gp = [X[k] * -.002 * s + X[k + 2] * .172 + X[k + 3], X[k + 4] * -.002 * s + X[k + 6] * .172 + X[k + 7], X[k + 8] * -.002 * s + X[k + 10] * .172 + X[k + 11]]; set(POLE[i], add(gp, dir, -.075), dir, H);
     }
     return out;

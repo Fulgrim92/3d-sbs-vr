@@ -16,10 +16,11 @@ const WAY = /*glsl*/`uniform highp sampler2D tW,tW2;uniform vec4 G,M;
 vec4 way(float b){float q=clamp(b*15.,0.,2339.);int i=int(q);return mix(texelFetch(tW,ivec2(i,0),0),texelFetch(tW,ivec2(i+1,0),0),q-float(i));}
 vec4 way2(float b){float q=clamp(b*15.,0.,2339.);int i=int(q);return mix(texelFetch(tW2,ivec2(i,0),0),texelFetch(tW2,ivec2(i+1,0),0),q-float(i));}
 float hg(float c,float g){return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5);}
-// light scattered towards the eye by thin snow in the air
+// light scattered towards the eye by thin snow in the air; dusty2 gives the part of the sun and the part of the sky
+void dusty2(vec3 P,vec3 V,float s,out vec3 a,out vec3 b){float c=-dot(L_SUN,V);a=.80*sunAt(P)*s*(.13*hg(c,.68)+.16);b=.80*ambient(vec3(0,.3,0))*.27+sunAt(P)*s*.03;}
 vec3 dusty(vec3 P,vec3 V,float s,float thick){float c=-dot(L_SUN,V);return .80*(sunAt(P)*s*(.10*hg(c,.72)*mix(1.,.6,thick)+.13)+ambient(vec3(0,.3,0))*.26);}
 `;
-const V_PUFF = WAY + /*glsl*/`in vec4 iS;out vec2 u;flat out vec4 c;flat out vec3 sd;out float hy;
+const V_PUFF = WAY + /*glsl*/`in vec4 iS;out vec2 u;flat out vec4 c;flat out vec3 sd,am;flat out vec2 l2;out float hy;
 #if RIDGE
 in vec4 iR;
 #endif
@@ -35,10 +36,10 @@ void main(){
   float n=iS.y,t=G.w;life=5.2;float q=t/life-n,k=floor(q);age=(q-k)*life;float b=t-age;h=h31(iS.x*17.3+k*3.7+1.);vec3 h2=h31(iS.x*5.1+k*9.1+40.);
   vec4 a=way(b),v=way2(b);float T=a.w,out1=T>0.?-1.:1.,str=sat(abs(T)*1.15)*v.z;if(b<0.)str=0.;vec2 f=normalize(v.xy+vec2(0,.01)),sd1=vec2(f.y,-f.x);
   // most snow leaves the outer ski, low and to the side; a little boils up behind him all the time
-  float side=h.x<.82?out1:-out1,sp=length(v.xy);vec3 u0=vec3(sd1*side*(1.2+4.2*h.y*str)+f*sp*(.12+.34*h2.x),1.).xzy;u0.y=.5+3.3*str*h.z*(.5+.5*h2.y)+v.w*4.;
-  float e=(1.-exp(-2.3*age))/2.3;P=a.xyz+vec3(sd1.x*side*.25,.05,sd1.y*side*.25)+u0*e+vec3(W[10].x,.0,W[10].y)*1.5*max(age-.4,0.)*smoothstep(0.,2.5,age);
-  P.y-=.16*max(age-.5,0.)*(1.+.5*h.z);float g=land(P.xz);r=.16+.62*e*(1.+1.3*str*h2.z)+.13*age;P.y=max(P.y,g+r*.45);
-  al=(.05+.95*str)*v.z*smoothstep(0.,.10,age)*pow(max(1.-age/life,0.),1.4)*mix(.75,.30,smoothstep(.2,1.4,age))+v.w*.3*smoothstep(life,1.,age);
+  float side=h.x<.82?out1:-out1,sp=length(v.xy);float on=step(.80,fract(h.x*7.13)),fo=f.y*0.+h2.z*1.0;vec3 u0=vec3(sd1*side*(1.2+4.6*h.y*str)+f*sp*mix(.12+.34*h2.x,.88,on),1.).xzy;u0.y=.5+3.4*str*h.z*(.5+.5*h2.y)+v.w*4.;
+  float e=(1.-exp(-2.3*age))/2.3;P=a.xyz+vec3(sd1.x*side*.25+f.x*fo,.05,sd1.y*side*.25+f.y*fo)+u0*e+vec3(W[10].x,.0,W[10].y)*1.5*max(age-.4,0.)*smoothstep(0.,2.5,age);
+  P.y-=.16*max(age-.5,0.)*(1.+.5*h.z);float g=land(P.xz);r=.16+.62*e*(1.+1.3*str*h2.z)+.13*age;P.y=max(P.y,g+r*.45);life=mix(life,1.1,on);
+  al=(.06+.94*str)*v.z*smoothstep(0.,.08,age)*pow(max(1.-age/life,0.),1.3)*mix(1.,.42,smoothstep(.2,1.8,age))+v.w*.3*smoothstep(life,1.,age);
 #endif
   vec3 e0=P-eyeP();float D=length(e0);
   al*=smoothstep(.7+r*.4,2.6+r,D); // faint near the eyes
@@ -52,24 +53,30 @@ void main(){
   vec2 m=vec2(n2.x*cos(a0)-n2.y*sin(a0),n2.x*sin(a0)+n2.y*cos(a0));
 #endif
   vec3 X=P+(dx*m.x+dy*m.y)*r*1.25;hy=X.y-land(X.xz);
-  float s=valley(P)*shadow(P);c=vec4(dusty(P,-fw,s,.5),al);vec3 T3=through(P);c.rgb=haze(c.rgb,P);
+  float s=valley(P)*shadow(P);vec3 a1,b1;dusty2(P,-fw,s,a1,b1);am=haze(b1,P);c=vec4(haze(a1+b1,P)-am,al);l2=vec2(dot(L_SUN,dx),dot(L_SUN,dy));
+#if !RIDGE
+  l2=vec2(l2.x*cos(a0)+l2.y*sin(a0),-l2.x*sin(a0)+l2.y*cos(a0));
+#endif
+
   u=n2;sd=vec3(h.xy*7.,age*.10+h.z*5.);gl_Position=al>.004?proj(X):vec4(2,2,2,1);
 }`;
-const F_PUFF = /*glsl*/`in vec2 u;flat in vec4 c;flat in vec3 sd;in float hy;
+const F_PUFF = /*glsl*/`in vec2 u;flat in vec4 c;flat in vec3 sd,am;flat in vec2 l2;in float hy;
 void main(){
   float d=dot(u,u);if(d>1.)discard;
-  vec4 n=noi(vec3(u*.21,sd.z)+vec3(sd.xy,0),0.),m=noi(vec3(u*.63+sd.yx,sd.z*1.7),0.);
-  float k=1.-d,a=sat(k*k*1.5*(n.r*1.5+m.g*.7-.62)*2.2);a*=c.a*smoothstep(0.,.35,hy+.10);
-  o=vec4(c.rgb*(.82+.45*m.r)*a,a);
+  // billows; what faces the sun is bright, what lies behind is blue
+  vec3 q=vec3(u*.20,sd.z)+vec3(sd.xy,0);vec4 n=noi(q,0.),m=noi(vec3(u*.62+sd.yx,sd.z*1.7),0.);float n1=noi(q+vec3(l2*.045,.02),0.).r;
+  float k=1.-d,f=n.r*1.35+m.g*.75,a=sat((k*1.75+f-1.55)*1.5);a*=a*(1.5-.5*a);a*=c.a*smoothstep(0.,.35,hy+.10);
+  float li=sat(.55+(n.r-n1)*3.2+dot(u,l2)*.35+(m.g-.5)*.5);li=mix(li,1.,.35*(1.-a));
+  o=vec4((am+c.rgb*li*1.35)*a,a);
 }`;
 const V_GRAIN = WAY + /*glsl*/`in vec4 iS;out vec2 u;flat out vec4 c;
 void main(){
   vec3 h=h31(iS.x*13.7+2.),P,vel;float s0,al;
 #if DUST
   // a box of 16 m that goes with him; the crystals themselves stay where they are but for a slow drift
-  vec3 bx=vec3(16,10,16),p0=h*bx+vec3(W[10].x,-.12,W[10].y)*vec3(.5,1,.5)*uTime;P=G.xyz+vec3(0,2.2,3)+(fract((p0-G.xyz)/bx)-.5)*bx;vel=vec3(W[10].x,-.1,W[10].y)*.5;
+  vec3 bx=vec3(26,14,26),p0=h*bx+vec3(W[10].x,-.12,W[10].y)*vec3(.5,1,.5)*uTime;P=G.xyz+vec3(0,2.2,3)+(fract((p0-G.xyz)/bx)-.5)*bx;vel=vec3(W[10].x,-.1,W[10].y)*.5+M.xyz*48.*.55;
   vec3 e=P-eyeP();float D=length(e),cs=dot(e/D,L_SUN);s0=.0011+.0012*h.x;float tw=sin(uTime*(2.+4.*h.y)+h.z*40.);
-  al=(.05+1.7*pow(max(cs,0.),20.)+.6*smoothstep(.90,.925,cs)*smoothstep(.945,.925,cs))*(.35+.65*tw*tw)*smoothstep(1.2,3.,D)*smoothstep(8.,5.,D)*iS.z;
+  al=(.04+1.7*pow(max(cs,0.),20.)+.6*smoothstep(.90,.925,cs)*smoothstep(.945,.925,cs))*(.35+.65*tw*tw)*smoothstep(2.,5.,D)*smoothstep(13.,8.,D)/(1.+length(M)*7.);
 #else
   float life=1.7,q=G.w/life-iS.y,k=floor(q),age=(q-k)*life,b=G.w-age;h=h31(iS.x*13.7+k*3.1+2.);vec3 h2=h31(iS.x*4.9+k*7.7+9.);vec4 a=way(b),v=way2(b);
   float T=a.w,o1=T>0.?-1.:1.,str=sat(abs(T)*1.2)*v.z;if(b<0.)str=0.;vec2 f=normalize(v.xy+vec2(0,.01)),sd=vec2(f.y,-f.x);float side=h.x<.85?o1:-o1,sp=length(v.xy);
