@@ -40,7 +40,7 @@ export const MAKE = {
 export const NEED = ['p', 't', 'w', 'c', 'g', 's', 'b', 'click0', 'click1', 'puff', ...Object.keys(BAND), ...Object.keys(MAKE)];
 
 // whom he meets, in seconds since arrival: as in surf/life.js. Dolphins that leap: [out, in again, direction -1 left .. 1 right, how near]
-export const MEET = { breach: [6.5, 8.12], leaps: [[13.05, 13.95, -.6, .5], [12.2, 13.1, -.6, .4], [14.7, 15.65, .55, .8], [15.1, 16, -.6, .6], [16.2, 17.1, .6, .7], [17, 18, .7, .5], [27.2, 28.5, .3, .8], [29.9, 31.15, .4, .9], [30.15, 31.6, .3, .5], [32.6, 33.85, .3, .7], [54.8, 56.15, .3, .8], [55.02, 56.37, .3, .7], [55.26, 56.6, .25, .6], [82.6, 83.95, 0, .25]], pod: [9.5, 21], flyingFish: [[5.4, 9], [36.4, 41]], greet: [89.6, 104.5] };
+export const MEET = { breach: [6.5, 8.12], leaps: [[13.05, 13.95, -.6, .5], [12.2, 13.1, -.6, .4], [14.7, 15.65, .55, .8], [15.1, 16, -.6, .6], [16.2, 17.1, .6, .7], [17, 18, .7, .5], [27.1, 28.5, .3, .8], [29.8, 31.2, .4, .9], [30.2, 31.7, .3, .5], [32.5, 33.9, .3, .7], [54.8, 56.15, .3, .8], [55.02, 56.37, .3, .7], [55.26, 56.6, .25, .6], [82.6, 84, 0, .25]], pod: [9.5, 21], flyingFish: [[5.4, 9], [36.4, 41]], greet: [89.6, 104.5] };
 const P = new Float32Array(3), Q = new Float32Array(3), O = new Float32Array(3);
 const move = (t, o) => { const h = .25; ride(t - h, P); ride(t, O); ride(t + h, Q); for (let i = 0; i < 3; i++) { o[i] = (Q[i] - P[i]) / h / 2; o[i + 3] = (P[i] - 2 * O[i] + Q[i]) / h / h; } return o; };
 
