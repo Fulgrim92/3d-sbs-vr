@@ -125,8 +125,12 @@ function filmSize(w) {
 }
 // where the time goes (SYNC=1): waits for the drawing and notes the time since the last call
 let lapT = 0; function lap(n) { const g = rr.getContext(), f = globalThis.FILM; g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); const t = performance.now(); if (n) (f.laps[n] = f.laps[n] || []).push(Math.round(t - lapT)); lapT = t; }
+// PROF=1: what every object costs when it is drawn alone, all six faces of one eye
+function weigh(sc, t) { const L = []; sc.traverse((o) => { if (o !== sc && o.visible && (o.isMesh || o.isPoints || o.isLine)) L.push(o); }); const g = globalThis.FILM.costs = globalThis.FILM.costs || new Map(); const one = () => { rr.clear(true, true, false); rr.render(sc, cam); view(fc.col, 0, 0, 4, 4, false); fc.t.value = t.texture; rr.render(fc.put, cam); lap(''); return performance.now(); };
+  for (const o of L) o.visible = false; let a = one(); a = one() - a; const zero = Math.max(0, a); for (const o of L) { o.visible = true; rr.setRenderTarget(t); const s = performance.now(); const d = one() - s - zero; o.visible = false; const c = g.get(o) || [0, 0]; c[0] += d; const q = o.geometry; c[1] += (q.instanceCount && isFinite(q.instanceCount) ? q.instanceCount : 1) * Math.min(q.drawRange.count, q.index ? q.index.count : q.attributes.position ? q.attributes.position.count : 0) / 3; g.set(o, c); }
+  for (const o of L) o.visible = true; rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(sc, cam); }
 function filmTarget(dive, c) { // one target per kind and size, made when first needed
-  const k = (dive ? 'd' : 's') + c, n = fc.N[c]; return fc[k] || (fc[k] = dive ? deepT(n[0], n[1], DT) : new WebGLRenderTarget(n[0], n[1], HDR));
+  const k = (dive ? 'd' : 's') + c, n = fc.N[c]; return fc[k] || (fc[k] = dive ? deepT(n[0], n[1], globalThis.FILM.msaa != null ? [DT[0], globalThis.FILM.msaa] : DT) : new WebGLRenderTarget(n[0], n[1], HDR));
 }
 function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex) {
   const fl = globalThis.FILM; if (fl.dry) { if (fl.dry < 4 && dv >= 0) { UL[3] = sea.time(dv); U.value = UL; sea.pre(dv); } return; }
@@ -151,7 +155,7 @@ function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ri
         if (mNebC.visible) { const nw = Math.ceil(n / VD), nh = Math.ceil(m / VD); Z.value[1] = nw; Z.value[2] = nh; view(volT, 0, 0, nw, nh, true); rr.render(mNeb, cam); }
       }
       if (dv >= 0) { for (let k = 0; k < 3; k++) { CF[k] = A[k]; CF[3 + k] = F[k]; CF[6 + k] = A[4 + k]; CF[9 + k] = A[8 + k]; } if (!fl.all) for (const o of globalThis.filmParts || []) o.face(CF); }
-      t.scissorTest = false; t.viewport.set(0, 0, n, m); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
+      t.scissorTest = false; t.viewport.set(0, 0, n, m); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam); if (fl.prof && !e) weigh(dv >= 0 ? sea.scene(dv) : world, t);
       fc.t.value = t.texture;
       if (FMT == 'cube') { fc.H.value.set([i * fc.R, fc.R, 1, (1 - e) * fc.R]); rr.setRenderTarget(null); rr.setViewport(i * fc.R, (1 - e) * fc.R, fc.R, fc.R); rr.render(fc.flat, cam); rr.setViewport(0, 0, fc.R * 6, fc.R * 2); continue; }
       const r = RECT[i], s = fc.s; fc.F.value.set([i, s, fc.h, 0]); view(fc.col, r[0] * s, fc.h - (r[1] + r[3]) * s, r[2] * s, r[3] * s, false); rr.render(fc.put, cam);
@@ -179,7 +183,7 @@ window.__film = async (stop, from, n, fps, W, o = {}) => {
   for (let i = 0; i < from; i++) { FILM.dry = Math.min(9, from - i); __step(1 / fps); } FILM.dry = 0;
   const g = rr.getContext(), px = new Uint8Array(W * 2 * H * 4); let T0 = performance.now();
   for (let i = 0; i < n; i++) { __step(1 / fps); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, W * 2, H, g.RGBA, g.UNSIGNED_BYTE, px); const e = g.getError(); if (e) console.log('gl error', e); const r = await fetch('/frame?' + i, { method: 'POST', body: px }); await r.text(); if (window.gc) gc(); if (!i && n > 1) T0 = performance.now(); }
-  const ms = (performance.now() - T0) / Math.max(1, n - 1); return o.sync ? Math.round(ms) + ' ' + Object.entries(FILM.laps).map(([k, v]) => k + ' ' + v.slice(n > 1 ? 1 : 0).join('/')).join(', ') : ms;
+  const ms = (performance.now() - T0) / Math.max(1, n - 1); if (o.prof) { const L = []; let i = 0; for (const [m, c] of FILM.costs) L.push([c[0] / n, c[1] / n, m.renderOrder, i++, (m.material.vertexShader || '').replace(/\s+/g, ' ').slice(-90)]); L.sort((a, b) => b[0] - a[0]); console.warn('costs\n' + L.slice(0, 24).map((l) => l[0].toFixed(0) + ' ms ' + (l[1] / 1000).toFixed(1) + 'k tris, order ' + l[2] + ' #' + l[3] + ' ' + l[4]).join('\n')); } return o.sync ? Math.round(ms) + ' ' + Object.entries(FILM.laps).map(([k, v]) => k + ' ' + v.slice(n > 1 ? 1 : 0).join('/')).join(', ') : ms;
 };
 window.__lens = () => Array.from(DW); // seconds of every stop, for film/queue.py
 // everything but the picture: the sound of a scene, and which named animal is where (twice a second: kind, degrees to the right, degrees up)
