@@ -23,7 +23,7 @@ export const coast = (z) => 1930 - 330 * Math.exp(-(((z - 3300) / 900) ** 2)) + 
 export const SPIRES = [[3050, 3650, 210, 1.7], [2950, 3050, 130, 1.1], [3500, 2350, 260, 1.5], [3850, 1250, 330, 1.7], [3150, 420, 170, 1.45], [3500, -450, 300, 1.55], [3000, -1500, 200, 1.4], [3700, -2300, 330, 1.6], [3400, -3600, 260, 1.3], [3700, 4700, 280, 1.3], [4600, 300, 500, 1.6], [4500, 2800, 420, 1.55]];
 
 export function createIsle(ctx, G) {
-  const n = NX * NZ, H = new Float32Array(n), up = new Float32Array(n), Kr = new Float32Array(n), rec = new Int32Array(n), order = new Int32Array(n), area = new Float32Array(n), len = new Float32Array(n), cap = new Float32Array(n), jobs = [], isle = { H, objects: [], jobs, falls: [] };
+  const n = NX * NZ, H = new Float32Array(n), up = new Float32Array(n), Kr = new Float32Array(n), rec = new Int32Array(n), order = new Int32Array(n), area = new Float32Array(n), len = new Float32Array(n), cap = new Float32Array(n), jobs = [], isle = { H, stream: area, rec, objects: [], jobs, falls: [] };
   const D8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [a + b * NX, Math.hypot(a, b) * C]);
   jobs.push(() => {
     for (let j = 0, k = 0; j < NZ; j++) { const z = Z0 + j * C, c = coast(z); for (let i = 0; i < NX; i++, k++) {
