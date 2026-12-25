@@ -39,7 +39,8 @@ export function create(ctx) {
       vec3 H=haze(c*L,P);o=vec4(H*a+glow(e,P),a);}`, VS = SP.jelly.mat(ctx), src = VS.vertexShader;
     const mat = ctx.mat({ swarm: true, blend: 'mix', side: 'both', uniforms: U, vs: src.slice(src.indexOf('out vec3 P,N,M;out vec4 q;flat out vec4 t;')), fs: FS });
     C.push(new Crowd(ctx, objects, jobs, { spec: SP.jelly.spec, n: 360, mat, dist: [1.6, 4], geos: [() => SP.jelly.build(1), () => SP.jelly.build(.5), () => SP.jelly.build(.2)], order: ORD.MIX, hz: (u, i) => .3 + .25 * hash(i, 3), scale: [.22, 1.0], off: .95,
-      where: (i, t, o) => { const a = hash(i, 1) * TAU, r = 1.3 + 7.5 * Math.pow(hash(i, 2), .8), p = hash(i, 5) * 50; o[0] = Math.sin(a) * r + .2 * Math.sin(t * .11 + p); o[1] = -5.4 + 10 * hash(i, 4) + .25 * Math.sin(t * .13 + p * 2); o[2] = .8 + Math.cos(a) * r + .2 * Math.cos(t * .09 + p); },
+      // (none may hang in front of the giant squid)
+      where: (i, t, o) => { const a = hash(i, 1) * TAU, r = 1.3 + 7.5 * Math.pow(hash(i, 2), .8), p = hash(i, 5) * 50; o[0] = Math.sin(a) * r + .2 * Math.sin(t * .11 + p); const y0 = -5.4 + 10 * hash(i, 4), z0 = .8 + Math.cos(a) * r, x0 = Math.sin(a) * r; o[1] = y0 + .25 * Math.sin(t * .13 + p * 2) - (z0 > 2.9 && z0 < 6.4 && x0 > -1.6 && x0 < 4.2 && y0 > -1 && y0 < 1.7 ? 2.7 : 0); o[2] = z0 + .2 * Math.cos(t * .09 + p); },
       aim: (i, t, o) => { const p = hash(i, 6) * 60; o[0] = .8 * Math.sin(p + t * .06); o[1] = .85; o[2] = .8 * Math.cos(p * 1.7 + t * .05); }, dress: (i, D, k) => { const h = hash(i, 7); D[k] = h < .34 ? 2 : 1; D[k + 1] = D[k + 2] = 1; } })); }
 
   // ---- lanternfish: two shoals that circle him; their lights go up when the lamp steps back, and with every front

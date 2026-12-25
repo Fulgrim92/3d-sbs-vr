@@ -500,7 +500,7 @@ const TURT = {
   stroke: [[0, .74, .02, 1.25], [.10, .30, .12, 1.22], [.197, -.34, .32, 1.10], [.387, -.62, 1.12, .0], [.577, -.36, .74, -.49], [.76, .34, -.02, -.49], [.89, .70, -.16, -.20], [1, .74, .02, 1.25]],
   glide: [.02, .42, .12]
 };
-const shellX = (c) => .372 * (1 + .11 * c - .05 * (2 * c * c - 1)), SZ = -.085; // half width by cosine of the direction from the front; middle of the shell
+const shellX = (c) => .362 * (1 + .15 * c - .05 * (2 * c * c - 1)), SZ = -.085; // half width by cosine of the direction from the front; middle of the shell
 function turtleShell(k) {
   const nr = n(30, k, 10), c4 = [], T = n(20, k, 7);
   const p = sheet(nr, n(72, k, 24), true, (u, v, i) => {
@@ -553,7 +553,7 @@ void main(){
     vec3 h=h31(k*7.+t.w*50.);float l=length(o1),far1=smoothstep(.0006,.003,px);
     vec3 dr3=vec3(o1/max(l,.004),l*.7)+(b.rgb-.5)*.22;vec4 s=noi(dr3*vec3(.22,.22,.6)+h,max(0.,log2(px*130.))),s2=noi(dr3*vec3(.62,.62,.9)+h.yzx,max(0.,log2(px*300.))),s3=noi(dr3*vec3(1.7,1.7,1.4)+h.zxy,max(0.,log2(px*800.)));
     float st=s.r*.50+s2.r*.38+s3.g*.24-.06+(h.z-.5)*.10;st=mix(.40,st,smoothstep(.0,.05,l));
-    c=mix(vec3(.030,.022,.014),vec3(.105,.062,.027),smoothstep(.38,.49,st));c=mix(c,vec3(.215,.130,.048),smoothstep(.48,.60,st)*.85);c=mix(c,vec3(.36,.255,.10),smoothstep(.59,.70,st+.05*s3.r)*.7);
+    c=mix(vec3(.034,.019,.012),vec3(.125,.056,.024),smoothstep(.38,.49,st));c=mix(c,vec3(.215,.115,.040),smoothstep(.48,.60,st)*.85);c=mix(c,vec3(.36,.255,.10),smoothstep(.59,.70,st+.05*s3.r)*.7);
     c=mix(c,vec3(.082,.070,.036),.12+.30*smoothstep(.4,.7,a.g));                                      // horn dulled by wear
     float ring=sin(d*820.+(b.b-.5)*7.+h.x*6.),rk=smoothstep(.055,.008,d)*smoothstep(.0,.004,d)*(1.-smoothstep(.0007,.0022,px));c*=1.+.10*ring*rk;
     float w=.0016+px*.6,e=1.-smoothstep(w*.6,w*2.2,d),lip=smoothstep(.013,.003,d);c=mix(c,vec3(.20,.155,.085),lip*.35*(.4+f.r));c=mix(c,vec3(.040,.034,.022),e*.70);gAO=1.-.28*smoothstep(.010,.0,d);
@@ -574,16 +574,16 @@ void main(){
       float nk=smoothstep(.166,.184,db+(b.r-.5)*.02),jaw=smoothstep(.108,.122,wr);nk=max(nk,jaw);ed=mix(e.x,e2.x*.013,nk);num=mix(e.y,e2.y,nk);w=mix(.0010+.0022*smoothstep(.055,.085,wr),.0016,nk);
       bl=mix(.80,.26,smoothstep(.165,.22,db));pale=smoothstep(.006,-.034,M.y)*.9;
       sc=mix(vec3(.040,.026,.016),vec3(.150,.085,.040),num*.7+(b.r-.5)*.8+.15);sc=mix(sc,vec3(.24,.150,.070),smoothstep(.55,.75,f.b)*.35);
-      sc=mix(sc,vec3(.13,.110,.080)*(.7+.6*b.g),smoothstep(.17,.26,db)*.75);}
+      sc=mix(sc,vec3(.125,.088,.045)*(.6+.8*b.g),smoothstep(.17,.26,db)*.75);}
     else{float y=q.y,sp=q.w*(id<5?1.:.55);vec2 e;tl=.12*smoothstep(.2,1.,q.w);w=.05;
       float r1=smoothstep(.155,.165,y),r2=smoothstep(.31,.32,y);
       float x1=sp*13.+.25,x2=sp*15.+.4;vec2 a1=vec2(min(min(fract(x1),1.-fract(x1))*.045,(.16-y)*.13),h11(floor(x1)+t.w*9.)),a2=vec2(min(min(fract(x2),1.-fract(x2))*.040,min(y-.16,.315-y)*.13),h11(floor(x2)+31.));
-      vec2 e3=cells(vec2(sp*36.+y*3.,y*10.)+t.w*20.);e3.x*=.018;e=r1<.5?a1:r2<.5?a2:e3;ed=e.x;num=e.y;w=mix(.0011,.0006,r2);bl=mix(.50,.34,r2)*(1.-.45*smoothstep(.3,.7,b.g));
-      sc=mix(vec3(.030,.024,.018),vec3(.125,.080,.042),num*.55+(b.r-.5)*.9+.18);}
+      vec2 e3=cells(vec2(sp*25.+y*2.5,y*7.5)+t.w*20.);e3.x*=.026;e=r1<.5?a1:r2<.5?a2:e3;ed=e.x;num=e.y;w=mix(.0011,.0007,r2);bl=mix(.60,.48,r2)*(1.-.35*smoothstep(.3,.7,b.g));
+      sc=mix(vec3(.022,.016,.014),vec3(.095,.054,.032),num*.55+(b.r-.5)*.9+.18);}
     w=w+px*.45;float k1=1.-smoothstep(w*.5,w*2.3,ed+(f.r-.5)*.0012);c=mix(sc,cream*(.82+.3*b.b),k1*bl);c*=1.-.25*smoothstep(w*3.6,w*2.2,ed)*(1.-k1);
-    if(id==1){float beak=smoothstep(.058,.034,q.x);c=mix(c,mix(vec3(.36,.29,.16),vec3(.17,.125,.07),smoothstep(.35,.7,noid(M*vec3(1.,.25,1.),24.,D).r)),beak);float m=1.-smoothstep(.010,.034,abs(q.y+.10+.9*max(q.x-.13,0.)));m*=smoothstep(.25,.21,q.x);gAO=1.-.6*m;c*=1.-.6*m;c=mix(c,vec3(.66,.58,.40)*(.76+.4*b.g),sat(pale)*(q.x<.45?.80:.5));
+    if(id==1){float beak=smoothstep(.058,.034,q.x);c=mix(c,mix(vec3(.36,.29,.16),vec3(.17,.125,.07),smoothstep(.35,.7,noid(M*vec3(1.,.25,1.),24.,D).r)),beak);float m=1.-smoothstep(.010,.034,abs(q.y+.10+.9*max(q.x-.13,0.)));m*=smoothstep(.25,.21,q.x);gAO=1.-.6*m;c*=1.-.6*m;c=mix(c,vec3(.66,.58,.40)*(.76+.4*b.g),sat(pale)*mix(.80,.42,smoothstep(.34,.46,q.x)));
       float fold=sin(M.z*150.+b.r*6.)*smoothstep(.20,.26,.67-M.z);c*=1.+.16*fold;n=nrm(n+vec3(0,0,.22)*fold);} // the neck is soft and wrinkled
-    else c=mix(c,vec3(.50,.43,.28)*(.8+.35*b.g),smoothstep(.20,-.45,NM)*.62);
+    else c=mix(c,vec3(.50,.43,.28)*(.8+.35*b.g),smoothstep(.20,-.45,NM)*(.62-.36*smoothstep(.45,.95,q.w+(b.r-.5)*.5)));
     n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.16+(f.rgb-.5)*.20);g=.38;
   }
   vec3 N1=nrm(N);float nv=1.-sat(dot(N1,V)),low=smoothstep(.25,-.5,N1.y);

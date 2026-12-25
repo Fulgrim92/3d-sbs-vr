@@ -110,7 +110,7 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
   c=mix(mix(vec3(.62,.56,.47),vec3(.72,.68,.62),m.r)*(.9+.2*f.g),c,.22+.78*top);                       // pale below
   vec3 bump1=(m.rbg-.5)*.42+(f.gbr-.5)*.50;
   if(id==0){float ln=1.-smoothstep(.004,.010,abs(x-hw*.985)+abs(M.y/L+.018)*.5);c=mix(c,vec3(.58,.80,.86),ln*.45*(.5+.5*step(.4,fract(s*34.))));ao*=1.-.30*smoothstep(.014,.0,abs(x-hw))*step(M.y,.012);}
-  if(id==2){float h=q.w;vec3 fc=mix(c,mix(vec3(.36,.29,.22),vec3(.58,.52,.43),m.g),.45+.25*h);fc*=.80+.30*sin(s*150.+m.r*4.)*.35*(1.-smoothstep(.0008,.003,px))+.12;c=mix(fc,vec3(.60,.84,.92),.45*(1.-smoothstep(.02,.09,abs(h-.10))));c=mix(c,vec3(.80,.79,.74),smoothstep(.91,.97,h)*.5);ao*=mix(.72,1.,smoothstep(0.,.25,h));bump1*=.5;}
+  if(id==2){float h=q.w;vec3 fc=mix(c,mix(vec3(.24,.18,.13),vec3(.46,.40,.31),m.g),.45+.25*h);fc*=.80+.30*sin(s*150.+m.r*4.)*.35*(1.-smoothstep(.0008,.003,px))+.12;c=mix(fc,vec3(.60,.84,.92),.45*(1.-smoothstep(.02,.09,abs(h-.10))));c=mix(c,vec3(.80,.79,.74),smoothstep(.91,.97,h)*.5);ao*=mix(.72,1.,smoothstep(0.,.25,h));bump1*=.5;}
   if(id==1){vec2 e=vec2(M.z/L-.283,M.y/L-.020);float r=length(e*vec2(.87,1.));if(M.y/L>-.06){c*=mix(1.,.80,smoothstep(.060,.038,r)*step(.10,x));ao*=1.-.25*smoothstep(.050,.036,r)*step(.10,x);}}
   if(id==3||id==4){float u=q.x;c=mix(c,vec3(.42,.62,.58),.22*smoothstep(.3,1.,u));ao*=mix(.62,1.,smoothstep(-.9,.5,n.y));}
   if(id==5){vec2 e=vec2(M.z/L-.283,M.y/L-.020)/.037;e.x/=1.15;float r=length(e),cx=cos(e.x*8.4);
@@ -120,7 +120,7 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
     vec3 ir=mix(vec3(.30,.25,.15),vec3(.56,.52,.38),sat(.40+e.y*.5+(f.r-.5)*.9+(m.b-.5)*.8));ir=mix(ir,vec3(.72,.70,.58),.45*smoothstep(th+.12,th+.03,W)*smoothstep(wide+.1,wide-.1,abs(e.x)));
     ir=mix(ir,vec3(.07,.05,.035),smoothstep(.58,.95,r)*.85);vec3 eyeC=mix(ir*(1.-.65*rimL),vec3(.003),pu);c*=1.-.35*smoothstep(up+.22,up+.02,e.y)*step(up,e.y);c=mix(eyeC,c*.88,lid);g=mix(1.15,.35,lid);bump1*=lid;gMir=.07*(1.-lid)*(1.-pu);
     c+=vec3(.55,.70,.75)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.15,.95,0)+V*.7)),0.),90.)*(1.-lid)*.8;ao*=1.-.40*rimL*(1.-lid);}
-  n=nrm(n+bump1*(1.-.5*smoothstep(.0008,.004,px)));gAO=ao;o=vec4(shade(c,P,n,V,g,id==2?.45:.15,vec3(0)),1);}` });
+  n=nrm(n+bump1*(1.-.5*smoothstep(.0008,.004,px)));gAO=ao;o=vec4(shade(c,P,n,V,g,id==2?.30:.15,vec3(0)),1);}` });
   const c = new Crowd(ctx, objects, jobs, { spec: CUTTLE, n: N, mat, dist: [3.5], geos: [() => geo(1), () => geo(.45)], reach: 1, where, when, scale, off, hz: () => .2, aim: face, dress: (i, D, k) => { D[k] = D[k + 1] = D[k + 2] = 1; D[k + 3] = i; } });
   c.o.after = (_, dt, t) => { for (let i = 0; i < N; i++) look(i, t, B, i * 4); }; return c;
 }
