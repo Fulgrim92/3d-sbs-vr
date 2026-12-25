@@ -58,5 +58,6 @@ def packer(first): # beside the filming, finished scenes are compressed, two at 
             with lock: busy.discard(s)
         if not alive: return
         time.sleep(10)
+if os.environ.get('NOJOIN'): [t.join() for t in T]; log('END'); sys.exit() # only films; film/pack.py compresses
 P=[threading.Thread(target=packer,args=(k==0,)) for k in range(2)]; [t.start() for t in P]; [t.join() for t in P]
 log('END')
