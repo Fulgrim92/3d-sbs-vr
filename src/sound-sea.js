@@ -41,9 +41,9 @@ const pod = (K, S, t0, t1, g) => {
 export const sea = {
   reef(K) {
     const S = tools(K), { cue, hit, sweep, at, within } = S, l = at(-.55, .25, 1), r = at(.5, .25, 1), m = at(.1, .2, 1), W = SHOW;
-    let last = 0; K.rare(4, 3.5, 9, () => { const p = [l, r, m][last++ % 3], n = 1 + R(0, 3) | 0; for (let k = 0; k < n; k++) hit(R() < .5 ? 'bite0' : 'bite1', k * R(.45, .7), R(.05, .14), R(.85, 1.2), p); });      // parrotfish
+    let last = 0; K.rare(4, 3.5, 9, () => { const p = [l, r, m][last++ % 3], n = 1 + R(0, 3) | 0; for (let k = 0; k < n; k++) hit(R() < .5 ? 'bite0' : 'bite1', k * R(.45, .7), R(.12, .3), R(.85, 1.2), p); });      // parrotfish
     K.rare(7, 5, 12, () => { hit('chirp', 0, R(.03, .07), R(.85, 1.25), [m, l, r][last % 3]); });                                                                                             // damselfish
-    { const [a, b] = W.bumpheads; for (let t = a; t < b; t += R(.7, 1.7)) { const u = (t - a) / (b - a), g = (.12 + .2 * smooth(u * 3) * smooth((1 - u) * 3)) * R(.6, 1), q = R(.75, 1.05); cue(t, (d) => hit('bite2', d, g, q, r)); } }
+    { const [a, b] = W.bumpheads; for (let t = a; t < b; t += R(.7, 1.7)) { const u = (t - a) / (b - a), g = (.25 + .35 * smooth(u * 3) * smooth((1 - u) * 3)) * R(.6, 1), q = R(.75, 1.05); cue(t, (d) => hit('bite2', d, g, q, r)); } }
     { const [a, b] = W.silversides; for (let i = 0; i < 4; i++) cue(a + 1.5 + (b - a) * .2 * i, (d) => sweep(d, R(1.6, 2.6), 380, 900, .5, .55, [l, r][i % 2], .4)); }                       // the cloud of fish opens and closes
     { const [a, b] = W.eagleRays; for (let i = 0; i < 4; i++) cue(a + (b - a) * (.15 + .2 * i), (d) => sweep(d, 1.8, 150, 330, .6, .5, i < 2 ? m : r, .45)); }                                // slow wings
     { const [a, b] = W.tornado, p = at(0, .4, 1), g = K.gain(0); K.on(() => { const t = K.age, u = within([a + 6, b + 9], 6, 1); K.to(p.pan, .75 * Math.sin((t - a) * 1.05), .1); K.to(g.gain, 1.5 * u * (.7 + .5 * K.drift(5)), .2); }); K.bed(K.noise, 520, .5, g, () => 1, .2, () => 420 + 260 * K.drift(3)); K.link(g, p); } // thousands turn round him
@@ -53,8 +53,8 @@ export const sea = {
     const S = tools(K), { cue, hit, sweep, at } = S, near = K.filt(900), l = at(-.4, .8, 1), r = at(.5, .5, 1); K.link(near, l);
     // a second voice, much nearer and lower: she feels as much as she sounds
     const P = [[3.2, [-10, -7, -5, -12]], [2.2, [2, 5, 7, 4]], [3.6, [-14, -12, -9, -15]], [1.5, [7, 12, 10]], [4, [-5, -3, 2, -2, -10]]]; let k = 0;
-    K.rare(9, 9, 15, () => { const [d, n] = P[k++ % P.length]; K.call(1, 0, d, .4, n, near, 1, k % 3 ? 0 : .012); if (k % 2) K.call(1, d + .5, .7, .2, [-10, -14], near, 1); });
-    K.rare(14, 16, 24, () => { sweep(0, 3.2, 70, 160, .7, 1.5, l, .5); });                                                                                                                      // the fluke pushes water
+    K.rare(9, 9, 15, () => { const [d, n] = P[k++ % P.length]; K.call(1, 0, d, .2, n, near, 1, k % 3 ? 0 : .012); if (k % 2) K.call(1, d + .5, .7, .11, [-10, -14], near, 1); });
+    K.rare(14, 16, 24, () => { sweep(0, 3.2, 70, 160, .7, 1, l, .5); });                                                                                                                      // the fluke pushes water
     pod(K, S, 19, 33, .6); pod(K, S, 55, 70, .5);
     for (let i = 0; i < 5; i++) cue(8 + i * 15.3, (d) => sweep(d, R(1.8, 2.8), 300, 700, .5, .5, i % 2 ? l : r, .35));                                                                         // small fish turn as one
     cue(44, (d) => { for (let i = 0; i < 9; i++) hit('sperm', d + i * .92, .05 + .01 * i, .8, r); });
@@ -64,8 +64,8 @@ export const sea = {
     // a sperm whale hunts far below, comes nearer, creaks, and is gone; another answers with a coda
     for (let t = 9, i = 0; t < 33; t += R(.84, .96), i++) { const g = .05 + .2 * smooth((t - 9) / 22); cue(t, (d) => hit('sperm', d, g, .93, veil)); } cue(33.6, (d) => hit('creak', d, .24, .93, veil));
     cue(43, (d) => hit('coda', d, .2, 1.04, q)); cue(48.5, (d) => hit('coda', d, .24, .93, veil)); cue(61, (d) => hit('coda', d, .12, 1.04, q)); for (let i = 0; i < 9; i++) cue(66 + i * .93, (d) => hit('sperm', d, .13 - .012 * i, .93, veil));
-    const veil2 = K.filt(420); K.link(veil2, q); K.rare(17, 19, 27, () => K.call(1, 0, R(4, 6), .2, [-22, -19, -17, -24], veil2, 1));                                                           // a whale very far off
-    K.rare(12, 11, 18, () => sweep(0, 4.5, 60, 130, .7, 1.1, R() < .5 ? p : q, .5));                                                                                                           // something large goes by in the dark
+    const veil2 = K.filt(420); K.link(veil2, q); K.rare(17, 19, 27, () => K.call(1, 0, R(4, 6), .05, [-22, -19, -17, -24], veil2, 1));                                                           // a whale very far off
+    K.rare(12, 11, 18, () => sweep(0, 4.5, 60, 130, .7, .22, R() < .5 ? p : q, .5));                                                                                                           // something large goes by in the dark
   },
   vents(K) {
     const S = tools(K), { hit, at, cue, sweep } = S, l = at(-.5, .5, 1), r = at(.45, .5, 1), dull = K.filt(1800); K.link(dull, r); let i = 0;

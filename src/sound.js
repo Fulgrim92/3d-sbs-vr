@@ -197,12 +197,13 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
 
   // ---- the running of it
   const need = () => [...(want && SCORE[want][0])];
+  const TRIM = { reef: 1.45, giants: .95, midnight: 2.5 }; // so that no scene falls out of the film's loudness
   const fade = (T, v, sec) => { to(T.out.gain, v, sec / 4); to(T.wet.gain, v * .6, sec / 4); };
   const level = (tau) => { if (c) { now = c.currentTime; to(post.gain, off ? 0 : .47 * vol * vol, tau); } };
   const open = (id) => {
     const sea = PLACE[id]; out = gain(); wet = gain(); S = { out, wet, src: new Set(), f: [], rooms: [] }; link(out, SCORE[id][0] == WAVES || SCORE[id][0] == SKIS ? open2 : lim); link(wet, hall); noise = run(PINK); if (SCORE[id][1]) score(SCORE[id]);
     if (sea) sea(); else { bed(noise, 700, -3, wet, () => smooth(age) * exp(-age / 2), .4, () => 110 + 590 * exp(-age)); } // arrival in space: a breath of air that sinks away
-    fade(S, .5, wantT);
+    fade(S, .5 * (TRIM[id] || 1), wantT);
   };
   // works out the loops named, one after the other
   function* load(names) {

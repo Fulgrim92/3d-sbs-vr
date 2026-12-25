@@ -54,7 +54,7 @@ export const wave = (K) => {
   const tube = room('tube', fx, .8), hollow = gain(1), l = pan(-.7, fx), r = pan(.7, fx), c = pan(0, fx), back = pan(0, fx);
 
   let v = 0, load = 0, bob = 0, side = 0, near = 0, inn = 0, up1 = 0, dry = 1;
-  on(() => { const t = K.age; move(t, m); v = hypot(m[0], m[2]); bob = abs(m[1]); load = min(1.3, hypot(m[3], m[4]) / strong); side = m[3]; const q = deep(t); near = 1 / (1 + abs(q) / 8); inn = smooth((q + 1) / 6) * within(A.barrel, 4, 1); up1 = smooth((t - drop + 1.5) / 2); dry = t < T_IN ? 1 : 0; });
+  on(() => { const t = K.age; move(t, m); v = hypot(m[0], m[2]); bob = abs(m[1]); load = min(1.3, hypot(m[3], m[4]) / strong); side = m[3]; const q = deep(t); near = 1 / (1 + (q / 7) ** 2); inn = smooth((q + 1) / 6) * within(A.barrel, 4, 1); up1 = smooth((t - drop + 1.5) / 2); dry = t < T_IN ? 1 : 0; });
   // ---- waiting: swell, small water at the board, the reef far away like thunder, terns
   const n1 = K.noise, n2 = run('p', .79), lap = run('lap'), still = () => within([0, drop - 2.5], 1, 2.5), foam = run('fizz'), foam2 = run('fizz', .73), roll = pan(.45, fx), surge = () => smooth(sin(K.age * .62 + 1.2) * .5 + .5) ** 2;
   bed(lap, 1500, 0, c, () => still() * (.55 + 1.1 * min(1.4, bob)), .2);
@@ -68,15 +68,15 @@ export const wave = (K) => {
   cue(drop - 1.2, (d) => sweep(d, 2.6, 260, 2300, .5, 1.5, fx, .62)); cue(drop + .35, (d) => hit('chop', d, .6, .8, c, 0, .5));
   // ---- the ride: board, spray and wind of his own, the lip that falls behind him
   const roar = () => up1 * dry, out = () => 1 - .75 * inn, spray = pan(0, fx), chop = run('chop'); on(() => { to(spray.pan, max(-.6, min(.6, -.16 * side)), .2); });
-  bed(foam, 3000, .4, c, () => roar() * smooth(v / 9) * (.5 + .5 * load) * (1 - .3 * inn), .1, () => 2300 + 1500 * min(1, load)); bed(n1, 2100, .5, c, () => roar() * (.05 + .3 * load ** 1.5) * (1 - .4 * inn), .1, () => 1500 + 1200 * min(1, load)); // the rail bites
-  bed(foam2, 4800, .4, spray, () => roar() * 1.1 * load ** 2 * out(), .3); bed(chop, 1300, 0, c, () => roar() * .5 * (1.15 - .5 * load), .1);
+  bed(foam, 3000, .4, c, () => roar() * smooth(v / 9) * (.5 + .5 * load) * (1 - .3 * inn), .1, () => 2300 + 1500 * min(1, load)); bed(n1, 2100, .5, c, () => roar() * (.04 + .5 * load ** 1.5) * (1 - .4 * inn), .1, () => 1500 + 1200 * min(1, load)); // the rail bites
+  bed(foam2, 4800, .4, spray, () => roar() * 2 * load ** 2 * out(), .3); bed(chop, 1300, 0, c, () => roar() * .5 * (1.15 - .5 * load), .1);
   bed(n2, 520, .45, r, () => roar() * .28 * (v / 9) ** 2 * out(), .3, () => 420 + 180 * drift(2)); bed(n1, 560, .45, l, () => roar() * .24 * (v / 9) ** 2 * out(), .3, () => 400 + 200 * drift(2.3));
   on(() => { const t = K.age; to(back.pan, -.35 * sin(t * .37), .4); });
   bed(n1, 170, -2, back, () => roar() * (.6 + 2.3 * near) * (.75 + .5 * drift(2.6)), .3, () => 120 + 130 * near); bed(n2, 520, .45, back, () => roar() * 1.5 * near ** 1.5 * out() * (.7 + .6 * drift(3.7)), .25, () => 340 + 380 * near); bed(foam2, 1900, .4, back, () => roar() * 1.5 * near ** 1.6 * out(), .3);
   // ---- inside: the hiss goes out, the hum of the tube comes up and breathes; the curtain pours at the right, the wall slides by at the left
   link(hollow, tube); const hum = [[88, 1], [147, .8], [220, .7], [330, .42], [494, .22]], swellIn = () => inn * dry * (.45 + .55 * smooth((K.age - A.barrel[0] - 2) / 9)) * (1 + .9 * smooth((K.age - T_IN + 5) / 5));
-  hum.forEach(([f, g], i) => bed(i % 2 ? n2 : n1, f, 9, i % 2 ? r : l, () => 3.1 * g * swellIn() * (.55 + .9 * drift(1.5 + i * .4)), .3, () => f * (1 + .05 * sin(K.age * .5 + i) + .1 * smooth((K.age - T_IN + 4) / 4))));
-  bed(n1, 240, -3, hollow, () => .75 * swellIn(), .3); bed(foam, 1500, .5, r, () => .9 * swellIn() * (.6 + .6 * drift(2.2)), .3, () => 1000 + 800 * drift(1.7)); bed(foam2, 2300, .6, l, () => .28 * inn * dry, .3); bed(foam, 1200, .7, hollow, () => .5 * swellIn(), .3);
+  hum.forEach(([f, g], i) => bed(i % 2 ? n2 : n1, f, 14, i % 2 ? r : l, () => 4.4 * g * swellIn() * (.55 + .9 * drift(1.5 + i * .4)), .3, () => f * (1 + .05 * sin(K.age * .5 + i) + .1 * smooth((K.age - T_IN + 4) / 4))));
+  bed(n1, 240, -3, hollow, () => .5 * swellIn(), .3); bed(foam, 1500, .5, r, () => .9 * swellIn() * (.6 + .6 * drift(2.2)), .3, () => 1000 + 800 * drift(1.7)); bed(foam2, 2300, .6, l, () => .28 * inn * dry, .3); bed(foam, 1200, .7, hollow, () => .5 * swellIn(), .3);
   bed(n2, 760, 3.2, c, () => .55 * swellIn(), .3, () => 620 + 330 * sin(K.age * .33) ** 2);                                                                                              // the hush itself: a breath that wanders
   for (let t = A.barrel[0] + 2, i = 0; t < A.plunge[0] - 1; t += R(.35, 1.1), i++) { const g = R(.1, .3), q = R(1.1, 2), w = [l, r, hollow][i % 3]; cue(t, (d) => hit('lap', d, g, q, w, R(0, 7), .35)); }                                  // drops from the ceiling
   // ---- it closes: the blow, the cloud of bubbles, and quiet

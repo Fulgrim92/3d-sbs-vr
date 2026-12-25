@@ -105,7 +105,7 @@ export const stage = (K) => {
     hit: (name, t, g, rate, dest, from = 0, len = 99) => { const s = K.source(name, rate, false, gain(g), dest); s.start(K.now + max(0, t), from, len); return s; },
     pluck: (name, n, t, g, dest) => T.hit(name, t, g, up(n - (BASE[name] || 0)), dest),
     // noise that sweeps: delay, length, frequency from and to, width, strength, where the loudest moment lies (0 .. 1)
-    sweep: (t, d, f0, f1, q, g, dest, peak = .5) => { const b = filt(f0, q), e = gain(), s = K.source('p', 1, true, b, e, dest), a = K.now + max(0, t); K.curve(b.frequency, a, d, (u) => f0 * (f1 / f0) ** u); K.curve(e.gain, a, d, (u) => g * smooth(u < peak ? u / peak : (1 - u) / (1 - peak))); s.start(a, R(0, 4)); s.stop(a + d); },
+    sweep: (t, d, f0, f1, q, g, dest, peak = .5) => { const b = filt(f0, q), e = gain(), hi = max(f0, f1), s = K.source('p', 1, true, b, e, ...(hi < 1200 ? [filt(hi * 2, -3)] : []), dest), a = K.now + max(0, t); K.curve(b.frequency, a, d, (u) => f0 * (f1 / f0) ** u); K.curve(e.gain, a, d, (u) => g * smooth(u < peak ? u / peak : (1 - u) / (1 - peak))); s.start(a, R(0, 4)); s.stop(a + d); },
     pan: (v = 0, dest = K.out) => { const p = c.createStereoPanner(); p.pan.value = v; link(p, dest); return p; },
     room: (name, dest = K.out, g = 1) => { const v = c.createConvolver(), i = gain(1), o = gain(g); v.buffer = K.B[name]; link(i, v, o, dest); i.level = o.gain; i.end = v; K.S.rooms.push(i, o); return i; },
     // a group of the mix; send = how much of it also goes to the great hall
