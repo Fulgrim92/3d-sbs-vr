@@ -2,7 +2,7 @@
 // peak/air.js (the shadow the land throws on everything). All maps lie along the run: o = x - mid(z) metres to the right, z along it.
 //   near  400 x 7040 at .25 m, medium 420 x 2320 at 1 m, far 648 x 1408 at 2.5 m: height; slope, slope, light, openness
 //   shadow height: how high above the sea one must be there to see the sun. The sun of a place is the sun of the moment he passes it.
-//   road  every metre of his way: x of the track, its slope, how hard he turns there (-1 left .. 1 right), when he passes
+//   road  every metre of his way: x of his skis, its slope, how hard he turns there (-1 left .. 1 right), when he passes
 import { DataTexture, RedFormat, RGBAFormat, FloatType, HalfFloatType, NearestFilter, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, DataUtils } from 'three';
 import { ground, mid as middle, pathX, when, sun, dist, speed, CAVE, LAKE, LEN } from './ride.js';
 
@@ -33,7 +33,7 @@ export function createLand() {
   for (const [B, k] of maps) {
     const H = own[k] = new Float32Array(B.w * B.h); const t = tex('tH' + k); L[k] = H;
     // slope, light, openness, with mips so that nothing shimmers
-    const s = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType); s.minFilter = LinearMipmapLinearFilter; s.magFilter = LinearFilter; s.anisotropy = 8; s.wrapS = s.wrapT = ClampToEdgeWrapping; U['tN' + k] = { value: s };
+    const s = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType); s.minFilter = LinearMipmapLinearFilter; s.magFilter = LinearFilter; s.anisotropy = 4; s.wrapS = s.wrapT = ClampToEdgeWrapping; U['tN' + k] = { value: s };
     const part = k == 'N' ? 64 : 32; for (let a = 0; a < B.h; a += part) L.jobs.push(() => { for (let j = a; j < Math.min(B.h, a + part); j++) { const z = B.z + j * B.d, m = mid(z); for (let i = 0; i < B.w; i++) H[j * B.w + i] = ground(m + B.o + i * B.d, z); } });
     L.jobs.push(() => { t.image = { data: H, width: B.w, height: B.h }; t.needsUpdate = true; });
   }
@@ -66,7 +66,8 @@ export function createLand() {
   const tS = tex('tSH'), tR = tex('tRd'); // shadow height, his way
   L.jobs.push(() => { tS.image = { data: L.S, width: FAR.w, height: FAR.h }; tS.needsUpdate = true; });
   const R = new Float32Array(ROAD.n * 4); tR.format = RGBAFormat; L.turn = (z) => { const v = speed(when(Math.max(.2, Math.min(1690, z)))), k = pathX(z + 1) + pathX(z - 1) - 2 * pathX(z), m = mid(z + 1) + mid(z - 1) - 2 * mid(z); return Math.max(-1, Math.min(1, (k - m * .5) * v * v / 4.2)); };
-  L.jobs.push(() => { for (let i = 0; i < ROAD.n; i++) { const z = ROAD.z + i; R[i * 4] = pathX(z); R[i * 4 + 1] = (pathX(z + .5) - pathX(z - .5)); R[i * 4 + 2] = L.turn(z); R[i * 4 + 3] = z < 0 ? z : z > 1697 ? 999 : when(z); } tR.image = { data: R, width: ROAD.n, height: 1 }; tR.needsUpdate = true; L.ready = true; });
+  L.skiX = (z) => pathX(z) - .35 * L.turn(z); // his feet run outside of his head in a turn
+  L.jobs.push(() => { for (let i = 0; i < ROAD.n; i++) { const z = ROAD.z + i; R[i * 4] = L.skiX(z); R[i * 4 + 1] = L.skiX(z + .5) - L.skiX(z - .5); R[i * 4 + 2] = L.turn(z); R[i * 4 + 3] = z < 0 ? z : z > 1697 ? 999 : when(z); } tR.image = { data: R, width: ROAD.n, height: 1 }; tR.needsUpdate = true; L.ready = true; });
   L.lit = (x, y, z) => { const h = read(L.S, FAR, x - mid(z), z); return Math.min(1, Math.max(0, (y - h) / 1.5 + .5)); };
   return L;
 }

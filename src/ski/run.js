@@ -4,6 +4,8 @@
 //   smeared along his way as far as a film camera would smear them (half of a 24th of a second), which also keeps them from flickering.
 import { BufferGeometry, BufferAttribute, DataTexture, RGBAFormat, UnsignedByteType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three';
 import { ORD } from '../ocean/core.js';
+import { createGear } from './gear.js';
+import { createPowder } from './powder.js';
 import { ground, ride, dist, feet, pathX, when, speed, noise, AIR, CAVE, LAKE, LEN } from './ride.js';
 
 // his track: G = place of his skis (x, y, z) and seconds since the start, M = metres he moves while the shutter is open (x, y, z), w = strength of his spray now
@@ -12,10 +14,10 @@ uniform vec4 G,M;
 float zoneT(float z){return (1.-smoothstep(751.4,752.2,z)*(1.-smoothstep(799.5,800.5,z)))*(1.-smoothstep(1588.,1601.,z))*mix(1.,.12,smoothstep(592.,600.,z)*(1.-smoothstep(727.,733.,z)));}
 float trackH(vec2 p){
   vec4 r=road(p.y);float e=(p.x-r.x)/sqrt(1.+r.y*r.y),a=abs(e);if(a>1.5)return 0.;
-  float f=smoothstep(G.z+1.02,G.z-.35,p.y)*zoneT(p.y),T=r.z,s=e*(T<0.?-1.:1.),k=1.+.9*smoothstep(806.,801.,p.y)*step(799.,p.y); // s > 0 = inside of the turn
-  float n=noi(vec3(p*1.9,.3),1.).r-.5,m=noi(vec3(p*7.,.7),1.).r-.5,h=-.15*k*exp(-pow(a/(.36+.10*n),4.));
+  float f=smoothstep(G.z+1.0,G.z+.30,p.y)*zoneT(p.y),T=r.z,s=e*(T<0.?-1.:1.),k=1.+.9*smoothstep(806.,801.,p.y)*step(799.,p.y); // s > 0 = inside of the turn
+  vec4 nn=noi(vec3(p*.41,.3),1.)-.5;float n=nn.r,m=nn.g+nn.b*.5,h=-.15*k*exp(-pow(a/(.36+.10*sin(p.y*2.3+3.*sin(p.y*.77))*.5),4.));
   h-=.055*(exp(-sq((e-.17)/.05))+exp(-sq((e+.17)/.05)));
-  h+=(.05+.13*abs(T))*exp(-sq((s+.66+.2*n)/.20))*(1.+1.6*m)+.035*exp(-sq((s-.60)/.13))*(1.+1.5*m);
+  h+=(.05+.13*abs(T))*exp(-sq((s+.66+.3*n)/.21))*(1.+1.3*m)+.035*exp(-sq((s-.60)/.13))*(1.+1.5*m);
   return h*f;}
 `;
 
@@ -36,27 +38,29 @@ void main(){
   float up=1.-smoothstep(520.,860.,P.z),steepn=length(a.xy),px=max(length(dx),length(dz));
   // his track
   vec2 sl=a.xy;float tr=0.;
-  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f;tr=t0;a.w*=1.+clamp(t0*2.4,-.5,.2);}
+  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.72;tr=t0*f;a.w*=1.+clamp(t0*2.4,-.5,.2);}
   // wind ripples and grain, smeared by his speed
-  vec2 mo=M.xz*clamp(1.-D*.004,0.,1.),w=vec2(-.9128,.4085),x1=vec2(dot(P.xz,w),dot(P.xz,vec2(w.y,-w.x)));
+  vec2 mo=M.xz*smoothstep(26.,8.,D),w=vec2(-.9128,.4085);
   #define ROT(v) vec2(dot(v,w),dot(v,vec2(w.y,-w.x)))
-  vec2 mv=ROT(mo),d1=ROT(dx),d2=ROT(dz);vec2 g1=length(d1)>length(d2)?d2:d1,g2=length(d1)>length(d2)?d1:d2;g2+=mv*sign(dot(g2,mv)+1e-9);
-  vec4 t1=textureGrad(tD,x1*.31,g1*.31,g2*.31)*2.-1.,t2=textureGrad(tD,x1.yx*.083+.37,g1.yx*.083,g2.yx*.083)*2.-1.;
+  vec2 x1=ROT(P.xz),mv=ROT(mo);float ld=log2(sqrt(length(dx)*length(dz))*1024.+1e-6);
+  vec4 t1,t2;
+  if(dot(mo,mo)>1e-4){vec2 m1=mv*.31,m2=mv.yx*.083;t1=vec4(0);t2=t1;float l1=max(ld-1.69,log2(length(mv)*70.)),l2=max(ld-3.59,log2(length(mv)*19.));for(int i=0;i<4;i++){float j=(float(i)-1.5)*.25;t1+=textureLod(tD,x1*.31+m1*j,min(l1,2.));t2+=textureLod(tD,x1.yx*.083+.37+m2*j,min(l2,2.));}t1=t1*.5-1.;t2=t2*.5-1.;}
+  else{t1=textureLod(tD,x1*.31,ld-1.69)*2.-1.;t2=textureLod(tD,x1.yx*.083+.37,ld-3.59)*2.-1.;}
   float pat=smoothstep(.35,.65,noi(vec3(P.xz*.031,.2),0.).r),keep=1.-smoothstep(.0,.03,-tr);
-  vec2 ds=(t1.xy*.42*up*pat+t2.yx*.30*mix(.35,1.,up))*keep+t1.zw*.16+t2.wz*.14;
+  vec2 ds=(t1.xy*.42*up*pat+t2.yx*.30*mix(.35,1.,up))*keep+(t1.zw*.16+t2.wz*.14)*(1.+3.*smoothstep(.02,.10,abs(tr)));
   sl+=vec2(ds.x*w.x+ds.y*w.y,ds.x*w.y-ds.y*w.x);
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   // rock where it is too steep for snow
   float nl=dot(N,L_SUN),lit=a.z;
   lit*=shadow(P+N*.05);
-  vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20),d=max((nl+wr)/(1.+wr),0.),al=vec3(.90,.925,.95);
-  vec3 c=al*(S*d+ambient(N)*(.35+.65*sat(a.w*2.)))*.3183;
+  vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=vec3(.80,.825,.855);
+  vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.)))*.3183;
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
   // crystals: few and large, fixed to the snow, seen the same by both eyes
-  float gl=0.;if(D<140.){float lv=log2(max(D*.012,.02)),f0=fract(lv);for(int j=0;j<2;j++){float cs=exp2(floor(lv)+float(j))*3.;vec2 cp=P.xz/cs,ci=floor(cp);vec3 r=h31(dot(mod(ci,512.),vec2(1.,512.))+float(j)*7.);
-      vec2 o2=cp-ci-.25-.5*r.xy;vec3 fn=normalize(N+(h31(r.z*977.+3.)-.5)*1.3);float s=smoothstep(.982,.996,dot(fn,H))*smoothstep(.16,.05,length(o2));gl+=s*(j==0?1.-f0:f0);}}
+  float gl=0.;if(D<140.){float lv=log2(max(D*.012,.02)),f0=fract(lv);for(int j=0;j<2;j++){float cs=exp2(floor(lv)+float(j))*2.2;vec2 cp=P.xz/cs,ci=floor(cp);vec3 r=h31(dot(mod(ci,512.),vec2(1.,512.))+float(j)*7.);
+      vec2 o2=cp-ci-.25-.5*r.xy;vec3 fn=normalize(N+(h31(r.z*977.+3.)-.5)*1.3);float s=smoothstep(.982,.996,dot(fn,H))*smoothstep(.10,.03,length(o2));gl+=s*(j==0?1.-f0:f0);}}
   c+=S*gl*2.2*step(0.,nl)*smoothstep(1.5,6.,D);
   o=vec4(haze(c,P),1);
 }`;
@@ -77,7 +81,7 @@ function tile(ctx, T, jobs) {
 
 export function create(ctx) {
   ctx.ground = ground; const objects = [], jobs = [], land = ctx.water.land;
-  const T = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType); T.wrapS = T.wrapT = RepeatWrapping; T.minFilter = LinearMipmapLinearFilter; T.magFilter = LinearFilter; T.generateMipmaps = true; T.anisotropy = 8; tile(ctx, T, jobs);
+  const T = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType); T.wrapS = T.wrapT = RepeatWrapping; T.minFilter = LinearMipmapLinearFilter; T.magFilter = LinearFilter; T.generateMipmaps = true; tile(ctx, T, jobs);
   const HALF = 128, C = 64, NL = 9, S0 = .04, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
   // ---- the rings: 4 x 4 blocks each, the middle ones only in the finest
   const mat = ctx.mat({ vs: V_SNOW, fs: F_SNOW, uniforms: un, side: 'both', defs: '#define HALF ' + HALF + '.' }), blocks = [], IX = {}, index = (w, h) => { const k = w * 1000 + h; if (!IX[k]) { const I = [], v = w + 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * v + i; I.push(a, a + 1, a + v + 1, a, a + v + 1, a + v); } IX[k] = new BufferAttribute(new Uint16Array(I), 1); } return IX[k]; };
@@ -89,10 +93,11 @@ export function create(ctx) {
     o.onBeforeRender = () => { const u = ctx.U.value, x = q.c[0] - u[0], y = q.c[1] - u[1], z = q.c[2] - u[2], X = x * u[4] + y * u[5] + z * u[6], Y = x * u[8] + y * u[9] + z * u[10], Z = x * u[12] + y * u[13] + z * u[14], r = q.r, tx = u[11], ty = u[15], cx = u[16];
       const see = Z > -r && Math.abs(X / tx + Z * cx) < Z + r * Math.sqrt(1 / (tx * tx) + (1 + Math.abs(cx)) ** 2) && Math.abs(Y / ty) < Z + r * Math.sqrt(1 / (ty * ty) + 1); g.setDrawRange(0, see ? idx.count : 0); };
   }
+  const gear = createGear(ctx, land); objects.push(...gear.objects); jobs.push(...gear.jobs); const powder = createPowder(ctx, land, { G: un.G, M: un.M }); objects.push(...powder.objects); jobs.push(...powder.jobs);
   const E = [0, 0, 0], E1 = [0, 0, 0]; let t0 = null;
   function update(dt, time) {
     if (t0 === null) t0 = time; const t = Math.min(LEN, Math.max(0, time - t0)); ride(t, E); ride(Math.min(LEN, t + 1 / 48), E1);
-    G[0] = E[0]; G[1] = feet(t); G[2] = E[2]; G[3] = t; M[0] = E1[0] - E[0]; M[1] = E1[1] - E[1]; M[2] = E1[2] - E[2];
+    gear.update(t); G[0] = E[0]; G[1] = feet(t); G[2] = E[2]; G[3] = t; M[0] = E1[0] - E[0]; M[1] = E1[1] - E[1]; M[2] = E1[2] - E[2];
     for (let l = 0; l < NL; l++) { const s = S0 * 2 ** l; L[l * 4] = Math.round(E[0] / (2 * s)) * 2 * s; L[l * 4 + 1] = Math.round(E[2] / (2 * s)) * 2 * s; L[l * 4 + 2] = s; }
     for (const q of blocks) { const k = q.l * 4, s = L[k + 2]; q.c[0] = L[k] + q.x * s; q.c[2] = L[k + 1] + q.z * s; q.c[1] = ground(q.c[0], q.c[2]); q.r = C * s * 1.5 + 1; }
   }
