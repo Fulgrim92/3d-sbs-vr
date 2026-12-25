@@ -32,12 +32,12 @@ void main(){
 export const GLSL_RINGS = /*glsl*/`
 // slope of the rings that spread from what broke the surface at q, and white water there (z)
 vec3 rings(vec2 q){vec3 s=vec3(0);
-  for(int i=0;i<NRING;i++){if(Rk[i].w<.5)continue;vec4 g=Rg[i];vec2 d=q-g.xy;float t=g.z,k=Rk[i].x;if(q.y>150.)d.y+=.6*t;float r=length(d)+1e-3,sz=g.w,reach=(k>2.5&&k<3.5?1.6:1.)*(1.2+1.5*t)*(.6+.5*sqrt(sz));if(r>reach+1.5||abs(level(q)-Rk[i].z)>.5)continue;
+  for(int i=0;i<NRING;i++){if(Rk[i].w<.5)break;vec4 g=Rg[i];vec2 d=q-g.xy;float t=g.z,k=Rk[i].x;if(q.y>150.)d.y+=.6*t;float r=length(d)+1e-3,sz=g.w,reach=(k>2.5&&k<3.5?1.6:1.)*(1.2+1.5*t)*(.6+.5*sqrt(sz));if(r>reach+1.5||abs(level(q)-Rk[i].z)>.5)continue;
     float L=.16+.22*sqrt(sz)+.05*t,ph=6.2832*(r-(.62+.35*sqrt(sz))*t)/L,front=(r-(.62+.35*sqrt(sz))*t)/(L*(1.6+.9*t));float a=exp(-front*front)*min(sz,3.)*.34*exp(-t*.42)/sqrt(.35+r)*smoothstep(0.,.25,t);if(k>2.5&&k<3.5)a*=.5;
     s.xy+=d/r*a*cos(ph);
     if(k>.5&&k!=3.){float R=sz*(k>3.5?.95:k>1.5?.75:.30)*(1.-exp(-t*2.6))*(1.+.10*t),life=k>3.5?.20:k>1.5?.42:.9;s.z+=smoothstep(R*1.15,R*.35,r+.25*R*sin(atan(d.y,d.x)*5.+Rk[i].y*9.))*exp(-t*life)*smoothstep(0.,.15,t)*(k>1.5?1.15:.75);}
   }
-  for(int i=0;i<NWAKE;i++){vec4 w=Wk[i];if(w.z<=0.)continue;vec2 d=q-w.xy;float v=w.w,run=step(.05,v);vec2 dir=run>.5?-Wd[i].xy:vec2(0.,-1.);float U=max(v,.7*step(150.,w.y));if(U<.05)continue;float al=dot(d,dir),ac=dot(d,vec2(dir.y,-dir.x)),ab=abs(ac),len=w.z*9.;if(al<-w.z*1.6||al>len||ab>len*.5+w.z)continue;
+  for(int i=0;i<NWAKE;i++){if(float(i)>=Y[9].z)break;vec4 w=Wk[i];if(w.z<=0.)continue;vec2 d=q-w.xy;float v=w.w,run=step(.05,v);vec2 dir=run>.5?-Wd[i].xy:vec2(0.,-1.);float U=max(v,.7*step(150.,w.y));if(U<.05)continue;float al=dot(d,dir),ac=dot(d,vec2(dir.y,-dir.x)),ab=abs(ac),len=w.z*9.;if(al<-w.z*1.6||al>len||ab>len*.5+w.z)continue;
     float arm=ab-w.z*.35-max(al,0.)*.34,k=6.2832/(.10+.34*w.z),e=exp(-sq(arm/(.10+.10*w.z+.05*max(al,0.))))*smoothstep(len,len*.2,al)*smoothstep(-w.z*1.4,-w.z*.2,al);
     s.xy+=(vec2(dir.y,-dir.x)*sign(ac)*.9-dir*.45)*e*cos(arm*k)*.34*min(w.z*1.6,1.)*min(U,2.);s.z+=exp(-sq(ab/(w.z*.42+.03*max(al,0.))))*smoothstep(-w.z*1.1,-w.z*.5,al)*exp(-max(al,0.)/(w.z*(1.+1.6*U)))*min(U*.42,.8);}
   return s;}
