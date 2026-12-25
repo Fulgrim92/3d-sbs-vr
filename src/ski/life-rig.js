@@ -54,15 +54,16 @@ export class Actor {
     this.st = []; const D2 = [0, 0, 0];
     for (let l = 0; l < 4; l++) {
       const E = []; let on = true, from = T0 - 5, settle = 1e9; const O1 = off[l]; let last = F[0] - O1[0], fr = last - Math.floor(last); if (V[0] > .2 && fr > duty[0]) { on = false; from = 0; }
-      const land = (t) => { on = true; from = t; settle = 1e9; }, lift = (t) => { on = false; E.push([from, t]); };
+      const land = (t) => { on = true; from = t; settle = 1e9; }, lift = (t) => { on = false; E.push([from, t]); up = t; }; let up = -9;
       for (let i = 1; i < N; i++) {
         const t = T0 + i * DT, x = F[i] - O1[i], f = x - Math.floor(x), was = last - Math.floor(last), m = forced(l, t), step = Math.floor(x) > Math.floor(last); last = x;
         if (m == 0) { if (on) lift(t); } else if (m == 1) { if (!on) land(t); }
         else if (V[i] < .12) { if (!on) { if (settle > 1e8) settle = t + .16 + .05 * l; if (t > settle) land(t); } }
-        else if (on) { if (f > duty[i] && !(step && f < .5)) lift(t); } else if (step || (f < duty[i] && was < duty[i])) land(t);
+        else if (on) { const gone = L[i] - L[from < T0 ? 0 : this.ix(from)]; if ((f > duty[i] && !(step && f < .5)) || gone > leg * (from < T0 ? .5 + .1 * l : mix(1.4, 1.5, run[i]))) lift(t); } else if ((step || (f < duty[i] && was < duty[i])) && t - up > .09) land(t); // no foot stays behind longer than the leg can reach: while the gait changes the beat alone would let it
       }
       E.push(on ? [from, 1e6] : [1e5, 1e6]);
-      const SL = E.map(([a, b]) => { const tm = b > 1e5 && a > -1e5 ? Math.min(a + .12, this.t1) : a < T0 ? Math.max(T0, b - .1) : (a + b) / 2; this.foot(l, tm, D2); return [a, b, D2[0], D2[1], D2[2], this.yaw]; }); this.st.push(SL);
+      // a foot is set down where the body stands right above it in the middle of the way it goes over that foot
+      const SL = E.map(([a, b]) => { const way = (t) => { this.seat(t); return this.rd(L); }, la = way(Math.max(a, T0)), lb = way(Math.min(b, this.t1)), lm = b > 1e5 ? mix(la, lb, .75) : a < T0 ? mix(la, lb, .3) : (la + lb) / 2; let i = this.ix(Math.max(a, T0)); while (i < N - 1 && L[i] < lm) i++; const tm = lb - la < .02 ? (b > 1e5 ? Math.min(a + .12, this.t1) : Math.max(T0, b - .1)) : T0 + (i ? i - 1 + cl((lm - L[i - 1]) / Math.max(L[i] - L[i - 1], 1e-6), 0, 1) : 0) * DT; this.foot(l, tm, D2); return [a, b, D2[0], D2[1], D2[2], this.yaw]; }); this.st.push(SL);
       for (const e of SL) if (e[0] > T0 && e[0] < 1e4) this.steps.push([e[0], e[2], e[3], e[4], l, this.V[this.ix(e[0])], e[5], 0, l]);
       for (const e of SL) if (e[1] > T0 && e[1] < 1e4 && this.V[this.ix(e[1])] > 3) this.steps.push([e[1], e[2], e[3], e[4], l, this.V[this.ix(e[1])], e[5], 1, l]);
     }
@@ -121,7 +122,7 @@ export class Actor {
   }
   blink(t) { const u = (t + this.seed * 3.1) % 2.9; return u < .16 ? Math.sin(PI * u / .16) : 0; }
   headed(t, ph, k, wk) {
-    const S = this.S, D = this.D, J = S.ax.joints, q = this.L4, lw = this.look ? (this.look(t, q), cl(q[3], 0, 1)) : 0, base = this.neck + (this.neckAt ? this.neckAt(t) : 0) + (S.neck0 || 0) * Math.max(k, this.hopW); let yl = .05 * Math.sin(t * .9 + this.seed), pl = S.tilt * .4 + (this.neckAt ? this.neckAt(t) * .6 : 0) + this.el * .55;
+    const S = this.S, D = this.D, J = S.ax.joints, q = this.L4, lw = this.look ? (this.look(t, q), cl(q[3], 0, 1)) : 0, base = this.neck + (this.neckAt ? this.neckAt(t) : 0) + (S.neck0 || 0) * Math.max(k, this.hopW); let yl = .05 * Math.sin(t * .9 + this.seed), pl = S.tilt * .4 + (S.up || 0) * Math.max(k, this.hopW) + (this.neckAt ? this.neckAt(t) * .6 : 0) + this.el * .55;
     if (lw > 0) { this.at(CH, J[3], 1); const dx = q[0] - O[0], dy = q[1] - O[1] - (J[5][1] - J[3][1]) * this.scale, dz = q[2] - O[2]; yl = mix(yl, cl(wrap(Math.atan2(dx, dz) - this.yaw), -(this.turn || 1.5), this.turn || 1.5), lw); pl = mix(pl, cl(Math.atan2(dy, Math.hypot(dx, dz)), -.7, .7) + S.tilt * .6, lw); }
     const nod = .02 * wk * Math.cos(ph * 2 + 1) + .07 * k * Math.cos(ph - .45 * TAU), np = base + this.el * .35 + nod, up = this.hopW;
     R[0] = this.yaw + yl * .28; R[1] = mix(this.el, np, .55); R[2] = 0; qyp(D, NK1 * 8); this.at(CH, J[3], 1); this.pin(NK1, J[3], 1); R[0] = this.yaw + yl * .62; R[1] = np; qyp(D, NK2 * 8); this.at(NK1, J[4], 1); this.pin(NK2, J[4], 1);
