@@ -121,7 +121,10 @@ export const SCENES = [
       ['Prayer flags', 'lung ta, the wind horse', 'Blue, white, red, green, yellow: sky, air, fire, water, earth. The wind carries the prayers away.', spots([p.flags], .6, 9)],
       ['Chorten', 'a shrine of stacked stone', 'Those who pass walk round it clockwise. The lamp inside burns butter.', { ...spots([p.chorten], .9, 12), last: true }]]; } },
   { title: 'The Wave', text: 'Out beyond the reef at sunrise. Far away a storm has sent these waves across half an ocean.', len: 104, yaw: 0, sink: 0, mods: [wave, land, surfLife], says: [], pan: [[0, 0, 0], [104, 0, 0]], drift() {}, who() { return []; } },
-  { title: 'The Descent', text: 'From the roof of the world down through powder, ice and forest.', len: 156, yaw: 0, sink: 0, mods: [run, scenery, skiLife], says: [], pan: [[0, 0, 0], [156, 0, 0]], drift() {}, who() { return []; } }
+  { title: 'The Descent', text: 'From the roof of the world down through powder, ice and forest.', len: 156, yaw: 0, sink: 0, mods: [run, scenery, skiLife],
+    says: [[3, 'Diamond Dust', 'Tiny crystals of ice float in the cold air. Light bent on its way through them draws a ring round the sun.'], [17, 'Powder', 'Fresh snow is mostly air. What the skis throw up hangs behind you and shines when the sun stands behind it.'], [40, 'Ice Fall', 'Where a glacier runs over a step it breaks into towers of ice.'], [56, 'Inside the Glacier', 'Old ice swallows red light first, so what comes through is blue.'],
+      [84, 'Below the Tree Line', 'Snow lies like a blanket over the forest floor and keeps it warmer than the air above.'], [114, 'Avalanche', 'A cloud of powder snow can come down faster than two hundred kilometres an hour.'], [140, 'The Frozen Lake', 'The run ends here. Turn round and look back at the way you came.']],
+    pan: [[0, 0, 0], [3, 48, 4], [8, 40, 0], [12, 0, -14], [18, 0, -8], [24, 50, -4], [30, 0, -6], [35, -50, 2], [40, 0, 0], [54, 0, 0], [68, 0, -4], [71, 0, -22], [75, 0, -6], [90, 30, 2], [100, 0, 0], [113, -30, 4], [120, -70, 8], [128, -20, 2], [138, 0, 2], [148, 0, 2], [156, 0, 2]], drift() {}, who() { return []; } }
 ];
 
 // ---- a burst of bubbles round the viewer as he goes under

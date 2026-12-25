@@ -56,7 +56,8 @@ export function ground(x, z) {
   if (d > 0) {
     const H = crest(z), r = d * d / (d + mix(75, 32, sl)) * .72, k = ease(3, 30, r), w = 5 * noise(x / 46, z / 46) + 1.6 * noise(x / 17, z / 17), q = z * .075 + w * .32, s = Math.sin(q), s2 = Math.sin(q * 2.63 + 1.9 + w * .5);
     const sp = ((1 - Math.sqrt(s * s + .012)) * (7 + 6 * noise(z / 90, 4.4)) + (1 - Math.sqrt(s2 * s2 + .02)) * 3.2) * mix(1, .3, sl), top = H + sp * .9 - 4;
-    const e = r + sp * k * 1.2 - 2.5 * k; y += top - Math.sqrt((e - top) * (e - top) + 9) + 9 / (2 * top + 6);
+    let e = r + sp * k * 1.2 - 2.5 * k; const hg = ease(120, 260, e); if (hg > 0) e += hg * (46 * noise(z / 64, x / 90) + 20 * noise(z / 23 + 5, x / 31) - 33); // the great slope ends in a broken crest
+    y += top - Math.sqrt((e - top) * (e - top) + 9) + 9 / (2 * top + 6) - .45 * Math.max(0, e - top - 6);
   }
   // right: the rim with its cornice, steep on this side (lee), gentle on the other, and the long way down to the clouds
   d = o - wr(z);

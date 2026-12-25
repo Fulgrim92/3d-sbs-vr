@@ -16,7 +16,7 @@ float trackH(vec2 p){
   vec4 r=road(p.y);float e=(p.x-r.x)/sqrt(1.+r.y*r.y),a=abs(e);if(a>1.5)return 0.;
   float f=smoothstep(G.z+1.0,G.z+.30,p.y)*zoneT(p.y),T=r.z,s=e*(T<0.?-1.:1.),k=1.+.9*smoothstep(806.,801.,p.y)*step(799.,p.y); // s > 0 = inside of the turn
   vec4 nn=noi(vec3(p*.41,.3),1.)-.5;float n=nn.r,m=nn.g+nn.b*.5,h=-.15*k*exp(-pow(a/(.36+.10*sin(p.y*2.3+3.*sin(p.y*.77))*.5),4.));
-  h-=.055*(exp(-sq((e-.17)/.05))+exp(-sq((e+.17)/.05)));
+  h-=(.026+.02*nn.a)*(exp(-sq((e-.17+.02*n)/.07))+exp(-sq((e+.17+.02*m)/.07)));
   h+=(.05+.13*abs(T))*exp(-sq((s+.66+.3*n)/.21))*(1.+1.3*m)+.035*exp(-sq((s-.60)/.13))*(1.+1.5*m);
   return h*f;}
 `;
@@ -31,14 +31,16 @@ void main(){
 }`;
 const F_SNOW = GLSL_TRACK + /*glsl*/`in vec3 P;in float far;uniform sampler2D tNN,tNM,tNF,tD;
 void main(){
-  vec2 q=vec2(P.x-midX(P.z),P.z),k=which(q),dx=dFdx(P.xz),dz=dFdy(P.xz);vec3 e=eyeP()-P;float D=length(e);vec3 V=e/D;
-  vec2 u=(q-BF.xy)*BF.w+.5,gx=dFdx(q),gz=dFdy(q);vec4 a=vec4(0);
+  vec2 q=vec2(P.x-midX(P.z),P.z),k=which(q);vec3 e=eyeP()-P;float D=length(e);vec3 V=e/D;
+  // what one pixel covers of the ground, from the distance and the slant alone, so that it is the same on both sides of an edge between two faces of the film
+  float w0=pix(D),nv0=max(abs(dot(normalize(cross(dFdx(P),dFdy(P))),V)),.05);vec2 hd=normalize(e.xz+vec2(1e-5,0)),dx=vec2(hd.y,-hd.x)*w0,dz=hd*w0/nv0;float mz=.273*cos(P.z*.0105)+.2772*cos(P.z*.0231+1.1);
+  vec2 u=(q-BF.xy)*BF.w+.5,gx=vec2(dx.x-mz*dx.y,dx.y),gz=vec2(dz.x-mz*dz.y,dz.y);vec4 a=vec4(0);
   if(k.x<1.){vec2 sf=1./vec2(BFS),sm=1./vec2(BMS);if(k.y<1.)a=textureGrad(tNF,u*sf,gx*BF.w*sf,gz*BF.w*sf);if(k.y>0.)a=mix(a,textureGrad(tNM,((q-BM.xy)*BM.w+.5)*sm,gx*BM.w*sm,gz*BM.w*sm),k.y);}
   if(k.x>0.){vec2 sn=1./vec2(BNS);a=mix(a,textureGrad(tNN,((q-BN.xy)*BN.w+.5)*sn,gx*BN.w*sn,gz*BN.w*sn),k.x);}
   float up=1.-smoothstep(520.,860.,P.z),steepn=length(a.xy),px=max(length(dx),length(dz));
   // his track
   vec2 sl=a.xy;float tr=0.;
-  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.72;tr=t0*f;a.w*=1.+clamp(t0*2.4,-.5,.2);}
+  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.62;tr=t0*f;a.w*=1.+clamp(t0*2.4,-.5,.2);}
   // wind ripples and grain, smeared by his speed
   vec2 mo=M.xz*smoothstep(26.,8.,D),w=vec2(-.9128,.4085);
   #define ROT(v) vec2(dot(v,w),dot(v,vec2(w.y,-w.x)))
@@ -51,10 +53,13 @@ void main(){
   sl+=vec2(ds.x*w.x+ds.y*w.y,ds.x*w.y-ds.y*w.x);
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   // rock where it is too steep for snow
+  float rk=0.;if(steepn>.8){vec4 rn=noi(vec3(P.x*.021,P.y*.05,P.z*.021),0.),r2=noi(P*.13,0.);rk=smoothstep(1.0,1.16,steepn+(rn.r-.5)*.9+(r2.g-.5)*.5)*smoothstep(7.,14.,abs(q.x));N=normalize(N+(r2.rgb-.5)*rk*1.1);}
   float nl=dot(N,L_SUN),lit=a.z;
+  // under the glacier: no sun, and the light of its two mouths
+  float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-(P.z-597.)*.09)+.9*exp(-(730.-P.z)*.06),cv);lit*=1.-cv;
   lit*=shadow(P+N*.05);
-  vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=vec3(.80,.825,.855);
-  vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.)))*.3183;
+  vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.150,.135,.125)*(.6+.9*fract(P.y*.011+a.w)),rk);wr*=1.-rk;
+  vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
@@ -97,7 +102,7 @@ export function create(ctx) {
   const E = [0, 0, 0], E1 = [0, 0, 0]; let t0 = null;
   function update(dt, time) {
     if (t0 === null) t0 = time; const t = Math.min(LEN, Math.max(0, time - t0)); ride(t, E); ride(Math.min(LEN, t + 1 / 48), E1);
-    gear.update(t); G[0] = E[0]; G[1] = feet(t); G[2] = E[2]; G[3] = t; M[0] = E1[0] - E[0]; M[1] = E1[1] - E[1]; M[2] = E1[2] - E[2];
+    gear.update(t); powder.update(t); G[0] = E[0]; G[1] = feet(t); G[2] = E[2]; G[3] = t; M[0] = E1[0] - E[0]; M[1] = E1[1] - E[1]; M[2] = E1[2] - E[2];
     for (let l = 0; l < NL; l++) { const s = S0 * 2 ** l; L[l * 4] = Math.round(E[0] / (2 * s)) * 2 * s; L[l * 4 + 1] = Math.round(E[2] / (2 * s)) * 2 * s; L[l * 4 + 2] = s; }
     for (const q of blocks) { const k = q.l * 4, s = L[k + 2]; q.c[0] = L[k] + q.x * s; q.c[2] = L[k + 1] + q.z * s; q.c[1] = ground(q.c[0], q.c[2]); q.r = C * s * 1.5 + 1; }
   }
