@@ -74,7 +74,7 @@ export const DEF = {
 const F_BIRD = F_PLUME + /*glsl*/`
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.25,tl=0.,W=0.;gWrap=.15;
-  bool thin=id==5||id==6||id==7||id==9;float side=thin?dot(n,V):R.y;bool under=side<0.;float t=q.x,x=q.y;
+  bool sheer=id==5||id==6||id==7||id==9;float side=sheer?dot(n,V):R.y;bool under=side<0.;float t=q.x,x=q.y;
   if(id==5||id==6||id==7){
     vec4 z=noid(vec3(t*2.+q.w*7.,x*.35,q.w*3.),1.6,D);float w=id==6?.036:.032,sh=max(.045,.6*px/w),shaft=smoothstep(sh*1.6,sh*.6,abs(x))*min(1.,.05/sh),row=abs(rt3(R.z)),bar;
 #if WHO==0
@@ -83,19 +83,20 @@ void main(){
     c=mix(c,vec3(.034,.024,.018),smoothstep(id==6?.42:.62,id==6?.62:.78,t));c=mix(c,vec3(.20,.165,.13),(1.-bar)*smoothstep(.62,.15,t)*(under?.75:.35));if(under)c=mix(c*1.35,vec3(.12,.10,.082),.25*(1.-smoothstep(.5,.8,t)));
     c=mix(c,vec3(.30,.23,.15),shaft*.55);
 #elif WHO==1
-    bar=smoothstep(.72,.90,sin(t*30.+q.w*5.+x*x*.9)*.5+.5)*smoothstep(1.,.55,abs(x))*(under?.25:.8);c=mix(vec3(.84,.83,.81),vec3(.13,.115,.105),bar*.8);
+    // a female: broken dark bars on every feather but those of the face
+    bar=smoothstep(.62,.84,sin(t*27.+q.w*5.+x*x*.9)*.5+.5)*smoothstep(1.02,.62,abs(x))*(under?.32:.95)*smoothstep(.02,.2,t);c=mix(vec3(.84,.83,.81),vec3(.115,.092,.078),bar*.9);
 #elif WHO==2
     c=mix(vec3(.86,.855,.84),vec3(.80,.79,.77),smoothstep(.6,1.,abs(x)));
 #else
     c=id==7?mix(vec3(.035,.035,.040),vec3(.80,.79,.77),smoothstep(.26,.32,t)*smoothstep(.72,.66,t)):under?mix(vec3(.80,.79,.77),vec3(.36,.35,.35),smoothstep(.55,.95,t)):mix(vec3(.40,.375,.355),vec3(.15,.135,.13),smoothstep(.35,.9,t)*(id==6?1.:.7));
 #endif
-    c*=.80+.4*z.r;c*=1.-(under?.18:.34)*smoothstep(.1,1.,under?x:-x);float bb=sin((t*190.+abs(x)*9.)*3.);n=nrm(n+.05*bb*(1.-smoothstep(.0004,.0018,px))*V.yzx);tl=.6;gl=.2;W=1.;
+    c*=.80+.4*z.r;c*=1.-(under?.18:.34)*smoothstep(.1,1.,under?x:-x);float bb=sin((t*190.+abs(x)*9.)*3.);n=nrm(n+.05*bb*(1.-smoothstep(.0004,.0018,px))*V.yzx);tl=.6*thin(x);gl=.2;W=1.;
   }else if(id==4||id==9){
     vec3 f=id==9?vec3(t,x,h11(R.z*911.)):plume(vec2(M.x*26.+3.,pow(q.y,.85)*6.2));if(id==9)under=q.w<.5;float k=1.-smoothstep(.004,.022,px);
 #if WHO==0
     c=mix(vec3(.075,.052,.036),vec3(.16,.112,.070),smoothstep(.45,1.,f.x)*(.4+.6*f.z));if(!under)c=mix(c,vec3(.34,.25,.15),smoothstep(.35,.62,h11(f.z*77.))*smoothstep(.55,1.,f.x)*smoothstep(.0,.35,q.y)*(id==4?.6:.35));else c=mix(c,vec3(.13,.082,.05),.5);
 #elif WHO==1
-    c=mix(vec3(.85,.84,.82),vec3(.14,.12,.11),smoothstep(.62,.78,f.x)*smoothstep(.98,.86,f.x)*step(.62,f.z)*(under?.05:.6));
+    c=mix(vec3(.85,.84,.82),vec3(.14,.12,.11),smoothstep(.55,.68,f.x)*smoothstep(.98,.86,f.x)*step(.25,f.z)*(under?.12:.88));
 #elif WHO==2
     c=vec3(.87,.865,.85);
 #else
@@ -126,7 +127,7 @@ void main(){
     float nape=smoothstep(.20,.30,z)*smoothstep(-.035,.03,M.y+(w.r-.5)*.04);c=mix(vec3(.062,.042,.029),vec3(.115,.078,.050),f.z*.7+.3*smoothstep(.5,1.,f.x));c=mix(c,vec3(.52,.315,.115)*(.6+.5*smoothstep(.2,.9,f.x)),nape*.92);
     c=mix(c,vec3(.030,.022,.018),smoothstep(.034,.016,length(vec2(z-.362,(M.y-.036)*1.5)))*.7);c=mix(c,vec3(.24,.165,.095),smoothstep(-.09,-.13,M.y)*.4);
 #elif WHO==1
-    c=mix(vec3(.86,.85,.83),vec3(.15,.13,.12),smoothstep(.70,.80,f.x)*smoothstep(.99,.90,f.x)*smoothstep(.75,.25,abs(f.y))*step(.55,f.z)*smoothstep(-.03,.02,M.y)*smoothstep(.185,.13,z)*.6);
+    c=mix(vec3(.86,.85,.83),vec3(.15,.13,.12),smoothstep(.62,.74,f.x)*smoothstep(.99,.90,f.x)*smoothstep(.95,.45,abs(f.y))*step(.28,f.z)*mix(.42,.85,smoothstep(-.05,.0,M.y))*smoothstep(.175,.12,z-.06*step(.05,M.y)));
     vec2 e=vec2(abs(M.x)-.031,M.y-.034);float r=length(e);if(z>.17){c=mix(c,vec3(.80,.78,.75),.5);c*=1.-.35*smoothstep(.030,.018,r);c*=1.-.22*smoothstep(.008,.0,abs(length(e*vec2(1.,.85)-vec2(.008,-.004))-.050));}
 #elif WHO==2
     c=vec3(.87,.865,.85);c=mix(c,vec3(.78,.62,.36),smoothstep(.62,.80,z)*.22);
@@ -136,9 +137,9 @@ void main(){
     c*=1.-k*(WHO==2?.07:WHO==1?.10:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:WHO==1?.2:.5));gWrap=.32;gl=.08;
   }
 #if WHO==1
-  if(id!=2&&id!=8&&id!=9)c*=vec3(1.62,1.70,1.86); // white in the shade of the wood: snow and sky light it from all sides
+  if(id!=2&&id!=8&&id!=9)c*=vec3(1.30,1.36,1.46); // white in the shade of the wood: snow and sky light it from all sides
 #endif
-  n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.5;}
+  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.5;}
 #if WHO>0
   if(W>0.){gWrap=.3;}
 #endif

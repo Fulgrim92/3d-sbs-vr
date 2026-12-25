@@ -78,8 +78,8 @@ void rig(inout vec3 p,inout vec3 n,vec4 C,vec4 D){
     // wrist: sweeps back, and lags behind the arm in the stroke
     rot(p.xz,n.xz,vec2(WRX,WRZ),-b*h);
     rot(p.xy,n.xy,vec2(WRX,SHY),h*(HND+.035*load+am*HAND*(cos(C.x-1.)-.9*up)*(1.-st)-.05*f));
-    // elbow: its bend brings the wrist forward and in, the arm gets shorter and the secondaries slide over each other
-    rot(p.xz,n.xz,vec2(SHX,.0),smoothstep(0.,.4,w)*.50*f*(1.-full));p.x-=(min(r.x,WRX)-SHX)*mix(.36*f,.86,full);
+    // elbow: the wing comes forward on its way down; the bend brings the wrist forward and in, the arm gets shorter and the secondaries slide over each other
+    rot(p.xz,n.xz,vec2(SHX,.0),smoothstep(0.,.4,w)*(.50*f-.13*am*cos(C.x))*(1.-full));p.x-=(min(r.x,WRX)-SHX)*mix(.36*f,.86,full);
     rot(p.xy,n.xy,vec2(mix(SHX,WRX,.42),SHY),smoothstep(.30,.55,w)*(1.-full)*am*(.16*dn-.22*up));
     // twist: the leading edge goes down in the downstroke, up in the strike; when steering one wing gets more lift than the other
     rot(p.yz,n.yz,vec2(SHY,WRZ*.6),w*(.26*am*dn-.16*am*up-.35*st+TWIST));
@@ -113,6 +113,8 @@ vec3 plume(vec2 u){
   if(y<.62*(1.-4.*x*x)){r-=1.;y+=1.;}else x=fract(u.x+.5*mod(r,2.))-.5;
   return vec3(y/(1.+.62*(1.-4.*x*x)),x*2.,h11(floor(u.x+.5*mod(r,2.))*7.13+r*157.7+300.));
 }
+// light comes through a flight feather best where no neighbour lies over it: towards its edges
+float thin(float x){return .55+.85*smoothstep(.15,1.,abs(x));}
 // every small feather is a little roof: raised at its tip, sloping to both sides. B = the way to the tail in the world
 vec3 roof(vec3 n,vec3 f,float k){vec3 t=nrm(B-n*dot(B,n));return nrm(n+k*(t*(smoothstep(.75,1.,f.x)*.9-.22)+cross(n,t)*f.y*.45));}
 `;

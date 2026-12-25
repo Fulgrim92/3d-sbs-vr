@@ -30,13 +30,13 @@ const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x)
 // ---- building
 const hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
 
-const V = { // bearded vulture, metres
+export const V = { // bearded vulture, metres
   wing: { x: [.055, .63, .90], y: .045, thick: .050, nS: 18, nP: 10, nC: 16, slot: [.35, .60], alu: .13, covL: .120, covW: .027, secW: .036, priW: .043,
     le: (x) => .15 + .10 * ss(.08, .60, x) - .075 * ss(.62, .92, x), arm: (x) => .205 - .05 * ss(.1, .5, x) - .135 * ss(.52, .90, x),
-    secL: (u) => .385 - .015 * u - .02 * ss(.3, 0, u), priA: (g) => .14 + 1.20 * Math.pow(g, .74), priL: (g) => .325 + .325 * Math.pow(Math.sin(Math.min(1, g / .84) * Math.PI / 2), 1.2) - .12 * ss(.82, 1, g) },
+    secL: (u) => .385 - .015 * u - .02 * ss(.3, 0, u), point: [1.37, .0, .025] },
   tail: { r: .038, y: .012, z: -.27, w: .033, fan: .235, tip: .70, L: (m) => .47 - .17 * Math.pow(m, 1.15) }
 };
-function vulture(k) {
+export function vulture(k) {
   const L = 1.16, K = [[.44, .013, .040, .006], [.415, .024, .054, -.003], [.385, .033, .064, -.012], [.35, .038, .069, -.018], [.31, .042, .066, -.030], [.265, .054, .066, -.052], [.21, .076, .073, -.086], [.14, .100, .088, -.118], [.05, .112, .094, -.136], [-.05, .106, .088, -.132], [-.16, .084, .070, -.106], [-.26, .056, .046, -.066], [-.35, .026, .026, -.028]];
   const body = loft({ len: L, id: BODY, from: .5 - .44 / L, to: .5 + .35 / L, nose: .03, tail: .06, crowd: .25, seg: [num(40, k, 9), num(20, k, 6)], keys: K.map((r) => [.5 - r[0] / L, r[1], r[2], r[3], 2, .5]) }), P = [body];
   // the bill: deep, long, with a strong hook
@@ -72,14 +72,14 @@ function goose() { // seen from 120 m and more: few triangles, right outline. Wi
   const w = own({ p, q, i }); P.push(w, flip(w)); return finish(P);
 }
 
-const D_V = '#define HND -.05\n#define FLEX .36\n#define BOB .035\n#define SHX .075\n#define SHY .045\n#define WRX .63\n#define WRZ .20\n#define FEA .6\n#define BEND .17\n#define NECK vec3(.0,.17,.37)\n#define FLAP .52\n#define HAND .34\n#define DIH -.03\n#define TWIST D.w*s*.13\n#define SPREAD (.28*(load-1.)-.35*C.z)\n#define STEER D.w*.55\n';
+export const D_V = '#define HND -.05\n#define FLEX .36\n#define BOB .035\n#define SHX .075\n#define SHY .045\n#define WRX .63\n#define WRZ .20\n#define FEA .6\n#define BEND .17\n#define NECK vec3(.0,.17,.37)\n#define FLAP .52\n#define HAND .34\n#define DIH -.03\n#define TWIST D.w*s*.13\n#define SPREAD (.28*(load-1.)-.35*C.z)\n#define STEER D.w*.55\n';
 const D_C = '#define HND -.07\n#define FLEX .45\n#define BOB .005\n#define SHX .022\n#define SHY .014\n#define WRX .150\n#define WRZ .052\n#define FEA .2\n#define BEND .20\n#define NECK vec3(.004,.05,.10)\n#define FLAP .85\n#define HAND .5\n#define DIH .07\n#define TWIST 0.\n#define SPREAD (.55*(load-.8)*(1.-C.z)-.6*C.z)\n#define STEER D.z*.25\n#define LEGS D.w\n';
 const D_G = '#define HND -.07\n#define FLEX .26\n#define BOB .01\n#define SHX .06\n#define SHY .035\n#define WRX .36\n#define WRZ .12\n#define FEA .4\n#define BEND .1\n#define NECK vec3(.0,.17,.37)\n#define FLAP .62\n#define HAND .42\n#define DIH .04\n#define TWIST 0.\n#define SPREAD 0.\n#define STEER 0.\n';
 
 const F_VULT = F_PLUME + /*glsl*/`
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.3,tl=0.;gWrap=.12;
-  bool thin=id==5||id==6||id==7||id==9;float side=thin?dot(n,V):R.y;bool under=side<0.;
+  bool sheer=id==5||id==6||id==7||id==9;float side=sheer?dot(n,V):R.y;bool under=side<0.;
   if(id==5||id==6||id==7){
     // flight feathers: slate above with a silvery bloom, browner and paler below, a pale shaft
     float t=q.x,x=q.y,w=id==6?.038:.034,sh=max(.045,.6*px/w),ed=smoothstep(.55,1.,abs(x));
@@ -88,7 +88,7 @@ void main(){
     c*=.75+.5*z.r;c*=1.-(under?.25:.45)*smoothstep(.1,1.,under?x:-x);
     float bar=sin((t*190.+abs(x)*9.)*3.);n=nrm(n+.05*bar*(1.-smoothstep(.0004,.0018,px))*V.yzx);
     c=mix(c,vec3(.50,.44,.35),smoothstep(sh*1.6,sh*.6,abs(x))*min(1.,.05/sh)*(under?.9:.75)*(1.-.6*t));
-    tl=.55;gl=under?.2:.35;gAO=under?.9:1.;
+    tl=.55*thin(x);gl=under?.2:.35;gAO=under?.9:1.;
   }else if(id==4||id==9){
     // coverts: blackish, every feather with a pale streak along its shaft
     vec3 f=id==9?vec3(q.x,q.y,h11(R.z*911.)):plume(vec2(M.x*24.+3.,pow(q.y,.85)*5.6));if(id==9)under=q.w<.5;
@@ -115,7 +115,7 @@ void main(){
     c=mix(c,vec3(.014,.013,.014),smoothstep(.0045,-.0015,m+(v.b-.5)*.006)*smoothstep(.27,.31,z));
     n=roof(n,f,k*.6);gWrap=.3;gl=.16;
   }
-  n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.5;}
+  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.5;}
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
 }`;
 const F_CHOUGH = F_PLUME + /*glsl*/`

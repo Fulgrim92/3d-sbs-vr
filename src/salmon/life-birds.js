@@ -55,7 +55,7 @@ export const DEF = { eagle: mac({ ...EA, WHO: 0 }), young: mac({ ...EA, WHO: 1 }
 const F_BIRD = GLSL_LIFE + F_PLUME + /*glsl*/`
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.25,tl=0.;gWrap=.15;gRim=.35;
-  bool thin=id==5||id==6||id==7||id==9;float side=thin?dot(n,V):R.y;bool under=side<0.;float t=q.x,x=q.y,ax=abs(R.z);
+  bool sheer=id==5||id==6||id==7||id==9;float side=sheer?dot(n,V):R.y;bool under=side<0.;float t=q.x,x=q.y,ax=abs(R.z);
   if(id==5||id==6||id==7){
     vec4 z=noid(vec3(t*2.+q.w*7.,x*.35,q.w*3.),1.6,D);float w=id==6?.036:.032,sh=max(.045,.6*px/w),shaft=smoothstep(sh*1.6,sh*.6,abs(x))*min(1.,.05/sh);tl=.45;
 #if WHO==0
@@ -72,7 +72,7 @@ void main(){
 #else
     c=vec3(.055,.054,.054);
 #endif
-    c*=.80+.4*z.r;c*=1.-(under?.18:.34)*smoothstep(.1,1.,under?x:-x);float bb=sin((t*190.+abs(x)*9.)*3.);n=nrm(n+.05*bb*(1.-smoothstep(.0004,.0018,px))*V.yzx);gl=max(gl,.2);
+    c*=.80+.4*z.r;c*=1.-(under?.18:.34)*smoothstep(.1,1.,under?x:-x);float bb=sin((t*190.+abs(x)*9.)*3.);n=nrm(n+.05*bb*(1.-smoothstep(.0004,.0018,px))*V.yzx);gl=max(gl,.2);tl*=thin(x);
   }else if(id==4||id==9){
     vec3 f=id==9?vec3(t,x,h11(R.z*911.)):plume(vec2(M.x*(WHO==4?80.:26.)+3.,pow(q.y,.85)*6.2));if(id==9)under=q.w<.5;float k=1.-smoothstep(.004,.022,px);
 #if WHO==0
@@ -121,7 +121,7 @@ void main(){
 #endif
     c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=WHO==3?.55:.08;
   }
-  n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.4;}if(WHO==2)gWrap=.3;
+  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.4;}if(WHO==2)gWrap=.3;
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
 }`;
 

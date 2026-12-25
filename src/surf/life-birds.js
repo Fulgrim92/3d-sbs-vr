@@ -54,7 +54,7 @@ void main(){
   else if(id==3){c=mix(vec3(.02,.02,.024),vec3(.05,.10,.20),smoothstep(.115,.100,z));gl=.4;}
   else{c=vec3(.86,.87,.88);if(id==0)c=mix(c,vec3(.02),.85*(1.-smoothstep(.0055,.0075,length(vec2(z-.088,M.y-.0138)))));if(id==6)c=mix(c,vec3(.42,.40,.40),.5*(1.-smoothstep(.0,.10,abs(q.y))));}
   #endif
-  if(feath){c*=1.-.28*smoothstep(.15,1.,abs(q.y))-.10*under;tl=SP==2?.75:.30;n=facing(n,V);n=nrm(n+V*.25);gRim=.35;}
+  if(feath){c*=1.-.28*smoothstep(.15,1.,abs(q.y))-.10*under;tl=(SP==2?.75:.30)*thin(q.y);n=facing(n,V);n=nrm(n+V*.25);gRim=.35;}
   else if(id==0||id==4){float S=SP==0?1.:SP==1?.8:2.2;vec2 u=id==4?vec2(M.x*70.,q.y*7.)*vec2(S,1.):vec2(atan(M.y,abs(M.x))*6.,(.3-z)*70.*S);vec3 f=plume(u+9.);float k=1.-smoothstep(.0012/S,.005/S,px);c*=1.-k*.32*smoothstep(.7,1.,f.x);n=roof(n,f,k*.30);n=facing(n,V);gRim=.5;}
   else n=facing(n,V);
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
