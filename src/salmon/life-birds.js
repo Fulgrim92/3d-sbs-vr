@@ -25,7 +25,7 @@ const E = { // bald eagle: long plank of a wing, seven deep fingers, big head an
 export function eagle(k) {
   const L = .92, P = [loft({ len: L, id: BODY, from: .5 - .385 / L, to: .5 + .30 / L, nose: .05, tail: .06, crowd: .2, seg: [num(46, k, 9), num(24, k, 6)], keys: K6(L, [[.385, .013, .046, .008], [.370, .028, .060, -.006], [.345, .0385, .070, -.018], [.315, .0435, .074, -.027], [.285, .047, .073, -.037], [.25, .057, .072, -.053], [.20, .079, .077, -.081], [.13, .099, .083, -.108], [.04, .105, .085, -.121], [-.05, .097, .078, -.113], [-.14, .076, .061, -.089], [-.22, .049, .041, -.056], [-.30, .022, .022, -.026]]) })];
   P.push(loft({ len: L, id: BILL, from: .5 - .437 / L, to: .5 - .365 / L, nose: .1, tail: .02, seg: [num(16, k, 4), num(12, k, 5)], keys: K6(L, [[.437, .0032, .004, -.020], [.430, .0068, .023, -.021], [.416, .0108, .038, -.006], [.396, .0148, .0475, .002], [.365, .0190, .053, .002]]) }));
-  if (k > .5) { for (const s of [1, -1]) { P.push(ball({ r: .0125, sub: 2, id: EYE, at: [s * .0318, .043, .347], squash: [.55, 1, 1] })); P.push(tube({ id: BODY, seg: [6, 6], pts: [[s * .027, .058, .380, .0035], [s * .0365, .0575, .354, .0060], [s * .036, .055, .322, .004]] })); } }
+  if (k > .5) { for (const s of [1, -1]) { P.push(ball({ r: .0125, sub: 2, id: EYE, at: [s * .0318, .043, .347], squash: [.55, 1, 1] })); P.push(tube({ id: BODY, seg: [6, 6], pts: [[s * .024, .054, .372, .0010], [s * .0345, .0560, .352, .0050], [s * .037, .053, .318, .002]] })); } }
   if (k > .3) legs(P, .044, -.078, -.040, .205, .0098, .068, 1, .56, 3.3);
   tail(E.tail, k, P); wing(E.wing, k, P); return finish(P);
 }
@@ -82,14 +82,14 @@ void main(){
 #elif WHO==2
     c=under?vec3(.82):vec3(.37,.39,.41);
 #elif WHO==3
-    c=vec3(.016,.016,.021);gl=.55;
+    c=vec3(.016,.016,.021);gl=.38;
 #else
     c=vec3(.060,.059,.060);
 #endif
     c*=1.-(WHO==2?.10:.40)*smoothstep(.72,1.,f.x)*k;c*=.86+.28*f.z;if(id==4)n=roof(n,f,k*(WHO==2?.3:.8));else tl=.35;gRim=.4;
   }else if(id==3){
 #if WHO==0
-    c=mix(vec3(.78,.50,.045),vec3(.70,.42,.04),noi(M*9.,0.).r);c=mix(c,vec3(.35,.20,.03),smoothstep(.004,.0,abs(M.y-.002-.12*(M.z-.36)))*step(M.z,.41));gl=.62;
+    c=mix(vec3(.72,.47,.075),vec3(.64,.38,.055),noi(M*9.,0.).r);c=mix(c,vec3(.35,.20,.03),smoothstep(.004,.0,abs(M.y-.002-.12*(M.z-.36)))*step(M.z,.41));gl=.62;
 #elif WHO==1
     c=mix(vec3(.50,.36,.10),vec3(.050,.050,.056),smoothstep(.365,.390,M.z));gl=.55;
 #elif WHO==2
@@ -101,15 +101,15 @@ void main(){
   else if(id==11){c=vec3(.018);gl=.7;}
   else if(id==2){
 #if WHO<2
-    float r=length(M.zy-vec2(.347,.043))/.0125;c=mix(vec3(.004),WHO==0?vec3(.80,.66,.22):vec3(.30,.18,.07),smoothstep(.42,.50,r));c=mix(c,vec3(.02),smoothstep(.78,.90,r));
+    float r=length(M.zy-vec2(.347,.043))/.0125;c=mix(vec3(.003),WHO==0?vec3(.62,.47,.13):vec3(.24,.14,.05),smoothstep(.44,.52,r));c=mix(c,vec3(.015),smoothstep(.76,.88,r));
 #else
     c=vec3(.010);
 #endif
-    gl=.95;gWrap=0.;}
+    gl=.6;gWrap=gRim=0.;}
   else{
     float z=M.z,L0=WHO==4?.09:.5;float a=atan(M.y+.02,abs(M.x));vec4 w=noid(vec3(a*.55,M.x*2.,z*.8),1.7,D);vec3 f=plume(vec2(a*5.2+9.,(L0-z)*(WHO<2?26.:WHO==4?110.:34.))+(w.gb-.5));float k=1.-smoothstep(.003,.018,px);
 #if WHO==0
-    float hd=smoothstep(.198,.216,z+.020*(w.r-.5)-.022*f.x-.15*max(-M.y,0.)),tl0=smoothstep(-.20,-.215,z+.01*f.x);c=mix(vec3(.050,.036,.027),vec3(.105,.075,.052),f.z*.6+.4*smoothstep(.55,1.,f.x));c=mix(c,vec3(.86,.85,.81),max(hd,tl0));c=mix(c,vec3(.42,.32,.12),smoothstep(.026,.014,length(vec2(z-.360,(M.y-.030)*1.4)))*.5);
+    float hd=smoothstep(.198,.216,z+.020*(w.r-.5)-.022*f.x-.15*max(-M.y,0.)),tl0=smoothstep(-.20,-.215,z+.01*f.x);c=mix(vec3(.050,.036,.027),vec3(.105,.075,.052),f.z*.6+.4*smoothstep(.55,1.,f.x));c=mix(c,vec3(.78,.77,.73),max(hd,tl0));{vec2 e=vec2(z-.347,M.y-.043);c=mix(c,vec3(.17,.14,.09),hd*smoothstep(.021,.0135,length(e*vec2(.85,1.)))*.8);}c=mix(c,vec3(.42,.32,.12),smoothstep(.026,.014,length(vec2(z-.360,(M.y-.030)*1.4)))*.5);
 #elif WHO==1
     c=mix(vec3(.060,.042,.030),vec3(.140,.098,.062),f.z*.6+.4*smoothstep(.5,1.,f.x));c=mix(c,vec3(.50,.44,.35),step(.62,f.z)*smoothstep(.05,-.03,M.y)*smoothstep(.22,.1,z)*.7);
 #elif WHO==2
@@ -119,9 +119,9 @@ void main(){
 #else
     c=mix(vec3(.058,.055,.055),vec3(.085,.070,.060),smoothstep(.025,.05,z));
 #endif
-    c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=WHO==3?.55:.08;
+    c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=WHO==3?.34:.08;
   }
-  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.4;}if(WHO==2)gWrap=.3;
+  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.4;}if(WHO==2){gWrap=.3;c*=mix(vec3(1.),vec3(1.14,.96,.80),smoothstep(.3,-.3,dot(n,L_SUN)));} // white in the shade: less blue than sky and water make it
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
 }`;
 
