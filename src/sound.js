@@ -201,7 +201,7 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
 
   // ---- the running of it
   const need = () => [...(want && SCORE[want][0])];
-  const WIDE = { wave: 1, ski: 1, salmon: 1 }, TRIM = { reef: 1.75, giants: .95, midnight: 3.1, vents: .9 }; // so that no scene falls out of the film's loudness
+  const WIDE = { wave: 1, ski: 1, salmon: 1 }, TRIM = { reef: 1.75, giants: .95, midnight: 3.1, vents: .9, space7: 1.35, space9: 1.12, space12: .8, space13: 1.2 }; // so that no scene falls out of the film's loudness
   const fade = (T, v, sec) => { to(T.out.gain, v, sec / 4); to(T.wet.gain, v * .6, sec / 4); };
   const level = (tau) => { if (c) { now = c.currentTime; to(post.gain, off ? 0 : .47 * vol * vol, tau); } };
   const open = (id) => {
