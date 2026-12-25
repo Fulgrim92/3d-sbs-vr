@@ -55,10 +55,10 @@ void main(){
   float n=iS.y,t=G.w;life=5.2;float q=t/life-n,k=floor(q);age=(q-k)*life;float b=t-age;h=h31(iS.x*17.3+k*3.7+1.);vec3 h2=h31(iS.x*5.1+k*9.1+40.);
   vec4 a=way(b),v=way2(b);float T=a.w,out1=T>0.?-1.:1.,str=sat(abs(T)*1.15)*v.z;if(b<0.)str=0.;vec2 f=normalize(v.xy+vec2(0,.01)),sd1=vec2(f.y,-f.x);
   // most snow leaves the outer ski, low and to the side; a little boils up behind him all the time
-  float side=h.x<.82?out1:-out1,sp=length(v.xy);float on=step(.80,fract(h.x*7.13)),fo=f.y*0.+h2.z*1.0;vec3 u0=vec3(sd1*side*(1.2+4.6*h.y*str)+f*sp*mix(.12+.34*h2.x,.88,on),1.).xzy;u0.y=.5+3.4*str*h.z*(.5+.5*h2.y)+v.w*4.;
+  float side=h.x<.82?out1:-out1,sp=length(v.xy);float on=step(.80,fract(h.x*7.13)),fo=f.y*0.+h2.z*1.0;vec3 u0=vec3(sd1*side*(1.2+4.6*h.y*str+5.*h.y*v.w)+f*sp*mix(.12+.34*h2.x,.88,on),1.).xzy;u0.y=.5+3.4*str*h.z*(.5+.5*h2.y)+v.w*4.;
   float e=(1.-exp(-2.3*age))/2.3;P=a.xyz+vec3(sd1.x*side*.25+f.x*fo,.05,sd1.y*side*.25+f.y*fo)+u0*e+vec3(W[10].x,.0,W[10].y)*1.5*max(age-.4,0.)*smoothstep(0.,2.5,age);
   P.y-=.16*max(age-.5,0.)*(1.+.5*h.z);float g=land(P.xz);r=.16+.62*e*(1.+1.3*str*h2.z)+.13*age;P.y=max(P.y,g+r*.45);life=mix(life,1.1,on);
-  al=(.06+.94*str)*v.z*smoothstep(0.,.08,age)*pow(max(1.-age/life,0.),1.3)*mix(1.,.42,smoothstep(.2,1.8,age))+v.w*.3*smoothstep(life,1.,age);
+  al=(.06+.94*str)*v.z*smoothstep(0.,.08,age)*pow(max(1.-age/life,0.),1.3)*mix(1.,.42,smoothstep(.2,1.8,age))+v.w*.8*smoothstep(life,1.,age);r*=1.+.6*v.w;
 #endif
   vec3 e0=P-eyeP();float D=length(e0);if(al<=.004||out0(e0,r*(st>1.?3.:1.3))){gl_Position=vec4(2,2,2,1);u=vec2(0);c=vec4(0);sd=am=vec3(0);l2=vec2(0);hy=0.;return;}
   #if RIDGE==2
