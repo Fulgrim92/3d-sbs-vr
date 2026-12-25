@@ -80,11 +80,12 @@ void main(){
   vec3 n=normalize(n0-U*sl.x-Zt*sl.y);if(dot(n,V)<.01)n=normalize(n+V*(.02-dot(n,V)));
   float cv=dot(n,V),F=.02+.98*pow(1.-cv,5.)/(1.+3.*rough);
   // ---- reflection: sky, or the other side of the tube
-  vec3 R=reflect(-V,n),re=skyR(R,rough*30.);float in0=smoothstep(-9.,1.,s)*on*smoothstep(-.2,.35,dot(n0.xy,normalize(c.xy-P.xy))),sv=sunOver(P,s);
+  vec3 R=reflect(-V,n),re=skyR(R,rough*30.);float in0=smoothstep(-9.,1.,s)*on*smoothstep(-.2,.35,dot(n0.xy,normalize(c.xy-P.xy))),sv=1.;bool foamy=cov>.01&&f0+.06>th-wd*.3;
   if(in0>.001){vec3 ho=pipe(P+n0*.05,R,c,s);
     float up=smoothstep(110.,215.,ho.y)*smoothstep(372.,300.,ho.y),dk=.2+.8*exp(-max(ho.z-3.,0.)*.09);vec3 inner=mix(vec3(.010,.055,.080),vec3(.07,.34,.30),up)*dk;
-    re=mix(re,inner,in0*(1.-ho.x)*smoothstep(43.,80.,ho.y));sv*=mix(1.,pipe(P+n0*.05,L_SUN,c,s).x,in0);}
+    re=mix(re,inner,in0*(1.-ho.x)*smoothstep(43.,80.,ho.y));}
   vec3 H=normalize(V+L_SUN);float nh=max(dot(n,H),0.),al2=rough*rough;al2=max(al2*al2*4.,3e-4);float dg=al2/(3.14159*sq(nh*nh*(al2-1.)+1.)),nl=max(dot(n,L_SUN),0.);
+  if(foamy||dg*nl>.01){sv=sunOver(P,s);if(in0>.001&&sv>0.)sv*=mix(1.,pipe(P+n0*.05,L_SUN,c,s).x,in0);}
   vec3 spec=W[14].rgb*min(dg*.25/max(max(cv,nl),.08),14.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.))*step(.001,nl)*sv;
   // ---- light inside the water: the sun shines in from behind, gets greener the further it comes, and is scattered to the eye
   const vec3 kg=vec3(.60,.108,.112);float A=F;vec3 body=vec3(0);
@@ -102,7 +103,7 @@ void main(){
     body=mix(deep+g+thr*Tr,g,down);A=1.-(1.-F)*down;}
   vec3 col=body*(1.-F)+re*F+spec;
   // ---- foam
-  if(cov>.01&&f0+.06>th-wd*.3){
+  if(foamy){
     float fo=smoothstep(th-wd*.3,th+wd,f0+.10*(fr-.5))*smoothstep(0.,.08,cov);fo=max(fo,smoothstep(.86,1.,cov));
     float ao=1.-.72*in0*smoothstep(0.,1.,s/Y.x)*(1.-.55*exp(-max(s,0.)*.12));vec3 fn=normalize(n0+(n-n0)*2.+Zt*(fr-.5)*.5+U*(f0-.5)*.35);
     vec3 lit=W[14].rgb*sv*max(dot(fn,L_SUN)*.75+.25,0.)+ambient(fn)*ao+W[14].rgb*vec3(.5,.8,.75)*exp(-kg*a.w*1.2)*on*.55;
