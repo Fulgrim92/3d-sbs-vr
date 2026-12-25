@@ -19,14 +19,18 @@ export function bed(x, z) {
 }
 const V = /*glsl*/`uniform vec4 G;out vec3 P,N;void main(){P=position-vec3(G.x,0,0);N=normal;gl_Position=proj(P);}`;
 const F = /*glsl*/`uniform vec4 G;in vec3 P,N;
-void main(){vec3 X=P+vec3(G.x,0,0),E=nrm(eyeP()-P),n=nrm(N);float D=distance(P,eyeP());
-  vec4 a=noid(X,.043,D),b=noid(X,.21,D),c=noid(X,.9,D),e=noid(X,2.7,D);
-  float reef=smoothstep(.47,.60,a.r*.6+b.g*.42+(.5-n.y)*.0),rp=X.x*5.2+X.z*2.1+(a.b-.5)*22.+(b.r-.5)*5.,f=1.-smoothstep(.05,.3,pix(D)*6.);
-  vec3 sand=mix(vec3(.60,.55,.43),vec3(.78,.73,.60),a.b*.6+b.b*.4)*(.90+.16*sin(rp)*f*(1.-reef));n=nrm(n+vec3(.93,0,.37)*cos(rp)*.16*f*(1.-reef));
+void main(){vec3 X=P+vec3(G.x,0,0),n=nrm(N);float D=distance(P,eyeP()),px=pix(D);
+  // what is finer than the picture is left out before it is worked out: most of the floor is far away and seen at a slant
+  vec4 a=noid(X,.043,D),b=noid(X,.21,D),c=vec4(.5),e=c;float reef=smoothstep(.47,.60,a.r*.6+b.g*.42),f=1.-smoothstep(.05,.3,px*6.);
+  if(reef>0.&&px<.09){c=noid(X,.9,D);if(px<.03)e=noid(X,2.7,D);}
+  vec3 k=mix(vec3(.60,.55,.43),vec3(.78,.73,.60),a.b*.6+b.b*.4)*.90;
+  if(f>0.&&reef<1.){float rp=X.x*5.2+X.z*2.1+(a.b-.5)*22.+(b.r-.5)*5.;f*=1.-reef;k*=1.+.18*sin(rp)*f;n+=vec3(.93,0,.37)*cos(rp)*.16*f;}
   // low growth: heads and crusts of ochre, olive, violet and pale blue
-  float k=c.r+.4*b.b;vec3 g=mix(vec3(.16,.115,.050),vec3(.24,.21,.075),b.r);g=mix(g,vec3(.18,.095,.15),smoothstep(.58,.66,k-.15*b.g));g=mix(g,vec3(.12,.20,.19),smoothstep(.60,.72,a.g*.5+c.b*.5));g=mix(g,vec3(.42,.38,.24),smoothstep(.62,.70,c.g)*.6);
-  g*=.45+.9*c.g*(.6+.6*e.g);n=nrm(n+((c.rbr-.5)*1.5+(e.rbr-.5)*.8+(b.rbr-.5)*.9)*reef);
-  gAO=mix(1.,.45+.6*c.g,reef);o=vec4(shade(mix(sand,g,reef),P,n,E,.1,0.,vec3(0)),1);}`;
+  if(reef>0.){float h=c.r+.4*b.b;vec3 g=mix(vec3(.16,.115,.050),vec3(.24,.21,.075),b.r);g=mix(g,vec3(.18,.095,.15),smoothstep(.58,.66,h-.15*b.g));g=mix(g,vec3(.12,.20,.19),smoothstep(.60,.72,a.g*.5+c.b*.5));g=mix(g,vec3(.42,.38,.24),smoothstep(.62,.70,c.g)*.6);
+    g*=.45+.9*c.g*(.6+.6*e.g);n+=((c.rbr-.5)*1.5+(e.rbr-.5)*.8+(b.rbr-.5)*.9)*reef;k=mix(k,g,reef);}
+  // matt ground: the light of shade() without its highlights
+  n=nrm(n);float ao=mix(1.,.45+.6*c.g,reef),nl=dot(n,wL),u=n.y*.5+.5;vec3 S=sunAt(P)*caustic(P,0.)*(.35+.65*smoothstep(-.1,.6,nl));
+  o=vec4(haze(k*mix(wDown,wUp,u*u*(3.-2.*u))*exp(wK*(P.y-gTop+8.)*.8)*ao+S*k*max(nl,0.)*.55*(.4+.6*ao),P),1);}`;
 const VI = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
 void main(){vec3 p=position;M=p*iA.w+iD.w*7.;P=toWorld(p);N=qrot(iB,normal);q=vec4(color.rgb,p.y);t=vec4(0,iD.w,0,0);gl_Position=proj(P);}`;
 const FI = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
