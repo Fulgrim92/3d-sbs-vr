@@ -104,8 +104,8 @@ export class Actor {
   frame(l) { // chest at l metres, hips behind it on the same way: x, z, yaw, px, pz, yp
     const P = this.P, LB = this.LB; this.along(l, P); const x = this.x = P[0], z = this.z = P[1]; this.along(l - LB * .8, P); let dx = x - P[0], dz = z - P[1]; this.yaw = Math.atan2(dx, dz); this.along(l - LB * 1.5, P); dx = x - P[0]; dz = z - P[1]; const k = 1 / Math.max(Math.hypot(dx, dz), 1e-6); this.yp = Math.atan2(dx, dz); this.dx = dx * k; this.dz = dz * k; this.px = x - dx * k * LB; this.pz = z - dz * k * LB;
   }
-  neutral(l, o) { const S = this.S, s = this.s0 || this.scale, fr = l < 2, c = fr ? S.front[5] : S.hind[4], g = fr ? S.A : S.B, yaw = fr ? this.yaw : this.yp, sy = Math.sin(yaw), cy = Math.cos(yaw), wide = mix(S.heavy ? .80 : .92, .55, this.nr || 0), side = (l & 1 ? 1 : -1) * c[0] * wide * s, f = (c[2] - g[2]) * s + (this.nr || 0) * (fr ? .02 : .13) * this.h; o[0] = (fr ? this.x : this.px) + cy * side + sy * f; o[2] = (fr ? this.z : this.pz) - sy * side + cy * f; }
-  foot(l, t, o) { this.seat(t); this.nr = this.rd(this.run); this.frame(this.rd(this.L)); this.neutral(l, o); o[1] = this.H(o[0], o[2]) - this.sink; }
+  neutral(l, o) { const S = this.S, s = this.s0 || this.scale, fr = l < 2, c = fr ? S.front[5] : S.hind[4], g = fr ? S.A : S.B, yaw = fr ? this.yaw : this.yp, sy = Math.sin(yaw), cy = Math.cos(yaw), wide = mix(S.heavy ? .80 : .92, .55, this.nr || 0) * (this.wd || 1), side = (l & 1 ? 1 : -1) * c[0] * wide * s, f = (c[2] - g[2]) * s + (this.nr || 0) * (fr ? .02 : .13) * this.h; o[0] = (fr ? this.x : this.px) + cy * side + sy * f; o[2] = (fr ? this.z : this.pz) - sy * side + cy * f; }
+  foot(l, t, o) { this.wd = 1; if (l > 1 && this.rear.length) this.wd = 1.35; this.seat(t); this.nr = this.rd(this.run); this.frame(this.rd(this.L)); this.neutral(l, o); this.wd = 1; o[1] = this.H(o[0], o[2]) - this.sink; }
   root(l, i) { this.frame(this.L[i]); const S = this.S, s = this.scale, fr = l < 2, p = fr ? S.front[1] : S.hind[0], g = fr ? S.A : S.B, yaw = fr ? this.yaw : this.yp, sd = (l & 1 ? 1 : -1) * p[0] * s, f = (p[2] - g[2]) * s; O[0] = (fr ? this.x : this.px) + Math.cos(yaw) * sd + Math.sin(yaw) * f; O[2] = (fr ? this.z : this.pz) - Math.sin(yaw) * sd + Math.cos(yaw) * f; }
 
   // ---- everything about time t into the row D
@@ -178,7 +178,7 @@ const TP = [-.10, -.14, -.16, -.16, -.14, -.10, -.05, 0], TB = [-.35, -.4, -.45,
 
 // ---- the skin. K = shells, animals, first row, length of the fur; SHELL 1 draws the fur round it, layer by layer
 export const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;in vec4 bI,bW;in vec2 iR;
-out vec3 P,N,M,G;out vec4 q;out float e,h,wt;flat out vec4 k,ks;
+out vec3 P,N,M,G;out vec4 q;out float e,h,wt,mo;flat out vec4 k,ks;
 vec3 pp,nn,gg;
 vec3 of,oo;
 void bone(float b,int r,float w){if(w<=0.)return;int c=int(b)*2;vec4 a=texelFetch(tB,ivec2(c,r),0),t=texelFetch(tB,ivec2(c+1,r),0);pp+=w*(qrot(a,M)*t.w+t.xyz);nn+=w*qrot(a,N);gg+=w*qrot(a,G);oo+=w*t.w*qrot(a,of);}
@@ -189,14 +189,20 @@ void main(){
   k=texelFetch(tB,ivec2(70,r),0);ks=texelFetch(tB,ivec2(71,r),0);vec3 S=M;of=vec3(0);
   if(id==4){vec3 b=vec3(position.x<0.?-1.:1.,1,1)*HORN;S=b+(M-b)*ks.w;}
 #if SHELL
-  h=iR.y;float l=part.w*K.w*h;of=N*l*(1.-.25*h)+(G-vec3(0,.35,0)*h)*l*h*.8;if(id>0&&id<5)S=vec3(0);
+  h=iR.y;float l=part.w*K.w*h;of=N*l*(1.-.25*h)+(G-vec3(0,.35,0)*h)*l*h*.8;if(id>1&&id<5)S=vec3(0);
 #endif
   vec4 w=bW/dot(bW,vec4(1));vec3 m=M;M=S;pp=nn=gg=oo=vec3(0);bone(bI.x,r,w.x);bone(bI.y,r,w.y);bone(bI.z,r,w.z);bone(bI.w,r,w.w);M=m;
   // wet fur lies down in locks
-  wt=1.-smoothstep(-.10,.10,pp.y-k.y+(noi(m*2.7+k.w,0.).r-.5)*.24);P=pp+oo*mix(1.,.42,wt);N=nn;G=gg;e=color.r;gl_Position=proj(P);
+  wt=1.-smoothstep(-.10,.10,pp.y-k.y+(noi(m*2.7+k.w,0.).r-.5)*.24);P=pp+oo*mix(1.,.42,wt);
+#if SHELL
+  P.y-=wt*l*.55;if(id==6)P=uC.xyz-uF.xyz;
+#else
+  if(id==6){float a=AGE*(.55+.5*q.y)+q.x+k.w,u=fract(a)*(1.+q.y),f=max(u-.55,0.)/(.55+.5*q.y),y=pp.y-4.9*f*f,s=smoothstep(0.,.4,u)*step(pp.y,k.y)*step(k.x+.01,y)*step(uC.y,1e4);P=vec3(pp.x,y,pp.z)+N*vec3(1,1.+min(f*9.,2.6),1)*(.0052+.0026*fract(q.y*7.))*s;nn=N;}
+#endif
+ N=nn;G=gg;e=color.r;mo=color.g;gl_Position=proj(P);
 }`;
 export const F_SKIN = /*glsl*/`uniform sampler2D tPelt;uniform vec4 K;uniform vec4 I;
-in vec3 P,N,M,G;in vec4 q;in float e,h,wt;flat in vec4 k,ks;
+in vec3 P,N,M,G;in vec4 q;in float e,h,wt,mo;flat in vec4 k,ks;
 void main(){
 #if SHELL
   if(P.y<k.x+.015&&uC.y>k.x)discard;
@@ -210,11 +216,13 @@ void main(){
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
     float r=length(q.xy*vec2(PUPIL,1.)),r1=length(q.xy),b=smoothstep(-.05,.05,q.y-1.+k.z*1.6);vec3 i=I.rgb*(.55+.75*smoothstep(.30,.62,r1))*(.8+.4*noi(vec3(q.xy*.8,.3),0.).r);
     a=mix(mix(vec3(.004),i,smoothstep(.40,.50,r)),vec3(.006),smoothstep(.74,.86,r1));a=mix(a,vec3(.030,.026,.024),b);gl=(1.-b)*.96;fur=0.;gAO=.9;}
-  else if(id==3){a=mix(vec3(.13,.105,.08),vec3(.055,.047,.040),smoothstep(.1,.9,q.x))*(.7+.6*z.r);gl=.30;fur=0.;gWrap=.1;gAO=1.;}
+  else if(id==3){a=mix(vec3(.13,.105,.08),vec3(.055,.047,.040),smoothstep(.1,.9,q.x))*(.7+.6*z.r);gl=.30;fur=0.;gWrap=.1;gAO=1.;if(M.y>.5){a=q.y>.5?vec3(.62,.56,.43):vec3(.33,.12,.10);gl=.6;gAO=.7;}}
   else if(id==4){a=mix(vec3(.105,.075,.052),vec3(.42,.36,.27),smoothstep(.72,1.,q.x))*(.65+.7*z.r);gl=.25;fur=0.;gWrap=.1;gAO=1.;}
   if(fur>0.){a*=1.+(z.r-.5)*.75+(y.b-.5)*.55+(w4.g-.5)*.35;n=nrm(n+(z.rgb-.5)*.45+(y.rgb-.5)*.60+(w4.rgb-.5)*.35);
     // wet hair: dark, in pointed locks, with the shine of the film of water
     a*=mix(vec3(1.),vec3(.40,.38,.36),wt);gl=max(gl,wt*(.35+.35*smoothstep(.45,.75,y.r)));}
+  if(id==6){a=vec3(.10,.11,.12);gl=.95;fur=0.;gAO=1.;gWrap=.6;}
+  if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.5,m);fur*=1.-m;}
   n=nrm(n+V*max(0.,.12-dot(n,V)));
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
