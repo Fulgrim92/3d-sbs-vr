@@ -19,6 +19,7 @@ import * as giants from './giants.js';
 import * as moreReef from './more-reef.js';
 import * as moreBlue from './more-blue.js';
 import * as moreDark from './more-dark.js';
+import * as moreVents from './more-vents.js';
 import * as glow from './glow.js';
 import * as abyss from './abyss.js';
 import * as terrain from '../peak/terrain.js';
@@ -93,7 +94,7 @@ export const SCENES = [
       ['Deep-sea anglerfish', 'Ceratioidei', 'She mostly hangs still and drifts. Bacteria make the light in her lure.', one(f.angler, .13, 4.5)],
       ['Dumbo octopus', 'Cirrata', 'Cruises on seven to sixteen strokes of its fins a minute.', one(f.dumbo, .2, 5)],
       ['Lanternfish', 'Myctophidae', 'Climbs towards the surface at dusk and sinks back before dawn.', { ...arr(t.lantern.A, t.lantern.n, .04, 1.8), last: true }]]; } },
-  { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 76, yaw: 14, sink: 1.0, mods: [abyss, glow],
+  { title: 'Black Smokers', text: 'Two and a half kilometres down. Water at some 350 degrees bursts out of the rock and turns to black smoke as it meets the cold sea.', len: 88, yaw: 14, sink: 1.0, mods: [abyss, glow, moreVents],
     says: [[23, 'Giant Tube Worms', 'No mouth and no gut. Bacteria inside them live on what the vent pours out, and feed them. No sunlight needed.'], [45, 'Dumbo Octopus', 'It rows with two fins shaped like ears. Its family holds the depth record for all octopuses: almost seven kilometres.'], [61, 'Upside-Down Pool', 'Hot water rises, and is caught under the ledge. Where it meets the cold sea it shines like a mirror.']],
     pan: [[0, 0, 0], [11, 4, -5], [21, 27, -18], [28, 27, -20], [37, -38, 2], [41, -34, 5], [47, 2, 5], [54, 0, 7], [62, 18, 11], [78, 20, 13]],
     drift(t, V) { V[0] += .08 * Math.sin(t * .13); V[1] += .05 * Math.sin(t * .21); },

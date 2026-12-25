@@ -12,7 +12,7 @@ export const PATHS = [
   // The Midnight Zone: sinking forward through the living lights
   [[0, 0, .45, -3.2], [22, -.05, .22, -.75], [36, .03, .1, .95], [52, .1, 0, 2.7], [68, .22, .05, 3.85], [84, .3, .12, 4.45]],
   // Black Smokers: in between the chimneys, close past the tube worms
-  [[0, -.95, .3, -2.2], [16, -.8, .0, .2], [30, -.62, .05, 2.2], [40, -.45, .25, 3.65], [52, .15, .5, 4.7], [74, 1.15, .8, 5.5]],
+  [[0, -.95, .3, -2.2], [16, -.8, .0, .2], [30, -.62, .05, 2.2], [40, -.45, .25, 3.65], [52, .15, .5, 4.7], [74, 1.05, .8, 5.35], [89, .95, 1.75, 5.05]],
   // Roof of the World: up through the snow to the first light, a stop for the leopard, on past the chorten, and out to the edge above the clouds
   [[0, -.3, 0, -5.8], [15, -.05, 0, -.4], [19, 0, 0, 0], [36, 0, 0, .1], [48, .15, 0, 3.7], [52, .15, 0, 4.0], [67, .1, 0, 4.1], [85, -.1, 0, 9.6], [93, -.15, 0, 10.2]]
 ];
