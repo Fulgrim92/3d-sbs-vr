@@ -71,7 +71,7 @@ const p0 = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
 export class Swimmer {
   constructor(swarm, i, o) {
     Object.assign(this, { swarm, i, L: 2, scale: 1, bank: .25, drift: .3, on: () => 1, f: 1.3, arch: 1, spin: [], off: 0 }, o); this.d = 99;
-    const w = this.way, n = this.n = w.n, F = this.F = new Float32Array(n); let s = this.off * TAU; for (let k = 0; k < n; k++) { const t = w.a + k / HZ, v = this.speed(t); F[k] = s; s += TAU * Math.max(.35, this.f * v / this.L) / HZ * (.25 + .75 * this.on(t)); }
+    const w = this.way, n = this.n = w.n, F = this.F = new Float32Array(n); let s = this.off * TAU; for (let k = 0; k < n; k++) { const t = w.a + k / HZ, v = this.speed(t); F[k] = s; s += TAU * Math.max(this.fmin ?? .35, this.f * v / this.L) / HZ * (.25 + .75 * this.on(t)); }
   }
   speed(t) { this.way.at(t - .1, p0); this.way.at(t + .1, p1); return Math.hypot((p1[0] - p0[0]) * 5 + this.drift * drift(t), (p1[1] - p0[1]) * 5, (p1[2] - p0[2]) * 5); }
   hide() { this.swarm.A[this.i * 4 + 3] = 0; this.d = 99; }

@@ -49,7 +49,7 @@ export function create(ctx) {
   dolphin('dolphins greet him under water', 90, 104.5, sea([[90, -2, -1.4, 19], [92.5, .6, -1.6, 11], [95, 2.4, -1.9, 3.6], [97, 1.8, -1.6, -2.6], [99.5, -2.8, -1.5, -4], [102, -4.6, -1.9, 3], [104.5, -2.6, -2.2, 12]]), [], { drift: 0, scale: .97 });
 
   // ================ turtles
-  const turtle = (name, i, w, o) => add(name, () => { const s = new Swimmer(B.turtle, i, { L: 1.25, f: .55, bank: .1, drift: .2, off: i * .4, way: w(), ...o }); s.pose = o.pose; return s; });
+  const turtle = (name, i, w, o) => add(name, () => { const s = new Swimmer(B.turtle, i, { L: 1.25, f: .38, fmin: .22, bank: .1, drift: .2, off: i * .4, way: w(), ...o }); s.pose = o.pose; return s; });
   turtle('green turtle comes up for breath', 0, () => { const f = keys([[-.5, 2.9, -.55, 2.0], [1.2, 2.3, -.38, 1.8], [2.4, 2.02, -.25, 1.55], [4.2, 1.80, -.25, 1.05], [5.6, 1.78, -.42, .45], [7.4, 2.0, -1.3, -.6], [10, 2.7, -3.2, -2.6], [12.5, 3.6, -4.3, -5]]), q = []; return new Way(-.5, 12.5, (t, o) => { f(t, q); o[0] = q[0]; o[2] = q[2]; o[1] = surface(q[0], q[2], t) + q[1]; }); }, { drift: 0, breath: (t) => ease(1.3, 2.3, t) * (1 - ease(4.3, 5.2, t)) });
   turtle('green turtle under water', 1, () => new Way(89.6, 105, sea([[89.6, -4.6, -5.4, 11.5], [93, -3.5, -5.5, 8.0], [97, -2.4, -5.4, 4.4], [100, -2.1, -5.2, 2.0], [102.5, -2.5, -4.9, .2], [105, -3.6, -4.4, -1.4]])), { drift: 0, breath: () => 0 });
   // ================ manta behind the glass of the wave

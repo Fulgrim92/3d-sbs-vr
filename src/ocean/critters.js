@@ -9,7 +9,7 @@ import { Crowd, cl, mix, ease, hash, TAU } from './crowd.js';
 export const SKINS = /*glsl*/`
 // how far a colour cell is open: M = place on the skin, m = brightness wanted 0 dark..1 pale
 vec3 chroma(vec3 M,float d,vec3 dark,vec3 mid,vec3 pale,float m,float rough,float seed){
-  vec4 a=noid(M+seed,3.2,d),b=noid(M+seed*3.,13.,d),e=noid(M,60.,d);float k=clamp(m+(a.r-.5)*rough*1.5+(b.g-.5)*rough*1.1,0.,1.);
+  vec4 a=noid(M+seed,4.5,d),b=noid(M+seed*3.,21.,d),e=noid(M,75.,d);float k=clamp(m+(a.r-.5)*rough*1.25+(b.g-.5)*rough*.85+(e.g-.5)*rough*.75,0.,1.);
   vec3 c=k<.5?mix(dark,mid,k*2.):mix(mid,pale,k*2.-1.);return c*(.80+.4*mix(.5,e.r,.8));}
 // dark bands that run over the animal
 float cloud(float x,float t,float on){float f=fract(x*1.6-t);return on*smoothstep(.0,.12,f)*smoothstep(.55,.38,f);}
@@ -23,7 +23,7 @@ export function octopus(ctx, objects, jobs, { size = 1, at, look, ground, when =
 vec3 arm(int a,float u,out vec3 T){float x=clamp(u,0.,.9999)*7.;int i=int(x);float f=x-float(i);int o=a*8;vec3 p0=K[o+max(i-1,0)].xyz,p1=K[o+i].xyz,p2=K[o+i+1].xyz,p3=K[o+min(i+2,7)].xyz;
   T=.5*((p2-p0)+2.*f*(2.*p0-5.*p1+4.*p2-p3)+3.*f*f*(3.*p1-p0-3.*p2+p3));return .5*(2.*p1+(p2-p0)*f+(2.*p0-5.*p1+4.*p2-p3)*f*f+(3.*p1-p0-3.*p2+p3)*f*f*f);}
 void main(){int id=partId(part);q=part;vec3 F=B[1].xyz,U=B[2].xyz,R=cross(U,F);
-  if(id==0){int a=int(part.x*8.+.5);float u=part.y,v=part.w*6.2832;vec3 T,C=arm(a,u,T);T=nrm(T+vec3(1e-5));vec3 S=nrm(cross(vec3(0,1,0),T)+R*1e-3),W=cross(T,S);float r=B[0].w*(.044*pow(1.-u,.9)+.0028)*(1.+.12*sin(u*150.));N=S*cos(v)+W*sin(v);P=C+N*r*vec3(1.,mix(1.,.8,step(sin(v),0.)),1.)+W*r*.55;M=vec3(cos(v)*.03,sin(v)*.03,u*.8+float(a)*2.3);}
+  if(id==0){int a=int(part.x*8.+.5);float u=part.y,v=part.w*6.2832;vec3 T,C=arm(a,u,T);T=nrm(T+vec3(1e-5));vec3 S=nrm(cross(vec3(0,1,0),T)+R*1e-3),W=cross(T,S);float r=B[0].w*(.044*pow(1.-u,.9)+.0028)*(1.+.030*sin(u*150.)+.05*sin(u*47.+part.x*9.));N=S*cos(v)+W*sin(v);P=C+N*r*vec3(1.,mix(1.,.8,step(sin(v),0.)),1.)+W*r*.55;M=vec3(cos(v)*.03,sin(v)*.03,u*.8+float(a)*2.3);}
   else if(id==3){ // the web between two arms, hollowed at its edge
     int a=int(part.x*8.+.5),b=(a+1)%8;float v=part.w,u=part.y*(.44-.17*sin(v*3.1416));vec3 T,T2,C=arm(a,u,T),D=arm(b,u,T2);float sag=sin(v*3.1416);P=mix(C,D,v)+U*B[0].w*(.012+.045*sag*(1.-part.y)-.02*sag*part.y);N=nrm(cross(D-C+vec3(1e-4),mix(T,T2,v)+vec3(0,1e-4,0)));if(N.y<0.)N=-N;M=vec3(u*.8,v*.12,float(a)*2.3);}
   else{vec3 p=position,n=normal;M=p;
@@ -36,13 +36,15 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
   c=chroma(X,D,vec3(${f(dark)}),mix(vec3(${f(mid)}),vec3(.45,.09,.05),B[3].x),vec3(${f(pale)}),B[1].w-cl*.6,.75,1.7);
   vec4 h=noid(X,24.,D);n=nrm(n+(h.rgb-.5)*(.5+.9*(1.-B[1].w)));
   if(id==0&&sin(q.w*6.2832)<-.25){float k=fract(q.y*26.);c=mix(c,vec3(.80,.66,.56),.75*smoothstep(.40,.30,abs(k-.5)));c*=.75+.25*smoothstep(.0,.2,abs(k-.5));}
-  if(id==2){vec3 e=nrm(M);float y=e.y;c=mix(vec3(.78,.62,.26),c,.25);c=mix(c,vec3(.004),smoothstep(.022,.012,abs(M.y-.066))*step(abs(M.z-.008),.011));g=1.1;}
+  if(id==2){ // the eye looks out of a hump of skin: a dark bar lying level, a gold rim, lids above and below
+    vec3 e=vec3(abs(M.x)-.031,M.y-.058,M.z-.004)/.0165;float w1=1.-.45*sq(e.z),up=.42*w1,lo=-.46*w1,lid=max(max(smoothstep(up-.04,up+.06,e.y),smoothstep(lo+.04,lo-.06,e.y)),smoothstep(.45,.25,e.x));
+    vec3 ir=mix(vec3(.34,.24,.09),vec3(.62,.52,.30),sat(.5+e.y+(h.r-.5)));ir=mix(ir,vec3(.05,.03,.02),smoothstep(.50,.85,abs(e.z)));float ba=smoothstep(.20,.12,abs(e.y+.02))*smoothstep(.60,.50,abs(e.z));c=mix(mix(ir,vec3(.004),ba),c*.85,lid);g=mix(1.2,.4,lid);}
   o=vec4(shade(c,P,n,V,g,id==3?.5:.12,vec3(0)),1);}` });
   const o1 = ctx.mesh(ctx.empty(), m, ORD.SOLID + 1); o1.visible = false; objects.push(o1);
   jobs.push(() => { const P = [], S = 34, R = 9; for (let a = 0; a < 8; a++) { P.push(sheet(S, R, false, (u, v) => [a / 8, u, v, a / 8, u, v], 0), sheet(6, 8, false, (u, v) => [a / 8, u, v, a / 8, u, v], 3)); }
     // the mantle hangs behind the eyes; the head is narrow between them
-    P.push(loft({ len: .30, id: 1, seg: [30, 20], nose: .12, tail: .16, keys: [[0, .026, .046, -.016], [.18, .044, .060, -.018], [.34, .040, .058, -.012], [.46, .050, .070, -.018], [.64, .070, .096, -.032], [.82, .064, .088, -.034], [1, .024, .046, -.006]], disp: (s, a) => .004 * Math.sin(a * 5 + s * 21) * Math.sin(s * 37) }));
-    { const b = P[P.length - 1]; for (let v = 2; v < b.p.length; v += 3) b.p[v] -= .085; } const e = ball({ r: .0185, sub: 3, id: 2, at: [.031, .062, .004], squash: [.8, .95, 1.05] }); P.push(e, mirror(e)); o1.geometry = merge(P); o1.geometry.boundingSphere = null; o1.userData.ok = 1; o1.frustumCulled = false; });
+    P.push(loft({ len: .30, id: 1, seg: [30, 20], nose: .12, tail: .16, keys: [[0, .026, .046, -.016], [.18, .044, .060, -.018], [.34, .040, .058, -.012], [.46, .050, .070, -.018], [.64, .070, .096, -.032], [.82, .064, .088, -.034], [1, .024, .046, -.006]], disp: (s, a, x, y, z) => .004 * Math.sin(a * 5 + s * 21) * Math.sin(s * 37) + .012 * Math.exp(-((y - .050) ** 2 + (z - .089) ** 2) / .0005) * smooth(.008, .02, Math.abs(x)) + .0035 * Math.sin(a * 3 + 1) * Math.sin(s * 9) * smooth(.5, .7, s) }));
+    { const b = P[P.length - 1]; for (let v = 2; v < b.p.length; v += 3) b.p[v] -= .085; } const e = ball({ r: .0165, sub: 3, id: 2, at: [.031, .058, .004], squash: [.95, .9, 1.1] }); P.push(e, mirror(e)); o1.geometry = merge(P); o1.geometry.boundingSphere = null; o1.userData.ok = 1; o1.frustumCulled = false; });
   const g = [0, 0, 0, 0, 1], l = [0, 0, 0, 0, 0, 0], h = [0, 0, 0, 0, 1]; let dist = 0, last = null;
   return { start() { dist = 0; last = null; }, at: B, update(dt, t, cam) {
     o1.visible = !!o1.userData.ok && t > when[0] && t < when[1]; if (!o1.visible) { return; }
