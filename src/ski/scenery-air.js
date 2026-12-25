@@ -41,7 +41,7 @@ float mist(vec3 P){
 void main(){
   float e=upOf(uv.y),az=uv.x*6.2831853;vec3 d=vec3(sin(az)*cos(e),sin(e),cos(az)*cos(e)),E=uC.xyz;
   vec4 S[3];float Z[3];for(int i=0;i<3;i++){S[i]=vec4(0,0,0,1);Z[i]=0.;}
-  ivec2 ip=ivec2(gl_FragCoord.xy)&3;float j=(float((ip.x*2+ip.y*3+((ip.x&ip.y)<<2))&7)+.5)/8.,c=dot(d,L_SUN);
+  ivec2 ip=ivec2(gl_FragCoord.xy)&3;ivec2 i0=ip&1,i1=ip>>1;float j=(float(4*(2*(i0.x^i0.y)+i0.y)+2*(i1.x^i1.y)+i1.y)+.5)/16.,c=dot(d,L_SUN);
   if(A.y>0.){
     float t=1.5+j*1.5,ph=.32+.55*pow(sat(c*.5+.5),4.)+1.5*pow(sat(c),12.);
     for(int i=0;i<72;i++){
@@ -67,8 +67,8 @@ const F_SHOW = PANO + /*glsl*/`in vec3 r;flat in int L;uniform highp sampler2D t
 vec4 lay(vec2 p){return L==0?textureLod(t0,p,0.):L==1?textureLod(t1,p,0.):textureLod(t2,p,0.);}
 vec2 at(vec3 d){return vec2(atan(d.x,d.z)*.15915494,vOf(asin(clamp(d.y,-1.,1.))));}
 void main(){vec3 d=normalize(r);vec2 u=at(d);float z=max(textureLod(t3,u,0.)[L],1.);d=normalize(d*z+eyeP()-uC.xyz);u=at(d);u.y=clamp(u.y,.002,.998);
-  vec2 s=vec2(${PW}.,${PH}.),x=u*s-.5,f=fract(x);x-=f;vec2 f2=f*f,f3=f2*f,w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,a=w0+w1,b=w2+w3,p0=(x-.5+w1/a)/s,p1=(x+1.5+w3/b)/s;
-  vec4 c=(lay(p0)*a.x+lay(vec2(p1.x,p0.y))*b.x)*a.y+(lay(vec2(p0.x,p1.y))*a.x+lay(p1)*b.x)*b.y;
+  // the march is jittered over 4 x 4 pixels: the mean of just that square (four linear taps) takes the pattern out again
+  vec2 e=1./vec2(${PW}.,${PH}.);vec4 c=(lay(u+e*vec2(-1,-1))+lay(u+e*vec2(1,-1))+lay(u+e*vec2(-1,1))+lay(u+e*vec2(1,1)))*.25;
   if(c.a<.003)discard;z=textureLod(t3,u,0.)[L]*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
   o=vec4(c.rgb*(1.+(ign(gl_FragCoord.xy)-.5)*.02),c.a);}`;
 

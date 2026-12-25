@@ -100,19 +100,18 @@ void main(){
   gVal=0.;float sh=shadow(P+N*.03);col+=sunAt(P)*sh*(mix(vec3(.03,.10,.15)+cr*.2,vec3(.70,.76,.82),snow)*max(L_SUN.y,0.)*.3183*1.6+pow(sat(dot(R,L_SUN)),220.)*1.6*fr*(1.-snow)*4.);
   float al=k*smoothstep(0.,.06,1.);o=vec4(haze(mix(col*1.,col,al),P),1);
 }`;
-const V_BEAM = /*glsl*/`flat out vec4 h;flat out float s;out vec3 P;
-void main(){vec3 L=L_SUN,X=normalize(cross(vec3(0,1,0),L)),Y=cross(L,X);h=part;float r=part.w*1.5,t=mix(-26.,3.,position.y);P=part.xyz+L*t+(X*cos(position.x)+Y*sin(position.x))*r;
-  float c=dot(L,normal);s=smoothstep(.985,.9985,c);gl_Position=s>.01?proj(P):vec4(2,2,2,1);}`;
-const F_BEAM = /*glsl*/`flat in vec4 h;flat in float s;in vec3 P;
+const V_BEAM = /*glsl*/`flat out vec4 h;flat out float s;out vec3 r;
+void main(){h=part;s=smoothstep(.985,.9985,dot(L_SUN,normal));vec2 n=position.xy;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=s>.01?vec4(n,.5,1):vec4(2,2,2,1);}`; // the whole picture, as the air of scenery-air.js: he goes right through them
+const F_BEAM = /*glsl*/`flat in vec4 h;flat in float s;in vec3 r;
 void main(){
-  vec3 E=eyeP(),v=normalize(P-E),L=L_SUN,w=E-h.xyz;float a=dot(v,L),b=dot(w,L);vec3 vp=v-L*a,wp=w-L*b;float A=dot(vp,vp),B=dot(vp,wp),r=h.w*1.08,C=dot(wp,wp)-r*r,D=B*B-A*C;if(D<=0.||A<1e-5)discard;
+  vec3 E=eyeP(),v=normalize(r),L=L_SUN,w=E-h.xyz;float a=dot(v,L),b=dot(w,L);vec3 vp=v-L*a,wp=w-L*b;float A=dot(vp,vp),B=dot(vp,wp),Q=h.w*1.08,C=dot(wp,wp)-Q*Q,D=B*B-A*C;if(D<=0.||A<1e-5)discard;
   D=sqrt(D);float t0=max((-B-D)/A,.0),t1=(-B+D)/A;
   // cut off at the floor, which falls by .36 a metre, and at the roof
   float fy=0.;vec3 F=vec3(0,1,.36);float f0=dot(E,F)-(FLOORK),fv=dot(v,F);if(fv<0.)t1=min(t1,-f0/fv);
   float up=(2.5-b)/(abs(a)<1e-4?1e-4:a);if(a>0.)t1=min(t1,up);else t0=max(t0,up);
-  if(t1<=t0||t1>90.)discard;float I=0.;for(int i=0;i<6;i++){float t=mix(t0,t1,(float(i)+.5)/6.);vec3 p=E+v*t,q=w+v*t;q-=L*dot(q,L);float e=1.-dot(q,q)/(r*r);vec4 n=noi(p*.21+vec3(0,-uTime*.03,uTime*.02),0.),m=noi(p*.9+vec3(uTime*.02,-uTime*.06,0),0.);I+=smoothstep(0.,.55,e)*(.45+1.3*sat(n.r*1.5-.3)+.5*(m.r-.5));}
+  if(t1<=t0||t1>90.)discard;float I=0.;for(int i=0;i<6;i++){float t=mix(t0,t1,(float(i)+.5)/6.);vec3 p=E+v*t,q=w+v*t;q-=L*dot(q,L);float e=1.-dot(q,q)/(Q*Q);vec4 n=noi(p*.21+vec3(0,-uTime*.03,uTime*.02),0.),m=noi(p*.9+vec3(uTime*.02,-uTime*.06,0),0.);I+=smoothstep(0.,.55,e)*(.45+1.3*sat(n.r*1.5-.3)+.5*(m.r-.5));}
   I*=min(t1-t0,9.+.25*(t1-t0))/6.;float c=dot(v,L),ph=.10+.9*pow(sat(c*.5+.5),6.)+.7*pow(sat(c),40.);
-  o=vec4(sunAt(P)*vec3(.92,.98,1.)*I*s*ph*.022*smoothstep(.0,.6,t1),0);
+  vec3 P=E+v*(t0+t1)*.5;o=vec4(sunAt(P)*vec3(.92,.98,1.)*I*s*ph*.022*smoothstep(.0,.6,t1),0);
 }`.replace('FLOORK', (() => { const z = 660; return (fall(z) + .36 * z).toFixed(2); })());
 
 // the face of broken ice: blocks that stand out or lie back, each with its own tilt; ledges where layers melt unlike each other; shallow scars. Metres outwards (minus) or inwards (plus)
@@ -181,8 +180,8 @@ export function create(ctx) {
   const fm = ctx.mat({ vs: V_FLOOR, fs: F_FLOOR }), fo = ctx.mesh(ctx.empty(), fm, ORD.SOLID + 1); objects.push(fo);
   jobs.push(() => { const p = [], n = [], q = [], I = [], nu = 60, nv = 460, a = Z0 + 1.5, b = Z1 - 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const z = a + (b - a) * j / nv, u = i / nu * 2 - 1, x = mid(z) + u * (tunR(z) + 1.3), h = (X, Z) => ground(X, Z) + .012 + .05 * sm(3.2, 6, Math.abs(X - mid(Z))) * (1 + vn(X * .8, Z * .5, 3)), y = h(x, z), e = .1, gx = (h(x + e, z) - y) / e, gz = (h(x, z + e) - y) / e, l = Math.hypot(gx, 1, gz); p.push(x, y, z); n.push(-gx / l, 1 / l, -gz / l); q.push(sm(0, 6, j) * sm(0, 8, nv - j), 0, 0, 0); } gridI(I, 0, nu, nv); fo.geometry = geo({ position: [p, 3], normal: [n, 3], part: [q, 4] }, I, fo.geometry); cull(ctx, fo, ...ballOf(fo)); });
   // ---- light in the air under the shafts
-  const bm = ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add', side: 'front' }); bm.depthTest = false; const be = ctx.mesh(ctx.empty(), bm, ORD.ADD - 2); objects.push(be);
-  jobs.push(() => { const p = [], q = [], I = []; for (const s of SHAFTS) { const v = p.length / 3, o = s.p.map((x, i) => x + s.d[i] * s.top); for (let j = 0; j <= 1; j++) for (let i = 0; i <= 20; i++) { p.push(i / 20 * 6.2832, j, 0); q.push(...o, s.r * .92); } gridI(I, v, 20, 1); for (const j of [0, 1]) for (let i = 1; i < 19; i++) { const e = v + j * 21; if (j) I.push(e, e + i, e + i + 1); else I.push(e, e + i + 1, e + i); } } const nn = SHAFTS.flatMap((s) => Array(42).fill(s.d).flat()); be.geometry = geo({ position: [p, 3], normal: [nn, 3], part: [q, 4] }, I, be.geometry); });
+  const bm = ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add', side: 'both' }); bm.depthTest = false; const be = ctx.mesh(ctx.empty(), bm, ORD.ADD - 2); objects.push(be);
+  jobs.push(() => { const p = [], q = [], n = []; for (const s of SHAFTS) { const o = s.p.map((x, i) => x + s.d[i] * s.top); for (const c of [[-1, -1], [3, -1], [-1, 3]]) { p.push(...c, 0); q.push(...o, s.r * .92); n.push(...s.d); } } be.geometry = geo({ position: [p, 3], normal: [n, 3], part: [q, 4] }, p.map((_, i) => i).slice(0, p.length / 3), be.geometry); });
 
   // ---- the chasm: walls of blue ice in front of the snow of run.js, whose edges are the same (ride.js ground)
   const wob = (x) => 3 * noise(x / 9, 5.5) + 1.2 * noise(x / 2.6, 9.5), inv = (t) => .5 - Math.sin(Math.asin(1 - 2 * cl(t, 0, 1)) / 3), tab = (f, n = 1024) => { const a = new Float32Array(n + 1); for (let i = 0; i <= n; i++) a[i] = f(-128 + 256 * i / n); return (x) => { const u = cl((x + 128) / 256 * n, 0, n - .001), i = u | 0; return a[i] + (a[i + 1] - a[i]) * (u - i); }; };
