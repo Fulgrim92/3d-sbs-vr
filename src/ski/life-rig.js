@@ -138,7 +138,7 @@ export class Actor {
     for (let i = 0; i < 8; i++) {
       let up = this.yp, pit; if (long) { // where the hips went .04 s per joint ago
         const l = L0 - this.LB - Math.max(this.v, 1) * .035 * i; this.along(l, P); const ax = P[0], az = P[1]; this.along(l - .5, P); if (Math.abs(ax - P[0]) + Math.abs(az - P[1]) > .05) up = y0 + wrap(Math.atan2(ax - P[0], az - P[1]) - y0) * .8; up += (sw * (.10 + .055 * i) * Math.sin(t * 1.55 - i * .62) + .05 * Math.sin(ph - i * .55) * wk + .10 * Math.sin(ph * .5 - i * .45 + this.seed) * k);
-        pit = mix(tp[i], id == 0 ? .10 - .02 * i : -.12, Math.max(k, this.hopW * .8)) + (id == 0 ? .30 : .20) * Math.sin(ph - i * .55 - 1.2) * k + this.el * .5 * (1 - i / 8); for (const p of this.hp) { const u = (t - p.t) / p.T; if (u > -.2 && u < 1.4) pit += .55 * Math.sin((u - i * .07) * PI * 1.3) * sm(-.2, .1, u) * sm(1.4, 1, u); }
+        pit = mix(tp[i], id == 0 ? .10 - .02 * i : -.12, Math.max(k, this.hopW * .8)) + (id == 0 ? .30 : .20) * Math.sin(ph - i * .55 - 1.2) * k + (id == 3 ? .70 : id == 2 ? .30 : .15) * wk + this.el * .5 * (1 - i / 8); for (const p of this.hp) { const u = (t - p.t) / p.T; if (u > -.2 && u < 1.4) pit += .55 * Math.sin((u - i * .07) * PI * 1.3) * sm(-.2, .1, u) * sm(1.4, 1, u); }
         const x = O[0], y = O[1], z = O[2], sn = cl((this.H(x - Math.sin(up) * len, z - Math.cos(up) * len) + .05 * s - y) / len, -.98, .9); if (Math.sin(pit) < sn) pit = Math.asin(sn); O[0] = x; O[1] = y; O[2] = z; }
       else pit = mix(-1.0 + .25 * Math.max(0, Math.sin(t * 9 + this.seed) - .6), .85, Math.max(k, this.hopW)) + this.el; // the flap: up in flight
       R[0] = up; R[1] = -pit; qyp(D, (TAIL + i) * 8); this.pin(TAIL + i, S.tj[i], 1); this.at(TAIL + i, S.tj[i + 1], 1); }
