@@ -1,10 +1,12 @@
 // The sound of The Salmon Run (scene 7): kelp forest, the hunters, the fjord, the river, the falls, and the still pool where it ends. Tools and instruments: sound-kit.js.
 //
-// Nothing here has times of its own: ACTS gives the acts, ride() and water() say when his ears are under water, how fast the river takes him, and where the falls are (the greatest step of water()).
+// The whales, orcas and sea lions are heard where they are: their ways, blows and leaps are read from salmon/life-cast.js. MEET holds the seconds of bears, wolves and birds, copied from salmon/life.js (they are not exported).
+// All else has no times of its own: ACTS gives the acts, ride() and water() say when his ears are under water, how fast the river takes him, and where the falls are (the greatest step of water()).
 // What is real and what is guessed. Fish-eating killer whales talk with discrete calls of rapid pulses, each pod its own (Ford 1989, Can. J. Zool. 67). Humpbacks that hunt together in Alaska and British Columbia
 //   give a long steady cry near 500 Hz before they lunge (Cerchio and Dahlheim 2001, Bioacoustics 11; pitch set to B here). A bald eagle, so large, has only a thin chitter; varied thrushes whistle one long
 //   note at a time, each at another height; loons wail near 1 kHz. Running water is bubbles: short tones that rise (van den Doel 2005). All contours are own inventions in the manner of these; strengths are estimates.
 import { ACTS, LEN, SPLIT, ride, water, when } from './salmon/ride.js';
+import * as CAST from './salmon/life-cast.js';
 import { TAU, R, up, smooth, lin, ping, ring, svf, add, fresh, finish, BAND, stage } from './sound-kit.js';
 const { sin, exp, min, max, abs, hypot, round } = Math;
 
@@ -38,6 +40,8 @@ export const MAKE = {
 };
 export const NEED = ['p', 't', 'w', 'c', 'g', 'b', 's', 'fizz', 'lap', 'stroke', 'plunge', 'chop', 'deep', 'click0', 'click1', 'orca0', 'orca1', 'orca2', 'dive', 'valley', 'wood', 'howl0', 'howl2', 'raven', 'drip', ...Object.keys(BAND), ...Object.keys(MAKE)];
 
+// [second, side -1..1]
+const MEET = { strike: [[45.6, .4], [61.4, -.35], [73.4, .4], [118.6, .45]], tumble: [55.5, -.4], wolves: [[70.6, -.6], [73.5, -.7]], pounce: [76.1, .5], cubs: [[78.7, .6], [80.6, .65], [84.2, .7]], mother: [82, .6], rivals: [84.9, 86.9, 91.1, -.6], dive: [94, -.55], swimmer: [97.6, .3], sitter: [97, .55], caught: [[99.5, -.35], [107.1, .3]], waiter: [102.8, -.5], old: [102.5, .6], otters: [[118.4, -.3], [121.5, 0], [125.5, .4], [128.6, .5]], heron: [[68.7, -.5], [127.5, .55]], white: [[125, -.6, .10], [130.5, -.5, .12], [134.6, -.45, .16]], lift: [132.6, -.45] };
 const P = new Float32Array(3), Q = new Float32Array(3);
 const depth = (t) => { ride(t, P); return water(P[0], P[2]) - P[1]; };                                     // + = his ears are under water
 const pace = (t) => { ride(max(0, t - .15), P); ride(min(LEN, t + .15), Q); return hypot(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]) / .3; };
@@ -52,6 +56,10 @@ export const salmon = (K) => {
   const mix = bus('fx'), mu = bus('music', .55), air = gain(1), veil = filt(15000), veil2 = filt(15000), wet = gain(1); link(air, veil, veil2, mix); link(wet, mix); veil.Q.value = veil2.Q.value = .5;
   let under = 1, v = 0, D = 0, high = 0; on(() => { const d = depth(K.age + .05), t = K.age; under = smooth(d / .3 + .5); if (t > SPLIT - 4) under = min(.28, under); /* half in, half out: the air wins, a little of the pool sounds through */ v = pace(t); ride(t, P); const q = P[2] - zf, far = hypot(q, 2); D = 1 / (1 + (far / (q > 0 ? 7 : 15)) ** (q > 0 ? 1.7 : 1.5)); high = q > 0 ? 1 : 0; to(veil.frequency, 15000 * .024 ** under, .05); to(veil2.frequency, 15000 * .04 ** under, .05); to(wet.gain, .06 + .94 * under, .08); });
   const n1 = K.noise, n2 = run('p', .81), deepr = room('deep', wet, .8), fjord = room('valley', air, .7), wood = room('wood', air, .6);
+  // where something is, seen from him: [side, metres], and the second in which it is nearest
+  const spot = (w, t) => { const q = w.at(max(w.a, min(w.b, t)), [0, 0, 0]); ride(t, P); const x = q[0] - P[0], d = hypot(x, q[1] - P[1], q[2] - P[2]); return [.85 * x / max(d, 2), d]; };
+  const nearest = (w) => { let b = w.a, m = 1e9; for (let t = w.a; t < w.b; t += .1) { const d = spot(w, t)[1]; if (d < m) { m = d; b = t; } } return b; };
+  const { ORCAS = [], HUMPS = [], LIONS = [], LUNGE = { t: A.hunt[1] }, FLUKE = { t: A.inlet[0] + 6 }, BREACH = { t1: A.inlet[0] + 16 } } = CAST;
   const seat = (q, dest, g, far) => { const p = pan(q, dest), s = gain(g); if (far) link(p, s, far); return p; };
   // ---- through the skin of the sea: the sound opens like a door, water runs off; or it closes
   for (const [t, down] of turns) cue(t, (d) => (down ? hit('plunge', d, .5, 1.2, wet) : (sweep(max(0, d - .25), 1.5, 500, 4200, .5, .8, mix, .3), hit('stroke', d, .7, .9, air), hit('lap', d + .3, .5, 1, air, 0, 2.5))));
@@ -63,22 +71,31 @@ export const salmon = (K) => {
     for (let i = 0; i < 6; i++) cue(frac(A.kelp, .1 + .155 * i), (d) => sweep(d, R(1.3, 2.1), 340, 900, .5, .6, i % 2 ? l : r, .35));
     [[.08, .5], [.42, .4], [.8, .45]].forEach(([u, q]) => cue(frac(A.kelp, u), (d) => hit('b', d, .5, q + .3, m)));
     // killer whales: clicks that search, calls that answer each other, nearer and nearer
-    const calls = [[.18, 0, 1, .3, 0], [.25, 1, .94, .22, 1], [.41, 2, 1, .4, 0], [.47, 0, 1.08, .3, 1], [.62, 1, 1, .6, 0], [.66, 0, .92, .5, 1], [.8, 2, 1.05, .7, 1], [.93, 0, 1, .8, 0]]; const muffle = filt(3600); link(muffle, m);
-    for (const [u, k, q, g2, p] of calls) cue(frac(A.kelp, u), (d) => hit('orca' + k, d, .26 * g2, q, p ? r : l)); for (const [u, n, g2] of [[.3, 1, .3], [.55, 1, .4], [.72, 0, .55], [.88, 0, .6]]) cue(frac(A.kelp, u), (d) => hit('click' + n, d, .5 * g2, .85, muffle));
-    for (const [u, k, q, p] of [[.12, 1, 1, 1], [.3, 0, 1.1, 0], [.5, 2, .95, 1]]) cue(frac(A.hunt, u), (d) => hit('orca' + k, d, .15, q, p ? r : l));
+    // Each call comes from the animal that is there; as it goes by, the water moves
+    const muffle = filt(3600); link(muffle, m);
+    const say = (i, t, f) => { if (!ORCAS[i]) return; const [x, d] = spot(ORCAS[i].way, t), p = seat(x, muffle, .5, deepr), g = 1.5 / (1 + d / 13); cue(t, (dd) => f(dd, g, p)); };
+    for (const [i, t, k, q, g2] of [[0, 4.4, 0, 1, .3], [2, 6.1, 1, .94, .24], [0, 9.6, 2, 1, .4], [1, 10.6, 1, 1.22, .3], [3, 13.6, 0, .92, .5], [4, 15.4, 1, 1, .4], [3, 18.6, 2, .96, .5], [5, 19.3, 0, 1.06, .6], [6, 21.8, 1, 1, .6], [5, 23.4, 2, 1.05, .5]]) say(i, t, (d, g, p) => hit('orca' + k, d, .30 * g2 * g, q, p));
+    for (const [i, t, n, g2] of [[0, 7.3, 1, .4], [3, 15.0, 1, .5], [5, 17.6, 1, .6], [5, 20.1, 0, .7]]) say(i, t, (d, g, p) => hit('click' + n, d, .5 * g2 * g, .85, p));
+    ORCAS.slice(0, 7).forEach((o) => { const t = nearest(o.way), [x, d0] = spot(o.way, t); cue(t - .9, (d) => sweep(d, 2.1, 260, 620, .55, 1.1 * (o.scale || 1) / (1 + d0 / 6), pan(x, wet), .45)); });
+    if (HUMPS[0]) { const t = nearest(HUMPS[0].way), [x] = spot(HUMPS[0].way, t); cue(t - 2, (d) => { sweep(d, 4.6, 120, 330, .7, 1, pan(x, wet), .45); hit('b', d + 1, .3, .4, pan(x, wet)); }); }
+    LIONS.forEach((w, i) => { const t = nearest(w), [x] = spot(w, t), p = seat(x, wet, .4, deepr); cue(t - .4, (d) => sweep(d, .9, 500, 1100, .5, .4, p, .4)); for (let j = 0; j < 2; j++) cue(t + .5 + j * .27 + i * .1, (d) => hit('bark', d, .09, R(.8, .92), p)); });
     // humpbacks hunt together: the long steady cry, again, and the last one climbs as they rush up
-    const cryAt = [.06, .22, .37].map((u) => frac(A.hunt, u)); cryAt.forEach((t, i) => cue(t, (d) => { call(1, d, i > 1 ? 2.6 : 2, .13, i > 1 ? [21, 21, 21, 24, 31] : [20.6, 21, 21, 20.9], l, 1); call(1, d + .12, 1.9, .06, [17, 17, 16.9], r, 1); }));
-    cue(frac(A.hunt, .5), (d) => { sweep(d, 2.4, 160, 520, .6, 1.4, wet, .7); hit('plunge', d + 1.1, .4, .85, wet); });
-    for (const u of [.33, .57, .7]) { const p = seat(u > .5 ? .5 : -.4, wet, .4, deepr); for (let i = 0; i < 4; i++) cue(frac(A.hunt, u) + i * .27, (d) => hit('bark', d, .10, R(.8, .92), p)); } }
+    const cryAt = [14.2, 10.2, 6.6].map((s) => LUNGE.t - s); cryAt.forEach((t, i) => cue(t, (d) => { call(1, d, i > 1 ? 2.6 : 2, .13, i > 1 ? [21, 21, 21, 24, 31] : [20.6, 21, 21, 20.9], l, 1); call(1, d + .12, 1.9, .06, [17, 17, 16.9], r, 1); }));
+    cue(LUNGE.t - 4.6, (d) => sweep(d, 3.2, 300, 1500, .6, .7, l, .7)); }                                                                                                 // the ring of bubbles closes
 
   // ---- the fjord: stillness with size. Blows roll off the walls, a breach comes back three times
   { const [a, b] = A.inlet, l = seat(-.55, air, .5, fjord), r = seat(.55, air, .5, fjord), c = seat(.1, air, .6, fjord), up2 = seat(.3, air, .25, fjord), at = (u) => frac(A.inlet, u), dry = () => 1 - under, sea = () => dry() * within([A.hunt[0], b - 1], 1, 5);
     bed(run('lap'), 1700, 0, air, () => .9 * sea(), .3); bed(n1, 260, -2, air, () => sea() * (.22 + .12 * sin(K.now * .5)), .6); bed(n2, 480, .5, l, () => .07 * sea() * drift(1.2), .6); bed(n1, 700, .5, seat(-.6, fjord, 0), () => .4 * sea(), 1); // far waterfalls on the walls
     bed(n2, 900, .5, air, () => dry() * .10 * (v / 4) ** 1.5, .3, () => 500 + 60 * v);
-    for (const [u, k, g, w, q] of [[.03, 0, .5, l, 1], [.12, 1, .4, r, 1], [.15, 1, .3, r, 1.08], [.2, 1, .26, r, .94], [.31, 0, .42, c, .93], [.5, 1, .34, l, 1.04], [.54, 1, .3, l, .95], [.72, 0, .5, r, .97], [.75, 2, .16, c, 1], [.88, 1, .24, l, 1]]) cue(at(u), (d) => hit('blow' + k, d, 1.6 * g, q, w));
-    cue(at(.4), (d) => hit('slap', d, 1.1, 1, l)); cue(at(.63), (d) => { hit('slap', d, .6, 1.2, c); hit('blow0', d + .5, .3, 1.1, c); });                                                      // a breach, a lunge
-    for (const [u, w, g] of [[.08, up2, .1], [.36, l, .07], [.57, up2, .1], [.86, r, .08]]) cue(at(u), (d) => hit('eagle', d, 1.8 * g, R(.96, 1.04), w));
-    for (let u = .02; u < .97; u += R(.03, .09)) { const w = [l, up2, r][R(0, 3) | 0], g = R(.035, .09), n = R(1, 4) | 0, q = R(.88, 1.12); for (let i = 0; i < n; i++) cue(at(u) + i * .34, (d) => hit('gull', d, g * (1 - i * .15), q * (1 - .03 * i), w)); }
+    // blows of orcas and humpbacks, each from its own back
+    ORCAS.forEach((o, i) => (o.blows || []).forEach((t) => { if (t < A.hunt[1] - 4) return; const [x, d0] = spot(o.way, t), p = seat(x, air, .6, fjord); cue(t, (d) => hit('blow' + ((o.scale || 1) < .6 ? 2 : 1), d, 1.5 * min(.5, 3.4 / (d0 + 2)), (1.12 - .12 * (o.scale || 1)) * [1, 1.05, .96][i % 3], p)); }));
+    { const p = seat(-.55, air, .7, fjord), t = LUNGE.t; cue(t - 1.2, (d) => sweep(d, 1.4, 200, 1500, .5, 1, p, .9)); cue(t - .35, (d) => hit('slap', d, .75, 1.12, p)); cue(t + 1.5, (d) => { hit('slap', d, .55, .95, p); hit('blow0', d + .7, .7, 1, p); }); cue(t + 2.9, (d) => hit('blow0', d, .5, .93, p)); for (let i = 0; i < 16; i++) cue(t - 1.4 + 2.6 * i / 16, (d) => hit('flap', d, R(.05, .16), R(.85, 1.25), i % 3 ? p : c)); }        // three mouths come up through the fish
+    cue(FLUKE.t - 2.3, (d) => hit('blow0', d, .6, .97, l)); cue(FLUKE.t + .3, (d) => { hit('stroke', d, .5, .8, l); sweep(d, 2.4, 900, 2600, .5, .22, l, .2); });                   // flukes, and the water that runs off them
+    { const p = seat(-.6, air, .8, fjord); cue(BREACH.t1 - 2.4, (d) => hit('stroke', d, .5, .75, p)); cue(BREACH.t1 - .12, (d) => hit('slap', d, 1.15, .96, p)); cue(BREACH.t1 + 3, (d) => hit('blow0', d, .4, 1.05, p)); }
+    MEET.strike.forEach(([t, x]) => { const p = seat(x, air, .3, fjord); cue(t - 1.5, (d) => sweep(d, 1.5, 500, 1900, .6, .5, p, .85)); cue(t, (d) => { hit('stroke', d, .5, 1.15, p); hit('flap', d + .1, .3, 1, p); for (let i = 0; i < 9; i++) sweep(d + .25 + i * .34, .3, 260, 620, .6, .5 * .8 ** i, p, .35); }); }); // an eagle takes a fish: air in the feathers, water, heavy wings
+    { const [t, x] = MEET.tumble, p = seat(x, air, .4, fjord); cue(t, (d) => hit('eagle', d, .24, 1.03, p)); cue(t + 1.7, (d) => hit('eagle', d, .2, .95, p)); }
+    for (const [u, w, g] of [[.08, up2, .1], [.34, l, .07], [.92, r, .08]]) cue(at(u), (d) => hit('eagle', d, 1.8 * g, R(.96, 1.04), w));
+    for (let u = -.1; u < .97; u += R(.03, .09) * (u < .2 ? .4 : 1)) { const w = [l, up2, r][R(0, 3) | 0], g = R(.035, .09), n = R(1, 4) | 0, q = R(.88, 1.12); for (let i = 0; i < n; i++) cue(at(u) + i * .34, (d) => hit('gull', d, g * (1 - i * .15), q * (1 - .03 * i), w)); }
     for (const [u, q] of [[.27, 1], [.8, .92]]) cue(at(u), (d) => { hit('raven', d, .1, q, l); hit('raven', d + .55, .08, q * .97, l); }); }
 
   // ---- the river: clear water over stones, tails that beat in the shallows, bears that breathe and grumble
@@ -86,11 +103,16 @@ export const salmon = (K) => {
   { const l = seat(-.6, air, .35, wood), r = seat(.6, air, .35, wood), nl = seat(-.35, air, .3, wood), nr = seat(.4, air, .3, wood), far = seat(-.3, fjord, 0), at = (u) => frac(A.river, u), fa = (u) => frac(A.falls, u), body = () => flow() * (1 - .82 * smooth((K.age - over - 1) / 6));
     bed(stream, 1900, 0, l, () => 2.5 * flow() * (1 - .62 * smooth((K.age - over) / 8)), .5); bed(stream2, 1500, 0, r, () => 2.3 * flow() * (1 - .62 * smooth((K.age - over) / 8)), .5); bed(n1, 780, .45, l, () => .26 * body(), .5, () => 620 + 300 * drift(2)); bed(n2, 1050, .45, r, () => .24 * body(), .5, () => 800 + 400 * drift(2.4)); bed(n2, 210, -2, air, () => .3 * body(), .5);
     for (let t = A.river[0] + 1; t < over - 1; t += R(.35, 1.5) * (t > A.falls[0] ? .8 : 1)) { const w = [l, nr, r, nl][R(0, 4) | 0], g = R(.07, .3), q = R(.8, 1.2); cue(t, (d) => hit('flap', d, g, q, w)); }
-    for (const [u, w, g] of [[.14, nr, .3], [.4, nl, .34], [.63, r, .24], [.85, nl, .3]]) cue(at(u), (d) => { hit('huff', d, g, .92, w); hit('huff', d + .5, g * .7, .86, w); });
-    cue(at(.27), (d) => hit('growl0', d, .2, 1, nr)); cue(at(.72), (d) => hit('growl1', d, .16, .92, l)); for (const [u, q] of [[.49, 1.05], [.55, 1.2], [.58, 1]]) cue(at(u), (d) => hit('cub', d, .09, q, r)); cue(at(.44), (d) => hit('stroke', d, .5, .8, nl)); cue(at(.66), (d) => hit('stroke', d, .4, .85, r));
+    const M = MEET, sd = {}, side = (x) => (sd[x] = sd[x] || seat(x, air, .3, wood)), say = (t, x, n, g, q = 1) => cue(t, (d) => hit(n, d, g, q, side(x)));
+    M.wolves.forEach(([t, x], i) => { say(t, x, 'stroke', .35, 1.1); say(t + .5, x, 'growl1', .12, 1.25 + .1 * i); });
+    { const [t, x] = M.pounce; for (let i = 0; i < 4; i++) say(t - 1.5 + i * .36, x, 'stroke', .3 + .06 * i, .95); say(t, x, 'stroke', .9, .72); say(t + .05, x, 'plunge', .35, 1.1); say(t + 1.3, x, 'huff', .4, .92); say(t + 1.9, x, 'huff', .28, .86); }
+    M.cubs.forEach(([t, x], i) => say(t, x, 'cub', .12, [1.05, 1.2, 1][i])); say(M.mother[0], M.mother[1], 'huff', .3, .95); say(M.mother[0] + .5, M.mother[1], 'growl1', .15, .95);
+    { const [a, b, c, x] = M.rivals; say(a, x, 'growl0', .34, 1); say(b, x, 'growl0', .5, .9); say(b + .5, x, 'growl1', .42, 1.05); say(b + 1.5, x, 'growl0', .42, 1.08); say(b + 2.5, x, 'stroke', .7, .8); say(c, x, 'growl1', .4, .9); say(c + .8, x, 'growl0', .32, 1); say(c + 1.9, x, 'stroke', .5, .8); say(c + 3, x, 'huff', .3, .85); }
+    M.heron.forEach(([t, x]) => say(t, x, 'flap', .16, 1.1));
     cue(at(.2), (d) => hit('howl0', d, .11, .97, far)); cue(at(.2) + 2.8, (d) => hit('howl2', d, .085, 1.02, far)); for (const u of [.09, .35, .78]) cue(at(u), (d) => hit('eagle', d, .07, R(.96, 1.04), r)); cue(at(.92), (d) => hit('raven', d, .1, .95, l));
-    for (const [u, w, g, n] of [[.12, nl, .3, 0], [.3, nr, .26, 1], [.52, nl, .3, 1], [.68, nr, .3, 0]]) cue(fa(u), (d) => hit('growl' + n, d, g, 1, w)); for (const u of [.2, .42, .6]) cue(fa(u), (d) => hit('eagle', d, .13, 1, r));
-    for (const u of [.24, .38, .47, .59, .7]) cue(fa(u), (d) => { hit('huff', d, .35, .9, u > .45 ? nr : nl); hit('stroke', d + .12, .6, .85, u > .45 ? nr : nl); }); }                                                  // a catch
+    say(M.dive[0], M.dive[1], 'plunge', .5, 1.05); say(M.dive[0], M.dive[1], 'stroke', .9, .75); say(M.dive[0] + 1.6, M.dive[1], 'huff', .4, .95); say(M.swimmer[0], M.swimmer[1], 'huff', .42, .85); say(M.swimmer[0] + 1.5, M.swimmer[1] - .2, 'huff', .4, .88); say(M.sitter[0], M.sitter[1], 'growl0', .28, .95);
+    say(M.waiter[0], M.waiter[1], 'growl0', .3, .85); say(M.old[0], M.old[1], 'growl1', .3, .85); for (const u of [.12, .5]) cue(fa(u), (d) => hit('eagle', d, .13, 1, r));
+    M.caught.forEach(([t, x]) => { say(t - .74, x, 'flap', .35, .9); say(t, x, 'taiko', .16, 1.9); say(t, x, 'flap', .5, 1.15); say(t + .5, x, 'huff', .4, .9); say(t + .9, x, 'flap', .4, .85); say(t + 1.7, x, 'growl0', .28, 1); }); }                                                                      // a fish leaps into an open mouth
 
   // ---- the falls: not hiss but weight. A broad low body, blows in it, a bright veil that only comes near the foot
   { const l = pan(-.55, air), r = pan(.55, air), here = () => (1 - .75 * under) * (1 - .82 * smooth((K.age - over - 1) / 11)) * D * within([A.river[0] + 6, LEN], 6, 1), edge = () => (high ? .45 : 1);
@@ -101,7 +123,8 @@ export const salmon = (K) => {
   { const [a, b] = A.home, at = (u) => frac(A.home, u), l = seat(-.5, air, .4, wood), r = seat(.5, air, .4, wood), far = seat(.35, fjord, 0), calm = () => within([over + 2, LEN], 4, 1);
     bed(n1, 420, .6, l, () => .22 * calm() * smooth(drift(1.1) * 1.4 - .2), .8, () => 320 + 260 * drift(1.1)); bed(n2, 560, .7, r, () => .16 * calm() * smooth(drift(1.3) * 1.4 - .2), .8, () => 420 + 300 * drift(1.3));
     [[.2, 0], [.42, 1], [.62, 2], [.83, 3]].forEach(([u, k], i) => cue(at(u), (d) => { hit('thrush' + k, d, .03, 1, i % 2 ? r : l); hit('thrush' + k, d, .05, 1, far); })); cue(at(.52), (d) => hit('loon', d, .2, 1, far));
-    for (const u of [.14, .3, .37, .56, .73]) cue(at(u), (d) => hit('flap', d, .05, .85, u > .35 ? l : r, 0, .4)); for (let i = 0; i < 6; i++) cue(at(.25 + .11 * i), (d) => hit('drip', d, .05, R(.7, 1.2), i % 2 ? l : r)); cue(at(.3), (d) => hit('huff', d, .13, .78, r)); }                                         // the white bear breathes out once
+    for (const u of [.2, .47, .73]) cue(at(u), (d) => hit('flap', d, .05, .85, u > .35 ? l : r, 0, .4)); for (let i = 0; i < 6; i++) cue(at(.25 + .11 * i), (d) => hit('drip', d, .05, R(.7, 1.2), i % 2 ? l : r)); MEET.otters.forEach(([t, x], i) => { const p = pan(x, air); cue(t, (d) => { hit('lap', d, .16, 1.5, p, 0, .9); hit('flap', d + .1, .06, 1.2, p); if (i & 1) hit('cub', d + .3, .02, 2.1, p); }); });
+    { const s = seat(MEET.lift[1], air, .4, wood); MEET.white.forEach(([t, , g]) => cue(t, (d) => hit('huff', d, 1.4 * g, .78, s))); cue(MEET.lift[0], (d) => { hit('stroke', d, .3, .8, s); hit('flap', d + .8, .16, .9, s); hit('flap', d + 1.6, .1, .85, s); }); } }                       // the white bear wades in, breathes, lifts one fish out
 
   // ---- the score: a homecoming. It begins a fourth away from home, in G; the motif A D E F# is asked in the sea, sung in the fjord, climbs with the fish, and is answered in the pool by one piano
   const warm = filt(2200), hi = pan(.28, warm), lo = pan(-.22, warm), M = gain(1); link(warm, mu); link(M, mu);
