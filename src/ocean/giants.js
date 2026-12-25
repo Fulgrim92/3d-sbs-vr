@@ -769,3 +769,4 @@ function turtle(ctx, objects, jobs, riders) {
   };
   run.start = start; return run;
 }
+export { HUMP, DOLPH, MANTA, TURT, Track, Rider, keepOff, clamp, ease, dolphin, DOLPH_V, DOLPH_F, mantaBody, mantaBits, MANTA_V, MANTA_F, turtleShell, turtleBits, TURT_V, TURT_F, whaleParts, WHALE_V, WHALE_F, RAKE, Breath }; // for the more-*.js modules

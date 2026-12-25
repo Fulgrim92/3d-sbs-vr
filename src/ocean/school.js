@@ -329,7 +329,7 @@ const SKIN = {
     vec3 e=vec3(0);if(t.x<.5){c=mix(vec3(1.,.42,.20),vec3(1.,.24,.015),smoothstep(-.09,.05,y));c=mix(c,vec3(1.,.55,.05),smoothstep(.5,.8,s)*.4);
       float l=line(y+.012+.42*(s-.10),.0055)*smoothstep(.10,.13,s)*(1.-smoothstep(.24,.27,s));c=mix(c,vec3(.55,.20,.95),l*.9);}
     else if(t.x<1.5){c=mix(vec3(.80,.10,.34),vec3(.50,.035,.42),smoothstep(-.05,.10,y));c=mix(c,vec3(1.,.40,.10),.55*smoothstep(.16,.05,s));}
-    else{c=mix(vec3(.45,.95,.85),vec3(.04,.55,.62),smoothstep(-.06,.09,y));gMir=.16;}
+    else{c=mix(vec3(.58,.72,.98),vec3(.10,.27,.86),smoothstep(-.06,.09,y));gMir=.16;}
     if(id==0){float k=scales(vec2(s,y),50.,.17);c*=k;if(t.x>.5&&t.x<1.5)c=mix(c,vec3(1.,.55,.12),sat(k-1.05)*2.2);gl=.68;tl=.15;}
     else{c*=rays(id==1?70.:110.);tl=.75;gl=.3;if(t.x<1.5){c=mix(c,vec3(.75,.25,.95),smoothstep(.80,.96,q.w)*.65);if(id==3&&t.x>.5)c=mix(c,vec3(.55,.02,.25),smoothstep(.55,.75,q.w));}else c=mix(c,vec3(.55,.85,.85),.35);}
     c*=t.y;c.g*=t.z;`,
@@ -817,3 +817,4 @@ function dusk(ctx) {
     sw.commit(cam); fit(sw); focus[0] = A[0]; focus[1] = A[1]; focus[2] = A[2];
   } };
 }
+export { SARDINE, CLOWN, TANG, BUTTER, IDOL, PARROT, ANTHIAS, SHARK, LANTERN, SAILFISH, anatomy, veil, coat, G, SKIN, Troop }; // for crowd.js and the more-*.js modules
