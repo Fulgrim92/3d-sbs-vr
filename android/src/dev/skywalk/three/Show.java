@@ -47,7 +47,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private final ArrayList<Integer> acts = new ArrayList<Integer>();
     private final float[] M = new float[16];
 
-    private int prog, film, page, uH, uM, uL, uF, uT, uG, uB;
+    private int prog, film, page, uH, uM, uL, uF, uT, uG, uB, uA;
     private FloatBuffer tri;
     private SurfaceTexture tex;
     private Surface surface;
@@ -90,7 +90,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
         if (ok[0] == 0) fail("graphics: " + GLES20.glGetProgramInfoLog(prog));
         GLES20.glUseProgram(prog);
-        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G"); uB = at("B");
+        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G"); uB = at("B"); uA = at("A");
         GLES20.glUniform1i(at("v"), 0);
         GLES20.glUniform1i(at("p"), 1);
         tri = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -251,6 +251,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .15f * sheen), sheen, capA * (1 - sheen), Math.max(0, Math.min(1, fit.busy() ? fit.still / Fit.HOLD : wait / dwell())));
         GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, Glass.MIDST + lift, fit.busy() ? .85f : sheen);
         GLES20.glUniform4f(uG, glass.middle, glass.tilt, glass.zoom, fit.busy() ? fit.step : 0);
+        GLES20.glUniform1f(uA, films.info[cur] != null && films.info[cur].optInt("view") == 360 ? 1 : 0);
         GLES20.glUniform2f(uB, arm > .12f && !menu ? Math.min(1, (arm - .12f) / .83f) : 0, Math.min(1, Math.max(0, arm - .12f) * 9));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
     }
