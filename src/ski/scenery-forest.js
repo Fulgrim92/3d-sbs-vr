@@ -71,11 +71,17 @@ void main(){
 const V_TWIG = /*glsl*/`out vec3 P,N;out vec4 t;flat out float id;void main(){P=toWorld(position);N=qrot(iB,normal);t=part;id=iD.w;gl_Position=proj(P);}`;
 const F_TWIG = /*glsl*/`uniform sampler2D tT;in vec3 P,N;in vec4 t;flat in float id;
 void main(){
-  vec2 uv=t.xy;vec4 x=texture(tT,uv);float l=max(textureQueryLod(tT,uv).y,0.);float al=x.a*(1.+.35*l);if(al<.30)discard;
+  vec2 uv=t.xy;
+#if CAST
+  float l=2.;
+#else
+  float l=max(log2(pix(length(eyeP()-P))/.0021),0.);
+#endif
+  vec4 x=textureLod(tT,uv,l);float al=x.a*(1.+.35*l);if(al<.30)discard;
 #if !CAST
   vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d,n=facing(normalize(N),V);vec4 a=noid(P+id*31.,2.3,d);
   float f=sat(t.z+x.g*.55+(a.r-.5)*.5);vec3 col=mix(mix(vec3(.010,.021,.012),vec3(.040,.060,.030),x.r),vec3(.62,.66,.70),f*f*.85);if(t.z>.6)col=mix(col,vec3(.70,.72,.74),.55);
-  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,.08,.5,vec3(0)),sat((al-.42)/max(fwidth(al),.05)+.5));
+  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,.08,.5,vec3(0)),sat((al-.42)*3.+.5));
 #else
   o=vec4(1);
 #endif
