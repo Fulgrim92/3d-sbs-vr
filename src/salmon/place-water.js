@@ -47,30 +47,30 @@ const V_TOP = /*glsl*/`in vec4 k;out vec3 P;out vec4 q;void main(){P=position;P.
 const F_TOP = GLSL_RINGS + /*glsl*/`in vec3 P;in vec4 q;uniform sampler2D tF; // q = current (xz), white, depth
 void main(){
   vec3 e=eyeP(),V=e-P;float D=length(V);V/=D;if(wetOf(P)>.5||q.w<-.12)discard;
-  float river=smoothstep(128.,152.,P.z),pool=smoothstep(231.,240.,P.z),lp=log2(max(pix(D)/max(V.y,.06),1e-5)*.35+1e-6);
+  float river=smoothstep(128.,152.,P.z),pool=smoothstep(231.,240.,P.z),fp=pix(D)/max(V.y,.05),lp=log2(fp*.62+1e-6); // fp = how much of the water one pixel sees
   // ---- small waves. The sea: long quiet ones and a breath of wind here and there; the river: ripples carried by the current, in two layers that take turns
   vec2 s=vec2(0),x=P.xz;float bl=0.;
   if(river<.999){float cat=smoothstep(.45,.75,textureLod(tN,vec3(x*.0065+uTime*.0011,.4),0.).r+.18*textureLod(tN,vec3(x*.021,.9),0.).r);
     vec2 a=textureLod(tW,x/9.+.1,max(lp+log2(128./9.),0.)).xy*.050+textureLod(tW,vec2(x.x*.8+x.y*.6,x.y*.8-x.x*.6)/23.+.31,max(lp+log2(128./23.),0.)).xy*.060+textureLod(tW,vec2(x.x*.6-x.y*.8,x.y*.6+x.x*.8)/2.7,max(lp+log2(128./2.7),0.)).xy*.075*cat;
     s+=a*(1.-river)*(.35+.9*cat);bl+=cat*1.2*(1.-river);}
-  if(river>.001){float T=1.9,f=uTime/T,n0=textureLod(tN,vec3(x*.11,.3),0.).r;f+=n0*1.3;vec2 sum=vec2(0);float sp=length(q.xy),am=(.025+.105*smoothstep(.15,1.1,sp)+.16*q.z)*mix(1.,.30,pool);
+  if(river>.001){float T=1.15,f=uTime/T,n0=textureLod(tN,vec3(x*.11,.3),0.).r;f+=n0*1.3;vec2 sum=vec2(0);float sp=length(q.xy),am=(.016+.050*smoothstep(.15,1.1,sp)+.085*q.z)*mix(1.,.30,pool);
     for(int i=0;i<2;i++){float u=fract(f+float(i)*.5),w=1.-abs(u*2.-1.);vec2 o=x-q.xy*(u-.5)*T+float(i)*3.7;
       sum+=w*(textureLod(tF,o/2.3,max(lp+log2(1024./2.3),0.)).ba*.62+textureLod(tF,vec2(o.x*.8-o.y*.6,o.x*.6+o.y*.8)/.93,max(lp+log2(1024./.93),0.)).ba*.40);}
     // standing waves where it runs fast over shallow ground
     float sw=smoothstep(.55,.9,sp)*smoothstep(.75,.3,q.w)*(1.-pool);sum+=vec2(.12,.75)*sw*sin(x.y*8.5+sin(x.x*2.1+uTime*.6)*1.4+sin(x.x*.7)*2.+uTime*.5);
-    s+=sum*am*2.1*river;bl+=(.6+2.*q.z)*river;}
+    s+=sum*am*2.1*river;bl+=(.5+2.*q.z+4.*smoothstep(.004,.08,fp)*am*8.)*river;}
   vec3 rg=rings(x);s+=rg.xy;
   vec3 N=normalize(vec3(-s.x,1.,-s.y));float cv=max(dot(N,V),.012),F=.02+.98*pow(1.-cv,5.)/(1.+.8*bl*sat(1.-cv*3.));
   vec3 R=reflect(-V,N);R.y=abs(R.y)+.004;vec2 fo=forest(P+vec3(0,.6,0),0.);
-  float lr=log2(1.+pix(D)/max(V.y,.05)*0.+bl*.9);vec3 re=refl(R,lr*1.3);
+  float lr=log2(1.+pix(D)/max(V.y,.05)*0.+bl*.9);vec3 re=refl(R,lr*mix(1.3,1.8,river));
   // ---- the sun on the ripples, and light that comes up out of the water
-  float sh=q.z<1.5?shadow(P+vec3(0,.05,0)):1.;vec3 H=normalize(V+L_SUN);float nh=max(dot(N,H),0.),ro=.010+.012*bl+min(pix(D)*.12,.05),dg=ro/(3.14159*sq(nh*nh*(ro-1.)+1.));
-  vec3 sun=W[14].rgb*sh*min(dg*.25/max(cv,.08),10.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.));
+  float sh=q.z<1.5?shadow(P+vec3(0,.05,0)):1.;vec3 H=normalize(V+L_SUN);float nh=max(dot(N,H),0.),ro=.014+.020*bl+min(fp*.10,.06),dg=ro/(3.14159*sq(nh*nh*(ro-1.)+1.));
+  vec3 sun=W[14].rgb*sh*min(dg*.25/max(cv,.08),4.)*(.02+.98*pow(1.-max(dot(V,H),0.),5.));
   float A=F;vec3 c=re*F+sun;
   // ---- foam: threads on the current, froth where it is white
   float w=q.z*river+rg.z;if(w>.012){vec2 o=x+vec2(0.);float T=2.6,f=uTime/T+textureLod(tN,vec3(x*.11,.3),0.).r,fo1=0.,fr=0.;if(river>.5){for(int i=0;i<2;i++){float u=fract(f+float(i)*.5),k=1.-abs(u*2.-1.);vec2 p=x-q.xy*(u-.5)*T+float(i)*2.3;vec2 b=textureLod(tF,p*vec2(1.,.62)/1.7,max(lp+log2(1024./1.7)+.2,0.)).rg;fo1+=k*b.r;fr+=k*textureLod(tF,p/.6,max(lp+log2(1024./.6),0.)).g;}}else{fo1=textureLod(tF,x/2.6,max(lp+9.,0.)).r;fr=textureLod(tF,x/.9,max(lp+10.,0.)).g;}
-    w=min(w,1.);float th=mix(1.02,.05,w),m=smoothstep(th-.05,th+.26,fo1+.25*(fr-.5))*smoothstep(0.,.06,w);
-    vec3 fn=normalize(N+vec3((fr-.5)*.6,0.,(fo1-.5)*.4)),lit=W[14].rgb*sh*(.25+.75*max(dot(fn,L_SUN),0.))+ambient(fn)*fo.g;c=mix(c,lit*.3183*vec3(.86,.90,.89)*(.55+.5*fr),m*.94);A=mix(A,1.,m*.94);}
+    w=min(w,1.);float th=mix(1.02,.20,w),m=smoothstep(th-.05,th+.26,fo1+.25*(fr-.5))*smoothstep(0.,.06,w);
+    vec3 fn=normalize(N+vec3((fr-.5)*.6,0.,(fo1-.5)*.4)),lit=W[14].rgb*sh*(.25+.75*max(dot(fn,L_SUN),0.))+ambient(fn)*fo.g;c=mix(c,lit*.3183*vec3(.86,.90,.89)*(.30+.85*fr),m*.94);A=mix(A,1.,m*.94);}
   float ed=smoothstep(-.012,.02,q.w);c*=ed;A*=ed;
   vec4 a=airLight(e,-V,D,airSteps(D));o=vec4(max(c*a.a+a.rgb*A,0.),A);
 }`;
@@ -98,18 +98,19 @@ void main(){
   int i=gl_InstanceID/${PER},j=gl_InstanceID%${PER};vec4 g=Rg[i],r=Rk[i];gl_Position=vec4(2,2,2,1);u=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;c=f=vec4(0);
   if(r.w<.5||r.x<.5)return;float t=g.z,k=r.x,sz=g.w;vec3 h=h31(float(gl_InstanceID)*1.37+r.y*977.+1.),h2=h31(float(gl_InstanceID)*2.11+r.y*477.+91.);vec3 b=vec3(g.x,r.z,g.y),P,v;float a,s;
   if(k>2.5&&k<3.5){ // the breath of a whale: a tall soft cloud of fine drops, shot up in half a second, that drifts and thins out
-    float st=h.x*.45,q=t-st;if(q<=0.||q>7.||j>130)return;float up=sz*(.28+.80*h.y)*(1.-exp(-q*3.2)),w=sz*(.05+.15*h.y)*(1.-exp(-q*2.4))+.10*q*sqrt(sz)*.35;P=b+vec3((h.z-.5)*w,up-.05*q*q*.5,(h2.x-.5)*w)+wind(b)*.35*q;
-    s=sz*(.045+.10*h2.y)*(.7+.55*q)*(.5+h.y);a=.16*smoothstep(0.,.12,q)*exp(-q*.75)*smoothstep(7.,5.,q);f=vec4(1,h2.x,0,0);
+    float st=h.x*.45,q=t-st;if(q<=0.||q>7.||j>130)return;float up=sz*(.06+1.02*h.y)*(1.-exp(-q*3.6)),w=sz*(.02+.26*h.y*sqrt(h.y))*(1.-exp(-q*2.6))+.05*q*sqrt(sz)*h.y;P=b+vec3((h.z-.5)*w,up-.05*q*q*.5,(h2.x-.5)*w)+wind(b)*(.25+1.1*h.y)*q;
+    s=sz*(.022+.060*h2.y)*(.8+.50*q)*(.35+1.5*h.y);a=.19*smoothstep(0.,.12,q)*exp(-q*.75)*smoothstep(7.,5.,q);f=vec4(1,h2.x,0,0);
   }else{
     float big=k>3.5?1.:k>1.5?.75:.5,st=(k>1.5?h2.z*h2.z*.45:h2.z*.08),q=t-st;if(q<=0.)return;float an=h.x*6.2832,vv=sqrt(sz)*(k>3.5?4.2:k>1.5?3.1:2.3)*(.35+.75*h.y),el=.85+.55*h.z*(k>1.5?.8:1.);v=vec3(cos(an)*cos(el),sin(el),sin(an)*cos(el))*vv;
     P=b+vec3(cos(an),0,sin(an))*sz*.22*big*(.5+h2.x)+v*q-vec3(0,4.9*q*q,0);if(P.y<r.z-.02)return;bool mist=j%4==0;s=mist?sz*(.10+.16*h2.y)*(.6+q):(.006+.016*h2.y*h2.y)*(1.+.35*sqrt(sz));a=mist?.17*exp(-q*2.):.9;f=vec4(mist?1.:0.,h2.x,0,0);}
   vec3 e=eyeP();float D=distance(P,e);if(D<.45)return;float px=pix(D);if(s<px*.7){a*=sq(s/(px*.7));s=px*.7;}
   if(wetOf(P)>.5||P.y<uC.y-900.)return;
-  vec3 w=normalize(P-e),L=ambient(vec3(0,1,0))*open(P)*.36+W[14].rgb*shadow(P)*(.10+.32*hgP(dot(w,L_SUN),.6))*(f.x>.5?1.:1.7);
+  vec3 w=normalize(P-e),L=ambient(vec3(0,1,0))*open(P)*.36+W[14].rgb*shadow(P)*(.10+.32*hgP(dot(w,L_SUN),.6))*(f.x>.5?1.:1.7);f.z=1.6*pow(max(dot(w,L_SUN),0.),6.); // thin mist with the sun behind it glows at its edge
+ 
   c=vec4(haze(L,P),a*smoothstep(.45,1.2,D));vec3 X=normalize(vec3(w.z,1e-4,-w.x)),Y=cross(w,X);if(f.x<.5){X=normalize(cross(v-vec3(0,9.8*t,0),w)+1e-4);Y=cross(w,X)*1.8;}
   gl_Position=proj(P+(X*u.x+Y*u.y)*s);
 }`;
-const F_DROP = /*glsl*/`in vec2 u;flat in vec4 c,f;void main(){float r=dot(u,u);if(r>1.)discard;float a;if(f.x>.5){vec4 n=textureLod(tN,vec3(u*.16+f.y*7.,f.y),1.);a=sq(1.-r)*sat(.2+1.7*(n.r-.25));}else a=smoothstep(1.,.4,r);a*=c.a;o=vec4(c.rgb*(f.x>.5?1.:.6+1.2*smoothstep(.5,0.,length(u-vec2(-.2,.3))))*a,a);}`;
+const F_DROP = /*glsl*/`in vec2 u;flat in vec4 c,f;void main(){float r=dot(u,u);if(r>1.)discard;float a;if(f.x>.5){vec4 n=textureLod(tN,vec3(u*.16+f.y*7.,f.y),1.);a=sq(1.-r)*sat(.2+1.7*(n.r-.25));}else a=smoothstep(1.,.4,r);a*=c.a;o=vec4(c.rgb*(f.x>.5?1.+f.z*(1.-smoothstep(.0,.13,a)):.6+1.2*smoothstep(.5,0.,length(u-vec2(-.2,.3))))*a,a);}`;
 
 export function create(ctx) {
   const objects = [], jobs = [], B = new Baker(ctx), T = B.target(1024, 1024, RGBAFormat, HalfFloatType, { mip: true, linear: true, wrap: 2 }), u = { tF: { value: T.texture } };

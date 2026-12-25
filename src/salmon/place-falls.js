@@ -37,16 +37,17 @@ function ledge(x, y, z) {
 }
 
 // ---- falling water. s = metres across, tau = seconds since it left the edge
-const V_FALL = /*glsl*/`in vec4 k;uniform float layer;out vec3 P;out vec4 q;void main(){P=position;q=k;float w=sin(k.x*3.1+uTime*2.3+k.y*4.)*.5+.5*sin(k.x*7.3-uTime*3.7);P.xz+=vec2(w*.02,w*.03-.10*layer)*k.y*2.;gl_Position=proj(P);}`;
+const V_FALL = /*glsl*/`in vec4 k;uniform float layer;out vec3 P;out vec4 q;void main(){P=position;q=k;P.z+=.05*sin(k.x*1.7+uTime*1.1+k.y*5.)*k.y;gl_Position=proj(P);}`;
 const F_FALL = /*glsl*/`in vec3 P;in vec4 q;uniform float layer; // q = across, seconds of fall, how much water, height left to fall
 void main(){
-  if(unseen(P))discard;vec3 e=eyeP(),d=P-e;float D=length(d);d/=D;float y=(q.y-uTime)*(1.+.0*layer),L=log2(max(pix(D)*3.,.004)*64.);
-  vec4 a=textureLod(tN,vec3(q.x*.17,y*.42,.2+layer*.37),max(L-3.,0.)),b=textureLod(tN,vec3(q.x*.62+.1*a.r,y*.55,.6+layer*.21),max(L-1.,0.)),c=textureLod(tN,vec3(q.x*2.1+.12*b.g,y*.75,.1+layer*.4),max(L+.5,0.)),f=textureLod(tN,vec3(q.x*5.3,y*1.6,.8),max(L+1.8,0.));
-  float n=.34*a.r+.36*b.r+.32*c.r+.16*f.r,age=smoothstep(0.,.55,q.y),dens=q.z*(1.15-.3*layer)+.10-.28*age*(1.-q.z);
-  float m=smoothstep(1.04-dens*.95,1.22-dens*.80,n+.32),white=smoothstep(.03,.30,q.y)*.75+.25*smoothstep(.45,.7,c.g);white=max(white,smoothstep(.55,.75,b.g)*.8);
-  float foot=smoothstep(.35,.0,q.w);m=max(m,foot*sat(q.z*1.6)*smoothstep(.3,.6,n));m*=smoothstep(-.42,-.25,q.y);if(m<.004)discard;
+  if(unseen(P))discard;vec3 e=eyeP(),d=P-e;float D=length(d);d/=D;float y=q.y-uTime+.37*layer,L=log2(max(pix(D),.0025)*64.),z=q.x*.11+.4*layer;
+  // the pattern falls with the water: thick and thin pulses, ropes, threads, drops
+  vec4 a=textureLod(tN,vec3(q.x*.45,y*.95,z),max(L-1.,0.)),b=textureLod(tN,vec3(q.x*1.7+.35*a.r,y*.50,z+.3),max(L+.8,0.)),c=textureLod(tN,vec3(q.x*5.7+.5*b.g,y*.72,z+.6),max(L+2.6,0.)),f=textureLod(tN,vec3(q.x*14.+.4*c.r,y*2.4,z+.8),max(L+3.8,0.));
+  float n=.26*a.r+.36*b.r+.30*c.r+.16*f.r,rope=smoothstep(.34,.68,b.r*.5+c.r*.5),age=smoothstep(0.,.55,q.y),dens=q.z*(1.12-.28*layer)+.08-.36*age*(1.-q.z*.75);
+  float m=smoothstep(1.02-dens*.95,1.20-dens*.80,n+.34),white=smoothstep(.05,.34,q.y+.12*(a.g-.5))*.8+.2*smoothstep(.45,.7,c.g);white=max(white,smoothstep(.56,.74,b.g)*.75);
+  float foot=smoothstep(.40,.0,q.w);m=max(m,foot*sat(q.z*1.6)*smoothstep(.3,.6,n));m*=smoothstep(-.42,-.25,q.y);m*=smoothstep(.02,.16,q.z);if(m<.004)discard;
   vec3 N=normalize(vec3((c.b-.5)*1.3+(b.b-.5)*.8,.25,-1.)),V=-d;float sh=shadow(P+vec3(0,.02,0)),op=open(P);float c0=dot(d,L_SUN);
-  vec3 lit=W[14].rgb*sh*(.30+.9*max(dot(N,L_SUN),0.)+.55*hgP(c0,.55)*.6)+ambient(N)*mix(.55,1.,op)*(.55+.45*c.r+.2*f.r);vec3 col=lit*.3183*vec3(.86,.90,.90)*(.78+.45*f.r);
+  vec3 lit=W[14].rgb*sh*(.30+.9*max(dot(N,L_SUN),0.)+.33*hgP(c0,.55))*(.45+.8*rope)+ambient(N)*mix(.55,1.,op)*(.38+.95*rope);vec3 col=lit*.3183*vec3(.92,.92,.89)*(.70+.6*f.r);
   // thin smooth water at the edge: clear, dark, shining
   float F=.03+.97*pow(1.-max(dot(N,V),0.),5.);vec3 glassy=refl(reflect(d,N),3.)*max(F,.10)+W[14].rgb*sh*.12*pow(max(dot(reflect(d,N),L_SUN),0.),40.);float A=m*mix(.42,.95,white);
   col=mix(glassy+vec3(.02,.035,.028),col,white)*A;vec4 h=airLight(e,d,D,airSteps(D));o=vec4(col*h.a+h.rgb*A,A);
@@ -75,7 +76,7 @@ export function create(ctx) {
   for (let i = 0; i < 6; i++) { const e = i * 5.3, sx = 1 + .18 * Math.sin(i * 2.4), sz = 1 + .2 * Math.cos(i * 1.7), P = []; for (let k = 0; k < 5; k++) { const a = i * 1.1 + k * 2.3, y = -.1 + .5 * ((k * .618 + i * .3) % 1); P.push([Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y), .80 + .13 * ((k * .37 + i * .21) % 1)]); }
     const f = (x, y, z) => { const n = fbm(x * 1.3 + e, y * 1.3, z * 1.3, 4), q = Math.hypot(x / sx, (y + .55) / 1.25, z / sz); let d = (q - 1) * .82; for (const p of P) d = smax(d, x * p[0] + (y + .2) * p[1] + z * p[2] - p[3], .16); d = smax(d, y - .52 - .05 * vn(x * 1.6 + e, 1, z * 1.6), .14); return d - .13 * n; };
     for (let l = 0; l < 2; l++) jobs.push(carve(f, [-1.4, -1.25, -1.4, 1.4, .8, 1.4], l ? .19 : .085, (g) => { KIND[i + l * 6] = g; }, { ao: [.15, .4, .9] })); }
-  const put = (list, n = 1) => { if (!list.length) return; const m = ctx.mesh(ctx.empty(), rock, ORD.SOLID + 1); m.userData.mirror = true; objects.push(m); jobs.push(() => { m.geometry = many(n < 0 ? SMALL : KIND[n], list, m.geometry); let c = [0, 0, 0], r = 0; for (const l of list) for (let k = 0; k < 3; k++) c[k] += l[0][k] / list.length; for (const l of list) r = Math.max(r, Math.hypot(l[0][0] - c[0], l[0][1] - c[1], l[0][2] - c[2]) + l[0][3] * 2.3); cull(ctx, m, ...c, r); }); };
+  const put = (list, n = 1) => { if (!list.length) return; const m = ctx.mesh(ctx.empty(), rock, ORD.SOLID + 1); m.userData.mirror = n != -1; objects.push(m); jobs.push(() => { m.geometry = many(n < 0 ? SM[-n] : KIND[n], list, m.geometry); let c = [0, 0, 0], r = 0; for (const l of list) for (let k = 0; k < 3; k++) c[k] += l[0][k] / list.length; for (const l of list) r = Math.max(r, Math.hypot(l[0][0] - c[0], l[0][1] - c[1], l[0][2] - c[2]) + l[0][3] * 2.3); cull(ctx, m, ...c, r); }); };
   const g6 = [[], [], [], [], [], []], big = [...STONES, ...HAUL].map((s, i) => { ctx.addSolid(s[0], s[1] - s[3], s[2], s[3]); return [[s[0], s[1] - .5 * s[3], s[2], s[3]], yawQ(i * 2.1), [1, 1, 1, (i * .37) % 1]]; }); for (let i = 0; i < HAUL.length; i++) { const l = big[STONES.length + i]; l[2][1] = 1.7; l[0][1] = HAUL[i][1] - .5 * HAUL[i][3] * 1.7; }
   big.forEach((l, i) => g6[i % 6].push(l));
   // more of them along the banks, at the foot of the falls and on the shores of the inlet
@@ -89,8 +90,8 @@ export function create(ctx) {
   const near = (l) => l[0][3] > .34 && (l[0][2] > 140 ? Math.abs(l[0][0] - mid(l[0][2])) < 24 : l[0][2] < 44 && Math.abs(l[0][0]) < 9 + l[0][3] * 4) ? 0 : 6, part = (l) => l[0][2] < 45 ? 0 : l[0][2] < 140 ? 1 : l[0][2] < 200 ? 2 : 3;
   for (let k = 0; k < 6; k++) { const L = [...g6[k], ...banks.filter((_, i) => i % 6 == k), ...reef.filter((_, i) => i % 6 == k)]; for (let q = 0; q < 4; q++) for (const f of [0, 6]) put(L.filter((l) => part(l) == q && near(l) == f), k + f); }
   // cobbles and small stones, in the shallows and on the bars
-  let SMALL = null; jobs.push(() => { const b = ball({ sub: 2, squash: [1, .62, .84], disp: (x, y, z) => 1 + .22 * fbm(x * 1.4 + 3, y * 1.4, z * 1.4, 3) }); SMALL = geo({ position: [b.p, 3], normal: [normals(b), 3], part: [b.p.flatMap((_, i) => i % 3 ? [] : [cl(.55 + b.p[i + 1], .2, 1), 0, 0, 0]), 4] }, b.i); });
-  const cob = [[], [], [], [], []]; for (let i = 0; i < 5200; i++) { const z = 146 + 118 * rnd(), side = rnd() < .5 ? -1 : 1, u = 1 - rnd() ** 1.6, x = mid(z) + side * u * (wide(z, side) + 1.2), dep = water(x, z) - ground(x, z); if (z > 224 && z < 233.5 || dep > 1 || dep < -.8) continue; const r = .045 + .20 * rnd() ** 3; cob[Math.min(4, (z - 146) / 24 | 0)].push([[x, ground(x, z) + r * .18, z, r], yawQ(rnd() * 6.28, (rnd() - .5) * .6, (rnd() - .5) * .6), [1, 1, 1, rnd()]]); } for (const c of cob) put(c, -1);
+  const SM = []; for (const q of [1, 2]) jobs.push(() => { const b = ball({ sub: q, squash: [1, .62, .84], disp: (x, y, z) => 1 + .22 * fbm(x * 1.4 + 3, y * 1.4, z * 1.4, 3) }); SM[q] = geo({ position: [b.p, 3], normal: [normals(b), 3], part: [b.p.flatMap((_, i) => i % 3 ? [] : [cl(.55 + b.p[i + 1], .2, 1), 0, 0, 0]), 4] }, b.i); });
+  const cob = [[], [], [], [], [], [], [], [], [], []]; for (let i = 0; i < 5200; i++) { const z = 146 + 118 * rnd(), side = rnd() < .5 ? -1 : 1, u = 1 - rnd() ** 1.6, x = mid(z) + side * u * (wide(z, side) + 1.2), dep = water(x, z) - ground(x, z); if (z > 224 && z < 233.5 || dep > 1 || dep < -.8) continue; const r = .045 + .20 * rnd() ** 3; cob[Math.min(4, (z - 146) / 24 | 0) + (r > .12 ? 5 : 0)].push([[x, ground(x, z) + r * .18, z, r], yawQ(rnd() * 6.28, (rnd() - .5) * .6, (rnd() - .5) * .6), [1, 1, 1, rnd()]]); } cob.forEach((c, i) => put(c, i < 5 ? -1 : -2));
 
   // the ledge
   const lm = mk('out vec3 P,N;out float k;void main(){P=position;N=normal;k=part.x;gl_Position=proj(P);}', F_LEDGE, { cast: true }); lm.userData.still = true; for (let i = 0; i < 2; i++) { const m = ctx.mesh(ctx.empty(), lm, ORD.SOLID + 1); m.userData.mirror = true; objects.push(m); jobs.push(carve(ledge, i ? [0, -1, 226.4, 17, 6, 235] : [-16.4, -1, 226.4, 0, 6, 235], .11, (g) => { m.geometry = g; cull(ctx, m, i ? 8.5 : -8.2, 2, 231, 10.5); }, { ao: [.2, .6, 1.4] })); }
