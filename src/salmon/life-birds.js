@@ -121,8 +121,11 @@ void main(){
 #endif
     c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=WHO==3?.34:.08;
   }
-  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.4;}if(WHO==2){gWrap=.3;c*=mix(vec3(1.),vec3(1.14,.96,.80),smoothstep(.3,-.3,dot(n,L_SUN)));} // white in the shade: less blue than sky and water make it
-  o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
+  n=facing(n,V);if(sheer){n=nrm(n+V*.25);gRim=.4;}if(WHO==2)gWrap=.3;vec3 em=vec3(0); // white in the shade: less blue than sky and water make it
+#if WHO==0||WHO==2
+  if(c.b>.2){vec3 A=ambient(n);em=c*(dot(A,vec3(.35,.5,.15))-A)*.22*open(P);}
+#endif
+  o=vec4(shade(c,P,n,V,gl,tl,em),1);
 }`;
 
 // ---- flight. A Bird: { kind, scale, t0, t1, at(t, o3) place, hz beats a second, beat(t) 0..1, fold(t) 0..1, look(t, o4) -> x y z weight, seed, legs(t) 0..1.4, wind 0..1 }, or { sit: [x, y, z, yaw], rise: how upright }
@@ -171,17 +174,19 @@ export class Birds { // all birds of one kind; three models, the finer ones for 
 const V_HERON = /*glsl*/`out vec3 P,N,M;out vec4 q;
 void turn(inout vec2 a,float w){float c=cos(w),s=sin(w);a=vec2(c*a.x-s*a.y,s*a.x+c*a.y);}
 void main(){vec3 p=position,n=normal;int id=partId(part);q=part;M=p;
-  if(id==1||id==3||id==2){ // neck and head on a curve of four points
+  if(id==1||id==3||id==2||id==9){ // neck and head on a curve of four points
     float u=part.w,k=iC.z;vec3 a=vec3(0.,.86,.20),b=mix(vec3(0.,.98,.46),vec3(0.,1.00,.50),k),c=mix(vec3(0.,1.20,.02),vec3(0.,1.22,.42),k),d=mix(vec3(0.,1.24,.24),vec3(0.,1.16,.86),k);
     float v=1.-u;vec3 C=a*v*v*v+3.*b*v*v*u+3.*c*v*u*u+d*u*u*u,T=nrm(3.*v*v*(b-a)+6.*v*u*(c-b)+3.*u*u*(d-c));
     if(id==1){vec3 Y=vec3(0.,T.z,-T.y);p=C+vec3(p.x,0,0)+Y*p.y;n=nrm(vec3(n.x,0,0)+Y*n.y+T*n.z);}
-    else{turn(p.yz,-iD.y);turn(n.yz,-iD.y);turn(p.zx,iD.x);turn(n.zx,iD.x);p+=d;}
+    else{if(id==9){float d=max(.02-p.z,0.);p.x+=.03*d*sin(uTime*1.7+p.x*90.);}turn(p.yz,-iD.y);turn(n.yz,-iD.y);turn(p.zx,iD.x);turn(n.zx,iD.x);p+=d;}
   }else if(id==8){float s=p.x<0.?0.:3.1416,w=iC.x+s,lift=max(sin(w),0.)*iC.y,sw=cos(w)*iC.y*.30;float h=sat((.66-p.y)/.66);p.z+=sw*h*.9+.10*lift*(1.-abs(2.*h-1.));p.y+=lift*.16*h*h;}
   P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`;
 const F_HERON = /*glsl*/`in vec3 P,N,M;in vec4 q;
 void main(){vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),gl=.12;vec4 a=noid(M*vec3(1.,1.,.4),6.,D),b=noid(M*vec3(3.,3.,.6),9.,D);
-  if(id==0){c=mix(vec3(.20,.24,.29),vec3(.30,.34,.39),a.r);c=mix(c,vec3(.050,.055,.065),smoothstep(-.30,-.42,M.z)*.8);c=mix(c,vec3(.62,.62,.60),smoothstep(-.55,-.9,n.y)*.5);c*=.75+.5*b.r;gWrap=.25;}
-  else if(id==1){c=mix(vec3(.36,.35,.36),vec3(.48,.45,.43),a.g);c=mix(c,vec3(.78,.76,.72),smoothstep(.2,.9,-q.y));c*=.8+.4*b.r;gWrap=.25;}
+  if(id==0){float st=noid(M*vec3(9.,14.,1.3),9.,D).r;c=mix(vec3(.13,.165,.21),vec3(.27,.31,.36),st*.7+.3*a.r);c=mix(c,vec3(.022,.026,.034),smoothstep(.080,.020,length((vec3(abs(M.x),M.yz)-vec3(.085,.880,.205))*vec3(.6,1.5,.85))+.03*(st-.5))*.85);c=mix(c,vec3(.050,.055,.065),smoothstep(-.30,-.42,M.z)*.8);c=mix(c,vec3(.62,.62,.60),smoothstep(-.55,-.9,n.y)*.5);c*=.75+.5*b.r;gWrap=.25;}
+  else if(id==1){c=mix(vec3(.36,.35,.36),vec3(.48,.45,.43),a.g);c=mix(c,vec3(.78,.76,.72),smoothstep(.2,.9,-q.y));c=mix(c,vec3(.035,.035,.042),smoothstep(.45,.75,-q.y)*smoothstep(.98,.85,-q.y)*smoothstep(.45,.6,noi(vec3(M.x*60.,q.x*16.,2.),0.).r)*smoothstep(1.,.85,q.x));c*=.8+.4*b.r;gWrap=.25;}
+  else if(id==9)c=vec3(.018,.021,.030);
+  else if(id==10)c=mix(vec3(.26,.30,.35),vec3(.55,.56,.56),q.x*.7+.3*b.r);
   else if(id==2){float e=length(vec2(M.z-.055,M.y-.014));c=M.y>.022?(abs(M.x)<.012&&M.y>.030?vec3(.80):vec3(.03,.035,.05)):vec3(.80,.79,.75);if(e<.0085)c=vec3(.75,.55,.05);if(e<.0045)c=vec3(.004);gl=.3;}
   else if(id==3){c=mix(vec3(.62,.42,.08),vec3(.20,.17,.11),smoothstep(.0,.012,M.y));gl=.45;}
   else c=vec3(.16,.13,.085);
@@ -190,7 +195,10 @@ export function heron(ctx, N, jobs) {
   const s = ctx.swarm({ n: N, radius: 1, dist: [60], mat: ctx.mat({ vs: V_HERON, fs: mirrored(F_HERON), swarm: true, cast: true }) }); s.A.fill(0); mark(s);
   jobs.push(() => { const P = [loft({ len: 1.0, id: 0, seg: [36, 20], nose: .1, tail: .08, keys: [[0, .035, .92, .80], [.1, .075, .94, .73], [.25, .115, .945, .69], [.45, .115, .92, .68], [.65, .085, .86, .68], [.82, .050, .79, .67], [1, .020, .71, .65]] }), tube({ id: 1, seg: [40, 10], flex: 1, pts: [[0, 0, 0, .062], [0, 0, .12, .038], [0, 0, .3, .028], [0, 0, .5, .025], [0, 0, .8, .026], [0, 0, 1, .030]] }),
     loft({ len: .34, id: 2, from: .10, to: .60, nose: .2, tail: .1, seg: [14, 12], keys: [[.1, .012, .024, -.004], [.22, .022, .036, -.018], [.38, .027, .040, -.026], [.6, .020, .030, -.022]] }), loft({ len: .34, id: 3, from: -.12, to: .16, nose: .03, tail: .02, seg: [12, 8], keys: [[-.12, .001, .006, .004], [0, .007, .013, .000], [.16, .013, .022, -.006]] })];
+    // two long black plumes behind the eye, loose plumes over the breast and the back
+    for (const s of [1, -1]) P.push(tube({ id: 9, seg: [9, 4], pts: [[s * .016, .026, .035, .005], [s * .017, .030, -.02, .006], [s * .013, .022, -.09, .0035], [s * .010, .004, -.17, .0008]] }));
+    for (let i = 0; i < 9; i++) { const u = i / 8 * 2 - 1, r = Math.sin(i * 5.1) * .5 + .5; P.push(tube({ id: 10, seg: [5, 3], pts: [[u * .040, .83 - .02 * r, .205 - .02 * u * u, .008], [u * .050, .75, .225 - .03 * u * u, .006], [u * .046, .64 - .05 * r, .195 + .02 * r, .001]] }), tube({ id: 10, seg: [5, 3], pts: [[u * .06, .930 - .035 * u * u, .04 - .06 * r, .008], [u * .075, .866 - .035 * u * u, -.16, .008], [u * .062, .760 - .03 * r, -.38 - .05 * r, .001]] })); }
     for (const m of [0, 1]) for (const f of [[[.045, .72, -.06, .020], [.048, .60, -.04, .012], [.048, .42, -.075, .0095], [.048, .38, -.07, .0105], [.048, .20, -.03, .0070], [.048, .012, 0, .0072]], [[.048, .010, 0, .006], [.030, .008, .07, .005], [.018, .004, .13, .002]], [[.048, .010, 0, .006], [.050, .008, .08, .005], [.050, .004, .15, .002]], [[.048, .010, 0, .006], [.070, .008, .06, .005], [.085, .004, .12, .002]], [[.048, .010, 0, .006], [.048, .006, -.07, .002]]]) P.push(tube({ id: 8, seg: [f.length * 3, 6], pts: f.map((p) => [m ? -p[0] : p[0], p[1], p[2], p[3]]) }));
-    for (let i = 2; i < 4; i++) for (let v = 0; v < P[i].q.length; v += 4) P[i].q[v + 3] = 1;
+    for (const i of [2, 3, 4, 5]) for (let v = 0; v < P[i].q.length; v += 4) P[i].q[v + 3] = 1;
     s.setGeo([merge(P)]); }); return s;
 }
