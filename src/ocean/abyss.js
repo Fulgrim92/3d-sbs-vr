@@ -287,9 +287,19 @@ float open(vec3 P){vec3 L=W[8].xyz-P;float l2=dot(L.xz,L.xz)+1e-4,s=1.;
 void lite(vec3 P){
   vec3 v=P-eyeP();float D=sqrt(dot(v,v)+1e-8);vec3 d=v/D,g=vec3(0),m=vec3(0,.001,0);
   vA=vec4(waterLight(d)*(1.-exp(-rate(d)*D))+lampBeam(d,D),D);vE=lampOn(P);
-  for(int i=0;i<VL_N/2;i++){vec4 a=VL[i*2];vec3 l=a.xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6),w=smoothstep(a.w*2.,a.w*.4,r)/(1.+r2*10./(a.w*a.w));
+  #ifdef PLAIN
+  const int i0=VL_N/2-1;g=vec3(.020,.0075,.002);
+  #else
+  const int i0=0;
+  #endif
+  for(int i=i0;i<VL_N/2;i++){vec4 a=VL[i*2];vec3 l=a.xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6),w=smoothstep(a.w*2.,a.w*.4,r)/(1.+r2*10./(a.w*a.w));
     if(w>0.){vec3 e=VL[i*2+1].rgb*exp(-wC*r)*w;g+=e;m+=l/r*e.r;}}
-  vG=g;vD=m;vB=farGlow(d);
+  vG=g;vD=m;
+  #ifdef PLAIN
+  vB=vec3(.0006,.0022,.0032);
+  #else
+  vB=farGlow(d);
+  #endif
   #ifdef SHADOW
   vE*=open(P);
   #endif
@@ -752,7 +762,7 @@ function vents(ctx) {
 
   // ---- tube worms
   let NW = 0; for (const t of THICKETS) NW += t[3];
-  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [3.1, 5.2], cap: [12, 42], order: ORD.SOLID }); objects.push(...worms.objects);
+  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', defs: '#define PLAIN', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [2.2, 4.2], cap: [12, 42], order: ORD.SOLID }); objects.push(...worms.objects);
   const ext = new Float32Array(NW).fill(1), hide = new Float32Array(NW), top = new Float32Array(NW * 3), kin = new Float32Array(NW), nerve = new Float32Array(NW);
   const wg = []; for (const k of [1, .5, .2]) jobs.push(() => { wg.push(worm(k)); if (wg.length == 3) worms.setGeo(wg); });
   { let i = 0; for (const [cx, cz, R, m] of THICKETS) { const put = [], heads = [], nh = m > 50 ? 5 : m > 30 ? 3 : 1;
@@ -935,7 +945,7 @@ void main(){
     vec3 d=h31(v*1.9+show+G*2.)-.5;p=d*vec3(5.,2.5,5.)*(.5+k.y);float w=u-length(d)*4.-h11(v*3.3+G)*2.;e=w>0.?min(w*14.,1.)*exp(-w*4.5):0.;sz=.022;}
   // the last point of each group is the glow that the water itself takes on round the show
   bool halo=vi==${EACH - 1};if(halo){p=vec3(0);sz=kind<.5?.5:kind<1.5?1.1:kind<2.5?.45:1.2;e=u>0.?min(u*3.,1.)*exp(-max(u-(kind<.5?3.:kind<1.5?2.2:.6),0.)*1.3)*.035:0.;}
-  vec3 P=C+p,w=toView(P);float D=length(w),px=sz*2./max(pix(D),1e-5),s=halo?clamp(px,4.,110.):clamp(px*2.6,2.8,24.);
+  vec3 P=C+p,w=toView(P);float D=length(w),px=sz*2./max(pix(D),1e-5),s=halo?clamp(px,4.,20.):clamp(px*2.6,2.8,20.);
   // real absorption would hide most of this beyond 40 m; the loss is eased with distance so that the dark has a far side
   c=vec4(col*e*(halo?1.:9.*min(px*px*5./(s*s),1.))*exp(-wC*D*.55),halo?1.:0.);gl_PointSize=s;gl_Position=max(c.g,c.b)>.0008&&w.z>.05?projV(w):vec4(2,2,2,1);
 }`;
