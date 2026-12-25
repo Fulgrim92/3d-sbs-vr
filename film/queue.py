@@ -1,10 +1,15 @@
 # films every scene in pieces, then joins and compresses them: python3 film/queue.py PAGE OUT [workers]. Finished pieces are kept, so it can be stopped and started again.
 import json,os,subprocess,sys,threading,time
 R=os.path.dirname(os.path.abspath(__file__)); PAGE,OUT=sys.argv[1:3]; WORK=int(sys.argv[3]) if len(sys.argv)>3 else 2; ONLY=int(sys.argv[4])-1 if len(sys.argv)>4 else -1 # a fourth number NN only compresses scene NN again
-ORDER=[6,2,9,4,0,3,10,5,1,11,12,8,7,13]; LEN=[40,46,93,84,80,76,103,40,42,50,56,50,56,60]; FPS=30; PIECE=150
-CRFS={10:31,7:27}; EXTRA={10:':cbqpoffs=-7:crqpoffs=-7',7:':cbqpoffs=-6:crqpoffs=-6'}; SOFT={10:['-vf','gblur=sigma=0.7']} # the ring's thousands of ice blocks would need 32 Mbit/s otherwise: a touch softer, more bits for the colours
-HEVC=lambda s:['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',str(CRFS.get(s,os.environ.get('CRF','28'))),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:vbv-maxrate=20000:vbv-bufsize=20000:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited'+EXTRA.get(s,''),*SOFT.get(s,[]),'-tag:v','hvc1']
-os.makedirs(OUT+'/parts',exist_ok=True); lock=threading.Lock()
+FPS=30; PIECE=150
+os.makedirs(OUT+'/parts',exist_ok=True)
+# the page knows how many stops there are and how long each lasts; ORDER=2,8,3 (environment) = these first or only these with LIMIT=1
+if subprocess.run(['node','--expose-gc',R+'/shoot.cjs',PAGE,OUT+'/stops.json','all']).returncode: sys.exit('the page does not start')
+LEN=[round(x) for x in json.load(open(OUT+'/stops.json'))]; ORDER=[int(x) for x in os.environ.get('ORDER','').split(',') if x]; ORDER+=[] if os.environ.get('LIMIT') else [s for s in range(len(LEN)) if s not in ORDER]
+CRFS=json.loads(os.environ.get('CRFS','{}')) # {"12":31}: other quality for single stops (numbers from 0)
+EXTRA={}; SOFT={}
+HEVC=lambda s:['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',str(CRFS.get(str(s),os.environ.get('CRF','28'))),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:vbv-maxrate=20000:vbv-bufsize=20000:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited'+EXTRA.get(s,''),*SOFT.get(s,[]),'-tag:v','hvc1']
+lock=threading.Lock()
 def log(*a):
     with lock: open(OUT+'/log.txt','a').write(time.strftime('%d %H:%M:%S ')+' '.join(map(str,a))+'\n')
 def run(args,limit):
