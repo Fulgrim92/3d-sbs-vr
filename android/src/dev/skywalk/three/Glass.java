@@ -1,0 +1,36 @@
+package dev.skywalk.three;
+
+/** The one small program that the graphics chip runs, and the shape of the lenses. */
+class Glass {
+    static final float LONG = .82f, HIGH = -.44f, LOW = -1.02f; // the menu: half its width and its top and bottom edge, in radians
+    static final float CW = .74f, CT = -.08f, CB = -.58f; // the caption: half width, top and bottom, as slopes from the middle of the view
+    static final int SIZE = 1024, CAP = 346, MENU = 362; // the picture that holds both: the caption's height and, below it, the menu's
+
+    static final String VERT = "attribute vec2 a;varying vec2 n;void main(){n=a*.5+.5;gl_Position=vec4(a,0.,1.);}";
+    /** head = first line; the film comes either from the video chip or, in tests, from an ordinary picture */
+    static String frag(boolean chip) {
+        return (chip ? "#extension GL_OES_EGL_image_external:require\n" : "") + "precision highp float;varying vec2 n;uniform " + (chip ? "samplerExternalOES" : "sampler2D") + " v;uniform sampler2D p;uniform mat3 H;uniform mat4 M;"
+            + "uniform vec4 L,F,T;" // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, dot shown
+            + "vec4 lay(vec2 t,float a){vec4 c=texture2D(p,t);return c*a;}"
+            + "void main(){"
+            + "float e=step(.5,n.x),s=1.-2.*e;vec2 k=vec2((n.x*2.-e)*2.-1.,n.y*2.-1.);"
+            // the lens stretches the picture outwards, so it is squeezed by the same amount first
+            + "vec2 q=vec2((k.x-s*L.x)*L.y,k.y*L.z);float r=dot(q,q);q*=1.+L.w*r*(1.+.35*r);float R=length(q);"
+            + "if(R>1.25){gl_FragColor=vec4(0.,0.,0.,1.);return;}"
+            + "vec3 d=H*normalize(vec3(q,1.));float x=atan(d.x,d.z),y=asin(clamp(d.y,-1.,1.));"
+            + "float o=abs(e-T.y);vec2 u=vec2((clamp(x/3.14159265+.5,.0006,.9994)+o)*.5,clamp(y/3.14159265+.5,.0006,.9994));"
+            + "vec3 c=texture2D(v,(M*vec4(u,0.,1.)).xy).rgb*smoothstep(1.565,1.46,abs(x))*F.x;"
+            + "float m=x-T.x;m=atan(sin(m),cos(m))-s*.012;"
+            + "if(F.y>0.&&abs(m)<" + LONG + "&&y<" + HIGH + "&&y>" + LOW + "){vec4 a=lay(vec2(m/" + LONG * 2 + "+.5,(" + CAP + ".+(" + HIGH + "-y)/" + (HIGH - LOW) + "*" + MENU + ".)/" + SIZE + ".),F.y);c=c*(1.-a.a)+a.rgb;}"
+            + "float w=q.x-s*.012;if(F.z>0.&&abs(w)<" + CW + "&&q.y<" + CT + "&&q.y>" + CB + "){vec4 a=lay(vec2(w/" + CW * 2 + "+.5,(" + CT + "-q.y)/" + (CT - CB) + "*" + CAP + "./" + SIZE + ".),F.z);c=c*(1.-a.a)+a.rgb;}"
+            // the dot that shows where he looks, with a ring that fills while he waits
+            + "if(T.w>0.){float z=length(vec2(w,q.y)),g=atan(w,q.y)/6.2831853;g=g<0.?g+1.:g;float a=smoothstep(.009,.006,z)+smoothstep(.006,.003,abs(z-.038))*(g<F.w?1.:.28);c=mix(c,vec3(.85,.92,1.),min(a,1.)*T.w);}"
+            + "gl_FragColor=vec4(c*smoothstep(1.25,1.15,R),1.);}";
+    }
+
+    float spacing, bend = .35f, wide, high;
+    private final float mm;
+    Glass(float mm) { this.mm = mm; spacing = Math.max(0, Math.min(.4f, 1 - 61.5f / (mm / 2))); }
+    /** screen in pixels: slopes from the middle of one eye's half to its edges, for a lens of 43 mm */
+    void screen(int w, int h) { high = Math.max(.6f, Math.min(1, mm * h / w / 2 / 43)); wide = high * (w / 2f) / h; }
+}

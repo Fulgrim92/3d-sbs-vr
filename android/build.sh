@@ -4,8 +4,10 @@ set -e
 S=${SDK:-/tmp/claude-0/s/584410812072/scratchpad/apk/sdk}; BT=$(ls -d $S/bt/*/); JAR=$S/pf/android-34/android.jar
 B=$(mktemp -d); mkdir -p assets $B/gen $B/cls $B/dex
 node ../link/build.mjs
+cp ${TRACKS:-../film/films.json} assets/films.json
+rm -rf assets/films; if [ -n "$FILMS" ]; then mkdir assets/films; cp $FILMS assets/films/; fi
 $BT/aapt2 compile --dir res -o $B/res.zip
-$BT/aapt2 link -I $JAR --manifest AndroidManifest.xml -A assets --java $B/gen -o $B/base.apk $B/res.zip --min-sdk-version 26 --target-sdk-version 34 --version-code ${VC:-1} --version-name three-${VC:-1}
+$BT/aapt2 link -0 mp4 -I $JAR --manifest AndroidManifest.xml -A assets --java $B/gen -o $B/base.apk $B/res.zip --min-sdk-version 26 --target-sdk-version 34 --version-code ${VC:-1} --version-name three-${VC:-1}
 javac -nowarn -g:none -source 8 -target 8 -cp $JAR -d $B/cls src/dev/skywalk/three/*.java $(find $B/gen -name "*.java")
 $BT/d8 --lib $JAR --min-api 26 --output $B/dex $(find $B/cls -name "*.class")
 test -s $B/dex/classes.dex
