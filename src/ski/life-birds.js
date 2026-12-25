@@ -68,7 +68,7 @@ export function pigeon(k) {
 
 export const DEF = {
   eagle: mac({ SHX: '.068', SHY: '.042', WRX: '.50', WRZ: '.175', FEA: '.5', BEND: '.16', NECK: 'vec3(.0,.16,.31)', FLAP: '.56', HAND: '.36', DIH: '.10', HND: '-.02', FLEX: '.42', BOB: '.036', HIP: 'vec2(-.078,-.040)', ANK: 'vec2(-.273,-.030)', TWIST: 'D.w*s*.13', SPREAD: '(.34*(load-1.)-.38*C.z)', STEER: 'D.w*.55', WHO: 0 }),
-  owl: mac({ SHX: '.060', SHY: '.030', WRX: '.34', WRZ: '.115', FEA: '.33', BEND: '.13', NECK: 'vec3(.01,.085,.165)', FLAP: '.62', HAND: '.40', DIH: '.08', HND: '-.07', FLEX: '.36', BOB: '.030', TWIST: 'D.w*s*.13', SPREAD: '(.4*(load-1.)-.35*C.z)', STEER: 'D.w*.5', WHO: 1 }),
+  owl: mac({ SHX: '.060', SHY: '.030', WRX: '.34', WRZ: '.115', FEA: '.33', BEND: '.13', NECK: 'vec3(.01,.085,.165)', FLAP: '.62', HAND: '.40', DIH: '.09', HND: '-.17', FLEX: '.36', BOB: '.030', TWIST: 'D.w*s*.13', SPREAD: '(.4*(load-1.)-.35*C.z)', STEER: 'D.w*.5', WHO: 1 }),
   swan: mac({ SHX: '.10', SHY: '.055', WRX: '.60', WRZ: '.195', FEA: '.5', BEND: '.10', NECK: 'vec3(.0,.30,.74)', FLAP: '.60', HAND: '.42', DIH: '.07', HND: '-.11', FLEX: '.30', BOB: '.030', TWIST: '0.', SPREAD: '(.3*(load-1.)-.2*C.z)', STEER: '0.', WHO: 2 }),
   pigeon: mac({ SHX: '.022', SHY: '.014', WRX: '.150', WRZ: '.052', FEA: '.2', BEND: '.18', NECK: 'vec3(.004,.05,.10)', FLAP: '.85', HAND: '.5', DIH: '.07', HND: '-.07', FLEX: '.5', BOB: '.006', TWIST: '0.', SPREAD: '(.55*(load-.8)*(1.-C.z)-.6*C.z)', STEER: 'D.z*.25', LEGS: '0.', WHO: 3 }) };
 const F_BIRD = F_PLUME + /*glsl*/`
@@ -84,7 +84,7 @@ void main(){
     c=mix(c,vec3(.30,.23,.15),shaft*.55);
 #elif WHO==1
     // a female: broken dark bars on every feather but those of the face
-    bar=smoothstep(.62,.84,sin(t*27.+q.w*5.+x*x*.9)*.5+.5)*smoothstep(1.02,.62,abs(x))*(under?.62:.95)*smoothstep(.02,.2,t);c=mix(vec3(.84,.83,.81),vec3(.115,.092,.078),bar*.9);
+    bar=smoothstep(.62,.84,sin(t*27.+q.w*5.+x*x*.9)*.5+.5)*smoothstep(1.02,.62,abs(x))*(under?.50:.95)*smoothstep(.02,.2,t);c=mix(vec3(.84,.83,.81),vec3(.115,.092,.078),bar*.9);
 #elif WHO==2
     c=mix(vec3(.86,.855,.84),vec3(.80,.79,.77),smoothstep(.6,1.,abs(x)));
 #else
