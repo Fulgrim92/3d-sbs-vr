@@ -1,6 +1,7 @@
 // New animals of the sunlit dives (0 and 1): models and coats, all in the manner of school.js (anatomy, coat) and giants.js.
 // Each entry of SP: { spec, mat(ctx), far(ctx), build(k), slim() }. L = length in metres (from field guides, rounded: estimates), U = easy speed, m/s (estimates).
 // Proportions were drawn from memory of photographs, not measured. Beat rates follow from the speed by the Strouhal number of school.js unless a rate is given.
+import { orca, V_ORCA, F_ORCA, OL } from './orca.js';
 import { anatomy, coat, veil, G as G0, SKIN as SKIN0, SHARK } from './school.js';
 import { loft, fin, ball, sheet, curve, tube, mirror, place, merge, revolve, n, smooth } from './mesh.js';
 import { slim, far, cl, TAU } from './crowd.js';
@@ -210,13 +211,13 @@ SP.sperm = { spec: SPERM,
     const L = SPERM.L, z = (s) => (.5 - s) * L, K = (r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2, r[5] ?? .5], P = [];
     P.push(loft({ len: L, to: .985, seg: [n(80, k, 20), n(40, k, 12)], nose: .018, tail: .02, id: 0, keys: [[0, .046, .070, -.022, 2.7], [.02, .060, .080, -.034, 2.8], [.08, .070, .090, -.050, 2.8], [.18, .078, .094, -.064, 2.6], [.28, .084, .094, -.078, 2.4], [.36, .092, .096, -.096, 2.2], [.46, .096, .098, -.100, 2.1], [.56, .086, .092, -.088, 2], [.66, .064, .076, -.064, 1.8], [.76, .040, .056, -.042, 1.6], [.86, .022, .036, -.024, 1.5], [.94, .011, .016, -.012, 1.7], [.985, .004, .005, -.005, 2]].map(K),
       disp: (s, a) => { const u = Math.sin(a), back = smooth(.36, .44, s) * (1 - smooth(.72, .8, s)), top = Math.exp(-(((u - 1) / .12) ** 2)); let d = .045 * back * Math.sin(s * 95 + Math.sin(a * 3 + s * 20) * 1.8) * (.6 + .4 * Math.sin(a * 5)); if (s > .60 && s < .72) d += .26 * top * Math.exp(-(((s - .645) / .018) ** 2)); if (s > .68 && s < .88) d += .10 * top * Math.max(0, Math.sin((s - .68) * 150)); return d; } }));
-    P.push(loft({ len: .235 * L, seg: [n(26, k, 8), n(10, k, 5)], nose: .06, tail: .02, id: 7, keys: [[0, .010 * L, .006 * L, -.008 * L], [.3, .013 * L, .008 * L, -.011 * L], [.7, .020 * L, .012 * L, -.014 * L], [1, .040 * L, .02 * L, -.012 * L]] })); { const j = P[1]; for (let v = 0; v < j.p.length; v += 3) { j.p[v + 1] -= .060 * L + .02 * L * (1 - (j.p[v + 2] / (.235 * L) + .5)); j.p[v + 2] += z(.165); } for (let v = 0; v < j.q.length; v += 4) j.q[v] = .05 + .23 * j.q[v]; }
+    P.push(loft({ len: .235 * L, seg: [n(26, k, 8), n(10, k, 5)], nose: .06, tail: .02, id: 7, keys: [[0, .010 * L, .006 * L, -.008 * L], [.3, .013 * L, .008 * L, -.011 * L], [.7, .020 * L, .012 * L, -.014 * L], [1, .040 * L, .02 * L, -.012 * L]] })); { const j = P[1]; for (let v = 0; v < j.p.length; v += 3) { j.p[v + 1] -= .041 * L + .034 * L * (1 - (j.p[v + 2] / (.235 * L) + .5)); j.p[v + 2] += z(.165); } for (let v = 0; v < j.q.length; v += 4) j.q[v] = .05 + .23 * j.q[v]; }
     const fl = fin({ id: 2, len: L, thick: .10, tip: .25, seg: [n(18, k, 6), n(8, k, 3)], flex: 1, lead: [[0, 0, z(.915)], [.045 * L, 0, z(.940)], [.095 * L, 0, z(.970)], [.128 * L, 0, z(.998)]], trail: [[0, 0, z(.982)], [.040 * L, 0, z(1.000)], [.090 * L, 0, z(1.002)], [.127 * L, 0, z(1.003)]] }), pc = fin({ id: 3, len: L, at: .38, thick: .11, tip: .4, seg: [n(12, k, 4), n(7, k, 3)], flex: 1, lead: [[.075 * L, -.060 * L, z(.345)], [.118 * L, -.085 * L, z(.365)], [.142 * L, -.108 * L, z(.405)]], trail: [[.075 * L, -.060 * L, z(.405)], [.108 * L, -.085 * L, z(.425)], [.138 * L, -.108 * L, z(.428)]] }); P.push(fl, mirror(fl), pc, mirror(pc));
     const e = ball({ r: .0045 * L, sub: 1, id: 5, at: [.081 * L, -.050 * L, z(.285)], squash: [.6, 1, 1], s: .285 }); P.push(e, mirror(e)); return merge(P);
   },
   mat: (ctx) => ctx.mat({ swarm: true, vs: /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;void main(){vec3 p=position,n=normal;q=part;t=iD;M=p;swimUp(p,n,part,11.5,iC,CETACEA,1.3,.18);P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
     void main(){vec3 V=nrm(eyeP()-P),n=nrm(N);int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),s=q.x;vec4 a=noid(M+t.w*3.,.30,D),b=noid(M*vec3(1.,1.,.35)+t.w*5.,1.6,D),f=noid(M,6.,D);vec3 c=mix(vec3(.085,.082,.080),vec3(.17,.16,.15),a.r);c=mix(c,vec3(.36,.35,.33),smoothstep(.62,.75,b.b)*.35);
-      float ln=1.-smoothstep(.0,.008+px*2.,abs(noid(vec3(M.xy*.5,M.z*.22)+t.w*7.,.9,D).b-.5));c=mix(c,vec3(.42),ln*.35*smoothstep(.4,.6,a.g));if(id==7)c=mix(c,vec3(.62,.60,.56),.75);if(id==0)c=mix(c,vec3(.55,.53,.5),smoothstep(.030,.0,abs(M.y+.052*11.5+.02*11.5*(1.-s/.25)))*step(s,.25)*.5);if(id==5)c=vec3(.01);
+      float ln=1.-smoothstep(.0,.008+px*2.,abs(noid(vec3(M.xy*.5,M.z*.22)+t.w*7.,.9,D).b-.5));c=mix(c,vec3(.42),ln*.22*smoothstep(.4,.6,a.g));if(id==7)c=mix(c,vec3(.62,.60,.56),.12+.63*smoothstep(-.35,.35,q.y+(b.r-.5)*.6));if(id==0)c=mix(c,vec3(.55,.53,.5),smoothstep(.030,.0,abs(M.y+.052*11.5+.02*11.5*(1.-s/.25)))*step(s,.25)*.5);if(id==5)c=vec3(.01);
       c*=.8+.4*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.30);gRim=1.35;gCau=1.4;o=vec4(shade(c,P,n,V,.5,0.,vec3(0)),1);}` }) };
 
 // ---- moon jellies and their like: a bell that pulses, a fringe, four frilled arms. See-through (blend mix)
@@ -248,23 +249,9 @@ fish('pilot', { L: .30, U: 1.0, St: .3, sweep: .18, bank: .25, ease: .2 },
     skin: 'float b=smoothstep(.16,.30,abs(fract(s*7.2+.12)-.5)),k=step(.14,s)*step(s,.88);c=mix(mix(vec3(.62,.70,.76),vec3(.80,.84,.84),smoothstep(0.,-.08,y)),vec3(.025,.035,.07),(1.-b)*k);c=mix(c,vec3(.05,.08,.16),smoothstep(.06,.10,y)*.7);gMir=.25*b;gl=.7;if(id==0)c*=scales(vec2(s,y),60.,.12);else{c*=rays(80.);tl=.4;gMir=0.;if(id==1)c=mix(c,vec3(.85),smoothstep(.92,.98,q.w));}',
     hue: 'gl=.6;float b=smoothstep(.16,.30,abs(fract(s*7.2+.12)-.5));return mix(vec3(.03,.04,.08),vec3(.66,.72,.76),b);' });
 
-// ---- orca: the largest dolphin, 6 m; the bull's back fin stands 1.5 m high (field guides, rounded)
-const ORCA = { L: 6.2, U: 2.6, St: .28, sweep: .19, bank: .5, bankMax: .5, ease: .8 };
-SP.orca = { spec: ORCA,
-  build(k) {
-    const L = ORCA.L, z = (s) => (.5 - s) * L, P = [];
-    P.push(loft({ len: L, to: .985, seg: [n(70, k, 20), n(34, k, 12)], nose: .03, tail: .02, id: 0, keys: [[0, .020, .012, -.026, 2.2], [.03, .040, .028, -.044, 2.2], [.09, .066, .062, -.064], [.17, .088, .088, -.080], [.28, .102, .104, -.098], [.42, .104, .106, -.104], [.56, .086, .092, -.088], [.70, .056, .068, -.058, 1.8], [.82, .026, .044, -.032, 1.6], [.92, .010, .020, -.014, 1.7], [.985, .004, .005, -.005]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2]) }));
-    P.push(fin({ id: 1, len: L, at: .45, thick: .10, tip: .3, seg: [n(14, k, 5), n(8, k, 3)], flex: 1, lead: [[0, .090 * L, z(.37)], [0, .15 * L, z(.415)], [0, .225 * L, z(.465)]], trail: [[0, .088 * L, z(.51)], [0, .15 * L, z(.500)], [0, .222 * L, z(.495)]] }));
-    const fl = fin({ id: 2, len: L, thick: .07, tip: .25, seg: [n(14, k, 5), n(8, k, 3)], flex: 1, lead: [[0, 0, z(.895)], [.05 * L, 0, z(.925)], [.10 * L, 0, z(.960)], [.128 * L, 0, z(.995)]], trail: [[0, 0, z(.965)], [.04 * L, 0, z(.990)], [.09 * L, 0, z(.997)], [.127 * L, 0, z(1.003)]] }), pc = fin({ id: 3, len: L, at: .26, thick: .10, tip: .5, seg: [n(12, k, 4), n(8, k, 3)], flex: 1, lead: [[.075 * L, -.052 * L, z(.205)], [.125 * L, -.085 * L, z(.215)], [.165 * L, -.115 * L, z(.260)]], trail: [[.075 * L, -.052 * L, z(.285)], [.120 * L, -.085 * L, z(.320)], [.160 * L, -.115 * L, z(.312)]] }); P.push(fl, mirror(fl), pc, mirror(pc));
-    const e = ball({ r: .005 * L, sub: 1, id: 5, at: [.062 * L, -.006 * L, z(.098)], squash: [.6, 1, 1], s: .1 }); P.push(e, mirror(e)); return merge(P);
-  },
-  mat: (ctx) => ctx.mat({ swarm: true, vs: /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;void main(){vec3 p=position,n=normal;q=part;t=iD;M=p;swimUp(p,n,part,6.2,iC,CETACEA,1.2,.19);P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
-    void main(){vec3 V=nrm(eyeP()-P),n=nrm(N);int id=partId(q);float D=distance(P,uC.xyz),s=.5-M.z/6.2,y=M.y/6.2,x=abs(M.x)/6.2;vec4 a=noid(M+t.w*5.,.8,D);vec3 blk=vec3(.010,.012,.016),wh=vec3(.86,.87,.86),c=blk;float e=.004+pix(D)/6.2;
-      if(id==0){float lim=-.050-.012*sin(s*20.)+.030*smoothstep(.12,.0,s);float w=smoothstep(lim+e,lim-e,y)*step(s,.86);
-        // the flank patch that sweeps up and back, the patch above and behind the eye, the grey saddle behind the fin
-        vec2 p=vec2(s-.665,(y+.030-.55*(s-.62))*2.6);w=max(w,smoothstep(.075+e,.075-e,length(p*vec2(1.,1.)))*step(.58,s)*step(x,.2));vec2 r=vec2((s-.142)*.52,y-.030);w=max(w,smoothstep(.0135+e,.0135-e,length(r)));c=mix(blk,wh,w);c=mix(c,vec3(.24,.26,.29),smoothstep(.040,.018,length(vec2((s-.555)*.55,y-.090+(a.r-.5)*.02)))*.8);}
-      if(id==2)c=M.y<0.?wh*.9:blk;if(id==2)c=mix(c,blk,step(0.,n.y));if(id==5)c=vec3(.004);
-      gRim=1.4;gCau=1.4;o=vec4(shade(c,P,n,V,.72,0.,vec3(0)),1);}` }) };
+// ---- orca: the same animal as in The Salmon Run (orca.js)
+const ORCA = { L: OL, U: 2.6, St: .28, sweep: .19, bank: .5, bankMax: .5, ease: .8 };
+SP.orca = { spec: ORCA, build: (k) => orca(k * .82), mat: (ctx) => ctx.mat({ swarm: true, vs: V_ORCA, fs: F_ORCA, defs: `#define LO ${OL.toFixed(2)}` }) };
 
 // ---- northern gannet under water: wings folded half back as it plunges, a white dart with black tips
 SP.gannet = { spec: { L: .92, U: 6, St: .3, sweep: .1, bank: .2, ease: .12 }, hz: (u) => (u > 3 ? .01 : 1.6),

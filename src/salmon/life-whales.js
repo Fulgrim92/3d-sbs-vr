@@ -1,70 +1,18 @@
-// The whales of the inlet: resident orcas, modelled here, and humpbacks, whose body and skin are borrowed from ocean/giants.js and learn to open their mouths.
+// The whales of the inlet: resident orcas (ocean/orca.js) and humpbacks, whose body and skin are borrowed from ocean/giants.js and learn to open their mouths.
 //
-// Orca: males of the northern residents 6.5 to 7.5 m with a back fin to 1.8 m, females 5.5 to 6.2 m with a low curved one (Ford, Ellis and Balcomb, Killer Whales; field guides).
-//   Outline and the pattern (eye patch, saddle, white chin, belly and the lobe that climbs the flank) by eye after side photographs: estimates.
-//   ids: 0 body, 1 tall fin of a bull, 6 curved fin of a cow, 2 flukes, 3/4 flippers, 5 eye.  iD = 1 bull 0 cow, height of the water, mouth 0..1, seed
+// Orca: shape and skin live in ocean/orca.js
 // Humpback: lower jaw and throat are turned and blown up in the vertex shader; an inner skin (palate, tongue side, baleen) is made from the borrowed body.
 //   The mouth opens to about 80 degrees in a lunge (Goldbogen et al. 2006, 2007 for fin and humpback whales; angles here by eye).  iD = mouth 0..1.3 rad, height of the water, throat 0..1, seed (.25 adult, 1.25 other)
 import { BufferGeometry, BufferAttribute } from 'three';
 import { create as giants } from '../ocean/giants.js';
 import { rng } from '../ocean/core.js';
-import { loft, fin, ball, sheet, curve, mirror, merge, n } from '../ocean/mesh.js';
+import { sheet, curve, mirror, merge } from '../ocean/mesh.js';
+import { orca, V_ORCA, F_ORCA, OL } from '../ocean/orca.js';
 import { GLSL_LIFE, mirrored, mark } from './life-kit.js';
 
-export const OL = 7.2, HL = 14;
-const g2 = (x, w) => Math.exp(-x * x / (w * w)), sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-export function orca(k) {
-  const L = OL, z = (s) => (.5 - s) * L, P = [], K = (r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2, r[5] ?? .5];
-  P.push(loft({ len: L, to: .975, seg: [n(84, k, 16), n(40, k, 10)], nose: .02, tail: .02, crowd: .22, id: 0, keys: [[0, .018, -.004, -.034], [.012, .030, .010, -.043], [.035, .045, .028, -.053], [.07, .061, .050, -.066, 2.1], [.11, .074, .068, -.079, 2.1], [.16, .086, .084, -.092, 2.1], [.24, .099, .101, -.106, 2.1],
-    [.34, .106, .112, -.115, 2.1], [.44, .103, .113, -.113, 2], [.54, .089, .101, -.099, 2], [.64, .069, .082, -.079, 1.9], [.73, .049, .062, -.058, 1.8], [.81, .031, .046, -.040, 1.6], [.88, .018, .033, -.027, 1.5], [.935, .0105, .021, -.016, 1.6], [.975, .005, .008, -.006, 2]].map(K),
-    disp: (s, a) => { const y = Math.sin(a); return L * (-.0026 * g2(y + .06 - s * 2.2, .07) * sm(.004, .015, s) * (1 - sm(.075, .095, s)) - .0040 * g2((s - .098) / .006, 1) * g2(y - .97, .10) + .0022 * g2((s - .108) / .02, 1) * g2(y - .16, .16)); } }));
-  const F = (id, lead, trail, thick) => P.push(fin({ id, len: L, thick: thick * L, tip: .3, seg: [n(20, k, 6), n(8, k, 3)], flex: 1, at: .47, lead: lead.map((p) => [0, p[0] * L, z(p[1])]), trail: trail.map((p) => [0, p[0] * L, z(p[1])]) }));
-  F(1, [[.080, .385], [.135, .412], [.200, .436], [.270, .456], [.325, .470], [.352, .482]], [[.080, .530], [.135, .516], [.200, .508], [.270, .502], [.325, .497], [.351, .490]], .024);
-  F(6, [[.080, .390], [.130, .425], [.170, .458], [.197, .490], [.206, .514]], [[.080, .525], [.120, .507], [.158, .506], [.188, .514], [.2055, .521]], .022);
-  const fl = fin({ id: 2, len: L, thick: .024 * L, tip: .25, seg: [n(20, k, 5), n(8, k, 3)], flex: 1, lead: [[0, 0, z(.905)], [.035 * L, 0, z(.922)], [.080 * L, 0, z(.948)], [.118 * L, 0, z(.980)], [.137 * L, 0, z(1.006)]], trail: [[0, 0, z(.980)], [.028 * L, 0, z(.994)], [.072 * L, 0, z(.994)], [.112 * L, 0, z(1.002)], [.1365 * L, 0, z(1.011)]] }); P.push(fl, mirror(fl));
-  const pc = fin({ id: 3, len: L, at: .24, thick: .030 * L, tip: .4, seg: [n(18, k, 5), n(8, k, 3)], flex: 1, lead: [[.045 * L, 0, z(.198)], [.090 * L, 0, z(.205)], [.135 * L, 0, z(.222)], [.172 * L, 0, z(.250)], [.190 * L, 0, z(.285)]], trail: [[.045 * L, 0, z(.275)], [.085 * L, 0, z(.292)], [.125 * L, 0, z(.310)], [.160 * L, 0, z(.318)], [.186 * L, 0, z(.302)]] }); P.push(pc, mirror(pc, 4));
-  if (k > .3) { const e = ball({ r: .034, sub: 1, id: 5, at: [.0655 * L, .006 * L, z(.100)], squash: [.6, .7, 1], s: .100 }); P.push(e, mirror(e)); }
-  return merge(P);
-}
-const V_ORCA = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
-void main(){vec3 p=position,n=normal;int id=partId(part);q=part;t=iD;M=p/LO;vec4 pt=part;
-  if(id==1&&iD.x<.5||id==6&&iD.x>.5)p=vec3(0,0,p.z);
-  if(id==1)p.x+=.10*LO*part.w*part.w*(iC.z*.6+.10*sin(iD.w*9.));
-  if(id==1||id==6)pt.w=0.;
-  if(id==3||id==4){float s=id==3?1.:-1.;float k=mix(.80,1.12,iD.x);vec3 r=vec3(s*.070,-.062,.262)*LO;p=r+(p-vec3(r.x,0.,r.z))*k;M.y=p.y/LO;
-    float w=sin(uTime*1.3+iD.w*40.)*.08;hinge(p,n,r,vec3(0,1,0),s*(.22+.15*part.w));hinge(p,n,r,vec3(0,0,1),s*(-.62+w-iC.z*s*.5));}
-  swimUp(p,n,pt,LO,iC,CETACEA,1.25,.2);P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`;
-const F_ORCA = GLSL_LIFE + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
-void main(){
-  gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,y=M.y,an=q.y,D=distance(P,uC.xyz),px=pix(D)/LO,g=.86,tl=0.,sd=M.x>0.?1.:-1.;
-  vec4 a=noid(M*LO+t.w*3.,.35,D),b=noid(M*LO+t.w*5.,2.6,D),f=noid(M*LO+t.w*5.,14.,D);
-  vec3 blk=mix(vec3(.010,.012,.016),vec3(.026,.030,.036),b.r),wh=mix(vec3(.70,.70,.66),vec3(.82,.82,.79),b.g)*vec3(.98,.965,.92);float w=.0016+px,j=(a.r-.5)*.012+(b.r-.5)*.003,white=0.;c=blk;
-  if(id==0){
-    // eye patch: a long oval behind and above the eye
-    vec2 e=vec2(s-.150-.004*sd*(t.w-.5),y-.0235+.10*(s-.15));e.x/=e.x<0.?.036:.046;e.y/=.0165+.004*smoothstep(-1.,1.,e.x);float ep=length(e);white=max(white,smoothstep(1.+w*60.,1.-w*60.,ep));
-    // chin and throat up to the lips, the chest between the flippers, a narrow band, then the lobe that climbs the flank behind the back fin
-    float lip=-.0115-.095*s,ch=mix(lip,-.050,smoothstep(.075,.17,s));ch=mix(ch,-.070,smoothstep(.17,.235,s));ch=mix(ch,-.098,smoothstep(.25,.36,s));
-    float lobe=mix(-.105,.012,smoothstep(.555,.675,s))-.060*smoothstep(.665,.735,s);float bot=mix(-.2,.0,smoothstep(.64,.70,s))-.020;
-    float belly=max(ch*step(s,.5)-.3*step(.5,s),mix(-.100,-.082,smoothstep(.45,.56,s))-.3*step(s,.45));belly-=.12*smoothstep(.70,.78,s);
-    white=max(white,smoothstep(w,-w,y-belly-j*.5));
-    float lb=smoothstep(w,-w,y-lobe-j)*smoothstep(-w,w,y-bot+.055*smoothstep(.66,.60,s))*smoothstep(.555,.575,s)*smoothstep(.745,.735,s);white=max(white,lb*smoothstep(.0,.02,abs(M.x)));
-    // the saddle: a grey cape on both sides behind the fin, every whale's own
-    vec2 u=vec2((s-.565-.045*(an-.8)+.012*sd*(t.w-.4))/.066,(an-.86)/.38);float sa=smoothstep(1.05,.70,length(u)+(a.g-.5)*.25)*smoothstep(.20,.5,an);
-    c=mix(blk,vec3(.215,.225,.235)*(.75+.5*b.b),sa*.85);
-    float ml=y-lip;gAO=1.-.75*smoothstep(.0022+px,.0006,abs(ml))*smoothstep(.085,.075,s)*smoothstep(.002,.01,s);
-    float bh=smoothstep(.010,.005,length(vec2(M.x,(s-.098)*1.8)))*step(0.,y);gAO*=1.-.8*bh;
-    c=mix(c,wh*(.62+.38*smoothstep(-.6,.6,N.y)),white);
-  }else if(id==5){c=vec3(.004);g=1.2;}
-  else if(id==2){c=blk;}
-  if(id==2){float x=abs(M.x)/.137,u=smoothstep(.2,-.2,N.y);c=mix(blk,wh*.8,u*smoothstep(.93,.80,q.y)*smoothstep(.02,.12,q.y)*smoothstep(1.,.86,x)*smoothstep(.0,.06,x));tl=.05;}
-  if(id==1)c=blk*(1.+.6*smoothstep(.4,.7,a.g));
-  c*=.86+.28*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
-  // fine pale scratches on old skin
-  float ln=1.-smoothstep(.0,.012+px*18.,abs(noid(vec3(M.x*.3,M.y*2.,M.z*.4)*LO+t.w*7.,.8,D).b-.5));c=mix(c,c*.7+vec3(.045),ln*.30*smoothstep(.45,.7,a.b)*(1.-white));
-  if(P.y>gTop+.02)g=1.05; // wet and in the air: like polished stone
-  float nv=1.-sat(dot(n,V));vec3 em=mirrorOf(P,reflect(-V,n))*(.03+.35*nv*nv*nv*nv)*(P.y<gTop?1.:.0);gRim=1.2;gCau=1.35;o=vec4(shade(c,P,n,V,g,tl,em),1);
-}`;
-export const orcaSwarm = (ctx, N, jobs) => { const s = ctx.swarm({ n: N, radius: 4, dist: [30, 90], mat: ctx.mat({ vs: V_ORCA, fs: mirrored(F_ORCA), swarm: true, cast: true, defs: `#define LO ${OL.toFixed(2)}` }) }); s.A.fill(0); mark(s); const G = []; for (const k of [1, .5, .2]) jobs.push(() => { G.push(orca(k)); }); jobs.push(() => s.setGeo(G)); return s; };
+export { OL }; export const HL = 14;
+const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+export const orcaSwarm = (ctx, N, jobs) => { const s = ctx.swarm({ n: N, radius: 4, dist: [30, 90], mat: ctx.mat({ vs: V_ORCA, fs: mirrored(GLSL_LIFE + F_ORCA), swarm: true, cast: true, defs: `#define LO ${OL.toFixed(2)}\n#define AIR 1` }) }); s.A.fill(0); mark(s); const G = []; for (const k of [1, .5, .2]) jobs.push(() => { G.push(orca(k)); }); jobs.push(() => s.setGeo(G)); return s; };
 
 // ---- humpback
 const GAPE = /*glsl*/`

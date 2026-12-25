@@ -126,5 +126,5 @@ export function create(ctx) {
     }
   };
 }
-// the spinner dolphin of these islands: dark grey back, pale grey side, white belly, dark beak tip and fins. The pattern of the common dolphin loses its yellow
-function spinner(fs) { return fs.replace('tan1=mix(vec3(.44,.34,.17),vec3(.60,.49,.27),a.g)', 'tan1=mix(vec3(.23,.26,.30),vec3(.31,.34,.38),a.g)').replace('grey=mix(vec3(.20,.22,.24),vec3(.32,.34,.36),a.b)', 'grey=mix(vec3(.20,.225,.255),vec3(.27,.30,.335),a.b)').replace('white=vec3(.74,.74,.70)', 'white=vec3(.70,.69,.67)'); }
+// the dolphins of these islands: the hourglass of the common dolphin in soft greys, without its yellow; dark back, pale warm grey panel in front, cooler grey one behind, white belly
+function spinner(fs) { for (const [a, b] of [['tan1=mix(vec3(.43,.37,.25),vec3(.56,.49,.34),a.g)', 'tan1=mix(vec3(.37,.375,.365),vec3(.47,.47,.45),a.g)'], ['grey=mix(vec3(.19,.21,.235),vec3(.285,.305,.33),a.b)', 'grey=mix(vec3(.175,.20,.23),vec3(.255,.285,.32),a.b)'], ['white=vec3(.72,.715,.685)', 'white=vec3(.70,.69,.665)']]) { if (!fs.includes(a)) console.warn('dolphin colours not found'); fs = fs.replace(a, b); } return fs; }
