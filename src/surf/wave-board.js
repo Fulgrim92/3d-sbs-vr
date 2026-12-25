@@ -23,7 +23,7 @@ void main(){
   float gl=.62;if(bd>0.){n=normalize(n+(B[0].xyz*f.x+B[2].xyz*f.y)*.75);c*=.80+.55*sat(dot(vec3(f.x,0,f.y),vec3(dot(L_SUN,B[0].xyz),0,dot(L_SUN,B[2].xyz)))*-1.);gl=.85;}
   // a thin film of water runs over the rest
   else{vec2 s=vec2(noi(vec3(q*3.+vec2(0,uTime*.8),.2),1.).r-.5,noi(vec3(q*3.+vec2(3.,uTime*.8),.6),1.).r-.5);n=normalize(n+(B[0].xyz*s.x+B[2].xyz*s.y)*.10*(1.-pad*.6));gl=mix(gl,.35,pad);}
-  gSun=B[0].w*(P.y<gTop?.35:1.);gAO=B[1].w;gWrap=.15;
+  gSun=B[0].w;gTop=-50.;gAO=B[1].w;gWrap=.15;
   o=vec4(shade(c,P,n,V,gl,0.,vec3(0)),1);
 }`;
 

@@ -13,24 +13,38 @@ const front = [], back = []; // places of the far columns, metres from the big w
 { const gap = (u, d) => { let g = 3.2 + d / 90; for (const w of TRAIN) { const q = u - w[0]; g = Math.min(g, .7 + d / 260 + Math.max(0, Math.abs(q - 1) - 6) * .16); } return g; };
   let x = CORE[0]; for (;;) { const g = gap(x, x); x += x > 330 ? g * 1 + (x - 330) * .2 : g; front.push(x); if (x > 9000) break; } front.reverse();
   x = CORE[1]; for (;;) { const g = gap(x, -x); x -= x < -600 ? g + (-600 - x) * .2 : g; back.push(x); if (x < -9000) break; } }
+// more columns that go with him while the big wave is far away, so that the water just below him is fine as well
+const NEAR = []; for (let i = -30; i <= 30; i++) NEAR.push(Math.sign(i) * (.14 * Math.abs(i) + .0075 * i * i));
+const front0 = front.slice(), back0 = back.slice(); for (const o of NEAR) { front.push(CORE[0] + 12 - o); back.push(CORE[1] - 12 - o); }
+const place = (cx, x) => { const c = Math.max(CORE[0] + 11.5, x - cx), d = Math.min(CORE[1] - 11.5, x - cx), n = front0.length, m = back0.length; NEAR.forEach((o, i) => { front[n + i] = c + o; back[m + i] = d + o; }); for (let i = 0; i < n; i++) front[i] = front0[i]; for (let i = 0; i < m; i++) back[i] = back0[i]; front.sort((a, b) => b - a); back.sort((a, b) => b - a); };
 const FF = front.length, BF = back.length, M = FF + NC + BF, DZ = .15, zs = [];
 { let z = 0, g = DZ; const up = []; while (z < 9000) { if (z > 17) g *= 1.075; z += g; up.push(z); } z = 0; g = DZ; const dn = []; while (z > -9000) { if (z < -14) g *= 1.075; z -= g; dn.push(z); } zs.push(...dn.reverse(), 0, ...up); }
 const R = zs.length, STR = 18, el = SUN.elev * Math.PI / 180, az = SUN.azim * Math.PI / 180, SX = Math.sin(az) * Math.cos(el), SY = Math.sin(el), SL = Math.hypot(SX, SY);
 export const SIZE = [M, R];
 
+// does a face of the film camera's cube show anything of this ball? (as in film/build.py)
+export function inFace(c, x, y, z, r) { x -= c[0]; y -= c[1]; z -= c[2]; const f = 1.04 * (x * c[3] + y * c[4] + z * c[5]) + r * 1.45 + .2; return Math.abs(x * c[6] + y * c[7] + z * c[8]) < f && Math.abs(x * c[9] + y * c[10] + z * c[11]) < f; }
 export function createSheet() {
   const V = new Float32Array(M * R * STR), Q = new Float64Array(NC * 2), S = {}, B = [0, 0, 0], E = [0, 0, 0], pos = new Float64Array(M * R * 3), prev = new Int32Array(M), next = new Int32Array(M), poly = new Float64Array(80), LL = new Float64Array(64), LS = new Float64Array(64);
   const ib = new InterleavedBuffer(V, STR); ib.setUsage(DynamicDrawUsage); const geo = [];
-  const own = (a, b) => { // index list for columns a..b, nearest rows first: what lies behind them need not be painted
-    const I = []; let lo = 0, hi = R - 2; const mid = zs.indexOf(0); const row = (r) => { for (let i = a; i < b; i++) { const p = r * M + i; I.push(p, p + 1, p + M, p + M, p + 1, p + M + 1); } };
-    const L = []; while (lo <= hi) { if (mid - lo > hi - mid) L.push(lo++); else L.push(hi--); } for (const r of L.reverse()) row(r); return I; };
-  const make = (...lists) => { const g = new BufferGeometry(); g.setAttribute('position', new InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('normal', new InterleavedBufferAttribute(ib, 3, 3)); g.setAttribute('d0', new InterleavedBufferAttribute(ib, 4, 6)); g.setAttribute('d1', new InterleavedBufferAttribute(ib, 4, 10)); g.setAttribute('d2', new InterleavedBufferAttribute(ib, 4, 14));
-    let n = 0; for (const l of lists) n += l.length; const I = new Uint32Array(n); n = 0; for (const l of lists) { I.set(l, n); n += l.length; } g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = new Sphere(); return g; };
-  // the face first, then the outside of the lip, then the sea: it hides most of what comes after it
-  const g = make(own(FF + TROUGH, FF + WALL), own(FF + WALL, FF + BACK - 1), own(0, FF + TROUGH), own(FF + BACK - 1, M - 1));
+  // The net is cut into pieces of 16 rows by about 20 columns, so that the film camera can leave out those a face of its cube does not show (see film/FORMAT.md).
+  // Order: the face first, then the outside of the lip, then the sea, each from near to far: what lies behind the first need hardly be painted
+  const mid = zs.indexOf(0), parts = []; { const rows = []; for (let r = 0; r < R - 1; r += 16) rows.push([r, Math.min(R - 1, r + 16)]); const d = (q) => Math.max(q[0] - mid, mid - q[1], 0); rows.sort((p, q) => d(p) - d(q));
+    for (const [a, b] of [[FF + TROUGH, FF + WALL], [FF + WALL, FF + BACK - 1], [0, FF + TROUGH], [FF + BACK - 1, M - 1]]) for (const [r0, r1] of rows) for (let i = a, n = Math.max(1, Math.round((b - a) / 20)), k = 0; k < n; k++) { const c0 = a + Math.round((b - a) * k / n), c1 = a + Math.round((b - a) * (k + 1) / n); parts.push([r0, r1, c0, c1]); } }
+  let count = 0; const at0 = parts.map((p) => { const o = count; count += (p[1] - p[0]) * (p[3] - p[2]) * 6; return o; }), all = new Uint32Array(count), ball = new Float32Array(parts.length * 4);
+  parts.forEach(([r0, r1, c0, c1], k) => { let o = at0[k]; for (let j = r0; j < r1; j++) { const r = r0 >= mid ? j : r1 - 1 - (j - r0); for (let i = c0; i < c1; i++) { const p = r * M + i; all[o++] = p; all[o++] = p + 1; all[o++] = p + M; all[o++] = p + M; all[o++] = p + 1; all[o++] = p + M + 1; } } });
+  const g = new BufferGeometry(), index = new BufferAttribute(new Uint32Array(all), 1); index.setUsage(DynamicDrawUsage); [['position', 3, 0], ['normal', 3, 3], ['d0', 4, 6], ['d1', 4, 10], ['d2', 4, 14]].forEach(([n, k, o]) => g.setAttribute(n, new InterleavedBufferAttribute(ib, k, o))); g.setIndex(index); g.boundingSphere = new Sphere();
+  let whole = true;
+  function balls() { parts.forEach(([r0, r1, c0, c1], k) => { let a = 1e9, b = 1e9, c = 1e9, d = -1e9, e = -1e9, f = -1e9; for (let r = r0; r <= r1; r++) for (let i = c0; i <= c1; i++) { const u = (r * M + i) * STR, x = V[u], y = V[u + 1], z = V[u + 2]; if (x < a) a = x; if (x > d) d = x; if (y < b) b = y; if (y > e) e = y; if (z < c) c = z; if (z > f) f = z; } k *= 4; ball[k] = (a + d) / 2; ball[k + 1] = (b + e) / 2; ball[k + 2] = (c + f) / 2; ball[k + 3] = Math.hypot(d - a, e - b, f - c) / 2; }); }
+  // c = the camera of one face (place, forward, right, up), null = everything
+  function face(c) {
+    if (!c) { if (!whole) { index.array.set(all); index.clearUpdateRanges(); index.needsUpdate = whole = true; g.setDrawRange(0, count); } return; }
+    let n = 0; for (let k = 0; k < parts.length; k++) if (inFace(c, ball[k * 4], ball[k * 4 + 1], ball[k * 4 + 2], ball[k * 4 + 3])) { const a = at0[k], b = k + 1 < parts.length ? at0[k + 1] : count; index.array.set(all.subarray(a, b), n); n += b - a; }
+    whole = false; index.clearUpdateRanges(); index.addUpdateRange(0, Math.max(3, n)); index.needsUpdate = true; g.setDrawRange(0, n);
+  }
 
   function fill(t) {
-    shape(t, S); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t;
+    shape(t, S); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t; place(cx, E[0]);
     for (let r = R - 1; r >= 0; r--) {
       const z = z0 + zs[r]; S.fine = Math.min(1, .5 / Math.max(.15, Math.abs(zs[r]) * .075)); sect(z, S, Q);
       const s = S.bz - z, o = r * M * STR, gx = G.cx + cx, gy = G.cy, gk = G.k, m = G.broken;
@@ -77,8 +91,9 @@ export function createSheet() {
         let nx = ay * bz, ny = -ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.hypot(nx, ny, nz) || 1); const u = o + i * STR; V[u + 3] = nx * l; V[u + 4] = ny * l; V[u + 5] = nz * l;
       }
     }
-    ib.needsUpdate = true;
+    ib.needsUpdate = true; if (globalThis.filmParts) { balls(); globalThis.filmParts.add(me); }
   }
+  const me = { face };
   const near = (X) => { for (let j = 0; j < TRAIN.length; j++) { const u = X - TRAIN[j][0]; if (u < 34 && u > -70) return j; } return -1; };
   const zAt = (q) => { ride(q, E); return E[2]; };
   return { geo: g, fill, S };
