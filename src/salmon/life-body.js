@@ -73,7 +73,7 @@ const canid = (p) => ({
   lofts: lofts([[0, .665, -.45], [0, .655, -.28], [0, .615, -.05], [0, .610, .10], [0, .625, .23], [0, .670, .33], [0, .740, .43], [0, .800, .53]], [[0, .790, .490], [0, .822, .560], [0, .812, .630], [0, .799, .740]], [[0, .665, -.46], [0, .665, -.49 - p.tail * .5], [0, .665, -.49 - p.tail * .98]], .19),
   eyeAt: [[0, .828, .575], [.50, .28, .82], .0125, .0075], eyeF: [.50, .15, .85], ears: [p.earW, p.ear, [.30, .94, -.08], [.36, -.06, .92], .020, .62], muz: [0, .806, .785], neck0: -.12, tilt: .05, ...p.x
 });
-export const WOLF = canid({ tail: .46, ear: .045, earW: .036, muz: 1.52, hd: 1.36, mane: 1.40, brush: .068, leg: 1.16, x: { id: 2, fur: .080, hang: .20 } });
+export const WOLF = canid({ tail: .46, ear: .049, earW: .037, muz: 1.52, hd: 1.36, mane: 1.40, brush: .068, leg: 1.16, x: { id: 2, fur: .080, hang: .20 } });
 // deer in the measures of a red deer (The Descent), drawn at .72 with small antlers or none: the black-tailed deer of the coast
 export const DEER = {
   id: 4, L: 1.0, fur: .042, tau: .024, A: [0, .97, .34], B: [0, .99, -.46],
@@ -180,8 +180,8 @@ function coatBear(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 130, y * 26, z * 130) : vn(x * 110, y * 110, z * 24), big = vn(x * 4 + 2, y * 4, z * 4), w = big - .5, lock = vn(x * 26, y * 26, z * 8);
   set(.150, .088, .046);
   if (leg) { to(.062, .036, .021, sm(.62, .22, y + w * .1)); if (y < .035) set(.030, .024, .020); }
-  else if (l.head) { to(.215, .138, .076, sm(.87, .97, z) * .75); to(.105, .060, .032, sm(.0, .9, ny) * sm(1.0, .85, z) * .45); to(.090, .058, .038, sm(.045, .022, Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2])) * .75);
-    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.35, z - S.eye[2]); to(.016, .012, .010, Math.max(sm(.0195, .0140, d), .8 * sm(.007, .003, Math.hypot(ax - S.eye[0] + .013, (y - S.eye[1] + .006) * 1.3, (z - S.eye[2] - .014) * .6)))); to(.020, .015, .013, sm(1.064, 1.074, z) * sm(.890, .899, y) * sm(.040, .032, ax)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .872 + .006 * sm(.96, .90, z))) * sm(.888, .915, z) * .9); }
+  else if (l.head) { to(.180, .115, .064, sm(.82, .97, z) * .60); to(.105, .060, .032, sm(.0, .9, ny) * sm(1.0, .85, z) * .45); to(.090, .058, .038, sm(.045, .022, Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2])) * .75);
+    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.35, z - S.eye[2]); to(.016, .012, .010, Math.max(sm(.0195, .0140, d), .8 * sm(.007, .003, Math.hypot(ax - S.eye[0] + .013, (y - S.eye[1] + .006) * 1.3, (z - S.eye[2] - .014) * .6)))); to(.020, .015, .013, sm(1.066, 1.075, z) * sm(.892, .901, y) * sm(.034, .027, ax)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .872 + .006 * sm(.96, .90, z))) * sm(.888, .915, z) * .9); }
   else if (!l.tail) { const tip = sm(-.15, .75, ny + w * .5) * (.25 + .75 * lock) * (.45 + .55 * sm(-.45, .25, z)); to(.36, .245, .135, tip * .62); to(.085, .050, .028, sm(-.35, -.9, ny) * .7); to(.075, .044, .025, sm(.10, .0, Math.abs(z - .02 - (y - .7) * .25)) * sm(.80, .66, y) * .4); }
   for (let c = 0; c < 3; c++) col[c] *= .70 + .46 * st + .42 * w;
 }
@@ -200,7 +200,7 @@ function coatOtter(S, o, l) {
 function coatWolf(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 220, y * 40, z * 220) : vn(x * 170, y * 170, z * 34), big = vn(x * 8 + 2, y * 8, z * 6), w = big - .5, lock = vn(x * 40, y * 40, z * 11);
   set(.255, .205, .150); // timber grey: cream undercoat, black-tipped guard hairs over the back and shoulders
-  if (leg) { to(.34, .260, .175, .7); to(.44, .375, .29, sm(.1, .7, -nx * Math.sign(x)) * .7); to(.16, .13, .11, sm(.02, .008, Math.abs(ax - .080)) * sm(.3, .7, nz) * sm(.40, .25, y) * .5); if (y < .013) set(.03, .027, .025); }
+  if (leg) { to(.34, .235, .140, .75); to(.44, .365, .27, sm(.1, .7, -nx * Math.sign(x)) * .7); to(.16, .13, .11, sm(.02, .008, Math.abs(ax - .080)) * sm(.3, .7, nz) * sm(.40, .25, y) * .5); if (y < .013) set(.03, .027, .025); }
   else if (l.head) { to(.13, .11, .095, sm(.0, .8, ny) * .85); to(.52, .47, .39, Math.max(sm(.806, .790, y) * sm(.52, .60, z), sm(.016, .006, Math.hypot(ax - .030, y - .866, z - .605) - .010) * .7, sm(.035, .05, ax) * sm(.845, .81, y) * .6)); to(.30, .20, .12, sm(.60, .66, z) * sm(.030, .012, ax) * .5);
     const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.25, z - S.eye[2]); to(.022, .018, .016, sm(.0180, .0140, d)); to(.03, .025, .023, sm(.0035, .001, Math.abs(y - .7905 + .02 * (z - .7))) * sm(.61, .64, z) * .8); to(.015, .013, .013, sm(.757, .761, z) * sm(.798, .802, y)); }
   else { const top = sm(-.25, .80, ny * .35 + (y - .640) * 5.2 + w * .9), saddle = l.tail ? sm(-.2, .6, ny) : top * sm(-.50, -.3, z + .1); to(.085, .075, .070, cl(saddle, 0, 1) * (.35 + .65 * lock)); to(.48, .42, .335, sm(-.2, -.8, ny + w * .3) * .85); if (!l.tail) to(.46, .39, .30, sm(.30, .40, z) * sm(.70, .62, y) * .7); if (l.tail) { const u = (-.49 - z) / .48; to(.035, .030, .028, sm(.78, .90, u + w * .2) * .9); to(.05, .043, .04, sm(.035, .012, Math.abs(u - .24)) * sm(.5, .9, ny) * .7); } to(.44, .40, .34, sm(.06, .02, Math.abs(z - .11 - (y - .62) * .3)) * sm(.2, .7, nx * Math.sign(x)) * .16); }

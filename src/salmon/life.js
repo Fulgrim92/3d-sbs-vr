@@ -46,7 +46,7 @@ export function create(ctx) {
   // 60..74  a bear that has caught one crosses the gravel on the left and carries it into the forest
   bear('carrier', { t0: 36, t1: 84, path: go([36, M(150) - 10.6, 151.5], [62.5, M(150) - 10.6, 151.5], [65, M(150) - 11.4, 151.2], [70, M(150) - 15.5, 152.4], [76, M(152) - 21, 154.5], [84, M(154) - 28, 157]), yaw0: -1.7, scale: 1.02, tint: [1.12, 1.02, .9], look: him(pulse(.5, [57, 63])), jaw: () => .30, neck: -.12 });
   // 64..78  wolves on the gravel bar, left: one in the water, one with a fish, two behind
-  const wolf = (name, o) => add(name, { S: WOLF, t0: 42, t1: 92, ...o });
+  const wolf = (name, o) => add(name, { S: WOLF, hs: 1.12, t0: 42, t1: 92, ...o });
   wolf('wolf1', { path: go([42, M(170) - 7.4, 168.5], [66, M(170) - 7.4, 168.5], [69.2, M(171) - 6.6, 171.2], [70.2, M(171) - 6.35, 171.9], [92, M(171) - 6.3, 172]), yaw0: .6, neckAt: dip([66.5, 70.0, .45], [70.3, 71.5, 1]), look: both(pt(M(172) - 5.5, .1, 172.9, pulse(.3, [66, 70.1])), him(pulse(.35, [72.2, 76]))), jaw: pulse(.12, [70.2, 70.8, .5], [71, 92, .20]), hops: [[69.5, .38, .22, .25]] });
   wolf('wolf2', { path: go([42, M(174) - 8.0, 176.5], [70.5, M(174) - 8.0, 176.5], [72.4, M(174) - 9.2, 173.2], [75, M(172) - 11, 170.4], [82, M(170) - 18, 168], [92, M(168) - 25, 169]), yaw0: 2.6, scale: .96, tint: [1.25, 1.05, .85], look: him(pulse(.4, [66, 70.3])), jaw: () => .16, neck: -.06 });
   wolf('wolf3', { path: go([42, M(170) - 12.4, 176], [76.6, M(170) - 12.4, 176], [80, M(172) - 11.8, 179], [83, M(176) - 11.6, 183], [92, M(182) - 15, 191]), yaw0: 1.2, scale: .9, tint: [.7, .7, .74], look: him(pulse(.5, [64, 73])) });

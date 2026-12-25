@@ -212,7 +212,7 @@ void main(){
   vec3 hp=(id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.17))*HAIR;hp+=k.w*.37;vec4 z=noid(hp,12.,D),y=noid(hp,3.6,D),w4=noid(hp,1.3,D);
   vec4 t=texture(tPelt,q.xy+(id==0||id==5?(z.rg-.5)*.008+(y.rg-.5)*.004:vec2(0)));
   vec3 a=t.rgb*t.rgb*ks.rgb;float gl=0.,fur=1.;gAO=.25+.75*e;gWrap=.34;
-  if(id==1){float r=q.y;a=q.x>.5?mix(EARIN*.35,EARIN,smoothstep(.2,.85,r)):EAROUT;a*=ks.rgb;}
+  if(id==1){float r=q.y;a=q.x>.5?mix(EARIN*.35,EARIN,smoothstep(.35,.95,r)):EAROUT;a*=ks.rgb;}
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
     float r=length(q.xy*vec2(PUPIL,1.)),r1=length(q.xy),b=smoothstep(-.05,.05,q.y-1.+k.z*1.6);vec3 i=I.rgb*(.55+.75*smoothstep(.30,.62,r1))*(.8+.4*noi(vec3(q.xy*.8,.3),0.).r);
     a=mix(mix(vec3(.004),i,smoothstep(.40,.50,r)),vec3(.006),smoothstep(.74,.86,r1));a=mix(a,vec3(.030,.026,.024),b);gl=(1.-b)*.96;fur=0.;gAO=.9;}
@@ -236,7 +236,7 @@ void main(){
 #endif
 }`;
 export const LOOK = [ // iris, hollow and back of the ear, pupil, how fine the hair is; by S.id
-  { I: [.16, .080, .030, 0], inn: 'vec3(.20,.135,.080)', out: 'vec3(.16,.098,.052)', pupil: '1.', hair: '.62' }, { I: [.13, .070, .030, 0], inn: 'vec3(.62,.50,.38)', out: 'vec3(.70,.60,.45)', pupil: '1.', hair: '.68' },
+  { I: [.16, .080, .030, 0], inn: 'vec3(.125,.078,.044)', out: 'vec3(.15,.092,.050)', pupil: '1.', hair: '.62' }, { I: [.13, .070, .030, 0], inn: 'vec3(.62,.50,.38)', out: 'vec3(.70,.60,.45)', pupil: '1.', hair: '.68' },
   { I: [.62, .40, .09, 0], inn: 'vec3(.46,.41,.34)', out: 'vec3(.22,.17,.12)', pupil: '1.', hair: '1.' }, null,
   { I: [.045, .026, .016, 0], inn: 'vec3(.45,.40,.34)', out: 'vec3(.17,.13,.095)', pupil: '.6', hair: '1.' }, { I: [.030, .020, .012, 0], inn: 'vec3(.10,.065,.045)', out: 'vec3(.085,.052,.032)', pupil: '1.', hair: '1.5' }];
 export { G, TAU };
