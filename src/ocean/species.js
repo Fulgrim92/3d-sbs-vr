@@ -221,23 +221,30 @@ SP.sperm = { spec: SPERM,
 
 // ---- moon jellies and their like: a bell that pulses, a fringe, four frilled arms. See-through (blend mix)
 SP.jelly = { spec: { L: .32, U: .06, bank: 0, ease: 1.5 }, hz: () => .55,
-  build(k) {
-    const P = [], bell = revolve({ id: 0, seg: [n(16, k, 6), n(28, k, 10)], prof: [[.001, .080], [.05, .078], [.10, .062], [.140, .030], [.158, -.005], [.150, -.020], [.120, -.006], [.07, .030], [.001, .045]] }); P.push(bell);
-    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4; P.push(sheet(n(16, k, 6), 3, false, (u, v) => { const w = (v - .5) * .05 * (1 - u * .8), rr = .025 + .035 * Math.sin(u * 3), x = Math.cos(a) * rr - Math.sin(a) * w, z = Math.sin(a) * rr + Math.cos(a) * w; return [x + .010 * Math.sin(u * 40 + v * 9) * (1 - u), .03 - u * .36, z, u, v * 2 - 1, u]; }, 1)); }
-    const N = n(40, k, 14); for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a); P.push(sheet(n(8, k, 4), 1, false, (u, v) => [c * .154 - s * (v - .5) * .0022, -.012 - u * .22, s * .154 + c * (v - .5) * .0022, u, v, u], 2)); } return merge(P);
+  build(k) { // Aurelia: a shallow saucer with a scalloped edge, four frilled mouth arms about as long as the bell is wide, a short fringe
+    const P = [], bell = revolve({ id: 0, seg: [n(16, k, 6), n(28, k, 10)], prof: [[.001, .080], [.05, .076], [.10, .058], [.140, .026], [.158, -.008], [.150, -.020], [.120, -.004], [.07, .034], [.001, .050]] }); P.push(bell);
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4, ca = Math.cos(a), sa = Math.sin(a), lg = .30 + .05 * Math.sin(i * 2.3); P.push(sheet(n(18, k, 6), n(4, k, 2), false, (u, v) => { const x = v * 2 - 1, w = x * (.012 + .026 * Math.sin(Math.min(1, u * 2.2) * 1.57)) * (1 - .8 * u), hem = Math.abs(x), rr = .022 + .040 * Math.sin(u * 2.6) + hem * .013 * Math.sin(u * 46 + x * 1.7 + i) * (1 - .6 * u) + .012 * (1 - hem), tw = .7 * u * Math.sin(i * 1.9 + u * 3); const c = Math.cos(a + tw), s = Math.sin(a + tw); return [c * rr - s * w, .036 - u * lg, s * rr + c * w, u, x, u]; }, 1)); }
+    const N = n(40, k, 14); for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), l = .085 + .055 * Math.abs(Math.sin(i * 2.4)); P.push(sheet(n(8, k, 4), 1, false, (u, v) => [c * .154 - s * (v - .5) * .0022, -.012 - u * l, s * .154 + c * (v - .5) * .0022, u, v, u], 2)); } return merge(P);
   },
+  // the bell squeezes in a quarter of the beat, then its elastic jelly opens it again slowly; the edge follows the crown late, flares while it closes and curls under at the end
   mat: (ctx) => ctx.mat({ swarm: true, blend: 'mix', side: 'both', vs: /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
-    void main(){vec3 p=position,n=normal;q=part;t=iD;M=p;int id=partId(part);float ph=iC.x,r=length(p.xz),sq1=pow(.5+.5*sin(ph),2.),e=smoothstep(.02,.16,r);
-      if(id==0){p.xz*=1.-.24*sq1*e;p.y-=.030*sq1*e;}else{float u=part.x;float d=sin(ph-u*3.2)*u;p.xz*=1.-.20*(id==2?sq(.5+.5*sin(ph-u*2.5)):0.);p.xz+=vec2(sin(uTime*.6+iD.w*30.-u*3.),cos(uTime*.47+iD.w*50.-u*2.6))*.05*u*u;p.x+=.012*d;p.y-=.022*sq1*(1.-u);}
+    float beat(float p){p=fract(p);return p<.25?smoothstep(0.,.25,p):1.-smoothstep(.25,.92,p);}
+    void main(){vec3 p=position,n=normal;q=part;t=iD;M=p;int id=partId(part);float ph=iC.x/6.2832,r=length(p.xz),e=smoothstep(.02,.16,r),ru=min(r/.158,1.);
+      if(id==0){float c=beat(ph-.10*ru*ru),dc=beat(ph-.10*ru*ru+.03)-beat(ph-.10*ru*ru-.03),lob=.5+.5*cos(atan(p.z,p.x)*8.);p.xz*=(1.-.27*c*e)*(1.+.035*(lob-.6)*smoothstep(.75,1.,ru));p.y+=.018*c*(1.-ru)-.046*c*ru*ru+.10*dc*smoothstep(.7,1.,ru)*.35;n=nrm(vec3(n.x*(1.+.5*c),n.y,n.z*(1.+.5*c)));}
+      else{float u=part.x,c=beat(ph-.10-u*.30);p.xz*=1.-(id==2?.29:.10)*c*(1.-.4*u);
+        p.xz+=vec2(sin(uTime*.6+iD.w*30.-u*3.),cos(uTime*.47+iD.w*50.-u*2.6))*.045*u*u;p.y+=(id==2?-.046*beat(ph-.10):.012*c)*(1.-u)+.020*c*u;if(id==1)p.xz+=normalize(p.xz+1e-5)*.006*sin(u*24.-uTime*1.6+iD.w*20.)*u;}
       // the model's crown points along +y; the crowd steers noses, so nose = crown
       p=vec3(p.x,-p.z,p.y);n=vec3(n.x,-n.z,n.y);P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
     fs: /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
-    void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);float D=distance(P,uC.xyz),nv=sat(dot(n,V)),rim=1.-nv,a;vec3 c;float r=length(M.xz),an=atan(M.z,M.x);
-      vec3 L=wUp*1.1+waterLight(-V)*.55+sunAt(P)*(.22+.55*pow(sat(dot(-V,wL)),3.));
-      if(id==0){float rib=smoothstep(.4,.0,abs(sin(an*8.)))*smoothstep(.03,.12,r)*.35,g=0.;for(int i=0;i<4;i++){float w=float(i)*1.5708+.4;vec2 k=M.xz-vec2(cos(w),sin(w))*.045;g=max(g,1.-smoothstep(.005,.010,abs(length(k)-.026)));}
-        a=.10+.50*rim*rim+.12*rib+.32*g*step(.0,M.y);c=mix(t.rgb,vec3(.95,.55,.75),g*.8);}
-      else if(id==1){a=.30*(1.-q.x*.7)*(.6+.4*sin(q.x*50.+q.y*4.));c=mix(vec3(1.),t.rgb,.5);}else{a=.30*(1.-q.x)*min(1.,.0022/max(pix(D),1e-5));c=vec3(.95);}
-      vec3 H=haze(c*L*1.0,P);o=vec4(H*a,a);}` }) };
+    void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);float D=distance(P,uC.xyz),nv=sat(dot(n,V)),rim=1.-nv,a;vec3 c;float r=length(M.xz),an=atan(M.z,M.x),px=pix(D);
+      vec3 L=wUp*1.1+waterLight(-V)*.55+sunAt(P)*(.22+.75*pow(sat(dot(-V,wL)),3.));
+      if(id==0){ // clear jelly, whitish where one looks along it; fine canals that fork towards the edge; four horseshoes open to the middle
+        float w1=abs(sin(an*8.)),fk=abs(sin(an*16.+1.57)),w=.10+px*8./max(r,.02),rib=smoothstep(w*1.6,0.,w1)*smoothstep(.055,.08,r)+smoothstep(w*2.,0.,fk)*smoothstep(.095,.115,r)*.7,g=0.;
+        for(int i=0;i<4;i++){float w=float(i)*1.5708+.4;vec2 d=vec2(cos(w),sin(w)),k=M.xz-d*.047;float l=length(k),open=smoothstep(-.80,-.35,dot(k/max(l,1e-4),d));g=max(g,(1.-smoothstep(.0045,.0095+px,abs(l-.024)))*open);}
+        float z=noid(vec3(M.xz,t.w),24.,D).r,hem=smoothstep(.146,.157,r);
+        a=.055+.07*z+.50*rim*rim*rim+.13*rib+.20*hem+(M.y>.0?.50*g:0.);c=mix(t.rgb*(.85+.3*z),vec3(.92,.56,.74)*(.75+.5*z),g*.85);c=mix(c,vec3(1.),.4*rib+.4*hem);}
+      else if(id==1){float h=abs(q.y),fr=.5+.5*sin(q.x*46.+q.y*1.7);a=(.16+.30*h*h+.22*exp(-q.y*q.y*18.)+.12*fr*h)*(1.-.65*q.x);c=mix(vec3(1.),t.rgb,.55)*(.78+.34*fr);}else{a=.34*(1.-q.x*.8)*min(1.,.0022/max(px,1e-5));c=vec3(.95);}
+      a=min(a,.92);vec3 H=haze(c*L*1.0,P);o=vec4(H*a,a);}` }) };
 
 // ---- pilot fish: banded, a hand long, they ride the bow wave of big animals
 fish('pilot', { L: .30, U: 1.0, St: .3, sweep: .18, bank: .25, ease: .2 },

@@ -7,6 +7,7 @@
 import { rng } from '../ocean/core.js';
 import { ride, shore, surface, T_IN } from './ride.js';
 import { TAU, GR, cl, ease, keys, eye, drift, wall, lip, skin, Way, leaping, face, Swimmer, borrow, deepen, AFTER } from './life-kit.js';
+import { TURT } from '../ocean/giants.js';
 import { createSplash } from './life-splash.js';
 import { flock, Flyer } from './life-birds.js';
 import { scad, flying, V_SCAD, F_SCAD, V_FLY, F_FLY } from './life-fish.js';
@@ -114,7 +115,7 @@ export function create(ctx) {
   jobs.push(() => { for (const e of events) { e.life = 1.8 + 1.9 * Math.sqrt(e.size); } events.sort((a, b) => a.t - b.t); events.forEach((e, i) => { e.seed = i * 1.7 % 6.28; }); });
   B.dolphin.D.fill(1); [.15, .48, .81, .33, .66, .05, .92, .57, .24].forEach((s, i) => { B.dolphin.D[i * 4 + 3] = s; }); B.manta.D[3] = .37; B.turtle.D[3] = .43; B.turtle.D[7] = .71;
   objects.push(...swarms.flatMap((s) => s.objects), ...fish.objects, ...S.objects);
-  let t0 = 0, fresh = true; const TG = B.turtle.G, MG = B.manta.G, stroke = keys([[0, .72, -.12, 1.25], [.197, -.34, .30, 1.10], [.387, -.62, 1.12, 0], [.577, -.36, .78, -.49], [.857, .60, .06, -.49], [1, .72, -.12, 1.25]]), g3 = [0, 0, 0], g4 = [0, 0, 0];
+  let t0 = 0, fresh = true; const TG = B.turtle.G, MG = B.manta.G, stroke = keys(TURT.stroke), g3 = [0, 0, 0], g4 = [0, 0, 0];
   // the flippers of the turtle: strokes and glides; her head comes up to breathe
   function paddle(s, t) { const k = s.i * 4, ph = (B.turtle.C[k] / TAU) % 1, r = Math.min(1, s.breath(t) * 1.2), on = .25 + .75 * (1 - r) * (.6 + .4 * Math.sin(t * .4)); stroke(ph, g3); stroke((ph + .925) % 1, g4); const gl = [.02, .42, .12]; for (let j = 0; j < 2; j++) { TG[j * 4] = gl[0] + (g3[0] - gl[0]) * on - .42 * r; TG[j * 4 + 1] = gl[1] + (g3[1] - gl[1]) * on; TG[j * 4 + 2] = gl[2] + (g3[2] - gl[2]) * on; TG[j * 4 + 3] = (g4[0] - g3[0]) * on * .9 - .1; } TG[8] = .25 * Math.sin(t * .5) - .35 * r; TG[9] = .62 * r; TG[10] = .08 * Math.sin(t); TG[11] = .5 + .5 * Math.sin(t * .5); const w = (t + 2) % 7.1; TG[12] = 1 - .97 * (ease(0, .2, w) - ease(.3, .65, w)); B.turtle.C[k + 1] = 1; }
   return {

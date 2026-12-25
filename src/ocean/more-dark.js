@@ -147,17 +147,38 @@ void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);float op=iC.
   return (t, dt, cam) => { c.update(dt, t, cam); m.visible = t > 37 && t < 64; };
 }
 
-// gulper eel: a black ribbon with a mouth that opens into a balloon, a pink light at the end of its tail
+// gulper eel (Eurypharynx): jaws a fifth of the body long, hinged far behind the tiny eyes; between the rods of the lower jaw hangs a bag of skin. It gapes to nearly a right angle, the bag
+// fills like a balloon and closes again slowly while the water runs out. A whip of a tail with a pink light at its end. Lengths after photographs (estimates)
 function gulper(ctx, objects, jobs, U) {
   const L = .85, kg = keys([[52, -4.8, -.7, 7.6], [60, -2.3, -.40, 5.9], [67, -1.05, -.22, 4.9], [72, -1.25, -.05, 3.9], [80, -2.4, .1, 2.0], [92, -5, -.3, -2]]), c = new Crowd(ctx, objects, jobs, { spec: { L, U: .2, bank: .2, ease: .4 }, n: 1, details: [1], when: [52, 1e9], off: 1.0, scale: [1.1, 1.1], hz: () => .7, mat: ctx.mat({ swarm: true, side: 'both', defs: '#define LEN .85', vs: /*glsl*/`out vec3 P,N,M;out vec4 q;out float op;
+const float ZH=.255,JL=.180; // the hinge of the jaws, length of the jaw
+// the bag: r = 0 at the rim (the lower jaw, from hinge to chin to hinge, a = -1..1), 1 at the throat
+vec3 bag(float r,float a){
+  float o1=smoothstep(0.,1.,op),be=-1.12*o1-.02,th=a*1.5708,wide=mix(.017,.070,sqrt(o1)),l=JL*pow(max(cos(th),0.),.72);
+  vec3 h=vec3(sign(a)*wide*pow(abs(sin(th)),.8)*mix(1.,.62+.38*cos(th*.9),o1),mix(-.005,-.010,o1)+sin(be)*l,ZH+cos(be)*l);
+  vec3 T=vec3(0.,-.016,ZH-.055),d=nrm(vec3(sin(th)*1.05,-.80-.25*cos(th),.30*cos(th)-.35*o1));
+  float s=r*r*(3.-2.*r),f=sin(r*3.14159),pl=sin(a*21.+r*3.)*(1.-.75*o1)*f; // pleats, pulled smooth when it is full
+  return mix(h,T,mix(r,s,.4))+d*pow(f,.72)*mix(.012,.098,o1)+d*pl*.0035;}
 void main(){vec3 p=position,n=normal;q=part;op=iC.y;int id=partId(part);M=p;float s=part.x;
-  if(id==1){ // the pouch: thin and folded, or blown up
-    float u=part.x,a=part.y*3.14159,e=sin(min(u*1.05,1.)*3.14159);float w=(.016+.075*op*e),h=(.014+.13*op*e);p=vec3(cos(a)*w,-.006-sin(a)*h,(.5-u*.27)*LEN+.02*op);n=nrm(vec3(cos(a)/w,-sin(a)/h,0.));s=u*.2;}
-  else if(id==0||id==3){float k=smoothstep(.20,.0,s);hinge(p,n,vec3(0,.0,(.5-.2)*LEN),vec3(1,0,0),-.55*op*k);}
-  float b=smoothstep(.16,1.,s),ph=s*9.-iC.x;p.x+=LEN*.10*b*sin(ph);p.y+=LEN*.05*b*b*sin(s*6.-iC.x*.6);n=nrm(vec3(n.x,n.y,n.z+LEN*0.+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
-    fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c=vec3(.085,.070,.095),e=vec3(0);float D=distance(P,uC.xyz),g=.8,tl=0.;vec4 a=noid(M,30.,D);c*=.7+.8*a.r;
-    if(id==1){float f=abs(sin(q.y*40.));c=mix(vec3(.10,.06,.09),vec3(.42,.20,.30),op*(.4+.6*f));tl=.7*op;e=vec3(.010,.030,.060)*op*pow(1.-sat(dot(n,V)),2.)*3.;gRim=1.6;}if(id==0)e=vec3(1.,.10,.35)*smoothstep(.975,.99,q.x)*(1.5+1.5*sin(uTime*3.))+vec3(.04,.4,.9)*.6*smoothstep(.004,.0,abs(M.y-.004))*step(.25,q.x)*smoothstep(.3,.0,abs(fract(q.x*60.)-.5));if(id==3){c=vec3(.5);g=1.3;e=vec3(.02,.1,.12);}o=vec4(shade(c,P,n,V,g,tl,e),1);}` }),
-    build: () => { const P = [loft({ len: L, id: 0, seg: [90, 14], nose: .02, tail: .01, keys: [[0, .006, .005, -.003], [.04, .016, .010, -.005], [.12, .020, .016, -.006], [.22, .022, .022, -.016], [.35, .015, .018, -.015], [.6, .007, .010, -.009], [.9, .003, .004, -.004], [.98, .004, .004, -.004], [1, .002, .002, -.002]] }), sheet(18, 14, false, (u, v) => [0, u, v, u, v, u], 1)], e = ball({ r: .0032, sub: 1, id: 3, at: [.010, .007, .482 * L], s: .02 }); P.push(e, mirror(e)); return merge(P); },
+  if(id==1){float a=part.y*1.98-.99,r=part.x;p=bag(r,a);vec3 u=bag(min(r+.02,1.),a)-bag(max(r-.02,0.),a),v=bag(r,a+.02)-bag(r,a-.02);n=nrm(cross(u,v)+vec3(0,-1e-6,0));M=p;s=.24;}
+  else if(id<4){float k=smoothstep(.255,.19,s)*smoothstep(0.,1.,op);p.x*=1.+1.7*k*smoothstep(.0,.07,s);p.y*=1.-.25*k;hinge(p,n,vec3(0,.004,ZH),vec3(1,0,0),-.62*k);p.y+=.010*k*sin(s*15.);}
+  // the wave of the body grows towards the tail, which trails in loose loops
+  float b=smoothstep(.22,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.085*b+.05*b*b)*sin(ph);p.y+=LEN*.07*b*b*sin(s*6.-iC.x*.6);n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
+    fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.62,tl=0.,px=pix(D);vec4 a=noid(M,30.,D),b=noid(M*vec3(1.,1.,.35),9.,D);
+    c=mix(vec3(.040,.034,.040),vec3(.092,.074,.076),a.r*.6+b.g*.4);gRim=1.3;
+    if(id==0){float y=q.y;c=mix(c,vec3(.20,.18,.18),smoothstep(.93,.985,y)*step(.27,q.x)*.6); // the pale groove along the back, small pale knobs of the side line
+      float dt=length(vec2(fract(q.x*52.)-.5,(M.y-.002)*62.));c=mix(c,vec3(.34,.32,.33),smoothstep(.30,.16,dt)*step(.27,q.x)*step(q.x,.86)*(1.-smoothstep(.002,.006,px))*.7);
+      float mr=smoothstep(.0035,.0,abs(M.y+.0045))*step(q.x,.25);c*=1.-.7*mr*(1.-op);if(q.x<.25&&n.y<-.2)c=mix(c,vec3(.17,.10,.11),op*.8);
+      e=vec3(1.,.10,.32)*smoothstep(.972,.988,q.x)*(1.4+1.3*sin(uTime*3.))+vec3(1.,.10,.32)*.03*smoothstep(.90,.98,q.x);}
+    else if(id==1){float th=q.y*1.98-.99,rim=1.-smoothstep(.0,.045,q.x),fold=.5+.5*sin(th*42.+q.x*4.+b.r*3.),vein=smoothstep(.55,.72,b.b*.6+a.g*.4),st=op*sin(min(q.x*1.1,1.)*3.1416);
+      c=mix(c,vec3(.120,.085,.095),st*.7);c*=mix(.62+.55*fold,.86+.22*fold,op);c=mix(c,c*.55,vein*.6*st);if(in1)c=mix(vec3(.13,.070,.080),vec3(.030,.020,.026),smoothstep(.0,.75,q.x))*(.7+.6*a.r);
+      c=mix(c,vec3(.23,.19,.19),rim*.75);tl=.40*st;gAO=in1?mix(1.,.45,q.x):1.;n=nrm(n+(b.rgb-.5)*.35*(1.-.5*op)+(a.rgb-.5)*.18);g=.72;}
+    else if(id==2){c=vec3(.10,.085,.09)*(.6+.5*step(.5,fract(q.x*150.)));tl=.5;g=.3;}
+    else{float r=length(cross(nrm(M-vec3(sign(M.x)*.0105,.0068,.482*LEN)),vec3(sign(M.x),0.,0.)));c=r<.55?vec3(.004,.006,.010):vec3(.22,.26,.30);g=1.3;e=vec3(.01,.04,.05);}
+    o=vec4(shade(c,P,n,V,g,tl,e),1);}`.replaceAll('LEN)', '.85)') }),
+    build: () => { const P = [loft({ len: L, id: 0, seg: [84, 12], nose: .02, tail: .01, keys: [[0, .006, .005, -.003], [.04, .013, .011, -.004], [.10, .017, .014, -.005], [.17, .018, .017, -.007], [.24, .021, .021, -.015], [.32, .018, .021, -.019], [.45, .011, .014, -.013], [.65, .006, .008, -.0075], [.90, .003, .004, -.004], [.975, .0045, .0065, -.0065], [1, .0015, .002, -.002]] }), sheet(20, 26, false, (u, v) => [0, u, v, u, v, 0], 1)];
+      for (const y of [1, -1]) P.push(sheet(64, 1, false, (u, v) => { const s = (y > 0 ? .30 : .36) + (y > 0 ? .62 : .56) * u, h = .013 * (1 - s * .55); return [0, y * (h * .6 + v * .011 * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - .5 * u)), (.5 - s) * L, s, v, 0]; }, 2));
+      const e = ball({ r: .0034, sub: 1, id: 3, at: [.0105, .0068, .482 * L], s: .02 }); P.push(e, mirror(e)); return merge(P); },
     where: (i, t, o) => { const k = kg(t); o[0] = k[0]; o[1] = k[1]; o[2] = k[2]; }, beat: (i, t) => ease(63.5, 65.5, t) * (1 - .9 * ease(67.5, 71, t)) + .04 });
   return (t, dt, cam) => { c.update(dt, t, cam); if (t > 58) { const k = kg(t), g = 1.5 * ease(58, 62, t) * (1 - ease(78, 86, t)); ctx.water.light(3, k[0] + .5, k[1] + .7, k[2] - .5, 3, .9 * g, .9 * g, 1.1 * g); } };
 }
