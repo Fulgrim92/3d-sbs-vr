@@ -74,7 +74,7 @@ float domeLine(vec3 d){return uC.y+d.y*.10+.0045*sin(d.x*5.+d.z*3.+AGE*1.7)+.003
 float wetOf(vec3 P){
   if(MIRROR>.5)return 0.;float e=uC.y-eyeTop;if(abs(e)>.13)return step(e,0.);
   return step(domeLine(normalize(P-eyeP())),0.);}
-bool unseen(vec3 P){float h=P.y-level(P.xz);return MIRROR>.5?h<-.02:h>.12&&WET>-1.&&uC.y<eyeTop+.13&&wetOf(P)>.5;}
+bool unseen(vec3 P){float h=P.y-level(P.xz);return MIRROR>.5?h<-.02:max(h,P.y-eyeTop)>.12&&uC.y<eyeTop+.13&&wetOf(P)>.5;}
 // ---- the sky, painted once while loading (F_SKYBAKE)
 vec2 skyUV(vec3 d){return vec2(atan(d.x,d.z)*.1591549+.5,sqrt(clamp((asin(clamp(d.y,-1.,1.))*57.29578+2.)/92.,0.,1.)));}
 vec3 skyB(vec3 d,float b){return textureLod(tK,skyUV(vec3(d.x,max(d.y,.004),d.z)),b).rgb;}
