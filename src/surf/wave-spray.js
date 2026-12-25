@@ -48,11 +48,11 @@ void main(){
     float nl=dot(N,L_SUN),thin=1.-a*.75;
     // drops throw most light forwards: against the sun thin spray blazes
     float fw=.10+.45*pow(max(x*.5+.5,0.),4.)+2.6*pow(max(x,0.),18.);
-    col=(W[14].rgb*c.y*(.62*pow(max(nl*.5+.5,0.),1.4)+.16)+ambient(N)*c.z)*.3183*vec3(.93,.96,.97)*b+W[14].rgb*c.y*fw*thin*.30;
-    vec3 T=exp(-distance(P,eyeP())*W[12].rgb);col=col*T+skyB(vec3(-Zz.x,.012,-Zz.z),4.5)*(1.-T);
+    col=(W[14].rgb*c.y*(.62*pow(max(nl*.5+.5,0.),1.4)+.16)+ambient(N)*c.z*1.15)*.3183*vec3(.90,.96,1.)*(.35+.65*b)+W[14].rgb*c.y*fw*thin*.30;
+    float D=distance(P,eyeP());if(D>60.){vec3 T=exp(-D*W[12].rgb);col=col*T+skyB(vec3(-Zz.x,.012,-Zz.z),4.5)*(1.-T);}
   }else{
-    float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
-    col=(S*c.y*(.55*max(nl*.6+.4,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up)*2.2*c.z)*vec3(.55,.92,1.)*b*.30;
+    N=normalize(mix(Zz,N,.55));b=mix(1.,b,.45);float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
+    col=(S*c.y*(.55*max(nl*.6+.4,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up)*2.2*c.z)*vec3(.62,.93,1.)*b*.40;
     vec3 v=P-eyeP();float D=length(v);col=veil(col,v/D,D);
   }
   o=vec4(col*a,a);
@@ -107,9 +107,9 @@ export function createSpray(ctx) {
       else { const life = .35 + .35 * h(k, 26), a = h(k, 27) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 13, 28), v = 2 + 3 * q; put(x + dx * v * ta + (q - .5) * .1, y + dy * v * ta - 4.9 * ta * ta * th + (1 - th) * 1.3 * ta, z + (h(k, 29) - .5) * ta, (.06 + .13 * h(k, 30)) * (1 + 1.6 * u), r < .75 ? 3 : 2, st * (1 - u) * (r < .75 ? .9 : .45), sl, .9, 0, 0, 0, 1, h(k, 31), .5); }
     }
     // ---- spindrift: the wave runs into the trade wind, which tears a veil off the crest and leaves it hanging behind
-    for (let k = Math.floor((bz - op - 9) / .22); k * .22 < bz + 42; k++) {
-      const z = (k + h(k, 41)) * .22, s = bz - z; if (Math.abs(z - ez) > 60 && (k & 1)) continue; const c = cut(z, S), i = OUTER + NO - 1, life = .9 + .8 * h(k, 42), a = h(k, 43) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 5, 44), gu = .35 + .65 * ease(-.35, .55, n1(z * .14 - t * .35) + .5 * n1(z * .5 - t));
-      const st = ease(-40, -3, s) * (1 - ease(op + 2, op + 9, s)) * gu, x = c.Q[i * 2] + cx - 8.5 * ta - .2, y = c.Q[i * 2 + 1] + c.r + .1 + (1.0 + 1.5 * q) * ta - 1.25 * ta * ta;
+    for (let k = Math.floor((bz - op - 9) / .22); k * .22 < Math.max(bz + 42, ez + 90); k++) {
+      const z = (k + h(k, 41)) * .22, s = bz - z; if (Math.abs(z - ez) > 40 && (k & 1) || Math.abs(z - ez) > 100) continue; const c = cut(z, S), i = OUTER + NO - 1, life = .9 + .8 * h(k, 42), a = h(k, 43) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 5, 44), gu = .35 + .65 * ease(-.35, .55, n1(z * .14 - t * .35) + .5 * n1(z * .5 - t));
+      const st = (.22 + .78 * ease(-40, -3, s)) * (1 - ease(op + 2, op + 9, s)) * gu, x = c.Q[i * 2] + cx - 8.5 * ta - .2, y = c.Q[i * 2 + 1] + c.r + .1 + (1.0 + 1.5 * q) * ta - 1.25 * ta * ta;
       put(x, y, z + 2.2 * ta, .22 + 1.0 * u + .3 * q, q < .3 ? 3 : 7, st * (q < .3 ? .55 : .30) * (1 - u) ** 1.2 * ease(0, .08, u), 1, 1, -.95, .16 - .25 * ta, .25, q < .3 ? 1 : 1.9, h(k, 45));
     }
     // ---- the other waves of the set
@@ -132,7 +132,7 @@ export function createSpray(ctx) {
     if (dp > -4) {
       const z1 = Math.min(bz - op - 2.2, ez - 5.2);
       for (let k = Math.floor((z1 - 15) / .10); k * .10 < z1; k++) { const z = (k + h(k, 71)) * .10, c = cut(z, S), de = ease(0, 6, z1 - z), an = h(k, 72) * 6.283 - t * (2.2 + h(k, 73)), r = Math.sqrt(h(k, 74)) * (1.0 - .1 * de), low = h(k, 75) < .4;
-        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .45 + .6 * h(k, 76) + .35 * de, k & 1, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .30, .75 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
+        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .5 + .7 * h(k, 76) + .5 * de, h(k, 78) < .75 ? k & 1 : 2, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .30, .75 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
       const puff = (t0) => { const q = t - t0; return q > 0 && q < 5 ? q : -1; };
       for (const t0 of [63.4, 72.6, 82.2]) { const q = puff(t0); if (q < 0) continue; for (let k = 0; k < 150; k++) { const v = 9 + 9 * h(k, 81), z = ez - 11 + (v - 1.5 * q) * q * .72 - 4 * h(k, 82), an = h(k, 83) * 6.283, r = Math.sqrt(h(k, 84)) * (1.5 + .35 * q), c = cut(z, S), out = ease(-2, 6, z - bz + 5);
           put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, .7 + .8 * h(k, 85) + .35 * q, 2, .13 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
@@ -160,5 +160,5 @@ export function createSpray(ctx) {
     ord.length = n; for (let i = 0; i < n; i++) ord[i] = i; ord.sort((a, b) => key[b] - key[a]); const A = ib.array; for (let i = 0; i < n; i++) { const a = ord[i] * F; for (let j = 0; j < F; j++) A[i * F + j] = D[a + j]; }
     ib.needsUpdate = true; g.instanceCount = n;
   }
-  return { objects: [mesh], jobs: [bake], fill, count: () => n };
+  return { objects: [mesh], jobs: [bake], fill, lit, count: () => n };
 }

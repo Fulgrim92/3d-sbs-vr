@@ -19,15 +19,15 @@ const R = zs.length, STR = 18, el = SUN.elev * Math.PI / 180, az = SUN.azim * Ma
 export const SIZE = [M, R];
 
 export function createSheet() {
-  const V = new Float32Array(M * R * STR), Q = new Float64Array(NC * 2), S = {}, B = [0, 0, 0], E = [0, 0, 0], pos = new Float64Array(M * R * 3), prev = new Int32Array(M), next = new Int32Array(M), poly = new Float64Array(80);
+  const V = new Float32Array(M * R * STR), Q = new Float64Array(NC * 2), S = {}, B = [0, 0, 0], E = [0, 0, 0], pos = new Float64Array(M * R * 3), prev = new Int32Array(M), next = new Int32Array(M), poly = new Float64Array(80), LL = new Float64Array(64), LS = new Float64Array(64);
   const ib = new InterleavedBuffer(V, STR); ib.setUsage(DynamicDrawUsage); const geo = [];
-  const own = (a, b) => { // index list for columns a..b, rows from the far ends towards the surfer, so that near water is laid over far water
+  const own = (a, b) => { // index list for columns a..b, nearest rows first: what lies behind them need not be painted
     const I = []; let lo = 0, hi = R - 2; const mid = zs.indexOf(0); const row = (r) => { for (let i = a; i < b; i++) { const p = r * M + i; I.push(p, p + 1, p + M, p + M, p + 1, p + M + 1); } };
-    while (lo <= hi) { if (mid - lo > hi - mid) row(lo++); else row(hi--); } return I; };
+    const L = []; while (lo <= hi) { if (mid - lo > hi - mid) L.push(lo++); else L.push(hi--); } for (const r of L.reverse()) row(r); return I; };
   const make = (...lists) => { const g = new BufferGeometry(); g.setAttribute('position', new InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('normal', new InterleavedBufferAttribute(ib, 3, 3)); g.setAttribute('d0', new InterleavedBufferAttribute(ib, 4, 6)); g.setAttribute('d1', new InterleavedBufferAttribute(ib, 4, 10)); g.setAttribute('d2', new InterleavedBufferAttribute(ib, 4, 14));
     let n = 0; for (const l of lists) n += l.length; const I = new Uint32Array(n); n = 0; for (const l of lists) { I.set(l, n); n += l.length; } g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = new Sphere(); return g; };
-  // sea first, then the face, then the outside of the lip: what can be seen through something else is drawn before it
-  const g = make(own(0, FF + TROUGH), own(FF + BACK - 1, M - 1), own(FF + TROUGH, FF + WALL), own(FF + WALL, FF + BACK - 1));
+  // the face first, then the outside of the lip, then the sea: it hides most of what comes after it
+  const g = make(own(FF + TROUGH, FF + WALL), own(FF + WALL, FF + BACK - 1), own(0, FF + TROUGH), own(FF + BACK - 1, M - 1));
 
   function fill(t) {
     shape(t, S); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t;
@@ -48,20 +48,20 @@ export function createSheet() {
       // thickness of the water, and how far the sunlight has come through it: rays from the face to the outside of the lip and the back
       const np = 34; for (let i = 0; i < np; i++) { const q = (OUTER + Math.round(i * (NO + NB - 1) / (np - 1))) * 2; poly[i * 2] = Q[q]; poly[i * 2 + 1] = Q[q + 1]; }
       const cut = (x, y, dx, dy, no) => { let b = no; for (let i = 0; i < np - 1; i++) { const ax = poly[i * 2] - x, ay = poly[i * 2 + 1] - y, ex = poly[i * 2 + 2] - poly[i * 2], ey = poly[i * 2 + 3] - poly[i * 2 + 1], D = dx * ey - dy * ex; if (Math.abs(D) < 1e-9) continue; const q = (ax * ey - ay * ex) / D, w = (ax * dy - ay * dx) / D; if (q > .02 && w >= 0 && w <= 1 && q < b) b = q; } return b; };
-      let l0 = 40, s0 = 40; const ST = 3;
-      for (let i = 0; i < NW; i += ST) {
-        const j = TROUGH + Math.min(i, NW - 1), q = j * 2, h = Math.min(j + 1, WALL), g0 = Math.max(j - 1, TROUGH); const dx = Q[h * 2] - Q[g0 * 2], dy = Q[h * 2 + 1] - Q[g0 * 2 + 1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
-        const th = cut(Q[q], Q[q + 1], -nx, -ny, 30), sp = cut(Q[q], Q[q + 1], SX / SL, SY / SL, 30) / SL;
-        for (let n = 0; n < ST; n++) { const jj = i - ST + 1 + n; if (jj < 0) continue; const f = (n + 1) / ST, u = o + (FF + TROUGH + jj) * STR; V[u + 8] = i ? l0 + (th - l0) * f : th; V[u + 9] = i ? s0 + (sp - s0) * f : sp; }
-        l0 = th; s0 = sp; if (i + ST >= NW) for (let jj = i + 1; jj < NW; jj++) { const u = o + (FF + TROUGH + jj) * STR; V[u + 8] = l0; V[u + 9] = s0; }
+      const ST = 3, K = Math.floor((NW - 1) / ST) + 1;
+      for (let i = 0; i < K; i++) {
+        const j = TROUGH + i * ST, q = j * 2, h = Math.min(j + 1, WALL), g0 = Math.max(j - 1, TROUGH), dx = Q[h * 2] - Q[g0 * 2], dy = Q[h * 2 + 1] - Q[g0 * 2 + 1], l = Math.hypot(dx, dy) || 1;
+        LL[i] = Math.min(16, cut(Q[q], Q[q + 1], -dy / l, dx / l, 16)); LS[i] = Math.min(45, cut(Q[q], Q[q + 1], SX / SL, SY / SL, 30) / SL);
       }
+      // softened, because a ray that just misses the back would make a hard step
+      for (let i = 0; i < NW; i++) { const x = Math.min(K - 1.001, i / ST); let p1 = 0, p2 = 0, w = 0; const f = x - (x | 0), rr = Math.min(3, x | 0, K - 2 - (x | 0)); for (let j = -rr; j <= rr + 1; j++) { const e = 1 - Math.abs(j - f) / (rr + 1.001); if (e <= 0) continue; p1 += LL[(x | 0) + j] * e; p2 += LS[(x | 0) + j] * e; w += e; } const u = o + (FF + TROUGH + i) * STR; V[u + 8] = p1 / w; V[u + 9] = p2 / w; }
       // foam and the rest
-      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.24 + .20 * n1(z / 23) + .10 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
+      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.33 + .20 * n1(z / 23) + .10 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
       for (let i = 0; i < M; i++) {
-        const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 40, Ls = 0;
+        const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 16, Ls = 0;
         if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2); f += (1 - f) * ease(.0, .7, m); }
         else if (c > WALL && c < BACK) { part = 2; const e = V[u + 6] - tipA; L = .12 + e * .11; f = .10 + .7 * over * Math.exp(-e / .7) + .5 * hit; f += (.96 - f) * ease(0, .6, m); }
-        else if (c >= 0 && c < TROUGH) { const e = -V[u + 6]; f = lace; f += (1 - f) * hit * Math.exp(-Math.max(0, e - 6 - 5 * m) / 2.5) * (.5 + .5 * m); }
+        else if (c >= 0 && c < TROUGH) { const e = -V[u + 6]; f = lace; f += (.93 - f) * hit * Math.exp(-Math.max(0, e - 6 - 5 * m) / 2.5) * (ease(.3, 3.2, e) * (1 - m) + m) * (.8 + .2 * m); }
         else if (c >= BACK && c < NC) { f = trail * ease(4, S.open + 8, s) * .9; L = 3; }
         else { const j = near(X); if (j >= 0) { const w = X - TRAIN[j][0], q = other(j, z, S), b = W1[1]; f = w > -3 ? ease(16 - 8 * b, 1, w) * b : b * .75 * Math.exp((w + 3) / 26) * Math.exp(-Math.max(0, q) / 90); f = Math.max(f, .5 * ease(-26, -2, q) * Math.exp(-w * w / 1.2)); } if (c < 0) f = Math.max(f, lace * ease(190, 60, X)); else f = Math.max(f, trail * .55 * Math.exp((X + 46) / 60)); }
         V[u + 8] = L; V[u + 9] = Ls; V[u + 10] = Math.min(1, f); V[u + 11] = V[u + 6] - wa; V[u + 12] = wt; V[u + 13] = part == 1 ? ease(0, 3, V[u + 6]) : part == 2 ? 1 - ease(.3, .95, (c - WALL) / (BACK - WALL)) : 0; V[u + 14] = gx; V[u + 15] = gy; V[u + 16] = gk; V[u + 17] = part == 1 ? ease(.3, 2.8, V[u + 6]) : part == 2 ? 1 - ease(.25, .95, (c - WALL) / (BACK - WALL)) : 0;
