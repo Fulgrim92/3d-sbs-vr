@@ -39,7 +39,10 @@ head's full rotation, but keep in mind that depth is only exact with a level hea
 - `FMT=cube` then `python3 film/seams.py`: how well the faces agree along the twelve edges
 - `YAW=90 FMT=180` then `python3 film/stereo.py`: disparities against ordinary stereo with the head turned that way
 - `ODSTEST=1` before build.py: every surface shows how wrong its stereo is (black = right)
-- `python3 film/queue.py PAGE OUT 3` films everything; it asks the page how many stops there are and how long they are
+- `python3 film/queue.py PAGE OUT 4` films everything and goes on after an interruption when started again (its first lines say how); it asks the page how many stops there are and how long they are.
+  One recorder uses one core, so four of them. Pieces started anywhere give bit for bit the same pictures, as every piece has a browser of its own. A list of stops (3:1500,7:900) shares one browser:
+  from the second stop on, clocks may stand a little differently. Good for looking, not for joining
+- `PROF=1` before shoot.cjs: what every object of the scene costs
 
 ## What a scene has to keep to, so that it works all round
 
