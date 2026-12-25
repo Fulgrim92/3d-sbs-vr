@@ -28,7 +28,7 @@ void main(){float r=dot(c,c);if(r>1.)discard;float a;vec3 C=L;
   else{vec4 n=noi(vec3(c*.17+k.z,k.w*.10+k.z*.37),0.),m=noi(vec3(c*.55+k.z*1.7,k.w*.2),0.);float d=n.r*.6+m.g*.55,z=1.-r;a=k.x<1.5?smoothstep(.62-.34*z,.80-.30*z,d)*z:sq(z)*smoothstep(.30,.75,d+.25*z);C*=.75+.5*m.r;}
   a*=k.y;if(WET>.5)a=0.;if(a<.004)discard;o=vec4(haze(C,P)*a,a);}`;
 const VR = /*glsl*/`uniform vec4 E[4];out vec2 c;out vec3 P;void main(){c=position.xy;vec3 u=E[2].xyz,x=nrm(vec3(u.y,-u.x,0)),z=cross(u,x);float R=E[1].w*(.5+1.1*sqrt(max(E[0].w,0.)));P=E[0].xyz-vec3(E[3].x,0,0)+u*.05+(x*c.x+z*c.y)*R*1.6;gl_Position=proj(P);}`;
-const FR = /*glsl*/`uniform vec4 E[4];in vec2 c;in vec3 P;void main(){float r=length(c),T=max(E[0].w,0.),q=E[2].w;vec4 n=noi(vec3(c*.33*E[1].w+q,q*.7),0.),m=noi(vec3(c*1.1*E[1].w+q,T*.05),0.);float e=smoothstep(1.,.5,r+(n.r-.5)*.8)*(.45+.55*smoothstep(.2,.6,r)),a=e*smoothstep(.46+.10*T,.74+.08*T,n.g*.45+m.g*.6+.06)*exp(-T*.8)*smoothstep(0.,.15,T)*.55;if(WET>.5||a<.005)discard;
+const FR = /*glsl*/`uniform vec4 E[4];in vec2 c;in vec3 P;void main(){float r=length(c),T=max(E[0].w,0.),q=E[2].w;vec4 n=noi(vec3(c*.33*E[1].w+q,q*.7),0.),m=noi(vec3(c*1.1*E[1].w+q,T*.05),0.);float e=smoothstep(1.,.8,r)*smoothstep(1.,.5,r+(n.r-.5)*.8)*(.45+.55*smoothstep(.2,.6,r)),a=e*smoothstep(.46+.10*T,.74+.08*T,n.g*.45+m.g*.6+.06)*exp(-T*.8)*smoothstep(0.,.15,T)*.55;if(WET>.5||a<.005)discard;
   o=vec4(haze(sunAt(vec3(P.x,9.,P.z))*.13+ambient(vec3(0,1,0))*.27,P)*a,a);}`;
 
 export function createSplash(ctx, events, pool = 9, each = 1100) {
