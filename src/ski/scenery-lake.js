@@ -10,7 +10,7 @@ import { Camera, RGBAFormat, HalfFloatType } from 'three';
 import { mid, SHORE, LAKE } from './ride.js';
 import { Baker, sm, geo, gridI } from './scenery-kit.js';
 
-const Q = 768, Y = LAKE[1] + .022, FROM = 800;
+const Q = 768, Y = LAKE[1] + .022;
 const V_ICE = /*glsl*/`out vec3 P;void main(){P=vec3(uC.x,0,uC.z)+position;gl_Position=proj(P);}`;
 const F_ICE = /*glsl*/`in vec3 P;uniform sampler2D q0,q1,q2,q3,q4;uniform vec4 uM;
 vec3 mirror(vec3 R){vec3 a=abs(R);vec2 q;float k;if(a.y>=a.x&&a.y>=a.z){k=4.;q=vec2(R.x,-R.z)/a.y;}else if(a.z>=a.x){k=R.z>0.?0.:2.;q=vec2(R.z>0.?R.x:-R.x,R.y)/a.z;}else{k=R.x>0.?1.:3.;q=vec2(R.x>0.?-R.z:R.z,R.y)/a.x;}
@@ -59,12 +59,12 @@ export function create(ctx) {
   const jobs = [], B = new Baker(ctx), tQ = [0, 1, 2, 3, 4].map(() => ({ value: null })), uM = { value: new Float32Array(4) }, cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
   const ice = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_ICE, fs: F_ICE, side: 'both', uniforms: { q0: tQ[0], q1: tQ[1], q2: tQ[2], q3: tQ[3], q4: tQ[4], uM } }), ORD.SOLID + 2), halo = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_HALO, fs: F_HALO, blend: 'add', side: 'both', uniforms: { uM } }), ORD.MIX - 4);
   // a net round the viewer that goes with him: fine at his feet, so that it bends as the film camera wants it (film/FORMAT.md)
-  jobs.push(() => { const p = [], I = [], nu = 96, R = [0]; for (let r = .2; r < 1400; r *= 1.17) R.push(r); for (const r of R) for (let i = 0; i <= nu; i++) { const a = i / nu * 6.28319; p.push(Math.cos(a) * r, Y, Math.sin(a) * r); } gridI(I, 0, nu, R.length - 1); ice.geometry = geo({ position: [p, 3] }, I, ice.geometry); });
+  jobs.push(() => { const p = [], I = [], nu = 96, R = [0]; for (let r = .2; r < 2600; r *= 1.17) R.push(r); for (const r of R) for (let i = 0; i <= nu; i++) { const a = i / nu * 6.28319; p.push(Math.cos(a) * r, Y, Math.sin(a) * r); } gridI(I, 0, nu, R.length - 1); ice.geometry = geo({ position: [p, 3] }, I, ice.geometry); });
   jobs.push(() => { const p = [], I = [], R = [0, 1, 2.5, 5, 9, 14, 18, 20.5, 22, 23.5, 26, 30, 36]; for (const r of R) for (let i = 0; i <= 72; i++) p.push(r, i / 72 * 6.28319, 0); gridI(I, 0, 72, R.length - 1); halo.geometry = geo({ position: [p, 3] }, I, halo.geometry); });
-  let T, was = -1; ice.visible = halo.visible = false;
+  let T, was = -1; halo.visible = false;
   jobs.push(() => { T = FACE.map((f, i) => { const t = B.target(Q, Q, RGBAFormat, HalfFloatType, { linear: 1, wrap: false }); t.depthBuffer = true; tQ[i].value = t.texture; return t; }); });
   const hide = []; return { objects: [ice, halo], jobs, hide, update(dt, t, c) {
-    const z = c[2], a = ctx.water.age; ice.visible = z > FROM; halo.visible = a > 126; uM.value[0] = sm(127, 141, a); uM.value[1] = sm(1502, 1560, z); if (!T || !ice.visible || !ice.parent || z < 1500 || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a;
+    const z = c[2], a = ctx.water.age; halo.visible = a > 126; uM.value[0] = sm(127, 141, a); uM.value[1] = sm(1502, 1560, z); if (!T || !ice.visible || !ice.parent || z < 1500 || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a;
     const U = ctx.U.value; if (!U) return; const keep = U.slice(), r = ctx.rr, rt = r.getRenderTarget(), vis = []; for (const m of [ice, ...hide]) { vis.push(m.visible); m.visible = false; }
     const sc = ice.parent; FACE.forEach((f, i) => { const up = i == 4 ? [0, 0, -1] : [0, 1, 0]; U.fill(0); U.set([c[0], 2 * Y - c[1], c[2], t, f[0], f[1], f[2], 0, ...up, 1, f[3], f[4], f[5], 1, 0, 3, 2 / Q, 2 / Q]); if (U.length > 24) U.set([0, 1, 0, 0, 0, 2 / Q, 2 / Q, 2 / Q], 24); // the last eight: the film camera's
       T[i].scissorTest = true; T[i].scissor.set(0, i == 4 ? 0 : Q / 2 - 2, Q, i == 4 ? Q : Q / 2 + 2); r.setRenderTarget(T[i]); r.clear(true, true, false); r.render(sc, cam); });
