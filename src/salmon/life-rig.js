@@ -154,7 +154,7 @@ export class Actor {
       const lim = h * 1.15, m0 = -Math.min(va * (b - a), lim), m1 = -Math.min(vb * (b - a), lim), u2 = u * u, u3 = u2 * u, a0 = 2 * u3 - 3 * u2 + 1, a1 = u3 - 2 * u2 + u, a2 = 3 * u2 - 2 * u3, a3 = u3 - u2; Fx = D3[0] + ax * a0 + bx * a2 + hx * (m0 * a1 + m1 * a3); Fz = D3[2] + az * a0 + bz * a2 + hz * (m0 * a1 + m1 * a3);
       const L = GAIT[this.nr > .5 ? this.gait || (S.hoof ? 'hoof' : 'run') : this.wt[this.i0] > .9 ? 'trot' : S.heavy ? 'roll' : 'walk'].lift, win = Math.pow(Math.sin(PI * u), .8), up = (fr ? this.liftA : this.liftB) * sm(0, .25, u) * sm(1, .78, u); Fy = mix(y0, B[3], a2) + L[fr ? 0 : 1] * h * mix(1, .95, this.hopW) * win + up; Fy = Math.max(Fy, this.H(Fx, Fz) - this.sink + .3 * L[0] * h * win); if (this.free) Fy = Math.max(Fy, (fr ? this.ya : this.yb) - h * .62 * win - 9 * (1 - this.hopW));
       e1 = Math.sin(PI * Math.pow(u, .62)); e2 = Math.sin(PI * Math.min(1, u * 1.25)); fold = e1 * run; }
-    let ap = 0; if (fr && this.arms) { const a = this.A5 || (this.A5 = [0, 0, 0, 0, 0]); a[3] = a[4] = 0; this.arms(t, i, a); if (a[3] > 0) { this.at(CH, a, sd); Fx = mix(Fx, O[0], a[3]); Fy = mix(Fy, O[1], a[3]); Fz = mix(Fz, O[2], a[3]); ap = a[4] * a[3]; if (a[3] > .5) u = Math.max(u, .5); e1 *= 1 - a[3]; e2 *= 1 - a[3]; } }
+    let ap = 0; if (this.arms && (fr || this.tuck)) { const a = this.A5 || (this.A5 = [0, 0, 0, 0, 0]); a[3] = a[4] = 0; this.arms(t, i, a); if (a[3] > 0) { this.at(par, a, sd); Fx = mix(Fx, O[0], a[3]); Fy = mix(Fy, O[1], a[3]); Fz = mix(Fz, O[2], a[3]); ap = a[4] * a[3]; if (a[3] > .5) u = Math.max(u, .5); e1 *= 1 - a[3]; e2 *= 1 - a[3]; } }
     this.wx = Fx; this.wy = Fy; this.wz = Fz; const root = fr ? c[1] : c[0]; this.at(par, root, sd); const fwd = (Fx - O[0]) * hx + (Fz - O[2]) * hz, th = cl(Math.atan2(-fwd, Math.max(O[1] - Fy, .05 * s)), -1.1, 1.1); let o = 0; R[2] = 0;
     if (fr) { R[0] = 0; R[1] = -(S.hoof ? .30 : .40) * th; qyp(T, 0); mul(D, b0 * 8, D, par * 8, T, 0); this.at(par, c[0], sd); O[1] += (.016 + .022 * (S.heavy || 0) * w0) * s * (u < 0 ? 1 : .3 - .9 * (S.heavy || 0) * w0 * e1); this.pin(b0, c[0], sd); this.at(b0, root, sd); o = 1; }
     const rx = O[0], ry = O[1], rz = O[2], j3 = c[o + 2], j4 = c[o + 3], j5 = c[o + 4], bA = b0 + o, slope = cl(this.el, -.6, .6) * (u < 0 ? .8 : .4); Q[0] = rx; Q[1] = ry; Q[2] = rz;
@@ -167,7 +167,7 @@ export class Actor {
     if (!fr && u >= 0) { const q = Math.max(0, .66 * (la + lb) - d) * sm(0, .15, u) * sm(1, .85, u); d += q; nd = Math.max(nd, d); Q[9] += dx * q; Q[10] += dy * q; Q[11] += dz * q; Fx += dx * q; Fy += dy * q; Fz += dz * q; } // a thigh never rises over the back
     if (d > dm + .01 * s) { const q = d - dm; Q[9] -= dx * q; Q[10] -= dy * q; Q[11] -= dz * q; Fx -= dx * q; Fy -= dy * q; Fz -= dz * q; } // never pulled apart
     d = nd; Q[6] = rx + dx * d; Q[7] = ry + dy * d; Q[8] = rz + dz * d;
-    const q = (la * la - lb * lb + d * d) / (2 * d), H = Math.sqrt(Math.max(la * la - q * q, 0)), out = .16 * sd, pf = fr ? -1 : 1; let ex = hx * pf + hz * out, ey = fr ? 0 : .15, ez = hz * pf - hx * out; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = H / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); Q[3] = rx + dx * q + ex * n; Q[4] = ry + dy * q + ey * n; Q[5] = rz + dz * q + ez * n;
+    const q = (la * la - lb * lb + d * d) / (2 * d), H = Math.sqrt(Math.max(la * la - q * q, 0)), out = .16 * sd, pf = fr ? -1 : 1; let ex = hx * pf + hz * out, ey = fr ? 0 : this.tuck && this.A5 && this.A5[3] > .3 ? -1.5 : .15, ez = hz * pf - hx * out; const g = ex * dx + ey * dy + ez * dz; ex -= dx * g; ey -= dy * g; ez -= dz * g; const n = H / Math.sqrt(ex * ex + ey * ey + ez * ez + 1e-9); Q[3] = rx + dx * q + ex * n; Q[4] = ry + dy * q + ey * n; Q[5] = rz + dz * q + ez * n;
     this.aim(bA, par, c[o], c[o + 1], sd, 0); this.aim(bA + 1, par, c[o + 1], j3, sd, 3); this.aim(bA + 2, bA + 2, j3, j4, sd, 6); O[0] = Fx; O[1] = Fy; O[2] = Fz; this.pin(bA + 3, j5, sd); const W = this.W || (this.W = new Float32Array(16)); W[i * 4] = Fx; W[i * 4 + 1] = Fy; W[i * 4 + 2] = Fz; W[i * 4 + 3] = u;
   }
   aim(b, ref, p, q, sd, i) { const D = this.D; for (let k = 0; k < 4; k++) T[4 + k] = D[ref * 8 + k]; O[0] = (q[0] - p[0]) * sd; O[1] = q[1] - p[1]; O[2] = q[2] - p[2]; rot(T, 4);
@@ -195,7 +195,7 @@ void main(){
   // wet fur lies down in locks
   wt=1.-smoothstep(-.10,.10,pp.y-k.y+(noi(m*2.7+k.w,0.).r-.5)*.24);P=pp+oo*mix(1.,.42,wt);
 #if SHELL
-  P.y-=wt*l*.55;if(id==6)P=uC.xyz-uF.xyz;
+  P.y-=wt*l*.80;if(id==6)P=uC.xyz-uF.xyz;
 #else
   if(id==6){float a=AGE*(.55+.5*q.y)+q.x+k.w,u=fract(a)*(1.+q.y),f=max(u-.55,0.)/(.55+.5*q.y),y=pp.y-4.9*f*f,s=smoothstep(0.,.4,u)*step(pp.y,k.y)*step(k.x+.01,y)*step(uC.y,1e4);P=vec3(pp.x,y,pp.z)+N*vec3(1,1.+min(f*9.,2.6),1)*(.0052+.0026*fract(q.y*7.))*s;nn=N;}
 #endif
@@ -209,7 +209,7 @@ void main(){
 #endif
   vec3 V=normalize(eyeP()-P),n=nrm(N),g=nrm(G);float D=distance(P,uC.xyz);int id=partId(q);
   // hair in locks and single: the same place on the skin whatever the layer, so strands stand up through the shells
-  vec3 hp=(id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.17))*HAIR;hp+=k.w*.37;vec4 z=noid(hp,12.,D),y=noid(hp,3.6,D),w4=noid(hp,1.3,D);
+  vec3 hp=(id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.17))*HAIR;if(id!=5)hp=mix(hp,(M+vec3(0,.76,.65)*dot(M,vec3(0,-.76,-.65))*.82)*1.1*HAIR,smoothstep(.35,.65,wt));hp+=k.w*.37;vec4 z=noid(hp,12.,D),y=noid(hp,3.6,D),w4=noid(hp,1.3,D);
   vec4 t=texture(tPelt,q.xy+(id==0||id==5?(z.rg-.5)*.008+(y.rg-.5)*.004:vec2(0)));
   vec3 a=t.rgb*t.rgb*ks.rgb;float gl=0.,fur=1.;gAO=.25+.75*e;gWrap=mix(.10,.34,smoothstep(.08,.45,q.w));
   if(id==1){float r=q.y;a=q.x>.5?mix(EARIN*.35,EARIN,smoothstep(.35,.95,r)):EAROUT;a*=ks.rgb;}
@@ -220,15 +220,16 @@ void main(){
   else if(id==4){a=mix(vec3(.105,.075,.052),vec3(.42,.36,.27),smoothstep(.72,1.,q.x))*(.65+.7*z.r);gl=.25;fur=0.;gWrap=.1;gAO=1.;}
   if(fur>0.){a*=1.+(z.r-.5)*.75+(y.b-.5)*.55+(w4.g-.5)*.35;n=nrm(n+(z.rgb-.5)*.45+(y.rgb-.5)*.60+(w4.rgb-.5)*.35);
     // wet hair: dark, in pointed locks, with the shine of the film of water
-    a*=mix(vec3(1.),mix(vec3(.66,.63,.60),vec3(.46,.43,.40),smoothstep(.10,.40,q.w)),wt);gl=max(gl,wt*(.10+.26*smoothstep(.50,.78,y.r))*(.45+.55*smoothstep(.08,.45,q.w)));}
+    float tip=wt*smoothstep(.46,.72,y.r+.12*(h-.5));a*=mix(vec3(1.),vec3(.88,.83,.78)*(.72+.75*smoothstep(.30,.72,y.r)),wt);a+=tip*(a*.7+.010)*(.4+h);gl=max(gl,wt*(.06+.22*smoothstep(.52,.80,y.r+z.r*.25-.12))*(.45+.55*smoothstep(.08,.45,q.w)));}
   if(id==6){a=vec3(.10,.11,.12);gl=.95;fur=0.;gAO=1.;gWrap=.6;}
   if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.18,m);fur*=1.-m;}
   n=nrm(n+V*max(0.,mix(.12,mix(.55,.12,smoothstep(.08,.45,q.w)),fur)-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
-  vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*.030*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045*(1.-.85*wt))*rim*(.35+1.1*h));
+  vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*(.003+a*.12)*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045*(1.-.85*wt))*rim*(.35+1.1*h));
   a*=.72+.42*h*fur+.28*(1.-fur);
-  vec3 c=shade(a,P,n,V,gl,.25*fur*h,em);
+  // fur has its own wetness: the film of water that shade() lays on things just above the surface is for stones
+  vec3 Q=P;if(fur>.5){float tp=abs(P.y-k.x)<.12?topAt(P):k.x;if(P.y>tp)Q.y=max(P.y,tp+.26);}vec3 c=shade(a,Q,n,V,gl,.25*fur*h,em);
 #if SHELL
   float st=mix(z.g*.55+y.r*.75-.16,y.r*1.05+w4.g*.35-.24,wt),w=smoothstep(h*.66-.05,h*.66+.12,st)*(1.-.30*h);w=mix(w,.55*(1.-.8*h),smoothstep(.007,.020,pix(D)));o=vec4(c*w,w);
 #else
