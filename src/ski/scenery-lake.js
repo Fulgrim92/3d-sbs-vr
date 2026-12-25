@@ -10,7 +10,7 @@ import { Camera, RGBAFormat, HalfFloatType } from 'three';
 import { mid, SHORE, LAKE } from './ride.js';
 import { Baker, sm, geo, gridI } from './scenery-kit.js';
 
-const Q = 1024, Y = LAKE[1] + .022, FROM = 1290;
+const Q = 768, Y = LAKE[1] + .022, FROM = 1290;
 const V_ICE = /*glsl*/`out vec3 P;void main(){P=vec3(uC.x,0,uC.z)+position;gl_Position=proj(P);}`;
 const F_ICE = /*glsl*/`in vec3 P;uniform sampler2D q0,q1,q2,q3,q4;uniform vec4 uM;
 vec3 mirror(vec3 R){vec3 a=abs(R);vec2 q;float k;if(a.y>=a.x&&a.y>=a.z){k=4.;q=vec2(R.x,-R.z)/a.y;}else if(a.z>=a.x){k=R.z>0.?0.:2.;q=vec2(R.z>0.?R.x:-R.x,R.y)/a.z;}else{k=R.x>0.?1.:3.;q=vec2(R.x>0.?-R.z:R.z,R.y)/a.x;}

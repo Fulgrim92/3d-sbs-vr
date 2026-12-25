@@ -26,21 +26,23 @@ void main(){
   vec4 l=L[int(position.y+.5)];vec2 i=position.xz;
   // near its edge every ring takes on the shape of the next one
   float e=max(abs(l.x+i.x*l.z-G.x),abs(l.y+i.y*l.z-G.z))/(l.z*HALF),k=smoothstep(.72,.93,e);i-=fract(i*.5)*2.*k;
-  vec2 p=l.xy+i*l.z;float h=land(p);if(l.z<.2)h+=trackH(p);
+  vec2 p=l.xy+i*l.z;float h=land(p);if(l.z<.3)h+=trackH(p);
   P=vec3(p.x,h,p.y);far=l.z;gl_Position=proj(P);
 }`;
 const F_SNOW = GLSL_TRACK + /*glsl*/`in vec3 P;in float far;uniform sampler2D tNN,tNM,tNF,tD;
+// a map seen at a slant: one or two looks along the long side a of what the pixel covers (in dots), m = its short side
+vec4 two(sampler2D t,vec2 p,vec2 s,vec2 a,float m){float L=length(a),l=log2(max(max(m,L*.45),1e-4));return L<1.2?textureLod(t,p*s,l):(textureLod(t,(p+a*.27)*s,l)+textureLod(t,(p-a*.27)*s,l))*.5;}
 void main(){
   vec2 q=vec2(P.x-midX(P.z),P.z),k=which(q);vec3 e=eyeP()-P;float D=length(e);vec3 V=e/D;
   // what one pixel covers of the ground, from the distance and the slant alone, so that it is the same on both sides of an edge between two faces of the film
   float w0=pix(D),nv0=max(abs(dot(normalize(cross(dFdx(P),dFdy(P))),V)),.05);vec2 hd=normalize(e.xz+vec2(1e-5,0)),dx=vec2(hd.y,-hd.x)*w0,dz=hd*w0/nv0;float mz=.273*cos(P.z*.0105)+.2772*cos(P.z*.0231+1.1);
-  vec2 u=(q-BF.xy)*BF.w+.5,gx=vec2(dx.x-mz*dx.y,dx.y),gz=vec2(dz.x-mz*dz.y,dz.y);vec4 a=vec4(0);
-  if(k.x<1.){vec2 sf=1./vec2(BFS),sm=1./vec2(BMS);if(k.y<1.)a=textureGrad(tNF,u*sf,gx*BF.w*sf,gz*BF.w*sf);if(k.y>0.)a=mix(a,textureGrad(tNM,((q-BM.xy)*BM.w+.5)*sm,gx*BM.w*sm,gz*BM.w*sm),k.y);}
-  if(k.x>0.){vec2 sn=1./vec2(BNS);a=mix(a,textureGrad(tNN,((q-BN.xy)*BN.w+.5)*sn,gx*BN.w*sn,gz*BN.w*sn),k.x);}
+  vec2 u=(q-BF.xy)*BF.w+.5,gz=vec2(dz.x-mz*dz.y,dz.y);vec4 a=vec4(0);
+  if(k.x<1.){vec2 sf=1./vec2(BFS),sm=1./vec2(BMS);if(k.y<1.)a=two(tNF,u,sf,gz*BF.w,w0*BF.w);if(k.y>0.)a=mix(a,two(tNM,(q-BM.xy)*BM.w+.5,sm,gz*BM.w,w0*BM.w),k.y);}
+  if(k.x>0.){vec2 sn=1./vec2(BNS);a=mix(a,two(tNN,(q-BN.xy)*BN.w+.5,sn,gz*BN.w,w0*BN.w),k.x);}
   float up=1.-smoothstep(520.,860.,P.z),steepn=length(a.xy),px=max(length(dx),length(dz));
   // his track
   vec2 sl=a.xy;float tr=0.;
-  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.62;tr=t0*f;a.w*=1.+clamp(t0*2.4,-.5,.2);}
+  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.62;tr=t0*f;a.w*=1.+clamp(t0*4.,-.62,.2);}
   // wind ripples and grain, smeared by his speed
   vec2 mo=M.xz*smoothstep(26.,8.,D),w=vec2(-.9128,.4085);
   #define ROT(v) vec2(dot(v,w),dot(v,vec2(w.y,-w.x)))
@@ -53,7 +55,7 @@ void main(){
   sl+=vec2(ds.x*w.x+ds.y*w.y,ds.x*w.y-ds.y*w.x);
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   // rock where it is too steep for snow
-  float rk=0.,led=0.;{vec2 sf=1./vec2(BFS);float big=length(textureLod(tNF,u*sf,1.).xy);if(big>.70){vec4 rn=noi(vec3(P.x*.017,P.y*.045,P.z*.017),0.),r2=noid(vec3(P.x,P.y*2.2,P.z),.11,D),r3=noid(P,.9,D);led=r2.r+(r3.r-.5)*.4;
+  float rk=0.,led=0.;{vec2 sf=1./vec2(BFS);float big=length(textureLod(tNF,u*sf,1.).xy);if(big>.70){vec4 rn=noi(vec3(P.x*.017,P.y*.045,P.z*.017),0.),r2=noid(vec3(P.x,P.y*2.2,P.z),.05,D),r3=noid(P,.35,D);led=r2.r+(r3.r-.5)*.45*smoothstep(700.,150.,D);
     rk=smoothstep(.94,1.04,big+(rn.r-.5)*.55+(r2.g-.5)*.30+(steepn-big)*.35)*smoothstep(12.,30.,abs(q.x))*(1.-up*0.)*smoothstep(.70,.80,big);rk*=1.-.75*smoothstep(.56,.62,led);N=normalize(N+((r2.rgb-.5)*1.3+(r3.rgb-.5)*.7)*rk);}}
   float nl=dot(N,L_SUN),lit=a.z;
   // under the glacier: no sun, and the light of its two mouths
@@ -61,6 +63,7 @@ void main(){
   lit*=shadow(P+N*.05);
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.235,.215,.205)*(.55+.9*led),rk);wr*=1.-rk;
   vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
+  c*=1.+.55*clamp(tr*3.,-.55,.1)-(1.-rk)*.35*clamp(dot(ds,vec2(.8,.6)),-.25,.25);
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
@@ -88,7 +91,7 @@ function tile(ctx, T, jobs) {
 export function create(ctx) {
   ctx.ground = ground; const objects = [], jobs = [], land = ctx.water.land;
   const T = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType); T.wrapS = T.wrapT = RepeatWrapping; T.minFilter = LinearMipmapLinearFilter; T.magFilter = LinearFilter; T.generateMipmaps = true; tile(ctx, T, jobs);
-  const HALF = 128, C = 64, NL = 9, S0 = .04, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
+  const HALF = 84, C = 42, NL = 9, S0 = .06, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
   // ---- the rings: 4 x 4 blocks each, the middle ones only in the finest
   const mat = ctx.mat({ vs: V_SNOW, fs: F_SNOW, uniforms: un, side: 'both', defs: '#define HALF ' + HALF + '.' }), blocks = [], IX = {}, index = (w, h) => { const k = w * 1000 + h; if (!IX[k]) { const I = [], v = w + 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * v + i; I.push(a, a + 1, a + v + 1, a, a + v + 1, a + v); } IX[k] = new BufferAttribute(new Uint16Array(I), 1); } return IX[k]; };
   for (let l = 0; l < NL; l++) for (let b = 0; b < 16; b++) {

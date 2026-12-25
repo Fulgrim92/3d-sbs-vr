@@ -66,7 +66,7 @@ float shadow(vec3 P){
   vec3 q=vec3(dot(vec4(P,1),W[11]),dot(vec4(P,1),W[12]),dot(vec4(P,1),W[13]));vec2 a=abs(q.xy);float f=max(a.x,a.y);
 #if DIVE==6
   float w=1.;vec3 r=vec3(dot(vec4(P,1),W[17]),dot(vec4(P,1),W[18]),dot(vec4(P,1),W[19]));a=abs(r.xy);float g=max(a.x,a.y);
-  if(g<.99){r=r*.5+.5;r.z-=.0007;const float t=.7/4096.;
+  if(g<.99&&(f>.78||W[10].w<1.)){r=r*.5+.5;r.z-=.0007;const float t=.7/4096.;
     w=(textureLod(tSf,r+vec3(t,t*.4,0),0.)+textureLod(tSf,r+vec3(-t*.4,t,0),0.)+textureLod(tSf,r+vec3(-t,-t*.4,0),0.)+textureLod(tSf,r+vec3(t*.4,-t,0),0.))*.25;w=mix(w,1.,smoothstep(.85,.99,g));}
   if(f>.98)return w;
 #else

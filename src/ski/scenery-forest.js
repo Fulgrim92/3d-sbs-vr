@@ -56,7 +56,7 @@ const V_SNOW = /*glsl*/`out vec3 P,N;out vec4 t;flat out float id;void main(){P=
 const F_SNOW = /*glsl*/`in vec3 P,N;in vec4 t;flat in float id;
 void main(){
   vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d;vec3 n=normalize(N);bool back=dot(n,V)<-.08;if(dot(n,V)<0.)n=-n;vec3 q=P+id*41.;
-  vec4 a=noid(q,1.1,d),b=noid(q,4.7,d),c=noid(q,17.,d);vec2 w=-normalize(W[10].xy);vec3 snow=vec3(.86,.885,.92),green=mix(vec3(.012,.024,.013),vec3(.030,.045,.028),b.r);
+  vec4 a=noid(q,1.1,d),b=noid(q,4.7,d),c=d<16.?noid(q,17.,d):vec4(.5);vec2 w=-normalize(W[10].xy);vec3 snow=vec3(.86,.885,.92),green=mix(vec3(.012,.024,.013),vec3(.030,.045,.028),b.r);
   float s=t.z,ao=sat(t.x);vec3 col;vec3 M;
   if(s<.15){ // bark
     vec4 e=noid(P*vec3(1.,.16,1.)+id*9.,11.,d);float cr=smoothstep(.40,.56,e.r);col=mix(vec3(.030,.023,.018),vec3(.135,.110,.088),cr*(.6+.8*(a.r-.2)));
@@ -64,9 +64,9 @@ void main(){
   }else if(s<.75){ // far trees: skirts of snow with shade between them
     float gap=smoothstep(.36,.58,b.r*.55+a.b*.45+(t.y-.62)*.42-(n.y-.5)*.28);if(back)gap=1.;col=mix(snow,mix(green*1.6,vec3(.20,.19,.19),smoothstep(.45,.3,s)),gap*.86);M=normalize(n+(a.gba-.5)*.9+(b.gba-.5)*.6);ao*=mix(1.,.55,gap);
   }else{
-    M=normalize(n+(a.gba-.5)*.40+(b.gba-.5)*.42+(c.gba-.5)*.20);float g=smoothstep(.52,.70,t.w+(b.r-.5)*.8+(c.r-.5)*.55);col=mix(snow,green*1.5,g*.9);if(back){col=green;ao*=.5;}
+    M=normalize(n+(a.gba-.5)*.40+(b.gba-.5)*.42+(c.gba-.5)*.20);float g=smoothstep(.52,.70,t.w+(b.r-.5)*.8+(c.r-.5)*.55);col=mix(snow,green*1.9,g*.9);if(back){col=green*1.5;ao*=.75;}
   }
-  gAO=ao;gWrap=.30*step(.5,s);gRim=.5;o=vec4(shade(col,P,M,V,.10,s>.75&&!back?.22:0.,vec3(0)),1);
+  gAO=ao;gWrap=.30*step(.5,s);gRim=.5;o=vec4(shade(col,P,M,V,0.,s>.75&&!back?.22:0.,vec3(0)),1);
 }`;
 const V_TWIG = /*glsl*/`out vec3 P,N;out vec4 t;flat out float id;void main(){P=toWorld(position);N=qrot(iB,normal);t=part;id=iD.w;gl_Position=proj(P);}`;
 const F_TWIG = /*glsl*/`uniform sampler2D tT;in vec3 P,N;in vec4 t;flat in float id;
@@ -80,8 +80,8 @@ void main(){
   vec4 x=textureLod(tT,uv,l);float al=x.a*(1.+.35*l);if(al<.30)discard;
 #if !CAST
   vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d,n=facing(normalize(N),V);vec4 a=noid(P+id*31.,2.3,d);
-  float f=sat(t.z+x.g*.55+(a.r-.5)*.5);vec3 col=mix(mix(vec3(.010,.021,.012),vec3(.040,.060,.030),x.r),vec3(.62,.66,.70),f*f*.85);if(t.z>.6)col=mix(col,vec3(.70,.72,.74),.55);
-  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,.08,.5,vec3(0)),sat((al-.42)*3.+.5));
+  float f=sat(t.z+x.g*.55+(a.r-.5)*.5);vec3 col=mix(mix(vec3(.018,.036,.022),vec3(.062,.092,.048),x.r),vec3(.62,.66,.70),f*f*.85);if(t.z>.6)col=mix(col,vec3(.70,.72,.74),.55);
+  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,0.,.5,vec3(0)),sat((al-.42)*3.+.5));
 #else
   o=vec4(1);
 #endif
@@ -121,7 +121,7 @@ void main(){float t=uT-iB.x,e=iD.w,k=iB.w;vec2 w=normalize(W[10].xy);float v=mix
   P=iA.xyz+r*vec3(1.1,.5,1.1)*(1.+t*mix(.55,.25,k))-vec3(0,fall,0)+vec3(w.x,0,w.y)*t*mix(.75,.2,k);float s=iB.z*(1.+t*mix(1.5,.3,k));a=t<0.||t>iB.y?0.:smoothstep(0.,.10,t)*pow(1.-t/iB.y,1.5)*mix(.30,.8,k);sd=e;
   vec3 V=normalize(eyeP()-P),X=normalize(cross(vec3(0,1,0),V)),Y=cross(V,X);q=position.xy;P+=(X*q.x+Y*q.y)*s;gl_Position=a>0.?proj(P):vec4(2,2,2,1);}`;
 const F_SLIP = /*glsl*/`in vec3 P;in vec2 q;flat in float a,sd;void main(){float r=dot(q,q);if(r>1.)discard;vec4 n=noi(vec3(q*.9+sd*19.,sd*7.),0.);float k=a*(1.-r)*(1.-r)*smoothstep(.25,.75,n.r+(1.-r)*.25);vec3 V=normalize(eyeP()-P),N=normalize(V+vec3(q,0.)*.5);
-  vec3 S=sunAt(P)*shadow(P)*valley(P);float c=dot(-V,L_SUN),ph=.25+1.3*pow(sat(c*.5+.5),5.);o=vec4(haze((S*ph+ambient(vec3(0,1,0))*1.0)*.3183*.9,P),k);}`;
+  vec3 S=sunAt(P)*shadow(P)*valley(P);float c=dot(-V,L_SUN),ph=.25+1.3*pow(sat(c*.5+.5),5.);o=vec4(haze((S*ph+ambient(vec3(0,1,0))*1.0)*.3183*.9,P)*k,k);}`;
 // ---- crystals that sink through the light: a box of them that goes with the viewer, each one flashing as it turns
 const V_DUST = /*glsl*/`uniform vec4 uD;out vec2 q;flat out vec3 c;
 void main(){vec3 B=vec3(15.,9.,15.),e=eyeP(),h=iA.xyz,v=vec3(W[10].x*.45,-.32,W[10].y*.45);float s=iD.w*6.283;vec3 p=h*B+v*uD.x+vec3(sin(uD.x*.7+s),sin(uD.x*.5+s*3.)*.4,cos(uD.x*.6+s*2.))*.22;p=e+mod(p-e,B)-B*.5;vec3 g=p-e;float d=length(g);
@@ -134,7 +134,7 @@ export function create(ctx) {
   let T; jobs.push(() => { T = B.target(1024, 1024, RGBAFormat, UnsignedByteType, { mip: 1, wrap: 1 }); tT.value = T.texture; }); const bm = B.pass(F_BAKE, {}); B.tiles(jobs, () => bm, () => T, 4, 4);
   const kinds = KIND.map((K) => ({ ball: [0, K.H * .5, 0, Math.hypot(K.H * .52, K.reach + K.bend)], a: [], b: [] }));
   for (let k = 0; k < KIND.length; k++) for (let l = 0; l < 3; l++) jobs.push(() => { const [S, N] = tree(k, l, 700 + k); kinds[k].a[l] = pack(S); kinds[k].b[l] = pack(N); });
-  const crowd = new Crowd(ctx, kinds, [{ mat: sn, order: ORD.SOLID + 1, pick: (K) => K.a }, { mat: tw, order: ORD.CUT, lods: 2, pick: (K) => K.b }], [27, 85], 800);
+  const crowd = new Crowd(ctx, kinds, [{ mat: sn, order: ORD.SOLID + 1, pick: (K) => K.a }, { mat: tw, order: ORD.CUT, lods: 2, pick: (K) => K.b }], [22, 64], 700);
   for (const t of TREES) { crowd.put(t.k, [t.x, ground(t.x, t.z) - .25 * t.s, t.z], quat(t.yaw, t.lx, t.lz), t.s, t.id); } crowd.build();
 
   // logs, stumps

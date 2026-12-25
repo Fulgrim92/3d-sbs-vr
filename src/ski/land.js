@@ -4,7 +4,7 @@
 //   shadow height: how high above the sea one must be there to see the sun. The sun of a place is the sun of the moment he passes it.
 //   road  every metre of his way: x of his skis, its slope, how hard he turns there (-1 left .. 1 right), when he passes
 import { DataTexture, RedFormat, RGBAFormat, FloatType, HalfFloatType, NearestFilter, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping, DataUtils } from 'three';
-import { ground, mid as middle, pathX, when, sun, dist, speed, CAVE, LAKE, LEN } from './ride.js';
+import { ground, mid as middle, pathX, when, sun, dist, speed, CAVE, LAKE, SHORE, LEN } from './ride.js';
 
 export const NEAR = { w: 400, h: 7040, d: .25, o: -50, z: -60 }, MEDIUM = { w: 420, h: 2320, d: 1, o: -210, z: -220 }, FAR = { w: 648, h: 1408, d: 2.5, o: -810, z: -820 }, ROAD = { n: 2048, z: -120 };
 const f1 = (x) => { const s = x.toFixed(6); return s.replace(/0+$/, ''); }, box = (n, m) => `const vec4 ${n}=vec4(${f1(m.o)},${f1(m.z)},${f1(m.d)},${f1(1 / m.d)});const ivec2 ${n}S=ivec2(${m.w},${m.h});\n`;
@@ -27,6 +27,8 @@ const MT = new Float32Array(9000); for (let i = 0; i < 9000; i++) MT[i] = middle
 const mid = (z) => { const q = Math.min(8998.9, Math.max(0, (z + 1000) * 2)), i = q | 0; return MT[i] + (MT[i + 1] - MT[i]) * (q - i); };
 
 export function createLand() {
+  // the lake's ice is drawn by scenery-lake.js: there the snow lies a little lower, so that the two never fight
+  const under = (x, z) => { const e = Math.hypot((x - SHORE[0]) / SHORE[2], (z - SHORE[1]) / SHORE[3]); return .25 * Math.min(1, Math.max(0, (1.005 - e) / .02)); };
   const L = { ready: false, jobs: [], uniforms: {} }, U = L.uniforms, own = {};
   const tex = (name, w, h) => { const t = new DataTexture(new Float32Array(4), 1, 1, RedFormat, FloatType); t.minFilter = t.magFilter = NearestFilter; t.wrapS = t.wrapT = ClampToEdgeWrapping; U[name] = { value: t }; return t; };
   const maps = [[NEAR, 'N'], [MEDIUM, 'M'], [FAR, 'F']];
@@ -34,7 +36,7 @@ export function createLand() {
     const H = own[k] = new Float32Array(B.w * B.h); const t = tex('tH' + k); L[k] = H;
     // slope, light, openness, with mips so that nothing shimmers
     const s = new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType); s.minFilter = LinearMipmapLinearFilter; s.magFilter = LinearFilter; s.anisotropy = 4; s.wrapS = s.wrapT = ClampToEdgeWrapping; U['tN' + k] = { value: s };
-    const part = k == 'N' ? 64 : 32; for (let a = 0; a < B.h; a += part) L.jobs.push(() => { for (let j = a; j < Math.min(B.h, a + part); j++) { const z = B.z + j * B.d, m = mid(z); for (let i = 0; i < B.w; i++) H[j * B.w + i] = ground(m + B.o + i * B.d, z); } });
+    const part = k == 'N' ? 64 : 32; for (let a = 0; a < B.h; a += part) L.jobs.push(() => { for (let j = a; j < Math.min(B.h, a + part); j++) { const z = B.z + j * B.d, m = mid(z); for (let i = 0; i < B.w; i++) H[j * B.w + i] = ground(m + B.o + i * B.d, z) - under(m + B.o + i * B.d, z); } });
     L.jobs.push(() => { t.image = { data: H, width: B.w, height: B.h }; t.needsUpdate = true; });
   }
   // how high the shadow of the land reaches at a place: walk towards the sun and look how much stands in the way
