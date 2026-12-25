@@ -220,13 +220,13 @@ void main(){
   else if(id==4){a=mix(vec3(.105,.075,.052),vec3(.42,.36,.27),smoothstep(.72,1.,q.x))*(.65+.7*z.r);gl=.25;fur=0.;gWrap=.1;gAO=1.;}
   if(fur>0.){a*=1.+(z.r-.5)*.75+(y.b-.5)*.55+(w4.g-.5)*.35;n=nrm(n+(z.rgb-.5)*.45+(y.rgb-.5)*.60+(w4.rgb-.5)*.35);
     // wet hair: dark, in pointed locks, with the shine of the film of water
-    a*=mix(vec3(1.),vec3(.40,.38,.36),wt);gl=max(gl,wt*(.35+.35*smoothstep(.45,.75,y.r)));}
+    a*=mix(vec3(1.),mix(vec3(.66,.63,.60),vec3(.46,.43,.40),smoothstep(.10,.40,q.w)),wt);gl=max(gl,wt*(.10+.26*smoothstep(.50,.78,y.r))*(.45+.55*smoothstep(.08,.45,q.w)));}
   if(id==6){a=vec3(.10,.11,.12);gl=.95;fur=0.;gAO=1.;gWrap=.6;}
-  if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.5,m);fur*=1.-m;}
-  n=nrm(n+V*max(0.,.12-dot(n,V)));
+  if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.18,m);fur*=1.-m;}
+  n=nrm(n+V*max(0.,.12-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
-  vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*.030*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045)*rim*(.35+1.1*h));
+  vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*.030*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045*(1.-.85*wt))*rim*(.35+1.1*h));
   a*=.72+.42*h*fur+.28*(1.-fur);
   vec3 c=shade(a,P,n,V,gl,.25*fur*h,em);
 #if SHELL
