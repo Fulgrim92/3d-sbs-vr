@@ -47,9 +47,13 @@ The recorder draws six pictures per eye, and the shaders move every CORNER of a 
 
 1. Every vertex goes through `toView()` and `projV()`, every ray starts at `eyeP()` (exact in the fragment shader; in a vertex shader it is the middle of the head) and runs along `rayN()` or away from the
    point drawn. Never work with uU.w, uF.w or gl_FragCoord yourself.
-2. Triangles near him must be small: corners at most about 15 degrees apart as he sees them, so .3 m on ground 1.5 m below him, 1 m at 4 m. Far away it does not matter. Large flat grounds under his feet are wrong.
+2. Triangles must look small from where he is: corners at most about 6 degrees apart (.15 m on ground 1.5 m below him, .4 m at 4 m, 10 m at 100 m), smoke and cloud hulls too. Larger ones bend the stereo
+   near him and miss their other half by a pixel or two at the edges of the faces. `split(P, I, far)` in film/build.py halves the edges of a finished mesh (used for the snow of the mountain).
+   Things worked out for each pixel along `rayN()` (sky, water from below) have no such limit; take the ray from the pixel, never from the corners.
 3. Billboards face the PLACE of the head (made from the direction to the thing), not the camera's right and up: those jump at the edges of the faces.
 4. Points (gl_PointSize, gl_PointCoord) are corrected by the recorder. Keep them under about 20 pixels, larger ones are cut at the edges of the faces.
 5. Nothing on the screen as a whole: no vignette, no blur by neighbouring pixels, no size or level of detail by the pixels' derivatives that must match across an edge; `pix()` is the same everywhere.
 6. Nothing left out because it is behind him. `inView()` always says yes in the film; what depends on `cam[3..5]` (where he looks) must not make things vanish. `Swarm` leaves out what a face does not show by itself;
    other heavy things can do the same: `globalThis.filmParts?.add({ face(cam) {} })`, called before every face, with null = show everything (`inFace` in film/build.py).
+7. A scene that draws a picture of its own (a mirror, a map of the far hills) with changed lens values: the block U has 8 vectors in the film (32 numbers, not 24). Copy the whole block. For a flat picture put
+   U[7] = (0, 2 / width, 2 / height, angle of one pixel) and U[6].w = 0 (no eye distance); leave the axis in U[6].xyz. Otherwise it is bent like the face being drawn, and `rayF()` belongs to another size.
