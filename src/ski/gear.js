@@ -17,16 +17,16 @@ void main(){id=partId(part);int k=id*3;vec4 p=vec4(position,1);s=position;
     vec3 S=B[k].xyz,E=B[k+1].xyz,W=B[k+2].xyz,a=E-S,b=W-E;float la=length(a),lb=length(b),u=p.z-1.,m=u*(u<0.?la:lb),t=clamp(m/.24+.5,0.,1.);a/=la;b/=lb;
     vec3 T=normalize(mix(a,b,t)),X=normalize(cross(W-S,E-S)),Y=cross(T,X),A=E-a*.12,C=E+b*.12;
     vec3 O=m<-.12?E+a*m:m>.12?E+b*m:mix(mix(A,E,t),mix(E,C,t),t);
-    P=O+X*p.x+Y*p.y;N=X*normal.x+Y*normal.y+T*normal.z*3.;s.z=m;}
+    P=O+X*p.x+Y*p.y;N=X*normal.x+Y*normal.y+T*normal.z*3.;s.z=u*(u<0.?.35:.31);}
   else{P=vec3(dot(B[k],p),dot(B[k+1],p),dot(B[k+2],p));N=vec3(dot(B[k].xyz,normal),dot(B[k+1].xyz,normal),dot(B[k+2].xyz,normal));}
   c=color.rgb;g=color.a;q=position+float(k)*.37;gl_Position=proj(P);}`;
 const F = /*glsl*/`in vec3 P,N,c,q,s;in float g;flat in int id;
 float ln(float d,float w,float px){return smoothstep(w+px,w*.6,abs(d));}
 void main(){vec3 V=normalize(eyeP()-P),n=normalize(N),k=c;float cloth=step(g,.3),D=length(eyeP()-P),px=pix(D),seam=0.;
-  if(id==17){float x=abs(s.x);seam=ln(s.z-.03,.0016,px)+ln(s.z-.332-.25*x*x*8.,.0016,px)*step(s.z,.40)+ln(s.z-.432,.0016,px);
-    if(s.y>0.&&s.z<.474){float b=max(abs(x-.098)-.040,abs(s.z-.215)-.048);seam+=ln(x-.020,.0016,px)+ln(b,.0014,px);
+  if(id==17){float x=abs(s.x);seam=ln(s.z-.03,.0016,px)+(ln(s.z-.332-2.*x*x,.0016,px)*step(s.z,.40)+ln(s.z-.432,.0016,px))*step(.11,g);
+    if(s.y>0.&&g>.11){float b=max(abs(x-.098)-.040,abs(s.z-.215)-.048);seam+=ln(x-.020,.0016,px)+ln(b,.0014,px);
       k=mix(k,vec3(.030,.033,.040),max(ln(x,.0055,px),ln(s.z-.252-(x-.098)*.22,.0036,px)*step(b,-.004)));k=mix(k,vec3(.42,.43,.45),ln(x,.0014,px));}}
-  else if(id==15||id==16)seam=ln(s.z+.225,.0018,px)+ln(s.z-.245,.0018,px)+ln(s.x+.004,.0013,px)*step(s.y,0.);
+  else if(id==15||id==16)seam=ln(s.z+.225,.0018,px)+ln(s.z-.245,.0018,px)+ln(s.x+.004,.0013,px)*step(s.y,0.)*step(s.z,.27);if(id==15||id==16)k=mix(k,vec3(.024,.028,.038),smoothstep(-px,px,s.z-.279));
   k*=1.-.6*min(seam,1.);
   vec3 w=noid(q,1.3,D).rgb-.5,f=noid(q,9.,D).rgb-.5;n=normalize(n+((w+(noid(q*vec3(1.,1.,2.6),3.4,D).rgb-.5)*.8)*.85+f*.30)*cloth+f*.05);
   // powder that settled on it
@@ -71,7 +71,7 @@ function at(K, z) { let i = 0; while (i < K.length - 2 && z > K[i + 1][0]) i++; 
 const folds = (m, a, i) => Math.sin(m * 58 + 2.2 * Math.sin(a + m * 9 + i)) * .6 + Math.sin(m * 104 - 1.7 * Math.cos(a * 2 + 1)) * .4;
 // sleeve, z -> half width, half height; the jacket, u -> z, half width, depth in front, depth behind
 const ARMK = [[-.02, .086, .080], [.30, .076, .068], [.70, .066, .058], [1, .064, .057], [1.35, .062, .054], [1.75, .053, .047], [1.86, .049, .044], [2, .051, .047]];
-const JACK = [[0, 0, .176, .205, .105], [.05, .02, .184, .220, .112], [.22, .11, .194, .234, .118], [.40, .20, .194, .226, .118], [.54, .28, .184, .196, .112], [.64, .34, .160, .152, .102], [.71, .38, .126, .116, .092], [.76, .41, .094, .090, .084], [.80, .432, .084, .083, .082], [.86, .478, .081, .080, .080], [.88, .476, .074, .073, .073], [.93, .44, .066, .064, .066], [1, .425, .002, .002, .002]];
+const JACK = [[0, 0, .176, .205, .105], [.05, .02, .184, .220, .112], [.22, .11, .194, .234, .118], [.40, .20, .194, .226, .118], [.54, .28, .184, .196, .112], [.64, .34, .160, .152, .102], [.71, .38, .126, .116, .092], [.76, .41, .094, .090, .084], [.80, .432, .084, .083, .082], [.86, .478, .081, .080, .080], [.88, .474, .075, .074, .074], [.90, .466, .071, .070, .070], [.92, .472, .066, .065, .065], [.96, .486, .042, .041, .042], [1, .490, .002, .002, .002]];
 function build() {
   const P = [], S = [];
   for (let i = 0; i < 2; i++) {
@@ -86,14 +86,14 @@ function build() {
     P.push(col(sheet(56, 28, true, (u, v) => { const z = -.02 + 2.02 * u, a = v * Math.PI * 2, m = z < 1 ? (z - 1) * .35 : (z - 1) * .31, r = at(ARMK, z), y = Math.sin(a), e = Math.exp(-((m / .085) ** 2)), k = z < .22 ? Math.sqrt(Math.max(0, 1 - (1 - (z + .02) / .24) ** 2)) : 1;
       // folds: deep and close in the crook of the elbow, long and shallow elsewhere, gathered before the cuff
       const h = folds(m, a, i) * (.0030 + .0035 * smooth(.12, .22, m)) + e * (y > 0 ? .0085 * y * Math.sin(m * 150 + 1.2 * Math.cos(a)) : .004 * Math.sin(m * 70)), q = z > 1.985 ? .80 : 1;
-      return [Math.cos(a) * (r[0] * k + h) * q, y * (r[1] * k + h) * q, z, u, y, 0]; }, ARM[i]), (x, y, z) => { const m = z < 1 ? (z - 1) * .35 : (z - 1) * .31, a = Math.atan2(y, x), r = at(ARMK, z), h = (Math.hypot(x, y) - Math.hypot(Math.cos(a) * r[0], Math.sin(a) * r[1])) / .006, d = .86 + .20 * Math.max(-1, Math.min(1, z < .25 ? 0 : h)); return z > 1.975 ? [...DARK, .12] : m > .275 ? [...NAVY, .14] : [...MUSTARD.map((c) => c * d), .12]; }));
+      return [Math.cos(a) * (r[0] * k + h) * q, y * (r[1] * k + h) * q, z, u, y, 0]; }, ARM[i]), (x, y, z) => { const m = z < 1 ? (z - 1) * .35 : (z - 1) * .31, a = Math.atan2(y, x), r = at(ARMK, z), h = (Math.hypot(x, y) - Math.hypot(Math.cos(a) * r[0], Math.sin(a) * r[1])) / .006, d = .86 + .20 * Math.max(-1, Math.min(1, z < .25 ? 0 : h)); return [...MUSTARD.map((c) => c * d), .12]; }));
     P.push(...handParts(HAND[i], s), ...polePart(POLE[i]));
   }
-  // the jacket, z = 0 at the hem: it falls away from him over the chest; the collar stands up and one looks into its dark inside
+  // the jacket, z = 0 at the hem: it falls away from him over the chest; the collar stands up, closed by a dark neck warmer
   P.push(col(sheet(64, 72, true, (u, v) => { const a = v * Math.PI * 2, y = Math.sin(a), x = Math.cos(a), r = at(JACK, u), z = r[0], f = smooth(0, .05, z) * (1 - smooth(.36, .42, z)), h = f * (.0065 * Math.sin(z * 46 + 2.4 * Math.abs(x) * (y > 0 ? 1 : .4) + 1.1 * Math.sin(a * 3 + z * 9)) * (.35 + .65 * Math.abs(x)) + .0035 * Math.sin(z * 91 - 4 * x)) + (y > 0 && u < .86 ? .0045 * smooth(.024, .018, Math.abs(x * r[1])) : 0);
-    return [Math.sign(x) * Math.abs(x) ** .85 * (r[1] + h), (y > 0 ? r[2] : r[3]) * Math.sign(y) * Math.abs(y) ** .85 + h * y, z, u, y, 0]; }, CHEST), (x, y, z, u) => { if (u > .865) return [...NAVY.map((c) => c * (u > .93 ? .35 : .8)), .1]; const arm = smooth(.10, .19, Math.abs(x)) * (1 - smooth(.28, .36, z)), fall = .80 + .20 * smooth(.05, .30, z), w = .10 * Math.sin(z * 46 + 2.4 * Math.abs(x) / .19 + 1.1 * Math.sin(Math.atan2(y, x) * 3 + z * 9)); return [...MUSTARD.map((c) => c * fall * (1 - .35 * arm) * (1 + w)), .12]; }));
+    return [Math.sign(x) * Math.abs(x) ** .85 * (r[1] + h), (y > 0 ? r[2] : r[3]) * Math.sign(y) * Math.abs(y) ** .85 + h * y, z, u, y, 0]; }, CHEST), (x, y, z, u) => { if (u > .865) return [...NAVY.map((c) => c * (u < .895 ? .8 : .55 + .35 * Math.sin(Math.atan2(y, x) * 5 + Math.hypot(x, y) * 90))), .1]; const arm = smooth(.10, .19, Math.abs(x)) * (1 - smooth(.28, .36, z)), fall = .80 + .20 * smooth(.05, .30, z), w = .10 * Math.sin(z * 46 + 2.4 * Math.abs(x) / .19 + 1.1 * Math.sin(Math.atan2(y, x) * 3 + z * 9)); return [...MUSTARD.map((c) => c * fall * (1 - .35 * arm) * (1 + w)), .12]; }));
   // neck and head, for the shadow only
-  S.push(sleeve(CHEST, [[.0, .07, .07], [.36, .07, .08]], 6, DARK, .1), place(ball({ r: .135, sub: 3, id: CHEST, squash: [.95, 1.1, 1.12] }), { move: [0, .10, .88] })); S[0] = place(S[0], { move: [0, .03, .45] });
+  S.push(sleeve(CHEST, [[.0, .15, .11], [.14, .11, .11], [.40, .095, .11]], 6, DARK, .1), place(ball({ r: .135, sub: 3, id: CHEST, squash: [.95, 1.1, 1.12] }), { move: [0, .09, .85] })); S[0] = place(S[0], { move: [0, .02, .38] });
   return [merge(P), merge(S.map((p) => (p.c ? p : col(p, DARK, .1))))];
 }
 
@@ -129,7 +129,7 @@ export function createGear(ctx, land) {
       let h = add(add(add(E, H, .56 + .10 * sw - .03 * fly), R, s * (.33 + .02 * sw + .11 * fly) - .05 * T), [0, 1, 0], -.50 + .07 * sw - .03 * touch + .06 * fly - .05 * T * s + breathe * 2 + .004 * hop * powder);
       const back = un1(add(add([0, -.50, 0], H, -.80), R, s * (.16 + .1 * fly))), ahead = un1(add(add([0, -.93, 0], H, .42), R, s * .10)); let dir = un1(add(back, sub(ahead, back), sw * .9));
       for (let n = 0; n < 2; n++) { const tip = add(h, dir, 1.04), g = ground(tip[0], tip[2]) + .10 - .22 * touch; if (tip[1] < g && fly < .5) { tip[1] = g; dir = un1(sub(tip, h)); } }
-      const sh = add(add(add(neck, spine, -.115), R, s * .140), H, .01), wr = add(add(h, H, -.13), [0, 1, 0], .005), el = joint(sh, wr, .35, .33, un1(add(add([0, -1, 0], R, s * .80), H, -.35)));
+      const sh = add(add(add(neck, spine, -.128), R, s * .126), H, .005), wr = add(add(h, H, -.13), [0, 1, 0], .005), el = joint(sh, wr, .35, .33, un1(add(add([0, -1, 0], R, s * .80), H, -.35)));
       const zf = un1(sub(h, el)), yh = [-dir[0], -dir[1], -dir[2]], fw = un1(add(zf, yh, -dot(zf, yh) * .85)); set(HAND[i], add(h, fw, -.175), fw, yh); const cuff = add(h, fw, -.118), k0 = ARM[i] * 12; B.set(sh, k0); B.set(el, k0 + 4); B.set(cuff, k0 + 8);
       const X = B, k = HAND[i] * 12, gp = [X[k] * -.002 * s + X[k + 2] * .172 + X[k + 3], X[k + 4] * -.002 * s + X[k + 6] * .172 + X[k + 7], X[k + 8] * -.002 * s + X[k + 10] * .172 + X[k + 11]]; set(POLE[i], add(gp, dir, -.075), dir, H);
     }
