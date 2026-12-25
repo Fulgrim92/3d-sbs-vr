@@ -38,7 +38,7 @@ float cloud(vec3 P,int fine,out float hint,out float up){
 float height(vec3 P){float v=(P.z-${Q0}.)/${QW}.;vec4 a=texture(tG,vec2(.5,v));return P.y-(a.b-.47*P.z)-texture(tG,vec2((P.x-a.g-(${O0}.))/${OW}.,v)).r;}
 float mist(vec3 P){
   vec3 q=place(P);vec3 w=vec3(P.x+A.x*1.1,P.y-A.x*.10,P.z-A.x*.5);vec4 n=noi(w*.012,0.),m=noi(w*.045+n.rba*.12,0.);float k=smoothstep(.25,.75,n.r*.62+m.r*.38),d=0.;
-  d+=.040*smoothstep(788.,824.,P.z)*smoothstep(915.,868.,P.z)*exp(-max(q.y,0.)/8.)*k*1.6;           // the bank he lands in
+  d+=.040*smoothstep(788.,824.,P.z)*smoothstep(915.,868.,P.z)*exp(-max(q.y,0.)/7.)*k*1.15;           // the bank he lands in
   d+=.0042*smoothstep(840.,940.,P.z)*smoothstep(1300.,1230.,P.z)*exp(-max(q.y,0.)/16.)*(.45+1.1*k);   // the forest's breath
   float bed=(texture(tG,vec2(.5,(P.z-${Q0}.)/${QW}.)).b-.47*P.z);if(P.z>748.&&P.z<804.)d+=.085*smoothstep(749.,758.,P.z)*smoothstep(803.,790.,P.z)*smoothstep(-13.,-27.,P.y-bed+(m.r-.5)*14.)*(.5+k);  // the chasm
   if(P.z>1540.){float e=smoothstep(1560.,1640.,P.z);d+=.050*e*exp(-max(q.y,0.)/(.5+1.9*n.r*n.r*4.))*smoothstep(.42,.72,m.r*.6+n.b*.4)*smoothstep(.02,.16,q.y);d+=.0007*e*exp(-max(q.y,0.)/12.)*step(0.,q.y);}   // steam over the ice
@@ -47,10 +47,12 @@ void main(){
   float e=upOf(uv.y),az=uv.x*6.2831853;vec3 d=vec3(sin(az)*cos(e),sin(e),cos(az)*cos(e)),E=uC.xyz;
   vec4 S[3];float Z[3];for(int i=0;i<3;i++){S[i]=vec4(0,0,0,1);Z[i]=0.;}
   ivec2 ip=ivec2(gl_FragCoord.xy)&3;ivec2 i0=ip&1,i1=ip>>1;float j=(float(4*(2*(i0.x^i0.y)+i0.y)+2*(i1.x^i1.y)+i1.y)+.5)/16.,c=dot(d,L_SUN);
+  // where this ray meets the ground: nothing has to be looked for behind it, and no layer may stand so near to it that the two cut through each other
+  float tg=900.;{float t0=0.,h0=1.6;for(int i=0;i<26;i++){float t1=.9*pow(1.28,float(i)),h=height(E+d*t1);if(h<0.){tg=t0+(t1-t0)*h0/max(h0-h,1e-4);break;}if(h>90.&&d.y>0.)break;t0=t1;h0=h;}}
   if(A.y>0.){
     float t=1.5+j*1.5,ph=.32+.55*pow(sat(c*.5+.5),4.)+1.5*pow(sat(c),12.);
     for(int i=0;i<72;i++){
-      if(t>560.)break;vec3 P=E+d*t;float hint,up,q=cloud(P,t<150.?2:1,hint,up);if(hint<0.&&t>12.)break;hint=abs(hint);float ds=q>0.?max(1.3,t*.020):max(hint*(.6+.2*j),t*.016);
+      if(t>560.||t>tg*1.02+1.)break;vec3 P=E+d*t;float hint,up,q=cloud(P,t<150.?2:1,hint,up);if(hint<0.&&t>12.)break;hint=abs(hint);float ds=q>0.?max(1.3,t*.020):max(hint*(.6+.2*j),t*.016);
       if(q>0.){int L=t<14.?0:t<45.?1:2;
         float f,g,s=cloud(P+L_SUN*3.5,1,f,g)*6.+cloud(P+L_SUN*11.,0,f,g)*11.+cloud(P+L_SUN*27.,0,f,g)*20.;
         // light that has been scattered many times goes on deeper than the direct beam; hollows between the billows are open to less of the sky
@@ -59,12 +61,12 @@ void main(){
       t+=ds;}
   }
   if(A.z>0.){
-    float ph=.14+.22*pow(sat(c*.5+.5),3.)+.75*pow(sat(c),8.)+1.0*pow(sat(c),40.),t=.8;const int N=15;
-    for(int i=0;i<N;i++){float t1=.8*pow(230.,float(i+1)/float(N)),ds=t1-t;t=mix(t,t1,j);vec3 P=E+d*t;float y=height(P);if(y<-1.5&&t>4.||y>70.)break;float q=mist(P);
+    float ph=.14+.22*pow(sat(c*.5+.5),3.)+.55*pow(sat(c),8.)+.7*pow(sat(c),40.),t=.8;const int N=15;
+    for(int i=0;i<N;i++){if(t>=tg)break;float t1=min(.8*pow(230.,float(i+1)/float(N)),tg),ds=t1-t;t=mix(t,t1,j);vec3 P=E+d*t;float y=height(P);if(y<-1.5&&t>4.||y>70.)break;float q=mist(P);
       if(q>1e-5){int L=t<14.?0:t<45.?1:2;vec3 C=haze(sunAt(P)*valley(P)*shadow(P)*ph+ambient(vec3(0,1,0))*.24,P);float a=1.-exp(-q*ds);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;}
       t=t1;}
   }
-  for(int i=0;i<3;i++){float a=1.-S[i].a;Z[i]=a>.0005?Z[i]/max(dot(vec3(a),vec3(.3333)),1e-4):(i==0?10.:i==1?30.:120.);}
+  for(int i=0;i<3;i++){float a=1.-S[i].a;Z[i]=a>.0005?Z[i]/max(dot(vec3(a),vec3(.3333)),1e-4):(i==0?10.:i==1?30.:120.);Z[i]=min(Z[i],max(tg*.90,.5));}
   o0=vec4(S[0].rgb,1.-S[0].a);o1=vec4(S[1].rgb,1.-S[1].a);o2=vec4(S[2].rgb,1.-S[2].a);o3=vec4(Z[0],Z[1],Z[2],0.);
 }`;
 // the march is jittered over 4 x 4 pixels: the mean of exactly such a square (four taps between pixels) takes the pattern out again
@@ -78,7 +80,7 @@ vec4 lay(vec2 p){return L==0?textureLod(t0,p,0.):L==1?textureLod(t1,p,0.):textur
 vec2 at(vec3 d){return vec2(atan(d.x,d.z)*.15915494,vOf(asin(clamp(d.y,-1.,1.))));}
 void main(){vec3 d=normalize(r);vec2 u=at(d);float z=max(textureLod(t3,u,0.)[L],1.);d=normalize(d*z+eyeP()-uC.xyz);u=at(d);u=vec2(u.x,clamp(u.y,.004,.996))-.5/vec2(textureSize(t3,0));
   vec4 c=lay(u);
-  if(c.a<.003)discard;z=textureLod(t3,u,0.)[L]*.96*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
+  if(c.a<.003)discard;z=textureLod(t3,u,0.)[L]*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
   o=vec4(c.rgb*(1.+(ign(gl_FragCoord.xy)-.5)*.02),c.a);}`;
 
 // the crack: the slab above stands higher by its thickness, a blue-shadowed step that runs along the flank
