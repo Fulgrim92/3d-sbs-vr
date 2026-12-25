@@ -11,5 +11,5 @@ export function create(ctx) {
   // the skin is worked out only for moments that are drawn
   const pre0 = ctx.water.pre; ctx.water.pre = (rr, time) => { pre0(rr, time); if (last !== t) { last = t; sheet.fill(t); const S = sheet.S, y = skin.Y.value; y[0] = S.open; y[1] = S.long; y[2] = S.shut; y[3] = S.cx; spray.fill(t, S); board.fill(t, S, spray.lit); } };
   return { objects: [...board.objects, ...skin.objects, ...spray.objects], jobs: [...pat.jobs, ...spray.jobs],
-    update() { t = ctx.water.age; const q = t - T_IN; skin.veil(ease(-.5, -.06, q) * (1 - ease(.05, 1.0, q)), t); W[60] = speed(t); if (wet !== ctx.water.wet) skin.show(wet = ctx.water.wet); } };
+    update() { t = ctx.water.age; const q = t - T_IN; skin.veil(ease(-.7, -.06, q) * (1 - ease(.05, 1.0, q)), t); W[60] = speed(t); if (wet !== ctx.water.wet) skin.show(wet = ctx.water.wet); } };
 }
