@@ -23,9 +23,16 @@ import * as clouds from '../peak/clouds.js';
 import * as camp from '../peak/camp.js';
 import * as birds from '../peak/birds.js';
 import * as beasts from '../peak/beasts.js';
+import * as wave from '../surf/wave.js';
+import * as land from '../surf/land.js';
+import * as surfLife from '../surf/life.js';
+import * as run from '../ski/run.js';
+import * as scenery from '../ski/scenery.js';
+import * as skiLife from '../ski/life.js';
 import { along } from './path.js';
 
-export const NDIVE = 5, PEAK = 4; // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
+export const NDIVE = 7, PEAK = 4, SEQ = [5, 0, 1, 2, 3, 4, 6]; // SEQ = the order they are shown in: 5 = The Wave (surf/), 6 = The Descent (ski/)
+// // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
 // ---- who is who. at(i, o) puts the place of one animal of the kind into o; n = how many, r = how big (m), far = how far off it can be told
@@ -112,7 +119,9 @@ export const SCENES = [
       ['Snow lotus', 'Saussurea gossypiphora', 'It wears a coat of white wool that shelters its flowers from the cold.', spots([p.wool], .16, 5)],
       ['Mani stone', 'carved prayer', 'Om mani padme hum: people carve the words, and leave the stone beside the path.', spots([p.mani], .22, 5)],
       ['Prayer flags', 'lung ta, the wind horse', 'Blue, white, red, green, yellow: sky, air, fire, water, earth. The wind carries the prayers away.', spots([p.flags], .6, 9)],
-      ['Chorten', 'a shrine of stacked stone', 'Those who pass walk round it clockwise. The lamp inside burns butter.', { ...spots([p.chorten], .9, 12), last: true }]]; } }
+      ['Chorten', 'a shrine of stacked stone', 'Those who pass walk round it clockwise. The lamp inside burns butter.', { ...spots([p.chorten], .9, 12), last: true }]]; } },
+  { title: 'The Wave', text: 'Out beyond the reef at sunrise. Far away a storm has sent these waves across half an ocean.', len: 104, yaw: 0, sink: 0, mods: [wave, land, surfLife], says: [], pan: [[0, 0, 0], [104, 0, 0]], drift() {}, who() { return []; } },
+  { title: 'The Descent', text: 'From the roof of the world down through powder, ice and forest.', len: 156, yaw: 0, sink: 0, mods: [run, scenery, skiLife], says: [], pan: [[0, 0, 0], [156, 0, 0]], drift() {}, who() { return []; } }
 ];
 
 // ---- a burst of bubbles round the viewer as he goes under

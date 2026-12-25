@@ -31,7 +31,7 @@ const r = await build({ entryPoints: [path.join(here, 'page.js')], bundle: true,
   b.onResolve({ filter: /^ocean-modules$/ }, () => ({ path: 'm', namespace: 'om' }));
   b.onLoad({ filter: /.*/, namespace: 'om' }, () => ({ resolveDir: root, contents: files.map((f, i) => `import * as m${i} from ${JSON.stringify(f)};`).join('') + `export default [${files.map((_, i) => 'm' + i)}];` }));
   b.onLoad({ filter: /three[\\/]src[\\/]/ }, (x) => { for (const [k, c] of stubs) if (k.test(x.path)) return { contents: c, loader: 'js' }; });
-  if (a.min) b.onLoad({ filter: /src[\\/](ocean|peak)[\\/].*\.js$/ }, (x) => ({ loader: 'js', contents: fs.readFileSync(x.path, 'utf8').replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`') }));
+  if (a.min) b.onLoad({ filter: /src[\\/](ocean|peak|ski|surf)[\\/].*\.js$/ }, (x) => ({ loader: 'js', contents: fs.readFileSync(x.path, 'utf8').replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`') }));
   b.onResolve({ filter: /^three$/ }, () => ({ path: path.join(root, 'node_modules/three/src/Three.js'), sideEffects: false }));
 } }] }).catch(() => process.exit(1));
 const js = r.outputFiles[0].text, srv = http.createServer((q, s) => { s.setHeader('content-type', q.url == '/p.js' ? 'text/javascript' : 'text/html'); s.end(q.url == '/p.js' ? js : '<!doctype html><meta charset=utf-8><title>ocean</title><link rel=icon href=data:,><script src=/p.js></script>'); });
