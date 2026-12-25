@@ -81,6 +81,6 @@ void main(){
 #ifdef AIR
   em=mix(mirrorOf(P,reflect(-V,n))*(.035+.34*n4)+wUp*.20*nv*nv*smoothstep(-.1,.8,N.y),vec3(0),air);g=mix(g,1.02,air);gWrap=.12*(1.-air);
 #endif
-  if(id==5)em*=2.2;else if(id==3||id==4){em*=.45;g*=.6;}
+  if(id==5)em*=2.2;else if(id==3||id==4){em*=.45;g*=.6;c*=.6;}
   gRim=1.2;gCau=1.5;o=vec4(shade(c,P,n,V,g,tl,em),1);
 }`;

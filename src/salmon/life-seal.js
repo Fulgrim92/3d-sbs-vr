@@ -68,9 +68,9 @@ void main(){gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.
   c=mix(mix(vec3(.165,.100,.060),vec3(.24,.150,.090),b.g),mix(vec3(.34,.245,.150),vec3(.47,.365,.240),b.r),smoothstep(-.60,.50,q.y+(a.r-.5)*1.0+(b.b-.5)*.35))*mix(.72,1.12,t.w);
   c=mix(c,c*vec3(.56,.51,.46),smoothstep(.46,.66,a.b)*.65);c*=.78+.50*smoothstep(.30,.70,noid(M*vec3(1.,1.,.55)+t.w*9.,4.5,D/LL).g);c*=1.-.30*smoothstep(.55,.85,s);
 #endif
-  if(arm||foot){float h=smoothstep(.10,.42,q.w+(b.r-.5)*.25);if(foot)h=1.;c=mix(c,mix(vec3(.040,.032,.030),vec3(.085,.068,.060),b.g),h);
+  if(arm||foot){float h=smoothstep(.10,.42,q.w+(b.r-.5)*.25);if(foot)h=1.;c=mix(c,mix(vec3(.024,.020,.019),vec3(.054,.044,.040),b.g),h);
     // naked skin over long fingers
-    n=nrm(n+fw*sin(q.y*28.+a.r*3.)*.20*h*smoothstep(.02,.2,q.y)+(vec3(b.r,b.b,b.g)-.5)*.25*h);gAO*=1.-.22*h*(.5+.5*cos(q.y*28.+a.r*3.+1.6));}
+    n=nrm(n+fw*sin(q.y*28.+a.r*3.)*.10*h*smoothstep(.02,.2,q.y)+(vec3(b.r,b.b,b.g)-.5)*.25*h);gAO*=1.-.11*h*(.5+.5*cos(q.y*28.+a.r*3.+1.6));}
   c*=mix(1.,.74+.52*f.r,.4+.6*fine);c*=mix(vec3(1.),vec3(.50,.475,.46),wet);g=mix(.12,.80,wet);
   if(id==0){
     // loose hide lies in soft folds round the neck, deep where it bends or sits up
