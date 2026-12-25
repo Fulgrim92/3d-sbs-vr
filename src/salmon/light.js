@@ -115,7 +115,7 @@ vec4 airLight(vec3 e,vec3 d,float D,int n){
     vec2 f=forest(p,clamp(log2(dt)-.5,0.,3.));float k=mistAt(p,dt),x=k+base,a=1.-exp(-x*dt);
     s+=T*a*mix(far,S*f.x+A*(.25+.75*f.y),k/x);T*=1.-a;}
   return vec4(s,T);}
-int airSteps(float D){return MIRROR>.5?(D<30.?3:6):D<5.?2:D<30.?5:D<120.?8:11;}
+int airSteps(float D){return MIRROR>.5?(D<30.?2:5):D<5.?1:D<30.?3:D<120.?6:10;}
 vec3 inAir(vec3 c,vec3 e,vec3 d,float D){vec4 a=airLight(e,d,D,airSteps(D));return c*a.a+a.rgb;}
 // ---- the water: the formulas of ocean/water.js
 float phase(float x){float g=wG,k=1.+g*g-2.*g*x;return .30+.70*(1.-g*g)/(k*sqrt(k));}
@@ -210,7 +210,7 @@ void main(){
   vec3 d=normalize(r);if(MIRROR<.5&&wetOf(eyeP()+d*1e3)>.5)discard;
   vec3 c=sky(d);float e=acos(min(dot(d,L_SUN),1.))*57.2958;
   c+=W[14].rgb*(smoothstep(.36,.27,e)*12.+.22*exp(-e*1.1)+.03*exp(-e*.22));
-  c=inAir(c,eyeP(),d,min(6000.,900./max(d.y,.02)));
+  c=inAir(c,eyeP(),d,min(6000.,900./max(d.y,.02)));if(MIRROR>.5&&d.y<0.)c*=.3;
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)*c*.02,1);
 }`;
 

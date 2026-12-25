@@ -191,6 +191,7 @@ export function create(ctx) {
     // trunks that fell long ago: on the forest floor, down the banks, some with their heads in the water
     const log = (x, z, a, len, r, kind, tip) => {
       const P = [], n = 14, c = Math.cos(a), s = Math.sin(a), y0 = ground(x, z) + r * .7, y1 = tip != null ? tip : ground(x + s * len, z + c * len) + r * .5;
+      if (tip == null && Math.abs(y1 - y0) > .28 * len) return;
       for (let i = 0; i <= n; i++) { const u = i / n; P.push([x + s * len * u + .15 * Math.sin(u * 5), Math.max(y0 + (y1 - y0) * u, ground(x + s * len * u, z + c * len * u) + (tip != null ? -.1 : r * .35)), z + c * len * u, r * (1 - .5 * u) * (i == n ? .5 : 1)]); }
       W.tube(P, 16, kind, (i, an) => 1 + .10 * vn(Math.cos(an) * 2 + x, i * .8, Math.sin(an) * 2));
       if (kind != 3) for (let i = 0; i < len * 1.4; i++) { const p = P[1 + (R() * (n - 2) | 0)], a2 = R() * 6.28; L.spray([p[0] + rr(-.2, .2), p[1] + r * .8, p[2] + rr(-.2, .2)], nz([Math.cos(a2), rr(.5, 1.2), Math.sin(a2)]), [-Math.sin(a2), 0, Math.cos(a2)], rr(.35, .7), rr(.12, .2), .25, TILE.fern, .8, R(), .6); }

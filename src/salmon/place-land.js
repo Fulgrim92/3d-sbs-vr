@@ -11,10 +11,11 @@ uvec3 pg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.
 vec3 h3(vec2 i,float n){return vec3(pg(uvec3(ivec2(mod(i,n))+4096,int(n)))&0xffffffu)/16777215.;}
 `;
 const F_GRAVEL = HEAD + /*glsl*/`
-// one layer of rounded stones, n across; share = how many of the places are taken. returns height, border, number of the stone
-vec3 layer(vec2 p,float n,float share){vec2 q=p*n,i=floor(q),f=q-i;float a=9.,b=9.;vec2 ia=i;vec2 da=vec2(0);
-  for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){vec2 g=vec2(x,y);vec3 h=h3(i+g,n);vec2 d=g+.1+.8*h.xy-f;float an=h.z*6.28;d=mat2(cos(an),sin(an),-sin(an),cos(an))*d;d.x*=.78+.3*h.x;float l=length(d);if(l<a){b=a;a=l;ia=i+g;da=d;}else b=min(b,l);}
-  vec3 h=h3(ia+37.,n);float e=b-a;if(h.x>share)return vec3(-1.,0.,h.y);e=min(e*1.5,(.56-a)*2.4);float r=sqrt(max(1.-exp(-max(e,0.)*3.6),0.))*smoothstep(0.,.10,e);if(e<=0.)r=-1.;return vec3(r/n*(.75+.6*h.z)+(h.z-.5)*.35/n,e,h.y);}
+// one layer of rounded stones that lie over each other, n across; share = how many of the places are taken. returns height, distance from the edge, number of the stone
+vec3 layer(vec2 p,float n,float share){vec2 q=p*n,i=floor(q),f=q-i;vec3 o=vec3(-1.,0.,0.);
+  for(int y=-2;y<3;y++)for(int x=-2;x<3;x++){vec2 g=vec2(x,y);vec3 h=h3(i+g,n),k=h3(i+g+37.,n);if(k.x>share)continue;vec2 d=g+.05+.9*h.xy-f;float an=h.z*6.28;d=mat2(cos(an),sin(an),-sin(an),cos(an))*d;
+    float R=.40+.26*k.z;d.y*=1.25+.45*h.x;d.x+=.18*d.y*d.y/R*(h.y-.5);float l=pow(pow(abs(d.x)/R,2.3)+pow(abs(d.y)/R,2.3),.4348);if(l>=1.)continue;float z=(pow(1.-l*l,.42)*R*(.62+.3*k.y)+(k.y-.5)*.30)/n;if(z>o.x)o=vec3(z,1.-l,k.y);}
+  return o;}
 void main(){
   vec2 p=gl_FragCoord.xy/1536.;vec4 z=textureLod(tN,vec3(p*2.,.3),0.),w=textureLod(tN,vec3(p*6.,.7),0.),f=textureLod(tN,vec3(p*19.,.1),0.);vec2 q=p+(w.rb-.5)*.006;
   float H=-.02+.012*(f.r-.5),id=0.,e=1.,sz=0.;vec3 l;
@@ -25,7 +26,7 @@ void main(){
   float s=fract(id*7.31),u=fract(id*13.7);
   vec3 c=mix(vec3(.15,.150,.148),vec3(.36,.345,.32),s*s);c=mix(c,vec3(.27,.21,.145),step(.30,u)*step(u,.46));c=mix(c,vec3(.10,.105,.115),step(.72,u));c=mix(c,vec3(.33,.24,.17),step(.90,u));c=mix(c,vec3(.55,.54,.50),step(.965,u));c=mix(c,vec3(.20,.235,.20),step(.55,u)*step(u,.66));
   c*=.72+.5*f.r+.25*(w.a-.5);if(sz<.05)c=vec3(.20,.18,.15)*(.7+.6*f.b);
-  c*=mix(.66,1.,smoothstep(0.,.35,e));o=vec4(c,H*3.2);}`; // height in metres
+  c*=mix(.60,1.,smoothstep(0.,.22,e));o=vec4(c,H*3.2);}`; // height in metres
 const F_MOSS = HEAD + /*glsl*/`
 void main(){
   vec2 p=gl_FragCoord.xy/1024.;vec4 a=textureLod(tN,vec3(p*2.,.35),0.),b=textureLod(tN,vec3(p*5.+.1*a.rg,.15),0.),c=textureLod(tN,vec3(p*14.,.65),0.),d=textureLod(tN,vec3(p*41.,.85),0.),e=textureLod(tN,vec3(p*vec2(9.,61.)+.4*a.rb,.25),0.);
@@ -56,7 +57,7 @@ void pat(sampler2D A,sampler2D B,vec2 q,float m,float size,float d,float gz,out 
 const V_LAND = /*glsl*/`in vec4 k;out vec3 P,N;out vec4 q;void main(){P=position;N=normal;q=k;gl_Position=proj(P);}`;
 const F_LAND = GLSL_PAT + /*glsl*/`in vec3 P,N;in vec4 q; // q = metres from the water's edge, height over the water, how much it is wall, hollow (0) or crest (1)
 void main(){
-  if(unseen(P))discard;
+  if(unseen(P)&&!(MIRROR>.5&&P.y<eyeP().y))discard; // in the mirror the bank goes on below the edge of the water, else the bright sky would shine through there
   vec3 n=normalize(N),V=eyeP()-P;float D=length(V);V/=D;float dp=level(P.xz)-P.y,gz=log2(1./max(dot(n,V),.18))*.5;
   vec3 al;float gl=.1,ao=1.;vec4 z=noid(P.zxy*vec3(1,1,1),.031,D),z2=noid(P,.23,D);
   if(q.z<.995){
