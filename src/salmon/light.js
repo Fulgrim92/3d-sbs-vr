@@ -16,7 +16,7 @@
 //   float shadow(vec3 P)                 1 = in the sun      float open(vec3 P)  how much of the sky the forest leaves free
 //   vec3 ambient(vec3 N)                 light from sky and land                        vec3 wind(vec3 P)  air speed in m/s
 //   float level(vec2 xz)                 height of the calm water, as water() in ride.js;   float waves(vec2 xz)  the small waves on it, as surface()
-//   bool unseen(vec3 P)                  true for what must be left out of the picture in the mirror (what is under water there)
+//   bool unseen(vec3 P)                  true for what must be left out: what is under water, in the mirror; what stands in the air, seen from under water (the surface shows it)
 //   L_SUN direction to the sun, wL the same under water, WET 1. when the eye is under water
 // He passes the surface twice, and at the end he stays in it: then every point of the picture is seen either through water or through air, parted by a line that laps up and down,
 // as with a camera behind a glass dome (wetOf). haze() and shade() take care of that; only the surfaces of the water themselves have to ask.
@@ -69,17 +69,17 @@ float level(vec2 q){return q.y<150.?0.:q.y<lipZ(q.x)?1.1*ez(148.,224.,q.y):4.+.0
 float swell(float z){return .045*(1.-ez(125.,150.,z))+.010*ez(140.,160.,z);}
 float waves(vec2 q){return swell(q.y)*(.5*sin(q.y*.21+q.x*.07-AGE*.9)+.32*sin(q.x*.33-q.y*.17+AGE*1.13+1.)+.18*sin(q.x*.55+q.y*.62-AGE*1.7+2.3));}
 float topAt(vec3 P){return gTop>-98.?gTop:level(P.xz);}
-bool unseen(vec3 P){return MIRROR>.5&&P.y<level(P.xz)-.02;}
 // seen through water (1) or through air (0)? near the surface the line runs across the picture, where the water stands on a glass dome of 10 cm round the eye
 float domeLine(vec3 d){return uC.y+d.y*.10+.0045*sin(d.x*5.+d.z*3.+AGE*1.7)+.003*sin(d.z*9.-d.x*7.-AGE*2.6)-eyeTop;}
 float wetOf(vec3 P){
   if(MIRROR>.5)return 0.;float e=uC.y-eyeTop;if(abs(e)>.13)return step(e,0.);
   return step(domeLine(normalize(P-eyeP())),0.);}
+bool unseen(vec3 P){float h=P.y-level(P.xz);return MIRROR>.5?h<-.02:h>.12&&WET>-1.&&uC.y<eyeTop+.13&&wetOf(P)>.5;}
 // ---- the sky, painted once while loading (F_SKYBAKE)
 vec2 skyUV(vec3 d){return vec2(atan(d.x,d.z)*.1591549+.5,sqrt(clamp((asin(clamp(d.y,-1.,1.))*57.29578+2.)/92.,0.,1.)));}
 vec3 skyB(vec3 d,float b){return textureLod(tK,skyUV(vec3(d.x,max(d.y,.004),d.z)),b).rgb;}
 vec3 sky(vec3 d){return skyB(d,0.);}
-vec3 refl(vec3 d,float b){return textureLod(tR,vec3(-d.x,d.y,d.z),b).rgb;}
+vec3 refl(vec3 d,float b){return textureLod(tR,vec3(-d.x,d.y,d.z),max(b,0.)+Y[4].w).rgb;}
 vec3 ambient(vec3 N){float u=N.y*.5+.5;return mix(W[10].rgb,W[9].rgb,u*u*(3.-2.*u))+W[15].rgb*(dot(N.xz,normalize(L_SUN.xz))*.5);}
 vec3 wind(vec3 P){float g=sin(dot(P.xz,W[17].xy)*.21-uTime*1.3)+.6*sin(dot(P.xz,W[17].yx*vec2(1,-1))*.37+uTime*.63+1.);return vec3(W[17].x,0,W[17].y)*(W[17].z*(1.+.35*g));}
 // ---- shade of the forest: a soft box of light for everything (r = sun, g = sky), and sharp shadows of what is near
@@ -99,23 +99,23 @@ float shadow(vec3 P){
 float shadow(vec3 P){return 1.;}
 #endif
 // ---- the air: thin blue haze, mist that lies on the water, and bands of cloud that hang along the walls
-float mistAt(vec3 p,float lod){
+float mistAt(vec3 p,float dt){ // dt = length of the step it stands for: the noise is taken as coarse as that
   float h=max(p.y-Y[5].w,0.);vec3 dr=vec3(uTime*.35,uTime*.02,uTime*-.22);
-  float n=textureLod(tN,(p+dr*1.)*vec3(.0125,.032,.0125),lod).r,low=Y[5].x*exp(-h/Y[5].y)*(.25+2.6*n*n);
-  float b=0.;if(h>14.&&h<900.){vec4 m=textureLod(tN,(p+dr*2.)*vec3(.00115,.0045,.00115)+vec3(.31,.12,.57),max(lod-3.,0.)),k=textureLod(tN,(p+dr*3.)*vec3(.0047,.012,.0047),max(lod-1.5,0.));
+  float n=textureLod(tN,(p+dr*1.)*vec3(.0125,.032,.0125),clamp(log2(dt*.8),0.,5.)).r,low=Y[5].x*exp(-h/Y[5].y)*(.25+2.6*n*n);
+  float b=0.;if(h>14.&&h<900.){vec4 m=textureLod(tN,(p+dr*2.)*vec3(.00115,.0045,.00115)+vec3(.31,.12,.57),clamp(log2(dt*.074),0.,5.)),k=textureLod(tN,(p+dr*3.)*vec3(.0047,.012,.0047),clamp(log2(dt*.3),0.,5.));
     b=smoothstep(.50,.78,m.r*.75+.32*k.r+.06*smoothstep(150.,2600.,p.z))*smoothstep(14.,60.,h)*smoothstep(760.,240.,h)*Y[5].z;}
   return low+b;}
 float hgP(float x,float g){float k=1.+g*g-2.*g*x;return (1.-g*g)/(k*sqrt(k));}
 // light the air adds between the eye e and the point e + d D (rgb), and what is left of the light behind (a)
 vec4 airLight(vec3 e,vec3 d,float D,int n){
-  float c=dot(d,L_SUN),ph=.42*hgP(c,.72)+.40*hgP(c,.25)+.12;vec3 s=vec3(0),A=mix(W[10].rgb,W[9].rgb,.62)*.31,S=W[14].rgb*.0796*ph*1.9;float T=1.,t0=0.;
+  float c=dot(d,L_SUN),ph=.11*hgP(c,.72)+.45*hgP(c,.25)+.16;vec3 s=vec3(0),A=mix(W[10].rgb,W[9].rgb,.62)*.31,S=W[14].rgb*.0796*ph*1.9;float T=1.,t0=0.;
   float base=W[16].g;vec3 far=skyB(vec3(d.x,.03,d.z),5.);
   for(int i=0;i<n;i++){
     float u=(float(i)+1.)/float(n),t1=D*u*u*(D>120.?u:1.),m=(t0+t1)*.5,dt=t1-t0;t0=t1;vec3 p=e+d*m;if(MIRROR>.5)p.y=Y[5].w+abs(p.y-Y[5].w);
-    vec2 f=forest(p,clamp(log2(dt)-.5,0.,3.));float k=mistAt(p,clamp(log2(dt*.05),0.,5.)),x=k+base,a=1.-exp(-x*dt);
+    vec2 f=forest(p,clamp(log2(dt)-.5,0.,3.));float k=mistAt(p,dt),x=k+base,a=1.-exp(-x*dt);
     s+=T*a*mix(far,S*f.x+A*(.25+.75*f.y),k/x);T*=1.-a;}
   return vec4(s,T);}
-int airSteps(float D){return D<5.?2:D<30.?6:D<120.?9:12;}
+int airSteps(float D){return MIRROR>.5?(D<30.?3:6):D<5.?2:D<30.?5:D<120.?8:11;}
 vec3 inAir(vec3 c,vec3 e,vec3 d,float D){vec4 a=airLight(e,d,D,airSteps(D));return c*a.a+a.rgb;}
 // ---- the water: the formulas of ocean/water.js
 float phase(float x){float g=wG,k=1.+g*g-2.*g*x;return .30+.70*(1.-g*g)/(k*sqrt(k));}
@@ -142,7 +142,7 @@ vec3 haze(vec3 c,vec3 P){
   float w=inWater(P,0.);
   if(w>0.){vec3 r=normalize(vec3(d.x*.75,min(d.y,-.02)*1.05-.12,d.z*.75));float dim=.62;c=c*exp(-wC*w)+waterLight(r)*dim*(1.-exp(-rate(r)*w))*mix(1.,forest(P,1.).g,.6);}
   return inAir(c,e,d,D-w);}
-vec3 glow(vec3 c,vec3 P){float wv=wetOf(P),w=inWater(P,wv);c*=exp(-wC*w);if(wv<.5){vec3 v=P-eyeP();float D=length(v);c*=exp(-D*(W[16].g+mistAt(P,2.)));}return c;}
+vec3 glow(vec3 c,vec3 P){float wv=wetOf(P),w=inWater(P,wv);c*=exp(-wC*w);if(wv<.5){vec3 v=P-eyeP();float D=length(v);c*=exp(-D*(W[16].g+mistAt(P,4.)));}return c;}
 vec3 shade(vec3 a,vec3 P,vec3 N,vec3 V,float gl,float tr,vec3 em){
   float nv=max(dot(N,V),0.),f=pow(1.-nv,5.),up=N.y*.5+.5,t=topAt(P),dp=t-P.y;vec2 fo=forest(P+N*.4,0.);if(gOpen>=0.)fo.g=gOpen;vec3 c;
   if(dp>0.){
@@ -202,7 +202,7 @@ void main(){
       float a=1.-exp(-x);s+=A*a*l;wd+=A*a*t;wt+=A*a;A*=1.-a;if(A<.012){A=0.;break;}}
     if(wt>0.){vec3 Ta,ai=air(d,wd/wt,Ta)*E;c=c*A+s*Ta+ai*wt;}
   }
-  o=vec4(max(c,0.),1);
+  c=max(c,0.);float l=max(c.r,max(c.g,c.b));o=vec4(c/(1.+.60*max(l-.8,0.))*mix(vec3(1),vec3(1.04,1.,.86),smoothstep(.8,3.,l)),1); // the glare round the sun is held back, so that clouds keep their shape
 }`;
 const V_SKY = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=vec4(n,.9999999,1);}`;
 const F_SKY = /*glsl*/`in vec3 r;
@@ -279,13 +279,15 @@ void main(){
   o=vec4(s/20.,.10+.90*g/w,0,1);}`;
 
 export function createCoast(ctx, over) {
-  const SW = 3072, SH = 1024, MS = 4096, TS = 1024, CUBE = 640;
+  const SW = 3072, SH = 1024, MS = 4096, TS = 1024;
   const rr = ctx.rr, W = new Float32Array(80), Y = new Float32Array(48), Rg = new Float32Array(NRING * 4), Rk = new Float32Array(NRING * 4), Wk = new Float32Array(NWAKE * 4), Wd = new Float32Array(NWAKE * 4), p = { ...DIVES[0], depth: 0, ...SUN, ...over }, sun = new Float32Array(3), wd = [-.62, -.78], WIND = 1.2;
   const maps = createWater({ dive: 0, rr, U: ctx.U, mat: () => ({}), mesh: (g) => ({ geometry: g, material: {} }) });
   const tK = new WebGLRenderTarget(SW, SH, { type: HalfFloatType, format: RGBAFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
   const depthMap = (n, cmp) => { const s = new WebGLRenderTarget(n, n, { format: RedFormat, type: UnsignedByteType, depthBuffer: true }); s.depthTexture = new DepthTexture(n, n, UnsignedIntType); if (cmp) { s.depthTexture.compareFunction = LessEqualCompare; s.depthTexture.minFilter = s.depthTexture.magFilter = LinearFilter; } return s; };
   const sh = depthMap(2048, true), st = depthMap(MS, true), tops = new WebGLRenderTarget(TS, TS, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true });
-  const cube = new WebGLCubeRenderTarget(CUBE, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true });
+  // three mirrors: a fine one for the quiet inlet, a coarse one for the ripples of the river, one for the pool
+  const cubes = [512, 288, 416].map((n) => new WebGLCubeRenderTarget(n, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true })); let cube = cubes[0];
+  const none = new WebGLCubeRenderTarget(1, { depthBuffer: false }); // stands in for the mirror while the mirror itself is drawn
   const N3 = [128, 64, 192], vol = new WebGL3DRenderTarget(...N3, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }); vol.texture.mipmapsAutoUpdate = false;
   const uniforms = { W: { value: W }, Y: { value: Y }, Rg: { value: Rg }, Rk: { value: Rk }, Wk: { value: Wk }, Wd: { value: Wd }, tC: maps.uniforms.tC, tW: maps.uniforms.tW, tL: maps.uniforms.tL, tK: { value: tK.texture }, tSh: { value: sh.depthTexture }, tSt: { value: st.depthTexture }, tV: { value: vol.texture }, tR: { value: cube.texture } };
   const cast = [], sc = new Scene(), still = new Scene(), cam = new Camera(), events = []; for (const s of [sc, still, cam]) s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false;
@@ -296,7 +298,7 @@ export function createCoast(ctx, over) {
   function set() {
     const el = p.elev * Math.PI / 180, az = p.azim * Math.PI / 180, ce = Math.cos(el), r = ce / 1.333; sun.set([Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce]);
     v(0, sun); v(1, [Math.sin(az) * r, Math.sqrt(1 - r * r), Math.cos(az) * r]);
-    v(9, [1.20, 1.55, 2.05]); v(10, [.40, .50, .42]); v(14, [6.2, 4.5, 2.75]); v(15, [.75, .52, .28]); v(16, [5e-5, 7e-5, 1.1e-4]); v(17, [wd[0], wd[1], WIND], 0);
+    v(9, [1.02, 1.14, 1.32]); v(10, [.30, .36, .27]); v(14, [6.6, 4.6, 2.6]); v(15, [.75, .52, .28]); v(16, [5e-5, 7e-5, 1.1e-4]); v(17, [wd[0], wd[1], WIND], 0);
   }
   set(); Y.set([...VOL.slice(0, 3), 0], 12); Y.set([...VOL.slice(3), 0], 16); Y.set([...N3, 0], 40);
   // the water changes from the green sea to the clear river: [sea, river]
@@ -304,11 +306,11 @@ export function createCoast(ctx, over) {
   const seaCol = [0, 0, 0];
   function update(dt, time, c) {
     if (t0 === null) t0 = time; const t = a.age = time - t0, x = c[0], y = c[1], z = c[2], top = surface(x, z, t), k = ease(118, 160, z); a.wet = y < top ? 1 : 0;
-    mixv(2, [.235, .088, .125], [.21, .105, .125], k, top); mixv(3, [.17, .062, .095], [.14, .07, .09], k, t); mixv(4, [2.9, 2.35, 1.35], [3.3, 2.6, 1.6], k, .55); mixv(5, [.26, .46, .34], [.34, .44, .36], k); mixv(6, [.10, .17, .11], [.22, .24, .15], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
-    for (let q = 0; q < 3; q++) { const s = [.105, .330, .185][q] + ([.110, .225, .150][q] - [.105, .330, .185][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
+    mixv(2, [.165, .076, .112], [.19, .105, .125], k, top); mixv(3, [.105, .056, .085], [.14, .07, .09], k, t); mixv(4, [3.6, 2.6, 1.35], [3.3, 2.6, 1.6], k, .55); mixv(5, [.30, .40, .26], [.36, .42, .34], k); mixv(6, [.09, .14, .08], [.22, .22, .14], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
+    for (let q = 0; q < 3; q++) { const s = [.070, .160, .075][q] + ([.105, .165, .110][q] - [.070, .160, .075][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
     W[67] = cast.length ? 1 : 0;
     // mist: density on the water, its height, density of the hanging bands, level it lies on
-    const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0016 + .0052 * q + .003 * w; Y[21] = 9 - 3 * q; Y[22] = .0115; Y[23] = z > 229 ? 4 : 1.1 * ease(148, 224, z);
+    const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0013 + .0034 * q + .0016 * w; Y[21] = 9 - 3 * q; Y[22] = .0075; Y[23] = z > 229 ? 4 : 1.1 * ease(148, 224, z);
     Y[24] = .75; Y[25] = .16; Y[26] = -.25 * k; Y[27] = 1 - .55 * k;
     // the shadow box of the animals, 44 m wide, a little ahead of him; whole pixels, so that edges do not crawl
     const S = 2048, X = x, Yy = y - .5, Z = z + 5, sx = sun[0], sy = sun[1], sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, h = 1 / 22;
@@ -332,12 +334,14 @@ export function createCoast(ctx, over) {
   function pre(r) {
     r = r || rr; maps.pre();
     if (cast.length) { for (const c of cast) { c[1].geometry = c[0].geometry; c[1].visible = c[0].visible; } r.setRenderTarget(sh); r.clear(true, true, false); r.render(sc, cam); }
-    const U = ctx.U.value, y = U[1], z = U[2], up = z > 224 && y > 4.15, L = up ? 4.05 : water(U[0], Math.min(z, 226)), world = a.objects[1].parent;
+    const U = ctx.U.value, y = U[1], z = U[2], up = z > 229.3, L = up ? 4.05 : water(U[0], Math.min(z, 226)), world = a.objects[1].parent;
+    // where one takes over from the other the finer one has already been blurred as far as the coarser one is
+    const w = z < 150 ? 0 : z < 236 ? 1 : 2, N = cubes[w].width; cube = cubes[w]; Y[19] = w == 0 ? .83 * ease(132, 150, z) : w == 2 ? .53 * ease(240, 236, z) : 0;
     if (y > W[11] - .3 && world && a.mirror !== false) {
       hidden.length = 0; for (const o of world.children) if (o.visible && !(o.userData && o.userData.mirror)) { o.visible = false; hidden.push(o); }
-      UM.set(U); UM[1] = 2 * L - y; UM[7] = 0; UM[11] = UM[15] = 1; UM[16] = 0; UM[18] = UM[19] = 2 / CUBE; UM[20] = UM[21] = 0; ctx.U.value = UM; W[71] = 1; const e = Y[23]; Y[23] = L;
+      UM.set(U); UM[1] = 2 * L - y; UM[7] = 0; UM[11] = UM[15] = 1; UM[16] = 0; UM[18] = UM[19] = 2 / N; UM[20] = UM[21] = 0; ctx.U.value = UM; W[71] = 1; uniforms.tR.value = none.texture; const e = Y[23]; Y[23] = L;
       for (let f = 0; f < 6; f++) { if (f == 3) continue; for (let k = 0; k < 3; k++) { UM[4 + k] = RTS[f][k]; UM[8 + k] = UPS[f][k]; UM[12 + k] = FACE[f][k]; } cube.texture.generateMipmaps = f == 5; r.setRenderTarget(cube, f); r.clear(true, true, false); r.render(world, cam); }
-      Y[23] = e; W[71] = 0; ctx.U.value = U; for (const o of hidden) o.visible = true;
+      Y[23] = e; W[71] = 0; uniforms.tR.value = cube.texture; ctx.U.value = U; for (const o of hidden) o.visible = true;
     }
     r.setRenderTarget(null);
   }
@@ -362,7 +366,7 @@ export function createCoast(ctx, over) {
   const S4 = new Float32Array(4), bake = full(F_SKYBAKE, { tN: ctx.tN, S: { value: S4 }, Z: { value: new Float32Array([SW, SH, 0, 0]) } }); bs.children.push(bake);
   const ROWS = 16; for (let i = 0; i < ROWS; i++) { const f = () => { S4.set(sun); const h = SH / ROWS; tK.texture.generateMipmaps = i == ROWS - 1; tK.viewport.set(0, 0, SW, SH); tK.scissor.set(0, i * h, SW, h); tK.scissorTest = true; rr.setRenderTarget(tK); rr.render(bs, cam); rr.setRenderTarget(null); }; f.heavy = 1; a.jobs.push(f); }
   // a depth texture and the mirror must exist before they are read
-  a.jobs.unshift(() => { for (const t of [sh, st]) { rr.setRenderTarget(t); rr.clear(true, true, false); } for (let f = 0; f < 6; f++) { rr.setRenderTarget(cube, f); rr.clear(true, true, false); } rr.setRenderTarget(vol, 0); rr.clear(true, false, false); rr.setRenderTarget(null); });
+  a.jobs.unshift(() => { for (const t of [sh, st]) { rr.setRenderTarget(t); rr.clear(true, true, false); } for (const q of cubes) for (let f = 0; f < 6; f++) { rr.setRenderTarget(q, f); rr.clear(true, true, false); } rr.setRenderTarget(vol, 0); rr.clear(true, false, false); rr.setRenderTarget(null); });
   const net = (A, B) => { const I = new Uint16Array(A * B * 6); for (let y = 0, k = 0; y < B; y++) for (let x = 0; x < A; x++) { const v = y * (A + 1) + x; I[k++] = v; I[k++] = v + 1; I[k++] = v + A + 1; I[k++] = v + A + 1; I[k++] = v + 1; I[k++] = v + A + 2; } const g = new BufferGeometry(); g.setIndex(new BufferAttribute(I, 1)); return g; };
   const sky = ctx.mat({ vs: V_SKY, fs: F_SKY, side: 'both' }), bk = ctx.mat({ vs: V_BACK, fs: F_BACK, side: 'both' }), ln = ctx.mat({ vs: V_LINE, fs: F_LINE, blend: 'mix', side: 'both' }); sky.depthWrite = bk.depthWrite = false; ln.depthTest = false;
   const mS = ctx.mesh(tri, sky, ORD.WATER); mS.userData.mirror = true;
