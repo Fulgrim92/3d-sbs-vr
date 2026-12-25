@@ -156,18 +156,18 @@ void main(){
   if(P.y<CLOUD_Y-420.){o=vec4(haze(ambient(vec3(0,1,0))*.2,P),1);return;}
   float d=length(P-eyeP());vec4 a=texture(t1,t),b=texture(t2,t);vec3 N,V=(eyeP()-P)/d;N.xz=a.xy*2.-1.;
   // finer relief from the noise volume, never stretched, however steep the wall: gullies that run down, ledges that run across
-  vec4 n=noid(P*vec3(1.,.36,1.),.0105,d),m=noid(P*vec3(.6,1.7,.6)+n.r*30.,.043,d),q=noid(P*vec3(1.,.6,1.)+m.b*4.,.0031,d);float near=smoothstep(14000.,2500.,d);
+  vec4 n=noid(P*vec3(1.,.55,1.),.0105,d),m=noid(P*vec3(.6,1.7,.6)+n.r*30.,.043,d),q=noid(P*vec3(1.,.6,1.)+m.b*4.,.0031,d);float near=smoothstep(14000.,2500.,d);
   float sl=1.-sqrt(max(0.,1.-dot(N.xz,N.xz)));
   // ledges hold snow, and dark cracks run between the beds
   float led=smoothstep(.35,.0,abs(fract((P.y+.2*P.x-.12*P.z)/23.+(n.r-.5)*3.+(m.r-.5)*1.2)-.5))*near;
-  vec4 c=noid(P*vec3(1.,.13,1.)+n.r*9.,.0068,d); // snow that lies in the couloirs and chimneys
-  b.x+=((n.r-.5)*1.0+(m.r-.5)*1.0+(q.r-.5)*.9+(c.r-.5)*1.7+led*.13+.10)*(.35+.65*near);b.y=sat(b.y+((n.b-.5)*.8+(m.a-.45)*1.2+(q.b-.5)*.9+(c.b-.5)*.5)*(.4+.6*near)-led*.12);
+  vec4 c=noid(P*vec3(1.,.24,1.)+(q.rba-.5)*260.,.0036,d); // snow that lies in the couloirs and chimneys
+  b.x+=((n.r-.5)*1.0+(m.r-.5)*1.0+(q.r-.5)*.9+(c.r-.5)*1.9+led*.10+.16)*(.35+.65*near);b.y=sat(b.y+((n.b-.5)*.8+(m.a-.45)*1.2+(q.b-.5)*.9+(c.b-.5)*.5)*(.4+.6*near)-led*.12);
   float w=mix(.10,.34,smoothstep(1500.,16000.,d)),k=smoothstep(.5-w,.5+w,b.x);
   N.xz+=((n.rb-.5)*1.3+(m.br-.5)*1.3+(q.br-.5)*.8)*mix(1.,.16+.35*sl,k);
   N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
   vec4 h1=texture(z1,t),h2=texture(z2,t);float H[8]=float[8](h1.x,h1.y,h1.z,h1.w,h2.x,h2.y,h2.z,h2.w);int i=int(e.y);float hz=mix(H[i],H[i+1],e.y-float(i))*36.-6.;
   gAO=a.z;gShadow=0.;gVal=0.;gSun=smoothstep(-.35,.35,e.x-hz);gWrap=.22*k;gRim=.3;
-  vec3 r=mix(vec3(.030,.030,.036),vec3(.165,.156,.156),b.y*b.y),s=mix(vec3(.86,.88,.92),vec3(.40,.62,.76),b.y*sl*1.6);
+  vec3 r=mix(vec3(.030,.030,.036),vec3(.165,.156,.156),b.y*b.y),s=mix(vec3(.86,.88,.92),vec3(.52,.68,.78),smoothstep(.45,.95,b.y)*sl);
   o=vec4(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),1);
 }`;
 
