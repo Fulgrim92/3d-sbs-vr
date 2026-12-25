@@ -1,5 +1,5 @@
 // What the water of The Wave looks like: from the air (reflection, light that shines through, foam) and from below.
-import { BufferGeometry, InstancedBufferGeometry, WebGLRenderTarget, HalfFloatType, RGBAFormat, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
+import { BufferGeometry, InstancedBufferGeometry, WebGLRenderTarget, RGBAFormat, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
 import { ORD, fix } from '../ocean/core.js';
 import { TUBE } from './wave-shape.js';
 
@@ -21,10 +21,10 @@ void main(){
   o=vec4(f,r0.r*.9+r1.r*.40+r4.r*.20*smoothstep(.35,.75,r0.b),r2.r*.6+r3.r*.32,l4*.5+g.a*.5);}`;
 const F_SLOPE = HEAD + /*glsl*/`
 vec2 T(int x,int y){return texelFetch(t,(ivec2(gl_FragCoord.xy)+ivec2(x,y))&1023,0).gb;}
-void main(){vec2 x=(T(1,0)-T(-1,0))*512.,y=(T(0,1)-T(0,-1))*512.;o=vec4(x.x,y.x,x.y,y.y);}`;
+void main(){vec2 x=(T(1,0)-T(-1,0))*512.,y=(T(0,1)-T(0,-1))*512.;o=vec4(x.x,y.x,x.y,y.y)*vec4(1./SR,1./SR,1./SP,1./SP)*.5+.5;}`.replace(/SR/g, '24.').replace(/SP/g, '60.');
 export function bakePatterns(ctx) {
   const rr = ctx.rr, tri = new BufferGeometry(), cam = new Camera(), sc = new Scene(); tri.setDrawRange(0, 3); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = false;
-  const T = () => new WebGLRenderTarget(1024, 1024, { type: HalfFloatType, format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }), f = T(), g = T();
+  const T = () => new WebGLRenderTarget(1024, 1024, { format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }), f = T(), g = T();
   const pass = (fs, to, u) => () => { const m = fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: 'precision highp float;void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}', fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, side: 2 })), 0); sc.children = [m]; rr.setRenderTarget(to); rr.render(sc, cam); rr.setRenderTarget(null); m.material.dispose(); };
   const a = pass(F_FOAM, f, { tN: ctx.tN, t: { value: null } }), b = pass(F_SLOPE, g, { tN: ctx.tN, t: { value: f.texture } }); a.heavy = b.heavy = 1;
   return { uniforms: { tF: { value: f.texture }, tG: { value: g.texture } }, jobs: [a, b] };
@@ -49,10 +49,10 @@ const COMMON = /*glsl*/`in vec3 P,N;in vec4 va,vb,vc;vec4 a,b,c;uniform sampler2
 // finest detail worth showing: size of a pixel on the surface, or the way the surface moves while the shutter is open, whichever is more
 // at the edge of a corner the smoothed samples may look a little past the end of a triangle: keep the values in their range
 void get(){a=vec4(va.xy,max(va.zw,0.));b=vec4(sat(vb.x),vb.y,vb.z,sat(vb.w));c=vec4(vc.xy,max(vc.z,.1),sat(vc.w));}
-float lodOf(vec2 u,float blur){vec2 x=dFdx(u),y=dFdy(u);float p=length(x),q=length(y);return log2(max(sqrt(p*q)*.8+.25*max(p,q),blur)*1024.+1e-6);}
+float lodOf(float m,float D,float cv,float blur){float p=pix(D)/m,q=p/max(cv,.02);return log2(max(sqrt(p*q)*.8+.25*q,blur)*1024.+1e-6);} // m = metres one tile covers, cv = how squarely one looks at it
 `;
 const F_AIR = COMMON + /*glsl*/`
-vec3 skyR(vec3 R,float b){return R.y>0.?skyB(R,b):mix(skyB(vec3(R.x,.02,R.z),4.),vec3(.025,.11,.16),smoothstep(0.,-.25,R.y));}
+vec3 skyR(vec3 R,float b){b=mix(5.5,b,smoothstep(-.02,.24,R.y));vec3 c=skyB(vec3(R.x,max(R.y,.03),R.z),b);return R.y<.06?mix(c,vec3(.025,.11,.16),smoothstep(.06,-.28,R.y)):c;}
 void main(){
   get();vec3 V=eyeP()-P;float D=length(V);V/=D;vec3 n0=nrm(N);if(dot(n0,V)<.02)n0=normalize(n0+V*(.03-dot(n0,V)));
   float wall=c.w,s=a.y,X=P.x+SHORE,t=AGE,on=b.w; // on = 1 on the face and the inside of the lip, 0 on the open sea and on the outside
@@ -60,7 +60,7 @@ void main(){
   // how far the pattern slides past the eye while the shutter is open
   vec3 mv=vec3(0,0,-W[15].x);float bl=length(mv-V*dot(mv,V))*.006;
   // ---- small waves: on the open sea the live ones, on the face ribs and ripples that are drawn up it
-  vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x),sl=vec2(0);float rough=.07,lq=lodOf(q/7.,bl/7.),lf=lodOf(f1/3.,bl/3.),f0=0.,fr=0.,cov=b.x;
+  vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x),sl=vec2(0);float rough=.07,c0=dot(n0,V),lq=lodOf(7.,D,c0,bl/7.),lf=lodOf(3.,D,c0,bl/3.),f0=0.,fr=0.,cov=b.x;
   float wk=exp(-max(b.z,0.)*.45)*smoothstep(-.02,.22,b.z)*smoothstep(9.,5.,b.z),ww=.16+.22*sqrt(max(b.z,0.)),wv=b.y/ww;
   cov=max(cov,wk*(.75*exp(-wv*wv*.7)+.5*exp(-sq(abs(wv)-1.5)*5.)));
   float l1=lq-3.;rough+=.05*smoothstep(0.,5.,l1);
@@ -69,7 +69,7 @@ void main(){
     if(l1<4.)sw+=textureLod(tW,vec2(q.x*.7-q.y*.71,q.y*.7+q.x*.71)/2.6,max(l1+1.4,0.)).xy*.20;if(l1<2.5)sw+=textureLod(tW,vec2(q.x*.95+q.y*.31,q.y*.95-q.x*.31)/1.07+.6,max(l1+2.7,0.)).xy*.12;
     sl=vec2(-sw.x,sw.y)*(1.-wall);}
   if(wall>.002){
-    vec2 r1=textureLod(tG,f1/vec2(9.,4.6),max(lf-.6,1.)).xy,r2=textureLod(tG,f1/vec2(2.9,1.3)+.37,max(lf+1.2,1.)).zw;
+    vec2 r1=(textureLod(tG,f1/vec2(9.,4.6),max(lf-.6,1.)).xy-.5)*48.,r2=(textureLod(tG,f1/vec2(2.9,1.3)+.37,max(lf+1.2,1.)).zw-.5)*120.;
     float ms=smoothstep(.30,.72,textureLod(tF,f1/vec2(23.,17.)+.2,4.).b+.2);
     sl+=wall*(r1/vec2(9.,4.6)*vec2(.28,.17)*mix(1.,.3,smoothstep(5.,30.,D))*(.35+.9*ms)+r2/vec2(2.9,1.3)*.05);
     if(cov>.01){f0=textureLod(tF,f1/vec2(7.,2.6),max(lf+.2,0.)).r*wall;fr=textureLod(tF,f1/vec2(2.2,1.1),max(lf+2.4,0.)).a*wall;} }
@@ -91,9 +91,9 @@ void main(){
     vec3 rd=refract(-V,n,.75);float Lm=a.z/clamp(dot(rd,-n0),.3,1.),L=min(Lm,14.),x=dot(rd,L_SUN);
     float ph=.16+.50*pow(max(.5+.5*x,0.),3.)+1.2*pow(max(x,0.),12.);
     // the back of the wave is a sheet of small lenses: soft moving light and dark in the glow
-    vec2 lu=vec2(a.x*.55-t*1.1,P.z)/9.;float lens=textureLod(tC,lu,max(lodOf(lu,bl/9.)-1.2,1.6)).r;lens=mix(1.,lens,.75*smoothstep(26.,2.,a.w));
-    vec3 g=vec3(0);for(int i=0;i<3;i++){float e=i==0?.16:i==1?.5:.84,l=L*e,sp=a.w*(1.-l/max(Lm,.01));g+=(W[14].rgb*ph*lens*exp(-kg*(sp+l))*.60+vec3(.12,.20,.25)*exp(-kg*(Lm*(1.-e)*1.5+l)))*exp(-.10*l);}
-    g*=(1.-exp(-.30*L))*.3333*on;
+    vec2 lu=vec2(a.x*.55-t*1.1,P.z)/9.;float lens=textureLod(tC,lu,max(lodOf(9.,D,c0,bl/9.)-1.2,1.6)).r;lens=mix(1.,lens,.75*smoothstep(26.,2.,a.w));
+    vec3 g=vec3(0);for(int i=0;i<2;i++){float e=i==0?.21:.79,l=L*e,sp=a.w*(1.-l/max(Lm,.01));g+=(W[14].rgb*ph*lens*exp(-kg*(sp+l))*.60+vec3(.12,.20,.25)*exp(-kg*(Lm*(1.-e)*1.5+l)))*exp(-.10*l);}
+    g*=(1.-exp(-.30*L))*.5*on;
     vec3 deep=waterLight(rd)*(.22+.55*exp(-a.w*.045))*(1.-exp(-wC*Lm*1.2)),Tr=exp(-(kg+.03)*Lm);
     // what lies behind, seen through the water
     vec3 o1=normalize(-V+(n0-n)*.8);float sx=max(dot(o1,L_SUN),0.);vec3 thr=Tr.b>.02?skyR(o1,3.)+W[14].rgb*(1.4*pow(sx,90.)+.35*pow(sx,14.))*lens:vec3(0);
@@ -120,9 +120,9 @@ const F_WET = COMMON + GLSL_RAYS + /*glsl*/`
 void main(){
   get();vec3 d=P-eyeP();float D=length(d);d/=D;vec3 n0=nrm(N);if(dot(n0,d)<.02)n0=normalize(n0+d*(.03-dot(n0,d)));
   float wall=c.w,s=a.y,X=P.x+SHORE,t=AGE;vec3 U=normalize(vec3(-n0.y,n0.x,0.)+1e-5),Zt=normalize(vec3(0,0,1)-n0*n0.z);
-  vec2 q=vec2(X,P.z);float l0=lodOf(q/7.,0.)-3.;
+  vec2 q=vec2(X,P.z);float c0=dot(n0,d),l0=lodOf(7.,D,c0,0.)-3.;
   vec2 sw=textureLod(tW,q/7.,max(l0,0.)).xy*.62+textureLod(tW,vec2(q.x*.8+q.y*.6,q.y*.8-q.x*.6)/19.+.31,max(l0-1.4,0.)).xy*.55+textureLod(tW,vec2(q.x*.6-q.y*.8,q.y*.6+q.x*.8)/47.+t*vec2(.006,.004),max(l0-2.7,0.)).xy*.42;
-  vec2 f1=vec2(a.x-3.0*t,P.z);vec4 r1=textureLod(tG,f1/vec2(9.,3.4),max(lodOf(f1/vec2(9.,3.4),0.),1.));
+  vec2 f1=vec2(a.x-3.0*t,P.z);vec4 r1=(textureLod(tG,f1/vec2(9.,3.4),max(lodOf(5.,D,c0,0.),1.))-.5)*48.;
   vec2 sl=mix(vec2(-sw.x,sw.y),r1.xy/vec2(9.,3.4)*.25+vec2(-sw.x,sw.y)*.3,wall);vec3 n=normalize(n0-U*sl.x-Zt*sl.y);
   float ci=min(dot(d,n),1.),k2=1.-1.7769*(1.-ci*ci),ct=sqrt(max(k2,0.));vec3 rs=normalize(1.333*d+(ct-1.333*ci)*n);
   float g=1.-min(ct,1.),F=.02+.98*g*g*sqrt(g),in1=smoothstep(-.05,.18,k2);
@@ -130,22 +130,22 @@ void main(){
   float sx=max(dot(rs,L_SUN),0.);vec3 sk=skyB(vec3(rs.x,abs(rs.y),rs.z),2.)*vec3(.50,.84,.92)+W[14].rgb*(6.*pow(sx,600.)+.9*pow(sx,60.)+.12*pow(sx,8.));
   float lens=textureLod(tC,(q-.4*sw)/7.,max(l0+1.,1.2)).r;
   vec3 col=mix(mir,sk*(1.-F)*(.42+.5*min(lens,4.))+mir*F,in1);
-  float cov=b.x,lf=max(lodOf(q/5.5,0.),0.),f0=textureLod(tF,mix(q/5.5,f1/vec2(7.,2.6),step(.5,wall)),lf).r,f2=textureLod(tF,q/2.1,lf+1.4).a;
+  float cov=b.x,lf=max(lodOf(5.,D,c0,0.),0.),f0=textureLod(tF,mix(q/5.5,f1/vec2(7.,2.6),step(.5,wall)),lf).r,f2=textureLod(tF,q/2.1,lf+1.4).a;
   float th=mix(1.05,.02,cov),fo=smoothstep(th-.1,th+.3,f0+.15*(f2-.5))*smoothstep(0.,.08,cov);
   float f3=textureLod(tF,q/13.+.3,lf+.5).b;vec3 fc=(W[4].rgb*.20*(.3+.7*sat(dot(n0,L_WATER)))+wUp*.55)*vec3(.40,.86,1.)*(.10+1.3*f2)*(.45+1.1*smoothstep(.25,.75,f3));
   col=mix(col,fc,fo*.92);
   col=col*exp(-wC*D)+waterLight(d)*(1.+.9*rays(d)*vec3(.7,1.05,1.))*(1.-exp(-rate(d)*D));o=vec4(col*(1.+(ign(gl_FragCoord.xy)-.5)*.03),1);
 }`;
 // ---- a floor far down, so that open water has a colour everywhere when it is seen from the air; and the water all round when he is in it
-const V_DEEP = /*glsl*/`out vec3 P;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;P=vec3(q.x*9000.,-30.,q.y*9000.);gl_Position=WET>.5?vec4(2,2,2,1):proj(P);}`;
-const F_DEEP = /*glsl*/`in vec3 P;void main(){o=vec4(haze(vec3(0),P),1);}`;
+const V_DEEP = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=WET>.5?vec4(2,2,2,1):vec4(n,.99999,1);}`;
+const F_DEEP = /*glsl*/`in vec3 r;void main(){vec3 d=normalize(r);if(d.y>-.0008)discard;vec3 e=eyeP();o=vec4(haze(vec3(0),e+d*min((e.y+30.)/-d.y,20000.)),1);}`;
 const V_SEA = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=WET<.5?vec4(2,2,2,1):vec4(n,.9999998,1);}`;
 const F_SEA = GLSL_RAYS + /*glsl*/`in vec3 r;void main(){vec3 d=normalize(r);o=vec4(waterLight(d)*(1.+.9*rays(d)*vec3(.7,1.05,1.))*(1.+(ign(gl_FragCoord.xy)-.5)*.045),1);}`;
 // near beams with real depth, as in ocean/water.js
 const V_BEAM = /*glsl*/`out vec2 q;out vec3 c;
 void main(){
   vec3 h=h31(float(gl_InstanceID)*7.13+3.);const float B=22.;vec2 xz=mod(h.xy*B-uC.xz,B)-.5*B+uC.xz;float r=length(xz-uC.xz);
-  vec3 m=vec3(xz.x,0.,xz.y),ax=L_WATER,sd=nrm(cross(ax,m-uC.xyz));float w=mix(.10,.55,h.z*h.z),x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/7.;
+  vec3 m=vec3(xz.x,0.,xz.y),ax=L_WATER,sd=nrm(cross(ax,m-uC.xyz));float w=mix(.10,.55,h.z*h.z),x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/20.;
   vec3 P=m+ax*mix(-12.,-.1,y)+sd*x*w;float k=textureLod(tL,cuv(m)*.6,4.).r,b=(.30+min(max(k-.95,0.)*1.6,.9))*smoothstep(1.6,3.6,r)*smoothstep(B*.5,B*.34,r);
   vec3 v=P-eyeP();float D=length(v);q=vec2(x,y);c=W[8].rgb*phase(dot(v/max(D,1e-3),L_WATER)*.8)*exp(wK*(P.y-uC.y)*.5)*exp(-wC*D)*b*.17;gl_Position=WET>.5&&b>.004?proj(P):vec4(2,2,2,1);
 }`;
@@ -158,9 +158,9 @@ const F_VEIL = /*glsl*/`uniform vec4 K;in vec3 r;void main(){vec3 d=normalize(r)
 export function createWaterSkin(ctx, geo, pat) {
   const Y = { value: new Float32Array(4) }, u = { ...pat.uniforms, Y };
   const mk = (fs, side) => { const m = ctx.mat({ vs: V_SKIN, fs, blend: 'mix', uniforms: u, side }); m.depthWrite = true; return ctx.mesh(geo, m, ORD.WATER - 2); };
-  const air = mk(F_AIR, 'front'), wet = mk(F_WET, 'back'), quad = new BufferGeometry(), tri = new BufferGeometry(); quad.setIndex([0, 1, 2, 2, 1, 3]); tri.setDrawRange(0, 3);
-  const deep = ctx.mesh(quad, ctx.mat({ vs: V_DEEP, fs: F_DEEP, side: 'both' }), ORD.SOLID - 1), m = ctx.mat({ vs: V_SEA, fs: F_SEA, side: 'both' }); m.depthWrite = false; const sea = ctx.mesh(tri, m, ORD.WATER);
-  const bg = new InstancedBufferGeometry(), I = []; for (let i = 0; i < 7; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); bg.setIndex(I); bg.instanceCount = 34; const beam = ctx.mesh(bg, ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add' }), ORD.SHAFT);
+  const air = mk(F_AIR, 'front'), wet = mk(F_WET, 'back'), tri = new BufferGeometry(); tri.setDrawRange(0, 3);
+  const dm = ctx.mat({ vs: V_DEEP, fs: F_DEEP, side: 'both' }), deep = ctx.mesh(tri, dm, ORD.SOLID - 1), m = ctx.mat({ vs: V_SEA, fs: F_SEA, side: 'both' }); m.depthWrite = false; const sea = ctx.mesh(tri, m, ORD.WATER);
+  const bg = new InstancedBufferGeometry(), I = []; for (let i = 0; i < 20; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); bg.setIndex(I); bg.instanceCount = 34; const beam = ctx.mesh(bg, ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add' }), ORD.SHAFT);
   const K = { value: new Float32Array(4) }, vm = ctx.mat({ vs: V_VEIL, fs: F_VEIL, blend: 'mix', side: 'both', uniforms: { K } }), over = ctx.mesh(tri, vm, ORD.ADD + 10); vm.depthTest = false;
   return { objects: [deep, sea, air, wet, beam, over], air, wet, Y, veil(k, t) { K.value[0] = k; K.value[1] = t; over.visible = k > .002; }, show(w) { air.visible = deep.visible = !w; wet.visible = sea.visible = beam.visible = !!w; } };
 }

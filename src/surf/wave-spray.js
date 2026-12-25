@@ -2,9 +2,10 @@
 // from its edge, spindrift the trade wind tears off the crests, the fan from the board's rail, mist and the spit inside the tube, and under water clouds and ropes of bubbles.
 // All of it is one draw call of soft sprites that always turn towards the eye (the same way for every face of the film camera). Where each one is follows from the clock alone:
 // it belongs to a fixed place along the wave and its age is how long ago the breaking point ran past, so nothing has to be remembered from picture to picture.
-import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage, Sphere, BufferGeometry, WebGLRenderTarget, HalfFloatType, RGBAFormat, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
+import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage, Sphere, BufferGeometry, WebGLRenderTarget, RGBAFormat, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
 import { ORD, fix } from '../ocean/core.js';
 import { sect, rest, other, W1, G, TRAIN, NC, WALL, OUTER, NO, TROUGH, ease, n1 } from './wave-shape.js';
+import { inFace } from './wave-mesh.js';
 import { ride, board, at, T_IN, turn, speed } from './ride.js';
 
 // ---- pictures of spray, 4 x 2 in one: 0, 1 billowing whitewater; 2 mist; 3 a splash of drops; 4, 5 ropes of water; 6 bubbles; 7 torn veil. rg = shape (normal), b = light and dark, a = cover
@@ -33,7 +34,7 @@ void main(){
 }`;
 const V_SPRAY = /*glsl*/`in vec4 iA,iB,iC;out vec3 X,Yy,Zz,P;out vec2 uv;flat out vec4 c;flat out float k;flat out vec3 cM,cF,cT; // iA = place, size; iB = direction it is drawn out along (0 = none: then w turns it), stretch; iC = cover, sunlight 0..1, daylight 0..1, picture + turn
 void main(){
-  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 d=iA.xyz-uC.xyz;float D=length(d);d/=max(D,1e-4);k=floor(iC.w);float w=fract(iC.w)*6.2831853;
+  vec2 q=vec2(gl_VertexID%4,gl_VertexID/4)*(2./3.)-1.;vec3 d=iA.xyz-uC.xyz;float D=length(d);d/=max(D,1e-4);k=floor(iC.w);float w=fract(iC.w)*6.2831853;
   X=nrm(cross(vec3(0,1,0),d)+vec3(1e-4,0,0));Yy=cross(d,X);
   if(dot(iB.xyz,iB.xyz)>.01){Yy=nrm(iB.xyz-d*dot(iB.xyz,d)+vec3(0,1e-4,0));X=cross(Yy,d);}else{float C=cos(w),S=sin(w);vec3 x=X*C+Yy*S;Yy=Yy*C-X*S;X=x;}
   Zz=-d;P=iA.xyz+(X*q.x+Yy*q.y*iB.w)*iA.w;uv=(vec2(mod(k,4.),floor(k/4.))+q*.498+.5)*vec2(.25,.5);c=iC;
@@ -50,8 +51,8 @@ void main(){
   if(WET<.5&&(k==2.||k==7.))col=cM*(.35+.65*b);
   else{vec2 m=t.rg*2.-1.;vec3 N=normalize(X*m.x+Yy*m.y+Zz*sqrt(max(1.-dot(m,m),.05)));
     if(WET<.5)col=(W[14].rgb*c.y*(.62*pow(max(dot(N,L_SUN)*.5+.5,0.),1.4)+.16)+ambient(N)*c.z*1.15)*.3183*mix(vec3(.66,.90,1.),vec3(.92,.96,1.),c.y)*(.35+.65*b)+cM*(1.-a*.75);
-    else{N=normalize(mix(Zz,N,.55));b=mix(1.,b,.45);float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
-      col=(S*c.y*(.55*max(nl*.6+.4,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up)*2.2*c.z)*vec3(.62,.93,1.)*b*.40;}}
+    else{N=normalize(mix(Zz,N,.8));b=mix(1.,b,.8);float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
+      col=(S*c.y*(1.05*max(nl*.7+.3,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up*up)*1.25*c.z)*vec3(.55,.93,1.)*b*.42;}}
   col=col*cT+cF;
   o=vec4(col*a,a);
 }`;
@@ -63,8 +64,8 @@ const fr = (x) => x - Math.floor(x);
 
 export function createSpray(ctx) {
   const rr = ctx.rr, D = new Float32Array(MAX * F), key = new Float32Array(MAX), ord = [], ib = new InstancedInterleavedBuffer(new Float32Array(MAX * F), F), g = new InstancedBufferGeometry(); ib.setUsage(DynamicDrawUsage);
-  g.setIndex([0, 1, 2, 2, 1, 3]); ['iA', 'iB', 'iC'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = new Sphere();
-  const tA = new WebGLRenderTarget(2048, 1024, { type: HalfFloatType, format: RGBAFormat, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
+  { const I = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const q = y * 4 + x; I.push(q, q + 1, q + 4, q + 4, q + 1, q + 5); } g.setIndex(I); } ['iA', 'iB', 'iC'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(ib, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = new Sphere();
+  const tA = new WebGLRenderTarget(2048, 1024, { format: RGBAFormat, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
   const mesh = ctx.mesh(g, ctx.mat({ vs: V_SPRAY, fs: F_SPRAY, blend: 'mix', side: 'both', uniforms: { tA: { value: tA.texture } } }), ORD.MIX);
   const bake = () => { const tri = new BufferGeometry(), sc = new Scene(), cam = new Camera(); tri.setDrawRange(0, 3); sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
     sc.add(fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: 'precision highp float;void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}', fragmentShader: F_ATLAS, uniforms: { tN: ctx.tN }, depthTest: false, depthWrite: false, blending: NoBlending, side: 2 })), 0)); rr.setRenderTarget(tA); rr.render(sc, cam); rr.setRenderTarget(null); }; bake.heavy = 1;
@@ -92,10 +93,10 @@ export function createSpray(ctx) {
       put(x + .25 * sz, y + .30 * sz, z, sz, k & 1, a, lit(x + .5, y + .5, z, S), .85, 0, 0, 0, 1, h(k, 6) + t * .02 * (h(k, 7) - .5));
     }
     // ---- the splash where the lip lands
-    for (let k = Math.floor((bz - op - 16) / .13); k * .13 < bz - op + 1.5; k++) {
-      const z = (k + h(k, 11)) * .13, s = bz - z, ta = (s - op + 1.2 - h(k, 12) * 3) / 9, life = .7 + .9 * h(k, 13); if (ta < 0 || ta > life || Math.abs(z - ez) > 110) continue; const u = ta / life, c = cut(bz - op, S), v = 2.5 + 4.6 * h(k, 14) ** 1.5, w = -.4 + 3.6 * h(k, 15);
-      const x = c.Q[WALL * 2] + cx + .25 + w * ta, y = -.6 + c.r + v * ta - 4.6 * ta * ta, big = h(k, 16) < .55; if (y < -1.1) continue;
-      put(x, y, z + (h(k, 17) - .3) * 1.2 * ta, big ? .22 + .75 * u + .3 * h(k, 18) : .3 + .5 * u, big ? k & 1 : 3, (1 - u * u) * ease(0, .12, u) * (big ? .85 : .95), lit(x, y, z, S), .9, 0, 0, 0, 1, h(k, 19) + ta * (h(k, 20) - .5) * .4);
+    for (let k = Math.floor((bz - op - 16) / .09); k * .09 < bz - op + 1.5; k++) {
+      const z = (k + h(k, 11)) * .09, s = bz - z, ta = (s - op + 1.2 - h(k, 12) * 3) / 9, life = .7 + .9 * h(k, 13); if (ta < 0 || ta > life || Math.abs(z - ez) > 110) continue; const u = ta / life, c = cut(bz - op, S), v = 2.5 + 4.6 * h(k, 14) ** 1.5, w = -.4 + 3.6 * h(k, 15);
+      const x = c.Q[WALL * 2] + cx + .25 + w * ta, y = -.6 + c.r + v * ta - 4.6 * ta * ta, big = h(k, 16) < .5; if (y < -1.1) continue;
+      put(x, y, z + (h(k, 17) - .3) * 1.2 * ta, big ? .12 + .65 * u + .35 * h(k, 18) ** 2 : .3 + .5 * u, big ? k & 1 : 3, (1 - u * u) * ease(0, .12, u) * (big ? .85 : .95), lit(x, y, z, S), .9, 0, 0, 0, 1, h(k, 19) + ta * (h(k, 20) - .5) * .4);
     }
     // ---- the edge of the lip: feathering first, then ropes and drops that fall ahead of it
     for (let k = Math.floor((bz - op - 1) / .07); k * .07 < bz + 5; k++) {
@@ -130,11 +131,11 @@ export function createSpray(ctx) {
     if (dp > -4) {
       const z1 = Math.min(bz - op - 2.2, ez - 5.2);
       for (let k = Math.floor((z1 - 15) / .10); k * .10 < z1; k++) { const z = (k + h(k, 71)) * .10, c = cut(z, S), de = ease(0, 6, z1 - z), an = h(k, 72) * 6.283 - t * (2.2 + h(k, 73)), r = Math.sqrt(h(k, 74)) * (1.0 - .1 * de), low = h(k, 75) < .4;
-        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .5 + .7 * h(k, 76) + .5 * de, h(k, 78) < .75 ? k & 1 : 2, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .30, .75 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
+        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .5 + .7 * h(k, 76) + .5 * de, h(k, 78) < .75 ? k & 1 : 2, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .13, .95 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
       const puff = (t0) => { const q = t - t0; return q > 0 && q < 5 ? q : -1; };
       for (const t0 of [63.4, 72.6, 82.2]) { const q = puff(t0); if (q < 0) continue; for (let k = 0; k < 150; k++) { const v = 9 + 9 * h(k, 81), z = ez - 11 + (v - 1.5 * q) * q * .72 - 4 * h(k, 82), an = h(k, 83) * 6.283, r = Math.sqrt(h(k, 84)) * (1.5 + .35 * q), c = cut(z, S), out = ease(-2, 6, z - bz + 5);
-          put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, .7 + .8 * h(k, 85) + .35 * q, 2, .13 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
-      for (let k = Math.floor((ez - 9) / .28); k * .28 < bz + 3; k++) { const z = (k + h(k, 91)) * .28, c = cut(z, S), an = h(k, 92) * 6.283 + t * .5 * (h(k, 93) - .5), r = Math.sqrt(h(k, 94)) * 1.7, o = ease(-1, 7, bz - z); put(c.cx + Math.cos(an) * r, c.cy + Math.sin(an) * r + c.r, z, .7 + .7 * h(k, 95), 2, .06 * o, .4 + .6 * (1 - ease(0, op, bz - z)), .7, 0, 0, 0, 1, h(k, 96) + t * .02, 1.2); }
+          put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, .7 + .8 * h(k, 85) + .35 * q, 2, .09 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
+      for (let k = Math.floor((ez - 9) / .6); k * .6 < bz + 3; k++) { const z = (k + h(k, 91)) * .6, c = cut(z, S), an = h(k, 92) * 6.283 + t * .5 * (h(k, 93) - .5), r = Math.sqrt(h(k, 94)) * 1.7, o = ease(-1, 7, bz - z); put(c.cx + Math.cos(an) * r, c.cy + Math.sin(an) * r + c.r, z, .7 + .7 * h(k, 95), 2, .11 * o, .4 + .6 * (1 - ease(0, op, bz - z)), .7, 0, 0, 0, 1, h(k, 96) + t * .02, 1.2); }
     }
   }
   function wet(t, S) {
@@ -155,8 +156,11 @@ export function createSpray(ctx) {
   const at0 = () => 0;
   function fill(t, S) {
     n = 0; C.clear(); used = 0; ride(t, E); ex = E[0]; ey = E[1]; ez = E[2]; if (t > T_IN) wet(t, S); else dry(t, S);
-    ord.length = n; for (let i = 0; i < n; i++) ord[i] = i; ord.sort((a, b) => key[b] - key[a]); const A = ib.array; for (let i = 0; i < n; i++) { const a = ord[i] * F; for (let j = 0; j < F; j++) A[i * F + j] = D[a + j]; }
-    ib.needsUpdate = true; g.instanceCount = n;
+    ord.length = n; for (let i = 0; i < n; i++) ord[i] = i; ord.sort((a, b) => key[b] - key[a]); face(null); globalThis.filmParts?.add(me);
   }
+  // hands over the sprites from far to near; for the film only those this face of the cube shows
+  function face(c) { const A = ib.array; let k = 0; for (let i = 0; i < n; i++) { const a = ord[i] * F; if (c && !inFace(c, D[a], D[a + 1], D[a + 2], D[a + 3] * 1.42 * Math.max(1, D[a + 7]))) continue; for (let j = 0; j < F; j++) A[k + j] = D[a + j]; k += F; }
+    ib.clearUpdateRanges(); ib.addUpdateRange(0, Math.max(F, k)); ib.needsUpdate = true; g.instanceCount = k / F; }
+  const me = { face };
   return { objects: [mesh], jobs: [bake], fill, lit, count: () => n };
 }

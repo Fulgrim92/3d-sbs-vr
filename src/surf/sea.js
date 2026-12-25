@@ -139,7 +139,7 @@ void main(){
       float b=0.,g=.10;for(int n=0;n<4;n++){b+=dens(p+S.xyz*g*(1.+.5*float(n)),1.)*g;g*=2.1;}
       float h=sat((p.y-.7)/2.),be=26.*b,x=k*dt*20.;
       // light straight through, and light scattered many times inside, which goes further and comes from everywhere
-      vec3 l=L*sunT(p.y)*(exp(-be)*p1*3.0+exp(-be*.22)*.15+exp(-be*.05)*.065)*(.45+.55*(1.-exp(-k*7.)))+vec3(.15,.19,.27)*(.40+.8*h)+vec3(.07,.085,.10)*(1.-h);
+      vec3 l=L*sunT(p.y)*(exp(-be)*p1*3.0+(exp(-be*.22)*.17+exp(-be*.05)*.075)*(1.+2.2*pow(max(cs,0.),10.)))*(.45+.55*(1.-exp(-k*7.)))+vec3(.15,.19,.27)*(.40+.8*h)+vec3(.07,.085,.10)*(1.-h);
       float a=1.-exp(-x);s+=A*a*l;wd+=A*a*t;wt+=A*a;A*=1.-a;if(A<.012){A=0.;break;}}
     if(wt>0.){vec3 Ta,ai=air(d,wd/wt,Ta)*E;c=c*A+s*Ta+ai*wt;}
   }
