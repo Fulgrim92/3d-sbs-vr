@@ -3,10 +3,10 @@
 import sys
 import numpy as np
 from PIL import Image
-N=['front','right','back','left','up','down']; E=[(544/540,544/540),(1.012,536/532),(1.005,536/532),(1.012,536/532),(416/412,1.022),(416/412,1.022)]; w=lambda t:t*(4-np.abs(t))/3 # as KIND in rig.js
+N=['front','right','back','left','up','down']; E=[(544/540,544/540),(1.012,536/532),(1.005,536/532),(1.012,536/532),(416/412,1.022),(416/412,1.022)]; bend=lambda t:t*(4-np.abs(t))/3 # as KIND in rig.js
 F=[[[1,0,0],[0,1,0],[0,0,1]],[[0,0,-1],[0,1,0],[1,0,0]],[[-1,0,0],[0,1,0],[0,0,-1]],[[0,0,1],[0,1,0],[-1,0,0]],[[1,0,0],[0,0,-1],[0,1,0]],[[1,0,0],[0,0,1],[0,-1,0]]]; F=np.array(F,float)
 def get(P,e,i,d):
-    R=P.shape[0]//2; q=d@F[i].T; u=(w(q[...,0]/q[...,2])/E[i][0]*.5+.5)*R-.5; v=(.5-w(q[...,1]/q[...,2])/E[i][1]*.5)*R-.5; x=u.astype(int); y=v.astype(int); a=(u-x)[...,None]; b=(v-y)[...,None]; T=P[e*R:e*R+R,i*R:i*R+R]
+    R=P.shape[0]//2; q=d@F[i].T; u=(bend(q[...,0]/q[...,2])/E[i][0]*.5+.5)*R-.5; v=(.5-bend(q[...,1]/q[...,2])/E[i][1]*.5)*R-.5; x=u.astype(int); y=v.astype(int); a=(u-x)[...,None]; b=(v-y)[...,None]; T=P[e*R:e*R+R,i*R:i*R+R]
     return (T[y,x]*(1-a)+T[y,x+1]*a)*(1-b)+(T[y+1,x]*(1-a)+T[y+1,x+1]*a)*b
 for f in sys.argv[1:]:
     P=np.asarray(Image.open(f).convert('RGB'),float); R=P.shape[0]//2

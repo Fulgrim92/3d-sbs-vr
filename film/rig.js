@@ -150,7 +150,7 @@ function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ri
         mLine.visible = cur == SKY; mPhoto.visible = false; Z.value[0] = 0;
         if (mNebC.visible) { const nw = Math.ceil(n / VD), nh = Math.ceil(m / VD); Z.value[1] = nw; Z.value[2] = nh; view(volT, 0, 0, nw, nh, true); rr.render(mNeb, cam); }
       }
-      if (dv >= 0) { for (let k = 0; k < 3; k++) { CF[k] = A[k]; CF[3 + k] = F[k]; CF[6 + k] = A[4 + k]; CF[9 + k] = A[8 + k]; } for (const o of globalThis.filmParts || []) o.face(CF); }
+      if (dv >= 0) { for (let k = 0; k < 3; k++) { CF[k] = A[k]; CF[3 + k] = F[k]; CF[6 + k] = A[4 + k]; CF[9 + k] = A[8 + k]; } if (!fl.all) for (const o of globalThis.filmParts || []) o.face(CF); }
       t.scissorTest = false; t.viewport.set(0, 0, n, m); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
       fc.t.value = t.texture;
       if (FMT == 'cube') { fc.H.value.set([i * fc.R, fc.R, 1, (1 - e) * fc.R]); rr.setRenderTarget(null); rr.setViewport(i * fc.R, (1 - e) * fc.R, fc.R, fc.R); rr.render(fc.flat, cam); rr.setViewport(0, 0, fc.R * 6, fc.R * 2); continue; }

@@ -66,6 +66,7 @@ for f in glob.glob(D+'/src/*/*.js'):
     if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if 'ocean' not in f else s)
     elif '*uU.w' in s and not f.endswith(('core.js','water.js')): print('look at',f,': it works with uU.w itself')
 sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
+sub('ocean/water.js',"vec3 d=normalize(r),e=eyeP();float dep","vec3 d=rayF(),e=eyeD(d);float dep") # the surface from below: the direction of the pixel itself, a net of directions no longer fits the bent faces
 sub('ocean/water.js',"const BX = 56, BY = 42,","const BX = 120, BY = 120,") # the dark water's light is worked out at the corners of a net on the screen: finer, so that the faces fit
 sub('peak/camp.js',"(uR.xyz*u.x+vec3(0,1,0)*u.y)*.34;","(nrm(vec3(e.z,0,-e.x))*u.x+vec3(0,1,0)*u.y)*.34;") # the lamp's glow faces him, not the camera
 if os.environ.get('ODSTEST'): # a test: shows where big triangles bend the stereo. Brightness = how wrong the eye's place is, white = by the whole distance from the middle of the head
