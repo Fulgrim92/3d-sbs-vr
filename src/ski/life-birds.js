@@ -9,6 +9,7 @@
 // snow pigeon: length .35 m (all from the usual handbooks). Beats: Pennycuick 1996. Colours and everything else by eye: estimates.
 import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage } from 'three';
 import { ORD } from '../ocean/core.js';
+import { seen } from './life-pack.js';
 import { loft, fin, ball, tube, merge, normals, n as num, smooth } from '../ocean/mesh.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
@@ -238,7 +239,7 @@ function pose(Q, k) {
 const P0 = [0, 0, 0], P1 = [0, 0, 0], P2 = [0, 0, 0], Q4 = [0, 0, 0, 0];
 export class Birds { // all birds of one kind in one draw
   constructor(ctx, kind, list, jobs, k = 1) {
-    this.ctx = ctx; this.list = list; this.buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16); this.buf.setUsage(DynamicDrawUsage); this.objects = [];
+    this.ctx = ctx; this.list = list; this.buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16); this.buf.setUsage(DynamicDrawUsage); this.objects = []; this.all = new Float32Array(list.length * 16); this.n = 0;
     const mesh = this.mesh = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_BIRD, fs: F_BIRD, swarm: true, side: 'both', defs: DEF[kind], cast: true }), ORD.SOLID); mesh.visible = false; this.objects.push(mesh);
     jobs.push(() => { const src = { eagle, owl, swan, pigeon }[kind](k), g = new InstancedBufferGeometry(); g.setIndex(src.index); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); ['iA', 'iB', 'iC', 'iD'].forEach((a, i) => g.setAttribute(a, new InterleavedBufferAttribute(this.buf, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = src.boundingSphere; mesh.geometry = g; this.ready = true; });
   }
@@ -254,6 +255,10 @@ export class Birds { // all birds of one kind in one draw
       let yaw = 0, pit = 0; if (b.look) { b.look(t, Q4); const dx = Q4[0] - P1[0], dy = Q4[1] - P1[1], dz = Q4[2] - P1[2], xx = fy * vz - fz * vy, xy = fz * vx - fx * vz, xz = fx * vy - fy * vx, X = dx * xx + dy * xy + dz * xz, Y = dx * fx + dy * fy + dz * fz, Z = dx * vx + dy * vy + dz * vz; yaw = cl(Math.atan2(X, Z), -(b.turn || 1.3), b.turn || 1.3) * Q4[3]; pit = cl(Math.atan2(Y, hyp2(X, Z)), -.8, .6) * Q4[3]; }
       B[o + 12] = yaw; B[o + 13] = pit; B[o + 14] = b.level ? cl(-Math.atan2(fy * vz - fz * vy > 9 ? 0 : (fz * vx - fx * vz), Math.max(fy, .1)) * -.6, -.7, .7) * Math.cos(yaw) : 0; B[o + 15] = b.legs ? b.legs(t) : .25 * Math.sin(t * 1.3 + b.seed) * .3; n++;
     }
-    this.mesh.geometry.instanceCount = n; this.mesh.visible = n > 0; this.buf.needsUpdate = true;
+    this.n = n; this.all.set(B); this.face(null); globalThis.filmParts?.add(this);
+  }
+  face(c) { // those this picture shows
+    if (!this.ready) return; const B = this.buf.array, A = this.all; let k = 0; for (let i = 0; i < this.n; i++) { const o = i * 16; if (c && !seen(c, A[o], A[o + 1], A[o + 2], 1.45 * A[o + 3])) continue; for (let e = 0; e < 16; e++) B[k * 16 + e] = A[o + e]; k++; }
+    this.mesh.geometry.instanceCount = k; this.mesh.visible = k > 0; if (k) this.buf.needsUpdate = true;
   }
 }
