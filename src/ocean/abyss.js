@@ -287,9 +287,19 @@ float open(vec3 P){vec3 L=W[8].xyz-P;float l2=dot(L.xz,L.xz)+1e-4,s=1.;
 void lite(vec3 P){
   vec3 v=P-eyeP();float D=sqrt(dot(v,v)+1e-8);vec3 d=v/D,g=vec3(0),m=vec3(0,.001,0);
   vA=vec4(waterLight(d)*(1.-exp(-rate(d)*D))+lampBeam(d,D),D);vE=lampOn(P);
-  for(int i=0;i<VL_N/2;i++){vec4 a=VL[i*2];vec3 l=a.xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6),w=smoothstep(a.w*2.,a.w*.4,r)/(1.+r2*10./(a.w*a.w));
+  #ifdef PLAIN
+  const int i0=VL_N/2-1;g=vec3(.020,.0075,.002);
+  #else
+  const int i0=0;
+  #endif
+  for(int i=i0;i<VL_N/2;i++){vec4 a=VL[i*2];vec3 l=a.xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6),w=smoothstep(a.w*2.,a.w*.4,r)/(1.+r2*10./(a.w*a.w));
     if(w>0.){vec3 e=VL[i*2+1].rgb*exp(-wC*r)*w;g+=e;m+=l/r*e.r;}}
-  vG=g;vD=m;vB=farGlow(d);
+  vG=g;vD=m;
+  #ifdef PLAIN
+  vB=vec3(.0006,.0022,.0032);
+  #else
+  vB=farGlow(d);
+  #endif
   #ifdef SHADOW
   vE*=open(P);
   #endif
@@ -752,7 +762,7 @@ function vents(ctx) {
 
   // ---- tube worms
   let NW = 0; for (const t of THICKETS) NW += t[3];
-  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [3.1, 5.2], cap: [12, 42], order: ORD.SOLID }); objects.push(...worms.objects);
+  const wm = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, side: 'both', defs: '#define PLAIN', uniforms: light }), wn = ctx.mat({ vs: V_WORM, fs: F_WORM, swarm: true, blend: 'cut', defs: '#define FRINGE', uniforms: light }), worms = ctx.swarm({ n: NW, mat: [wn, wn, wm], radius: .85, dist: [2.2, 4.2], cap: [12, 42], order: ORD.SOLID }); objects.push(...worms.objects);
   const ext = new Float32Array(NW).fill(1), hide = new Float32Array(NW), top = new Float32Array(NW * 3), kin = new Float32Array(NW), nerve = new Float32Array(NW);
   const wg = []; for (const k of [1, .5, .2]) jobs.push(() => { wg.push(worm(k)); if (wg.length == 3) worms.setGeo(wg); });
   { let i = 0; for (const [cx, cz, R, m] of THICKETS) { const put = [], heads = [], nh = m > 50 ? 5 : m > 30 ? 3 : 1;

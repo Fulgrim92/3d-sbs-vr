@@ -12,7 +12,7 @@ import { Crowd, Way, stream, swirl, hover, cl, mix, ease, hash, keys, far, slim,
 import { SP } from './species.js';
 import { ANTHIAS, coat, G, SKIN } from './school.js';
 import { MANTA, MANTA_V, MANTA_F, mantaBody, mantaBits } from './giants.js';
-import { merge, normals } from './mesh.js';
+import { merge, normals, sheet, tube, mirror } from './mesh.js';
 import { octopus, cuttle, morays, gardenEels } from './critters.js';
 import { field, seabed } from './reef.js';
 import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute } from 'three';
@@ -100,6 +100,16 @@ export function create(ctx) {
   const wo = new Way([[-.55, 0, 5.4], [.0, 0, 4.9], [.42, 0, 4.35], [.85, 0, 4.0], [1.4, 0, 4.0], [1.9, 0, 4.4]], false, .05), o6 = [0, 0, 0, 0, 0, 0], run = keys([[30, 0], [33, .3], [36, .72], [38.5, .75], [42.5, 1.35], [45, 1.45], [51, 2.4], [55, 2.6], [66, 3.0]]), sk = keys([[24, .30, 1, .1, 0, .9, 0], [32.5, .34, 1, .1, 0, .95, .1], [35, .92, .25, 0, 0, 1, 0], [38, .90, .3, 0, .0, 1.05, .2], [39, .10, .5, .9, .9, 1.15, 1], [42, .12, .5, .8, 1, 1.1, .8], [44, .75, .8, 0, .7, .95, .2], [47.5, .88, .3, 0, 0, .95, 0], [52, .30, 1, .5, .3, .85, .2], [62, .28, 1, .2, 0, .6, .1], [70, .28, 1, .2, 0, .6, 0]]), octo = octopus(ctx, objects, jobs, { size: 1.15, when: [22, 76], ground: rockY,
     at(t, o) { wo.at(run(t)[0], o6); o[0] = o6[0]; o[2] = o6[2]; o[3] = o6[3]; o[4] = o6[5]; }, look(t, o) { const v = sk(t); for (let i = 0; i < 6; i++) o[i] = v[i]; } });
 
+  // ---- Christmas tree worms on the rock close to his way, in all colours. Whatever passes makes them snap shut, neighbour after neighbour; then they unfold slowly
+  const xmas = ctx.swarm({ n: 240, radius: .07, dist: [1.5, 3], order: ORD.SOLID + 1, mat: ctx.mat({ swarm: true, side: 'both', vs: /*glsl*/`out vec3 P,N;out vec4 q;flat out vec4 t;out float ex;void main(){vec3 p=position,n=normal;q=part;t=iD;ex=iC.y;if(partId(part)==0){float s=sign(p.x),u=part.x;vec3 c=vec3(s*.020,p.y,0.);float w=mix(.08,1.,smoothstep(0.,.8,ex));p=vec3(c.x*mix(.4,1.,ex)+(p.x-c.x)*w,p.y*mix(.02,1.,ex)-.012*(1.-ex),p.z*w);p.xz+=.0025*u*sin(uTime*1.7+iD.w*40.+vec2(0,2));}P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
+    fs: /*glsl*/`in vec3 P,N;in vec4 q;flat in vec4 t;in float ex;void main(){vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=distance(P,uC.xyz);if(partId(q)==0){float k=q.y,a=smoothstep(.40,.15,abs(fract(q.x*46.)-.5)),f=1.-smoothstep(.0015,.006,pix(D)*3.);if(k>.55&&mix(.5,a,f)<.35)discard;c=mix(t.rgb*.35,t.rgb,k);c=mix(c,vec3(.95,.92,.85),smoothstep(.86,.98,k)*.8+.35*step(.8,fract(q.x*3.+t.w*7.)));}else c=vec3(.50,.42,.36);o=vec4(shade(c,P,n,V,.3,.5,vec3(0)),1);}` }) }); objects.push(...xmas.objects);
+  const NX = 240, near0 = new Float32Array(NX), HUE = [[.95, .28, .05], [.10, .22, .95], [.98, .72, .06], [.92, .10, .28], [.10, .70, .85], [.80, .72, .66], [.55, .12, .80]];
+  jobs.push(() => { xmas.setGeo([[84, 2], [40, 2], [18, 1]].map(([a, b], j) => { const c = sheet(a, b, false, (u, v) => { const an = u * TAU * 4.2, r = (.021 * (1 - u) ** .8 + .0025) * v; return [.020 + Math.cos(an) * r, .004 + u * .052 + .005 * v, Math.sin(an) * r, u, v, 0]; }, 0), P = [c, mirror(c)]; if (j < 2) P.push(tube({ pts: [[.020, -.02, 0, .0030], [.020, .056, 0, .0012]], seg: [3, 5], id: 1 }), tube({ pts: [[-.020, -.02, 0, .0030], [-.020, .056, 0, .0012]], seg: [3, 5], id: 1 })); return merge(P); })); });
+  jobs.push(() => { let i = 0; for (let g = 0; g < 400 && i < NX; g++) { const tt = 104 * hash(g, 31), e = [0, 0, 0]; along(0, tt, e); const s = hash(g, 32) < .5 ? -1 : 1, x0 = e[0] + s * (.95 + 1.0 * hash(g, 33)), z0 = e[2] + 1.2 * (hash(g, 34) - .3); if (seabed(x0, z0) < -1.80 && field(x0, seabed(x0, z0) + .12, z0) > .05) continue;
+      for (let m = 0; m < 9 && i < NX; m++) { const x = x0 + .42 * (hash(g * 9 + m, 35) - .5), z = z0 + .42 * (hash(g * 9 + m, 36) - .5), y = rockY(x, z), h = .015, nx = field(x + h, y, z) - field(x - h, y, z), ny = field(x, y + h, z) - field(x, y - h, z), nz = field(x, y, z + h) - field(x, y, z - h), l = Math.hypot(nx, ny, nz); if (ny / l < .3 || y < -1.7 || Math.hypot(x - e[0], y - e[1], z - e[2]) < .75) continue; let ok = true; for (let j = Math.max(0, i - 40); j < i; j++) if (Math.hypot(xmas.A[j * 4] - x, xmas.A[j * 4 + 2] - z) < .07) ok = false; if (!ok) continue;
+        const k = i * 4, a = nx / l, b = ny / l, c = nz / l, w = Math.sqrt((1 + b) / 2); xmas.A[k] = x; xmas.A[k + 1] = y - .002; xmas.A[k + 2] = z; xmas.A[k + 3] = .9 + .7 * hash(i, 37); xmas.Q[k] = c / (2 * w); xmas.Q[k + 1] = 0; xmas.Q[k + 2] = -a / (2 * w); xmas.Q[k + 3] = w; const u = HUE[Math.floor(hash(i, 38) * HUE.length)]; for (let j = 0; j < 3; j++) xmas.D[k + j] = u[j]; xmas.D[k + 3] = hash(i, 39); xmas.C[k + 1] = 1; near0[i] = tt; i++; } } });
+  const shut = (t, cam) => { for (let i = 0; i < NX; i++) { const k = i * 4; if (!xmas.A[k + 3]) continue; const T = 13 + 9 * hash(Math.round(near0[i] * 7), 40), ph = (t + near0[i] * 3.1 + .35 * hash(i, 41)) % T; xmas.C[k + 1] = ph < .10 ? 1 - ph / .10 : ph < 2.2 ? 0 : Math.min(1, ease(2.2, 6.5, ph)); } xmas.commit(cam); };
+
   // ---- two cuttlefish court in front of him: zebra stripes for each other, dark bands that run, arms raised; they back away before him and leave to the left
   const cz = keys([[38, -2.2, -.15, 5.6], [44, -1.0, -.15, 4.7], [48, -.35, -.15, 4.35], [55, -.10, -.28, 5.45], [61, -.05, -.42, 6.9], [65, -.9, .1, 7.4], [70, -2.6, .9, 7.2], [78, -5, 1.4, 6]]);
   C.push(cuttle(ctx, objects, jobs, { n: 2, when: [37, 79], off: 1.05, scale: [1.25, 1.4], where: (i, t, o) => { const m = cz(t), a = .35 * t * .25 + i * Math.PI, r = .40 + .05 * Math.sin(t * .5); o[0] = m[0] + Math.cos(a) * r; o[1] = m[1] + .06 * Math.sin(t * .6 + i * 2) + .05 * i; o[2] = m[2] + Math.sin(a) * r; },
@@ -119,7 +129,7 @@ export function create(ctx) {
   let clock = 0; const start = () => { clock = 0; for (const c of C) c.start(); octo.start(); eels.start(); dim(0); };
   const focus = new Float32Array(3);
   return { objects, jobs, dive: 0, crowds: C, focus, start, update(dt, time, cam) {
-    dt = Math.min(dt, .1); clock += dt; for (const c of C) c.update(dt, clock, cam); octo.update(dt, clock, cam); eels.update(dt, clock, cam); eelsM.update(dt, clock, cam); dim(clock);
+    dt = Math.min(dt, .1); clock += dt; for (const c of C) c.update(dt, clock, cam); octo.update(dt, clock, cam); eels.update(dt, clock, cam); eelsM.update(dt, clock, cam); shut(clock, cam); dim(clock);
     if (sand) { sand.set(clock); sand.show(clock > 31 && clock < 108); } if (spawn) { spawn.set(clock); spawn.show(clock > 78); }
   } };
 }
