@@ -506,7 +506,7 @@ function say(title, sci, text, ms) {
 function hideCap() { for (let i = 0; i < 2; i++) caps[i].classList.remove('on'); capOn = nameOn = false; }
 // between space and sea, and from one dive to the next, everything goes through the dark: pend = where to, fadeT = seconds to get there
 // ---- sound: which scene is heard, where its main animal is, how fast the viewer moves
-const snd = createSound(), SI = { age: 0, speed: 0, yaw: 0, vx: 0, vy: 0, vz: 1, near: 0 }, SID = ['reef', 'giants', 'midnight', 'vents', 'peak', 'wave', 'ski'], SPACE = Array.from({ length: 20 }, (_, i) => 'space' + i), STAR = [0, 0, 2, -1, 1], hp = new Float32Array(3), h0 = new Float32Array(3);
+const snd = createSound(), SI = { age: 0, speed: 0, yaw: 0, vx: 0, vy: 0, vz: 1, near: 0 }, SID = ['reef', 'giants', 'midnight', 'vents', 'peak', 'wave', 'ski', 'salmon'], SPACE = Array.from({ length: 20 }, (_, i) => 'space' + (i < DV ? i : i - NDIVE + 5)) /* the names count five dives, as in the first versions */, STAR = [0, 0, 2, -1, 1], hp = new Float32Array(3), h0 = new Float32Array(3);
 let mute = false; try { mute = !!localStorage.sky3dmute; } catch (e) {}
 const hear = () => snd.volume(mute ? 0 : 1);
 hear();

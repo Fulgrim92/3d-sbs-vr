@@ -29,9 +29,12 @@ import * as surfLife from '../surf/life.js';
 import * as run from '../ski/run.js';
 import * as scenery from '../ski/scenery.js';
 import * as skiLife from '../ski/life.js';
+import * as coast from '../salmon/place.js';
+import * as salmon from '../salmon/salmon.js';
+import * as coastLife from '../salmon/life.js';
 import { along } from './path.js';
 
-export const NDIVE = 7, PEAK = 4, SEQ = [5, 0, 1, 2, 3, 4, 6]; // SEQ = the order they are shown in: 5 = The Wave (surf/), 6 = The Descent (ski/)
+export const NDIVE = 8, PEAK = 4, SEQ = [5, 0, 1, 2, 3, 7, 4, 6]; // SEQ = the order they are shown in: 5 = The Wave (surf/), 6 = The Descent (ski/), 7 = The Salmon Run (salmon/)
 // // the four dives, and the mountain (peak/), which is loaded and drawn in the same way
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 
@@ -121,7 +124,8 @@ export const SCENES = [
       ['Prayer flags', 'lung ta, the wind horse', 'Blue, white, red, green, yellow: sky, air, fire, water, earth. The wind carries the prayers away.', spots([p.flags], .6, 9)],
       ['Chorten', 'a shrine of stacked stone', 'Those who pass walk round it clockwise. The lamp inside burns butter.', { ...spots([p.chorten], .9, 12), last: true }]]; } },
   { title: 'The Wave', text: 'Out beyond the reef at sunrise. Far away a storm has sent these waves across half an ocean.', len: 104, yaw: 0, sink: 0, mods: [wave, land, surfLife], says: [], pan: [[0, 0, 0], [104, 0, 0]], drift() {}, who() { return []; } },
-  { title: 'The Descent', text: 'From the roof of the world down through powder, ice and forest.', len: 156, yaw: 0, sink: 0, mods: [run, scenery, skiLife], says: [], pan: [[0, 0, 0], [156, 0, 0]], drift() {}, who() { return []; } }
+  { title: 'The Descent', text: 'From the roof of the world down through powder, ice and forest.', len: 156, yaw: 0, sink: 0, mods: [run, scenery, skiLife], says: [], pan: [[0, 0, 0], [156, 0, 0]], drift() {}, who() { return []; } },
+  { title: 'The Salmon Run', text: 'Every autumn they come home, and the whole coast is waiting.', len: 140, yaw: 0, sink: 0, mods: [coast, salmon, coastLife], says: [], pan: [[0, 0, 0], [140, 0, 0]], drift() {}, who() { return []; } }
 ];
 
 // ---- a burst of bubbles round the viewer as he goes under
