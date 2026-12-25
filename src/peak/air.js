@@ -62,21 +62,37 @@ float caustic(vec3 P,float s){return 1.;}
 vec3 wind(vec3 P){float g=sin(dot(P.xz,W[10].xy)*.21-uTime*1.7)+.6*sin(dot(P.xz,W[10].yx*vec2(1,-1))*.37+uTime*.83+1.)+.4*sin(uTime*3.1-dot(P.xz,W[10].xy)*.55);
   return vec3(W[10].x,0,W[10].y)*(W[10].z*(1.+.32*g))+vec3(-W[10].y,.25,W[10].x)*W[10].z*.16*sin(uTime*1.3+dot(P.xz,vec2(.31,.17)));}
 #if !CAST
+#if DIVE==6
+// The sun is a disc: the farther away the thing that throws the shadow, the softer its edge. So the two maps are read in two parts. What stands within 8 m of P towards the sun
+// (the skier, his poles, an animal beside him) comes from the small map with a fine edge. What stands farther off comes from the wide map in three steps of distance (8 to 20 m,
+// 20 to 55 m, beyond): first how far off it is on the average, then the map over a disc as wide as the blur at that distance; thin tips of far trees dissolve as they do in nature.
+float four(highp sampler2DShadow m,vec3 q,vec2 t){return(textureLod(m,q+vec3(t.x,t.y*.4,0),0.)+textureLod(m,q+vec3(-t.x*.4,t.y,0),0.)+textureLod(m,q+vec3(-t.x,-t.y*.4,0),0.)+textureLod(m,q+vec3(t.x*.4,-t.y,0),0.))*.25;}
+float shadow(vec3 P){
+  vec3 r=vec3(dot(vec4(P,1),W[17]),dot(vec4(P,1),W[18]),dot(vec4(P,1),W[19]));vec2 a=abs(r.xy);float g=max(a.x,a.y);if(g>.99)return 1.;
+  vec3 q=vec3(dot(vec4(P,1),W[11]),dot(vec4(P,1),W[12]),dot(vec4(P,1),W[13]));a=abs(q.xy);float f=max(a.x,a.y),n=1.;r=r*.5+.5;
+  if(f<.98){q=q*.5+.5;q.z-=.0009;vec2 t=vec2(2./2048.);n=1.-four(tSh,q-vec3(0,0,.0889),t)+four(tSh,q,t);}
+  if(f>.8){vec3 p=r;p.z-=.0007;vec2 t=vec2(.7/4096.);n=mix(n,1.-four(tSf,p-vec3(0,0,.0121),t)+four(tSf,p,t),smoothstep(.8,.98,f));}
+  // metres to the wide map: .5 / 170 across, .5 / 120 up, .5 / 330 in depth
+  const vec2 M=vec2(.00294,.00417);const vec3 Z=vec3(.0121,.0303,.0833);
+  vec3 F=vec3(0);vec2 o[8];for(int i=0;i<8;i++){float k=float(i)*2.4;o[i]=vec2(cos(k),sin(k))*sqrt((float(i)+.5)*.125)*M;F.x+=textureLod(tSf,vec3(r.xy+o[i]*.72,r.z-Z.x),0.);}
+  if(F.x<.001)n=0.;
+  else if(F.x<7.999){
+    // how far off are the things in the way, on average? 0 = 8 m, 1 = 20 m, 2 = 55 m and more; from that one width of blur
+    for(int i=0;i<8;i++){vec2 c=r.xy+o[i]*.72;F.y+=textureLod(tSf,vec3(c,r.z-Z.y),0.);F.z+=textureLod(tSf,vec3(c,r.z-Z.z),0.);}
+    float v=clamp((16.-F.y-F.z)/max(8.-F.x,.01),0.,2.),R=v<1.?mix(.14,.36,v):mix(.36,.72,v-1.),s=0.;
+    for(int i=0;i<8;i++)s+=textureLod(tSf,vec3(r.xy+o[i]*R,r.z-Z.x),0.)+textureLod(tSf,vec3(r.xy-o[i].yx*vec2(M.x/M.y,-M.y/M.x)*R*.96,r.z-Z.x),0.);
+    n*=s*.0625;}
+  return mix(clamp(n,0.,1.),1.,smoothstep(.85,.99,g));
+}
+#else
 float shadow(vec3 P){
   vec3 q=vec3(dot(vec4(P,1),W[11]),dot(vec4(P,1),W[12]),dot(vec4(P,1),W[13]));vec2 a=abs(q.xy);float f=max(a.x,a.y);
-#if DIVE==6
-  float w=1.;vec3 r=vec3(dot(vec4(P,1),W[17]),dot(vec4(P,1),W[18]),dot(vec4(P,1),W[19]));a=abs(r.xy);float g=max(a.x,a.y);
-  if(g<.99&&(f>.78||W[10].w<1.)){r=r*.5+.5;r.z-=.0007;const float t=.7/4096.;
-    w=(textureLod(tSf,r+vec3(t,t*.4,0),0.)+textureLod(tSf,r+vec3(-t*.4,t,0),0.)+textureLod(tSf,r+vec3(-t,-t*.4,0),0.)+textureLod(tSf,r+vec3(t*.4,-t,0),0.))*.25;w=mix(w,1.,smoothstep(.85,.99,g));}
-  if(f>.98)return w;
-#else
-  const float w=1.;
   if(f>.98||W[10].w<=0.)return 1.;
-#endif
   q=q*.5+.5;q.z-=.0009;const float t=.85/1024.;
   float s=(textureLod(tSh,q+vec3(t,t*.4,0),0.)+textureLod(tSh,q+vec3(-t*.4,t,0),0.)+textureLod(tSh,q+vec3(-t,-t*.4,0),0.)+textureLod(tSh,q+vec3(t*.4,-t,0),0.))*.25;
-  return mix(s,w,max(smoothstep(.8,.98,f),1.-W[10].w));
+  return mix(s,1.,max(smoothstep(.8,.98,f),1.-W[10].w));
 }
+#endif
 #else
 float shadow(vec3 P){return 1.;}
 #endif

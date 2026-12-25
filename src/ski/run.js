@@ -60,10 +60,12 @@ void main(){
   float nl=dot(N,L_SUN),lit=a.z;
   // under the glacier: no sun, and the light of its two mouths
   float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-max(P.z-597.,0.)*.09)+.9*exp(-max(730.-P.z,0.)*.06),cv);lit*=1.-cv;
-  lit*=shadow(P+N*.05);
+  lit*=shadow(P+vec3(0,.05,0));
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.235,.215,.205)*(.55+.9*led),rk);wr*=1.-rk;
   vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
   c*=1.+.55*clamp(tr*3.,-.55,.1)-(1.-rk)*.35*clamp(dot(ds,vec2(.8,.6)),-.25,.25);
+  // old wind crust between fresh snow: large soft patches, so that a slope with the sun behind him is not blank
+  {vec4 cr=noi(vec3(P.xz*.045,.6),0.),c2=noi(vec3(P.x*.21,P.z*.12,.3),0.);c*=1.-(1.-rk)*smoothstep(.42,.70,cr.r*.6+c2.g*.4+t2.x*.10)*vec3(.17,.145,.11)*smoothstep(600.,200.,D);}
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
