@@ -187,7 +187,7 @@ void main(){
 #else
     c=under?vec3(.80,.79,.78):mix(vec3(.42,.395,.375),vec3(.52,.50,.48),f.z);
 #endif
-    c*=1.-.40*smoothstep(.72,1.,f.x)*k;c*=.86+.28*f.z;if(id==4)n=roof(n,f,k*.8);else tl=.35;gRim=.5;W=1.;
+    c*=1.-(WHO==2?.10:WHO==1?.26:.40)*smoothstep(.72,1.,f.x)*k;c*=.86+.28*f.z;if(id==4)n=roof(n,f,k*(WHO==2?.22:WHO==1?.5:.8));else tl=.35;gRim=.5;W=1.;
   }else if(id==3){
 #if WHO==0
     c=mix(vec3(.62,.42,.055),vec3(.055,.055,.065),smoothstep(.372,.392,M.z));c=mix(c,vec3(.55,.36,.04),smoothstep(.004,.0,abs(M.y-.004-.12*(M.z-.36)))*step(M.z,.40));gl=.6;
@@ -199,7 +199,7 @@ void main(){
   }else if(id==8){c=WHO==0?vec3(.62,.44,.07):WHO==2?vec3(.022):vec3(.45,.07,.04);gl=.3;}
   else if(id==2){
 #if WHO==0
-    float r=length(M.zy-vec2(.343,.040))/.0125;c=mix(vec3(.004),vec3(.46,.23,.045),smoothstep(.42,.50,r));c=mix(c,vec3(.02),smoothstep(.74,.84,r));
+    float r=length(M.zy-vec2(.343,.040))/.0125;c=mix(vec3(.004),vec3(.72,.38,.07),smoothstep(.42,.50,r));c=mix(c,vec3(.02),smoothstep(.74,.84,r));
 #elif WHO==1
     float r=length(vec2(abs(M.x)-.031,M.y-.034))/.0155;c=mix(vec3(.004),vec3(.90,.62,.03),smoothstep(.40,.47,r));c=mix(c,vec3(.01),smoothstep(.80,.90,r));
 #else
@@ -219,7 +219,7 @@ void main(){
 #else
     c=z>.055+.012*sin(a*2.)?vec3(.045,.047,.055):M.y>-.004?vec3(.43,.40,.38):vec3(.82,.81,.80);if(M.y>0.&&z<-.045)c=vec3(.80,.79,.78);if(z>.03&&z<.055)c=vec3(.84,.83,.82);
 #endif
-    c*=1.-k*.28*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*.5);gWrap=.32;gl=.08;
+    c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=.08;
   }
   n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.5;}
 #if WHO>0
