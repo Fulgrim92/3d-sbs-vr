@@ -169,15 +169,15 @@ function coatBear(S, o, l) {
   set(.150, .088, .046);
   if (leg) { to(.062, .036, .021, sm(.62, .22, y + w * .1)); if (y < .035) set(.030, .024, .020); }
   else if (l.head) { to(.215, .138, .076, sm(.88, 1.02, z) * .75); to(.105, .060, .032, sm(.0, .9, ny) * sm(1.0, .85, z) * .45); to(.090, .058, .038, sm(.045, .022, Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2])) * .75);
-    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.016, .012, .010, sm(.0215, .0165, d)); to(.020, .015, .013, sm(1.128, 1.140, z) * sm(.878, .888, y)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .9); }
+    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.016, .012, .010, sm(.0215, .0165, d)); to(.020, .015, .013, sm(1.128, 1.140, z) * sm(.878, .888, y) * sm(.034, .026, ax)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .9); }
   else if (!l.tail) { const tip = sm(-.15, .75, ny + w * .5) * (.25 + .75 * lock) * (.45 + .55 * sm(-.45, .25, z)); to(.36, .245, .135, tip * .62); to(.085, .050, .028, sm(-.35, -.9, ny) * .7); to(.075, .044, .025, sm(.10, .0, Math.abs(z - .02 - (y - .7) * .25)) * sm(.80, .66, y) * .4); }
   for (let c = 0; c < 3; c++) col[c] *= .70 + .46 * st + .42 * w;
 }
 // Kermode: cream, warmer along the back and head, nose and rims of the eyes dark grey-brown
 function coatKerm(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 130, y * 26, z * 130) : vn(x * 110, y * 110, z * 24), w = vn(x * 4 + 2, y * 4, z * 4) - .5;
-  set(.70, .625, .500); to(.66, .515, .335, sm(.1, .95, ny + w * .5) * .55); if (leg) { to(.60, .505, .375, sm(.35, .05, y) * .6); if (y < .032) set(.10, .085, .075); }
-  else if (l.head) { to(.72, .615, .460, .6); const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.36, .265, .19, sm(.040, .020, d) * .5); to(.030, .022, .019, sm(.0210, .0160, d)); to(.115, .080, .068, sm(1.126, 1.140, z) * sm(.878, .888, y)); to(.16, .11, .09, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .8); }
+  set(.46, .405, .315); to(.44, .335, .210, sm(.1, .95, ny + w * .5) * .55); if (leg) { to(.38, .31, .225, sm(.35, .05, y) * .6); if (y < .032) set(.10, .085, .075); }
+  else if (l.head) { to(.48, .40, .295, .6); const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.36, .265, .19, sm(.040, .020, d) * .5); to(.030, .022, .019, sm(.0210, .0160, d)); to(.115, .080, .068, sm(1.126, 1.140, z) * sm(.878, .888, y) * sm(.034, .026, ax)); to(.16, .11, .09, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .8); }
   for (let c = 0; c < 3; c++) col[c] *= .82 + .26 * st + .26 * w;
 }
 // river otter: rich dark brown, silvery throat and lips

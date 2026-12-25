@@ -8,7 +8,7 @@ import { TAU, cl, ease, hs, headed, mid, water, eye, GLSL_LIFE, POOL } from './l
 const F_LEAF = GLSL_LIFE + /*glsl*/`in vec3 P,N,M;flat in vec4 d;
 void main(){
   // five lobes with a stalk; coordinates in half widths
-  vec2 u=M.xz;float r=length(u),a=atan(u.x,u.y+.12),px=pix(distance(P,uC.xyz))/d.w,lobe=.50+.42*pow(abs(cos(a*2.5*.72)),1.6)*(1.-.10*abs(a))-.07*abs(sin(a*11.))*step(.3,r);float e=lobe-r,stalk=step(u.y,-.2)*(.018+px*.5-abs(u.x));
+  vec2 u=M.xz;float r=length(u),a=atan(u.x,u.y+.12),px=pix(distance(P,uC.xyz))/d.w,lobe=.50+.42*pow(abs(cos(a*2.5*.72)),1.6)*(1.-.10*abs(a))-.07*abs(sin(a*11.))*step(.3,r);float e=lobe-r,stalk=u.y<-.2?.018+px*.5-abs(u.x):-1.;
   if(max(e,stalk)<-.5*px)discard;
   vec3 n=nrm(gl_FrontFacing?N:-N),V=nrm(eyeP()-P);float vein=smoothstep(.05,.0,abs(sin(a*1.8))*r)*.5;vec3 c=mix(vec3(.62,.34,.035),vec3(.52,.13,.02),d.x*d.x);c=mix(c,vec3(.30,.33,.05),step(.8,d.y)*.7);c*=.75+.5*noi(vec3(u*1.3,d.z*9.),0.).r;c=mix(c,c*1.5,vein);c=mix(c,vec3(.12,.05,.02),smoothstep(.16,.0,e)*.5);if(e<0.)c=vec3(.25,.12,.03);
   o=vec4(shade(c,P,n,V,.25,.75,vec3(0)),1);}`;
@@ -28,7 +28,7 @@ export function air(ctx, jobs) {
     eye(t, E); const on = ease(60, 68, t);
     for (let i = 0; i < N; i++) { const f = leaf[i], k = i * 4, q = (t + f.o) / f.T, c = Math.floor(q), u = q - c; if (on <= 0) { L.A[k + 3] = 0; continue; }
       const wx = -.35, wz = -.45, h0 = f.T * .95, sw = Math.sin(t * 2.1 + f.w), y = h0 * (1 - u) + .10 * Math.sin(t * 4.2 + f.w), m = (a, n) => a - Math.floor(a / n) * n; let x = m((hs(i, c) + f.x) * 2 * X + wx * t + .28 * sw - E[0] + X, 2 * X) - X, z = m((hs(i + 50, c) + f.z) * Z + wz * t + .22 * Math.cos(t * 1.7 + f.w) - E[2] + 9, Z) - 9;
-      const fade = Math.min(ease(X, X - 1.5, Math.abs(x)), ease(-9, -7.5, z), ease(Z - 9, Z - 11, z)) * ease(0, .05, u) * on; const W = water(E[0] + x, E[2] + z), Y = W + y - .02; const dy = Y - E[1], d = Math.hypot(x, dy, z); if (d < 1.4) { const g = Math.sqrt(d * d * .75 + .5) / Math.max(d, .05); x *= g; z *= g; }
+      const fade = Math.min(ease(X, X - 1.5, Math.abs(x)), ease(-9, -7.5, z), ease(Z - 9, Z - 11, z)) * ease(0, .05, u) * on; const W = water(E[0] + x, E[2] + z), Y = W + y - .02; const dy = Y - E[1], d = Math.hypot(x, dy, z); if (d < 2) { const g = Math.sqrt(d * d * .6 + 1.6) / Math.max(d, .05); x *= g; z *= g; }
       L.A[k] = E[0] + x; L.A[k + 1] = Y; L.A[k + 2] = E[2] + z; L.A[k + 3] = f.s * fade * ease(-.02, .05, y); headed(L.Q, k, Math.sin(f.w + t * (f.k - .5) * 3), .55 * Math.cos(t * 2.1 + f.w), Math.cos(f.w + t * (f.k - .5) * 3), .6 * sw); L.C[k] = .5 + f.g; L.D[k] = f.k; L.D[k + 1] = f.g; L.D[k + 2] = f.w / 7; }
     const fo = ease(121, 125, t); for (let i = 0; i < ND; i++) { const k = i * 4; if (fo <= 0) { fly.A[k + 3] = 0; continue; } hover(i, t, p); hover(i, t + .03, o); fly.A[k] = p[0]; fly.A[k + 1] = p[1]; fly.A[k + 2] = p[2]; fly.A[k + 3] = fo; const a = hs(i, 4) * TAU + .4 * Math.sin(t * .6 + i), w = cl(p[3], 0, 1), l = Math.hypot(p[4], p[5]) || 1; headed(fly.Q, k, Math.sin(a) * (1 - w) + p[4] / l * w, .12 - .2 * w, Math.cos(a) * (1 - w) + p[5] / l * w, 0); fly.C[k] = t * 30 * TAU % TAU + i; fly.D[k + 3] = hs(i, 8); }
     L.commit(cam); fly.commit(cam);
