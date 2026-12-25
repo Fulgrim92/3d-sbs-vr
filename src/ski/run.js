@@ -59,7 +59,7 @@ void main(){
     rk=smoothstep(.94,1.04,big+(rn.r-.5)*.55+(r2.g-.5)*.30+(steepn-big)*.35)*smoothstep(12.,30.,abs(q.x))*(1.-up*0.)*smoothstep(.70,.80,big);rk*=1.-.75*smoothstep(.56,.62,led);N=normalize(N+((r2.rgb-.5)*1.3+(r3.rgb-.5)*.7)*rk);}}
   float nl=dot(N,L_SUN),lit=a.z;
   // under the glacier: no sun, and the light of its two mouths
-  float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-(P.z-597.)*.09)+.9*exp(-(730.-P.z)*.06),cv);lit*=1.-cv;
+  float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-max(P.z-597.,0.)*.09)+.9*exp(-max(730.-P.z,0.)*.06),cv);lit*=1.-cv;
   lit*=shadow(P+N*.05);
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.235,.215,.205)*(.55+.9*led),rk);wr*=1.-rk;
   vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
