@@ -4,7 +4,7 @@
 // What is real and what is guessed. Fish-eating killer whales talk with discrete calls of rapid pulses, each pod its own (Ford 1989, Can. J. Zool. 67). Humpbacks that hunt together in Alaska and British Columbia
 //   give a long steady cry near 500 Hz before they lunge (Cerchio and Dahlheim 2001, Bioacoustics 11; pitch set to B here). A bald eagle, so large, has only a thin chitter; varied thrushes whistle one long
 //   note at a time, each at another height; loons wail near 1 kHz. Running water is bubbles: short tones that rise (van den Doel 2005). All contours are own inventions in the manner of these; strengths are estimates.
-import { ACTS, LEN, ride, water, when } from './salmon/ride.js';
+import { ACTS, LEN, SPLIT, ride, water, when } from './salmon/ride.js';
 import { TAU, R, up, smooth, lin, ping, ring, svf, add, fresh, finish, BAND, stage } from './sound-kit.js';
 const { sin, exp, min, max, abs, hypot, round } = Math;
 
@@ -50,7 +50,7 @@ export const salmon = (K) => {
   const over = max(A.falls[0] + 4, min(A.home[0] + 4, when(zf)));                                          // the moment he is up over the edge
 
   const mix = bus('fx'), mu = bus('music', .55), air = gain(1), veil = filt(15000), veil2 = filt(15000), wet = gain(1); link(air, veil, veil2, mix); link(wet, mix); veil.Q.value = veil2.Q.value = .5;
-  let under = 1, v = 0, D = 0, high = 0; on(() => { const d = depth(K.age + .05), t = K.age; under = smooth(d / .3 + .5); v = pace(t); ride(t, P); const q = P[2] - zf, far = hypot(q, 2); D = 1 / (1 + (far / (q > 0 ? 7 : 15)) ** (q > 0 ? 1.7 : 1.5)); high = q > 0 ? 1 : 0; to(veil.frequency, 15000 * .024 ** under, .05); to(veil2.frequency, 15000 * .04 ** under, .05); to(wet.gain, .06 + .94 * under, .08); });
+  let under = 1, v = 0, D = 0, high = 0; on(() => { const d = depth(K.age + .05), t = K.age; under = smooth(d / .3 + .5); if (t > SPLIT - 4) under = min(.28, under); /* half in, half out: the air wins, a little of the pool sounds through */ v = pace(t); ride(t, P); const q = P[2] - zf, far = hypot(q, 2); D = 1 / (1 + (far / (q > 0 ? 7 : 15)) ** (q > 0 ? 1.7 : 1.5)); high = q > 0 ? 1 : 0; to(veil.frequency, 15000 * .024 ** under, .05); to(veil2.frequency, 15000 * .04 ** under, .05); to(wet.gain, .06 + .94 * under, .08); });
   const n1 = K.noise, n2 = run('p', .81), deepr = room('deep', wet, .8), fjord = room('valley', air, .7), wood = room('wood', air, .6);
   const seat = (q, dest, g, far) => { const p = pan(q, dest), s = gain(g); if (far) link(p, s, far); return p; };
   // ---- through the skin of the sea: the sound opens like a door, water runs off; or it closes
