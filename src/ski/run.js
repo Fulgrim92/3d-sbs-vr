@@ -40,7 +40,7 @@ void main(){
   float up=1.-smoothstep(520.,860.,P.z),steepn=length(a.xy),px=max(length(dx),length(dz));
   // his track
   vec2 sl=a.xy;float tr=0.;
-  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.62;tr=t0*f;a.w*=1.+clamp(t0*2.4,-.5,.2);}
+  if(abs(P.x-road(P.z).x)<2.&&P.z<G.z+1.1){float h=max(.012,px*.7),t0=trackH(P.xz),f=smoothstep(.5,.08,px);vec2 s=vec2(trackH(P.xz+vec2(h,0))-t0,trackH(P.xz+vec2(0,h))-t0)/h;sl+=s*f*.62;tr=t0*f;a.w*=1.+clamp(t0*4.,-.62,.2);}
   // wind ripples and grain, smeared by his speed
   vec2 mo=M.xz*smoothstep(26.,8.,D),w=vec2(-.9128,.4085);
   #define ROT(v) vec2(dot(v,w),dot(v,vec2(w.y,-w.x)))
@@ -53,7 +53,7 @@ void main(){
   sl+=vec2(ds.x*w.x+ds.y*w.y,ds.x*w.y-ds.y*w.x);
   vec3 N=normalize(vec3(-sl.x,1.,-sl.y));
   // rock where it is too steep for snow
-  float rk=0.,led=0.;{vec2 sf=1./vec2(BFS);float big=length(textureLod(tNF,u*sf,1.).xy);if(big>.70){vec4 rn=noi(vec3(P.x*.017,P.y*.045,P.z*.017),0.),r2=noid(vec3(P.x,P.y*2.2,P.z),.11,D),r3=noid(P,.9,D);led=r2.r+(r3.r-.5)*.4;
+  float rk=0.,led=0.;{vec2 sf=1./vec2(BFS);float big=length(textureLod(tNF,u*sf,1.).xy);if(big>.70){vec4 rn=noi(vec3(P.x*.017,P.y*.045,P.z*.017),0.),r2=noid(vec3(P.x,P.y*2.2,P.z),.05,D),r3=noid(P,.35,D);led=r2.r+(r3.r-.5)*.45*smoothstep(700.,150.,D);
     rk=smoothstep(.94,1.04,big+(rn.r-.5)*.55+(r2.g-.5)*.30+(steepn-big)*.35)*smoothstep(12.,30.,abs(q.x))*(1.-up*0.)*smoothstep(.70,.80,big);rk*=1.-.75*smoothstep(.56,.62,led);N=normalize(N+((r2.rgb-.5)*1.3+(r3.rgb-.5)*.7)*rk);}}
   float nl=dot(N,L_SUN),lit=a.z;
   // under the glacier: no sun, and the light of its two mouths
@@ -61,6 +61,7 @@ void main(){
   lit*=shadow(P+N*.05);
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.235,.215,.205)*(.55+.9*led),rk);wr*=1.-rk;
   vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
+  c*=1.+.55*clamp(tr*3.,-.55,.1)-(1.-rk)*.35*clamp(dot(ds,vec2(.8,.6)),-.25,.25);
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
