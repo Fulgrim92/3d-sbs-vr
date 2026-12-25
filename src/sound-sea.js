@@ -50,12 +50,12 @@ const pod = (K, S, t0, t1, g) => {
 export const sea = {
   reef(K) {
     const S = tools(K), { cue, hit, sweep, at, within } = S, l = at(-.55, .25, 1), r = at(.5, .25, 1), m = at(.1, .2, 1), W = SHOW;
-    let last = 0; K.rare(4, 3.5, 9, () => { const p = [l, r, m][last++ % 3], n = 1 + R(0, 3) | 0; for (let k = 0; k < n; k++) hit(R() < .5 ? 'bite0' : 'bite1', k * R(.45, .7), R(.12, .3), R(.85, 1.2), p); });      // parrotfish
+    let last = 0; K.rare(4, 3.5, 9, () => { const p = [l, r, m][last++ % 3], n = 1 + R(0, 3) | 0; for (let k = 0; k < n; k++) hit(R() < .5 ? 'bite0' : 'bite1', k * R(.45, .7), R(.18, .42), R(.85, 1.2), p); });      // parrotfish
     K.rare(7, 5, 12, () => { hit('chirp', 0, R(.03, .07), R(.85, 1.25), [m, l, r][last % 3]); });                                                                                             // damselfish
     { const [a, b] = W.bumpheads; for (let t = a; t < b; t += R(.7, 1.7)) { const u = (t - a) / (b - a), g = (.25 + .35 * smooth(u * 3) * smooth((1 - u) * 3)) * R(.6, 1), q = R(.75, 1.05); cue(t, (d) => hit('bite2', d, g, q, r)); } }
     { const [a, b] = W.silversides; for (let i = 0; i < 4; i++) cue(a + 1.5 + (b - a) * .2 * i, (d) => sweep(d, R(1.6, 2.6), 380, 900, .5, .55, [l, r][i % 2], .4)); }                       // the cloud of fish opens and closes
     { const [a, b] = W.eagleRays; for (let i = 0; i < 4; i++) cue(a + (b - a) * (.15 + .2 * i), (d) => sweep(d, 1.8, 150, 330, .6, .5, i < 2 ? m : r, .45)); }                                // slow wings
-    { const [a, b] = W.tornado, p = at(0, .4, 1), g = K.gain(0); K.on(() => { const t = K.age, u = within([a + 6, b + 9], 6, 1); K.to(p.pan, .75 * Math.sin((t - a) * 1.05), .1); K.to(g.gain, 1.5 * u * (.7 + .5 * K.drift(5)), .2); }); K.bed(K.noise, 520, .5, g, () => 1, .2, () => 420 + 260 * K.drift(3)); K.link(g, p); } // thousands turn round him
+    { const [a, b] = W.tornado, p = at(0, .4, 1), g = K.gain(0); K.on(() => { const t = K.age, u = within([a + 6, b + 9], 6, 1); K.to(p.pan, .75 * Math.sin((t - a) * 1.05), .1); K.to(g.gain, 2.2 * u * (.15 + .85 * smooth(K.drift(6) * 1.5 - .3)), .2); }); K.bed(K.noise, 420, .9, g, () => .3, .2, () => 330 + 260 * K.drift(3)); K.link(g, K.filt(1100), p); } // thousands turn round him
     pod(K, S, 27, 41, .32);
   },
   giants(K) {
