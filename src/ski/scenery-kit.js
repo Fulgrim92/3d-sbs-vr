@@ -31,7 +31,7 @@ export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / 
 export function carve(f, box, h, done, o = {}) {
   let g = null; return () => { g = g || net(f, box, h, o); const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 12) return false; done(r.value); };
 }
-function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null, paint = null }) {
+function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null, paint = null, one = 0 }) {
   const B = 8, S = B + 1, bx = Math.ceil((x1 - x0) / h / B), by = Math.ceil((y1 - y0) / h / B), bz = Math.ceil((z1 - z0) / h / B), nx = bx * B, ny = by * B, blocks = new Map(), half = B * h / 2, reach = half * 1.74 * lip;
   for (let k = 0; k < bz; k++) { for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
     const X = x0 + i * B * h, Y = y0 + j * B * h, Z = z0 + k * B * h; if (Math.abs(f(X + half, Y + half, Z + half)) > reach) continue;
@@ -63,6 +63,9 @@ function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], 
     if (++cnt % 40 == 0) yield;
   }
   blocks.clear(); id.clear(); const e = h * .7;
+  if (one) { // chips that hang in the air are left out: only what holds together with the main body stays
+    const u = new Int32Array(n).map((_, i) => i), root = (a) => { while (u[a] != a) a = u[a] = u[u[a]]; return a; }, c = new Int32Array(n); for (let i = 0; i < I.length; i += 3) { const a = root(I[i]); u[root(I[i + 1])] = a; u[root(I[i + 2])] = a; } let best = 0; for (let i = 0; i < I.length; i += 3) { const a = root(I[i]); if (++c[a] > c[best]) best = a; }
+    let k = 0; for (let i = 0; i < I.length; i += 3) if (c[root(I[i])] > c[best] * .06) { I[k++] = I[i]; I[k++] = I[i + 1]; I[k++] = I[i + 2]; } I.length = k; yield; }
   for (let q = 0; q < n; q++) {
     const x = P[q * 3], y = P[q * 3 + 1], z = P[q * 3 + 2], a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), d = f(x + e, y + e, z + e); let X = a - b - c + d, Y = -a - b + c + d, Z = -a + b - c + d; const l = 1 / (Math.hypot(X, Y, Z) || 1); X *= l; Y *= l; Z *= l; N.push(X, Y, Z);
     let s = 0, w = 0, g = 1; for (const r of ao) { s += g * cl(f(x + X * r, y + Y * r, z + Z * r) / r, 0, 1); w += g; g *= .8; }
@@ -80,7 +83,7 @@ export function gridI(I, v, nu, nv, wrap) { const w = nu + 1; for (let j = 0; j 
 // ---- is a ball in the picture that is being drawn now? U = the eye's data (core.js GLSL_BASE)
 export function seen(U, x, y, z, r) {
   x -= U[0]; y -= U[1]; z -= U[2]; const vx = x * U[4] + y * U[5] + z * U[6], vy = x * U[8] + y * U[9] + z * U[10], vz = x * U[12] + y * U[13] + z * U[14];
-  if (vz < -r) return false; const tx = U[11], ty = U[15], cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); // x between b z and a z
+  if (vz < -r) return false; const tx = U[11] * 1.02, ty = U[15] * 1.02, cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); // x between b z and a z
   r += .05; return vx - a * vz < r * Math.sqrt(1 + a * a) && b * vz - vx < r * Math.sqrt(1 + b * b) && Math.abs(vy) - ty * vz < r * Math.sqrt(1 + ty * ty);
 }
 export function cull(ctx, m, x, y, z, r) {
@@ -103,7 +106,7 @@ export class Baker {
 }
 // the same for a piece whose corners are known: left out when all of them lie beyond one edge of the picture
 export function cullHull(ctx, m, p) {
-  m.onBeforeRender = () => { const U = ctx.U.value, g = m.geometry, tx = U[11], ty = U[15], cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); let k = 31;
+  m.onBeforeRender = () => { const U = ctx.U.value, g = m.geometry, tx = U[11] * 1.02, ty = U[15] * 1.02, cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); let k = 31;
     for (let i = 0; i < p.length && k; i += 3) { const x = p[i] - U[0], y = p[i + 1] - U[1], z = p[i + 2] - U[2], vx = x * U[4] + y * U[5] + z * U[6], vy = x * U[8] + y * U[9] + z * U[10], vz = x * U[12] + y * U[13] + z * U[14]; k &= (vz < 0 ? 1 : 0) | (vx > a * vz + .1 ? 2 : 0) | (vx < b * vz - .1 ? 4 : 0) | (vy > ty * vz + .1 ? 8 : 0) | (vy < -ty * vz - .1 ? 16 : 0); }
     if (m.userData.g != g) { m.userData.g = g; m.userData.n = g.drawRange.count; } g.drawRange.count = k ? 0 : m.userData.n; };
   return m;
@@ -112,8 +115,11 @@ export function cullHull(ctx, m, p) {
 // ---- a thing of its own that also throws a shadow: the copy that the sun sees (peak/air.js) must not inherit what cull() left out for an eye
 export function thing(ctx, mat, order) {
   const m = ctx.mesh(ctx.empty(), mat, order); if (!mat.userData.cast) return m;
-  const s = ctx.water.casters.children.at(-1); m.userData.sun = s; s.onBeforeRender = () => { const g = s.geometry; if (m.userData.g == g) g.drawRange.count = m.userData.n; }; return m;
+  // the sun draws it twice: into the small map (what is within some 50 m) and into the wide one (175 m)
+  const s = ctx.water.casters.children.at(-1); m.userData.sun = s; s.onBeforeRender = (r) => { const g = s.geometry, c = ctx.U.value, b = m.userData.ball, t = r.getRenderTarget(), e = EYE3, near = t && t.width < 3000;
+    if (m.userData.g != g) { m.userData.g = g; m.userData.n = g.drawRange.count; } const d = b ? Math.hypot(b[0] - e[0], b[1] - e[1], b[2] - e[2]) - b[3] : 0; g.drawRange.count = d > (near ? 48 : 175) ? 0 : m.userData.n; }; return m;
 }
+export const EYE3 = [0, 0, 0]; // where the viewer is, set by scenery.js
 // Single pieces that stand somewhere, each made of one kind of geometry in up to three finenesses: put(kind, [x, y, z], quaternion, size, seed). mat needs swarm: true.
 export class Stands {
   constructor(ctx, mat, order, dist = [70, 190], shadow = 175) { this.ctx = ctx; this.mat = mat; this.order = order; this.dist = dist; this.shadow = shadow; this.all = []; this.objects = []; }
@@ -122,7 +128,7 @@ export class Stands {
   update(c) { for (const o of this.all) { const k = o.kind; if (!k.geo) continue; if (!o.ball) { const v = turn(o.q, k.ball[0] * o.s, k.ball[1] * o.s, k.ball[2] * o.s); o.ball = [o.p[0] + v[0], o.p[1] + v[1], o.p[2] + v[2], k.ball[3] * o.s]; cull(this.ctx, o.m, ...o.ball); }
     const d = Math.hypot(o.ball[0] - c[0], o.ball[1] - c[1], o.ball[2] - c[2]) - o.ball[3] * .5, l = Math.min(k.geo.length - 1, d < this.dist[0] ? 0 : d < this.dist[1] ? 1 : 2);
     if (l != o.at) { o.at = l; if (!o.g[l]) { const s = k.geo[l], g = new InstancedBufferGeometry(); g.setIndex(s.index); for (const n in s.attributes) g.setAttribute(n, s.attributes[n]); g.setAttribute('iA', o.a); g.setAttribute('iB', o.b); g.setAttribute('iC', o.c); g.setAttribute('iD', o.d); g.instanceCount = 1; g.boundingSphere = this.ctx.empty().boundingSphere; o.g[l] = g; } o.m.geometry = o.g[l]; }
-    if (o.m.userData.sun) o.m.userData.sun.userData.far = d > this.shadow; } }
+  } }
 }
 export const turn = (q, x, y, z) => { const [a, b, c, w] = q, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx]; };
 export const quat = (yaw, tx = 0, tz = 0) => { const h = yaw / 2, a = [0, Math.sin(h), 0, Math.cos(h)], l = Math.hypot(tx, tz, 1), b = [tz / 2 / l, 0, -tx / 2 / l, 1 / 1], n = 1 / Math.hypot(...b), [x1, y1, z1, w1] = b.map((v) => v * n), [x2, y2, z2, w2] = a; // turn round, then lean by tx to the right and tz ahead
@@ -130,3 +136,19 @@ export const quat = (yaw, tx = 0, tz = 0) => { const h = yaw / 2, a = [0, Math.s
 // a map of the ground for quick looks: g(x, z)
 export function groundMap(ground, x0, z0, x1, z1, h) { const nx = Math.ceil((x1 - x0) / h) + 1, nz = Math.ceil((z1 - z0) / h) + 1, a = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = ground(x0 + i * h, z0 + j * h);
   return (x, z) => { const u = cl((x - x0) / h, 0, nx - 1.001), v = cl((z - z0) / h, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * nx + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + nx] * (1 - f) + a[k + nx + 1] * f) * g; }; }
+
+// A crowd of things of a few kinds: put(kind, p, quaternion, size, id 0..1). Every frame each one goes into a list by kind, fineness and direction seen from the viewer (8 sectors), so that a
+// face of the picture draws only the sectors it can see. mats = [{ mat, order, pick: (kind) => [fine, middle, coarse] geometries or null }, ...]
+export class Crowd {
+  constructor(ctx, kinds, mats, dist = [26, 85], far = 1e9) { this.ctx = ctx; this.kinds = kinds; this.mats = mats; this.dist = dist; this.far = far; this.all = []; this.objects = []; this.cells = null; }
+  put(kind, p, q, s, id) { this.all.push({ kind, p, q, s, id, r: this.kinds[kind].ball[3] * s, c: [p[0], p[1] + this.kinds[kind].ball[1] * s, p[2]] }); }
+  build() { const N = [], ctx = this.ctx; for (const o of this.all) N[o.kind] = (N[o.kind] || 0) + 1;
+    this.cells = this.kinds.map((K, k) => [0, 1, 2].map((l) => [...Array(8)].map(() => { const n = Math.min(N[k] || 0, l == 0 ? 40 : l == 1 ? 90 : 400), c = { n: 0, max: n, ids: new Int32Array(n), had: -1, B: new Float32Array(n * 4), m: [] }; if (!n) return c; c.a = [0, 1, 2, 3].map(() => new InstancedBufferAttribute(new Float32Array(n * 4), 4)); for (let i = 0; i < n; i++) c.a[2].array[i * 4 + 1] = 1;
+      for (const M of this.mats) { if (l >= (M.lods || 3)) continue; const g = new InstancedBufferGeometry(); g.instanceCount = 0; g.boundingSphere = ctx.empty().boundingSphere;
+        const m = ctx.mesh(g, M.mat, M.order), e = { m, g, n: 0, get: () => M.pick(K)?.[l] }; m.visible = false; m.onBeforeRender = () => { const U = ctx.U.value; let on = false; for (let i = 0; i < c.n && !on; i++) on = seen(U, c.B[i * 4], c.B[i * 4 + 1], c.B[i * 4 + 2], c.B[i * 4 + 3]); g.drawRange.count = on ? e.n : 0; };
+        if (M.mat.userData.cast) { const u = ctx.water.casters.children.at(-1); u.onBeforeRender = (r) => { const t = r.getRenderTarget(); g.drawRange.count = (t && t.width < 3000 ? l < 2 : 1) ? e.n : 0; }; } c.m.push(e); this.objects.push(m); } return c; }))); }
+  update(c) { if (!this.cells) return; const C = this.cells; for (const K of C) for (const L of K) for (const e of L) { e.n = 0; e.sum = 0; }
+    for (let i = 0; i < this.all.length; i++) { const o = this.all[i], x = o.c[0] - c[0], y = o.c[1] - c[1], z = o.c[2] - c[2], h = Math.hypot(x, z), d = Math.hypot(h, Math.max(0, Math.abs(y) - o.r)); if (d > this.far) continue; const l = d < this.dist[0] ? 0 : d < this.dist[1] ? 1 : 2, e = C[o.kind][l][Math.floor(Math.atan2(x, z) / 6.2832 * 8 + 8) & 7]; if (e.n < e.max) { e.ids[e.n++] = i; e.sum = (e.sum * 31 + i + 1) | 0; } }
+    for (const K of C) for (const L of K) for (const e of L) { for (const x of e.m) { if (!x.n) { const s = x.get(), g = x.g; if (!s) continue; g.setIndex(s.index); for (const k in s.attributes) g.setAttribute(k, s.attributes[k]); for (let i = 0; i < 4; i++) g.setAttribute('iA iB iC iD'.split(' ')[i], e.a[i]); x.n = s.index.count; } x.m.visible = e.n > 0; x.g.instanceCount = e.n; } if (e.sum == e.had || !e.n) continue; e.had = e.sum;
+      for (let j = 0; j < e.n; j++) { const o = this.all[e.ids[j]]; e.a[0].array.set(o.p, j * 4); e.a[0].array[j * 4 + 3] = o.s; e.a[1].array.set(o.q, j * 4); e.a[3].array[j * 4 + 3] = o.id; e.B.set(o.c, j * 4); e.B[j * 4 + 3] = o.r; } for (const t of e.a) { t.clearUpdateRanges(); t.addUpdateRange(0, e.n * 4); t.needsUpdate = true; } } }
+}

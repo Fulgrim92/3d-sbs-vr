@@ -21,7 +21,7 @@ void main(){vec2 u=gl_FragCoord.xy/1024.;
   if(K.x<.5){vec2 q=u+.018*vec2(sin(6.2832*(u.y*3.+.2)),sin(6.2832*(u.x*2.+.7)))+.007*vec2(sin(6.2832*u.y*7.),sin(6.2832*(u.x*8.+.3)));float a=.52,h=0.,up=1.,m=5.;for(int i=0;i<5;i++){float d=dome(q,m);h+=a*d*up;up*=.45+.6*d;a*=.47;m=floor(m*2.2+1.);}
     h*=.62+.38*sin(6.2832*(u.x+u.y+.1))*sin(6.2832*(u.x*2.-u.y+.4));o=vec4(h,0,0,1);}
   else{ivec2 i=ivec2(gl_FragCoord.xy);o=vec4(texelFetch(tH,i,0).r,0,0,1);}}`;
-const PANO = /*glsl*/`
+export const PANO = /*glsl*/`
 // the panorama: angle round, and height angle, finest near the horizon
 float upOf(float v){float t=v*2.-1.;return radians(-3.+17.*t+(t<0.?69.*t*t*t:0.));}
 float vOf(float e){float y=degrees(e)+3.;if(y>0.)return (y/17.)*.5+.5;const float p=17./69.;float q=-y/69.,s=sqrt(p/3.);return .5-.5*2.*s*sinh(asinh(1.5*q/(p*s))/3.);}
@@ -133,7 +133,7 @@ export function create(ctx, land) {
   let tile, pano, P, E = new Float32Array(24);
   jobs.push(() => { tile = B.target(1024, 1024, RedFormat, HalfFloatType, { mip: 1, wrap: 2 }); }); const pt = B.pass(F_TILE, { K: { value: new Float32Array(4) }, tH: { value: null } }); B.tiles(jobs, () => pt, () => tile, 4, 2);
   jobs.push(() => { pano = B.target(PW, PH, RGBAFormat, HalfFloatType, { linear: 1, count: 2 }); tP.value = pano.textures[0]; tZ.value = pano.textures[1];
-    P = B.pass('#define DIVE 6\n#define CAST 0\n#define SUNLIT 1\n' + F_PANO, { ...ctx.water.uniforms, U: { value: E }, tN: ctx.tN, tW: { value: tile.texture }, tL: land.map, D }); });
+    P = B.pass('#define FRAG 0\n#define DIVE 6\n#define CAST 0\n#define SUNLIT 1\n' + F_PANO, { ...ctx.water.uniforms, U: { value: E }, tN: ctx.tN, tW: { value: tile.texture }, tL: land.map, D }); });
   const full = new BufferGeometry(); full.setDrawRange(0, 3); full.boundingSphere = like.boundingSphere;
   const all = ctx.mesh(full, ctx.mat({ vs: V_ALL, fs: F_ALL, blend: 'mix', side: 'both', uniforms: { tP, tZ } }), ORD.MIX - 6); objects.push(all);
 
