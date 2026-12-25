@@ -60,7 +60,7 @@ void main(){
   float nl=dot(N,L_SUN),lit=a.z;
   // under the glacier: no sun, and the light of its two mouths
   float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-max(P.z-597.,0.)*.09)+.9*exp(-max(730.-P.z,0.)*.06),cv);lit*=1.-cv;
-  lit*=shadow(P+N*.05);
+  lit*=shadow(P+vec3(0,.05,0));
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.235,.215,.205)*(.55+.9*led),rk);wr*=1.-rk;
   vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
   c*=1.+.55*clamp(tr*3.,-.55,.1)-(1.-rk)*.35*clamp(dot(ds,vec2(.8,.6)),-.25,.25);
