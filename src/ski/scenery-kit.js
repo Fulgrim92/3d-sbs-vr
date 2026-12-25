@@ -94,7 +94,7 @@ export function cull(ctx, m, x, y, z, r) {
 export function ballOf(m) { const p = m.geometry.attributes.position.array; let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 3) for (let c = 0; c < 3; c++) { a[c] = Math.min(a[c], p[i + c]); b[c] = Math.max(b[c], p[i + c]); } return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2]; }
 
 // ---- passes into textures
-export const V_FULL = 'void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}';
+export const V_FULL = 'out vec2 uv;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;uv=n*.5+.5;gl_Position=vec4(n,0,1);}';
 export class Baker {
   constructor(ctx) { this.rr = ctx.rr; this.cam = new Camera(); this.sc = new Scene(); const g = new BufferGeometry(); g.setDrawRange(0, 3); g.boundingSphere = ctx.empty().boundingSphere; this.sc.matrixAutoUpdate = this.sc.matrixWorldAutoUpdate = this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.q = fix(new Mesh(g, null), 0); this.sc.children.push(this.q); }
   tex(data, w, h, format, type, linear) { const t = new DataTexture(data, w, h, format, type); if (linear) t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; }

@@ -18,7 +18,7 @@ vec3 mirror(vec3 R){vec3 a=abs(R);vec2 q;float k;if(a.y>=a.x&&a.y>=a.z){k=4.;q=v
 // white sheets that stand in the ice: 1 on the crack, a bit of the same crack further along at every depth
 float crackAt(vec2 p,float w,float dep){vec2 g=p+dep*vec2(.35,-.22);vec4 a=noi(vec3(g*.017,.3),0.),b=noi(vec3(g*.09,.7),0.);vec2 h=g+(a.rb-.5)*16.+(b.rb-.5)*1.1;
   vec4 n=noi(vec3(h*.011,.12),0.),m=noi(vec3(h*.037+3.,.55),0.);float A=abs(n.r-.5)/.011*.6,B=abs(m.b-.5)/.037*.55;return smoothstep(w*2.6,0.,A)*1.+smoothstep(w*1.4,0.,B)*.7;}
-float bubbles(vec2 p,float layer,float px){vec2 c=floor(p),f=fract(p);float s=0.;for(int k=0;k<4;k++){vec2 g=c+vec2(k&1,k>>1)-step(f,vec2(.5));vec3 h=h31(vec3(g,3.7));float on=step(.42,h.z);vec3 j=h31(vec3(g,layer+11.));
+float bubbles(vec2 p,float layer,float px){vec2 c=floor(p),f=fract(p);float s=0.;for(int k=0;k<4;k++){vec2 g=c+vec2(k&1,k>>1)-step(f,vec2(.5));float q=dot(g,vec2(1.,157.));vec3 h=h31(q+3.7);float on=step(.42,h.z);vec3 j=h31(q+layer*31.7+11.);
     float r=(.05+.30*h.z*h.z*j.x)*(1.-.10*layer);vec2 d=p-g-.5-(h.xy-.5)*.5-(j.yz-.5)*.10;float l=length(d*vec2(1.,1.+.3*j.y));s+=on*smoothstep(px,-px,l-r)*(.40+.60*smoothstep(r*.45,r,l));}return min(s,1.);}
 void main(){
   float e=length((P.xz-vec2(${SHORE[0].toFixed(2)},${SHORE[1].toFixed(2)}))/vec2(${SHORE[2].toFixed(1)},${SHORE[3].toFixed(1)}));if(e>1.02)discard;vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d;vec2 p=P.xz;float px=pix(d);
