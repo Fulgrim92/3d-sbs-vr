@@ -236,7 +236,7 @@ export function create(ctx) {
     for (const sd of [-1, 1]) for (let s = 6, ds = 6; s < 1500; s += ds) {
       const D = Math.max(s, z0 < -200 ? -z0 - 200 : z0 > 300 ? z0 - 300 : 0); ds = D < 260 ? 5.6 : D < 600 ? 9 : 14;
       for (let z = z0; z < z0 + 400; z += ds) {
-        const zz = z + ds * FR(), s1 = s + ds * FR(), x = mid(zz) + sd * (wide(zz, sd) + s1), k = FR(), k2 = FR(), k3 = FR(), turn = FR(), tone = FR(); if (zz > 84 && zz < 420 && s1 < 84 && !(zz < 142 && s1 > 42)) continue; if (zz > -62 && zz < 102 && s1 < 46) continue;
+        const zz = z + ds * FR(), s1 = s + ds * FR(), x = mid(zz) + sd * (wide(zz, sd) + s1), k = FR(), k2 = FR(), k3 = FR(), turn = FR(), tone = FR(); if (zz > 84 && zz < 420 && s1 < 84 && !(zz < 142 && s1 > 42) && (s1 < 26 || TREES.some((t) => Math.abs(t.x - x) < 6.5 && Math.abs(t.z - zz) < 6.5) || dist(x, zz) < 46)) continue; if (zz > -62 && zz < 102 && s1 < 46) continue;
         const y = ground(x, zz), e = 5, sl = Math.hypot(ground(x + e, zz) - y, ground(x, zz + e) - y) / e; if (y > 640 + 160 * k3 || sl > 2.3 + 1.4 * k2 || vn(x * .012, 1, zz * .012) + .35 * k3 > (y < 300 ? .92 : .62)) continue;
         if (D < 900 && ctx.riverFar.some((f) => Math.abs(f[1] - zz) < f[2] + 4 && Math.abs(f[0] - x) < 9)) continue;
         const kind = k < .22 ? 0 : k < .56 ? 1 : k < .93 ? 2 : 3, h = (kind == 3 ? 15 : kind == 2 ? 30 : 38) * (.55 + .55 * k2) * (1 - .55 * ease(260, 760, y)) * (D > 600 ? 1.15 : 1); putF([x, y - 1.2 - sl * 1.5, zz, h, kind == 3 ? 6 : kind * 2 + (k3 < .5 ? 0 : 1), turn, tone, .35 + .5 * vn(x * .01, 4, zz * .01) + .25 * k3]);

@@ -306,8 +306,8 @@ export function createCoast(ctx, over) {
   const seaCol = [0, 0, 0];
   function update(dt, time, c) {
     if (t0 === null) t0 = time; const t = a.age = time - t0, x = c[0], y = c[1], z = c[2], top = surface(x, z, t), k = ease(118, 160, z); a.wet = y < top ? 1 : 0;
-    mixv(2, [.165, .076, .112], [.140, .086, .112], k, top); mixv(3, [.105, .056, .085], [.14, .07, .09], k, t); mixv(4, [3.6, 2.6, 1.35], [3.7, 2.6, 1.55], k, .55); mixv(5, [.30, .40, .26], [.36, .42, .34], k); mixv(6, [.09, .14, .08], [.22, .22, .14], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
-    for (let q = 0; q < 3; q++) { const s = [.070, .160, .075][q] + ([.100, .140, .100][q] - [.070, .160, .075][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
+    mixv(2, [.135, .078, .116], [.140, .086, .112], k, top); mixv(3, [.105, .056, .085], [.14, .07, .09], k, t); mixv(4, [3.6, 2.6, 1.35], [3.7, 2.6, 1.55], k, .55); mixv(5, [.30, .40, .26], [.36, .42, .34], k); mixv(6, [.09, .14, .08], [.22, .22, .14], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
+    for (let q = 0; q < 3; q++) { const s = [.082, .150, .068][q] + ([.100, .140, .100][q] - [.082, .150, .068][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
     W[67] = cast.length ? 1 : 0;
     // mist: density on the water, its height, density of the hanging bands, level it lies on
     const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0013 + .0034 * q + .0016 * w; Y[21] = 9 - 3 * q; Y[22] = .0075; Y[23] = z > 229 ? 4 : 1.1 * ease(148, 224, z);
