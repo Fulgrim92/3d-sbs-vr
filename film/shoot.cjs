@@ -1,9 +1,11 @@
-// node film/shoot.cjs page.html out.mp4 stop from frames fps [face] [eye]  films one piece as VR180 (H.264, nearly lossless; queue.py makes the small film from it); out.png = one picture
+// node film/shoot.cjs page.html out.mp4 stop from frames fps [face] [eye]  films one piece (H.264, nearly lossless; queue.py makes the small film from it); out.png = one picture
+//   eye = width of one eye's half: 1920 (default) gives frames of 3840 x 2160, the whole sphere for both eyes (film/FORMAT.md). 960 or 480 for quick looks. film/look.cjs shows them as ordinary views
+//   FMT=180: the format of the first films, half a sphere (face = size of its faces, 1280). FMT=cube: the six flat faces, for the seam test (film/seams.py). SHARP=.8: faces drawn smaller, for speed
 // node film/shoot.cjs page.html out.json stop                             works out sound (out.wav) and name track instead
 // The browser is started directly: a remote control such as Playwright keeps a copy of every picture sent, 29 MB each.
 const http = require('http'), fs = require('fs'), os = require('os'), { spawn } = require('child_process'), exe = require('playwright').chromium.executablePath();
-const [, , page, out, stop, from = 0, n = 1, fps = 30, face = 1280, eye = 1920] = process.argv, W = +eye, track = out.endsWith('.json'), png = out.endsWith('.png');
-const enc = track ? ['-f', 'f32le', '-ar', '32000', '-ac', '2', '-i', '-', out.replace('.json', '.wav')] : ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W * 2 + 'x' + W, '-r', fps, '-thread_queue_size', '1', '-i', '-',
+const [, , page, out, stop, from = 0, n = 1, fps = 30, face = 0, eye = 1920] = process.argv, FMT = process.env.FMT || '360', SHARP = +process.env.SHARP || 1, W = FMT == 'cube' ? Math.round(1152 * eye / 1920 * SHARP) * 3 : +eye, H = FMT == '180' ? W : FMT == 'cube' ? W / 3 * 2 : W * 9 / 8, opt = { fmt: FMT, size: +face || +eye * 2 / 3, sharp: SHARP, sync: !!process.env.SYNC }, track = out.endsWith('.json'), png = out.endsWith('.png');
+const enc = track ? ['-f', 'f32le', '-ar', '32000', '-ac', '2', '-i', '-', out.replace('.json', '.wav')] : ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W * 2 + 'x' + H, '-r', fps, '-thread_queue_size', '1', '-i', '-',
   ...(png ? ['-vf', 'vflip', '-frames:v', '1'] : ['-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', process.env.RAWCRF || '12', '-g', '30', '-threads', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-video_track_timescale', '15360']), out];
 const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...enc], { stdio: ['pipe', 'inherit', 'inherit'] }), home = fs.mkdtempSync(os.tmpdir() + '/film-');
 let bad = 0, seen = 0, last = Date.now(), br, done = false; const t0 = last;
@@ -11,7 +13,7 @@ const end = (c) => { if (done) return; done = true; br.kill(); setTimeout(() => 
 const go = `<script>(async () => { const say = (k, t) => fetch('/' + k, { method: 'POST', body: t }); addEventListener('error', (e) => say('bad', String(e.message))); addEventListener('unhandledrejection', (e) => say('bad', String(e.reason && e.reason.stack || e.reason)));
   for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { o(...a); const t = a.join(' '); if (!/GPU stall|parallel/.test(t)) say('bad', t.slice(0, 400)); }; }
   while (!window.__ready) await new Promise((r) => setTimeout(r, 200)); await say('ready', '');
-  try { ${track ? `await say('done', JSON.stringify(await __track(${+stop}, 30)))` : `await say('done', String(await __film(${+stop}, ${+from}, ${+n}, ${+fps}, ${+face}, ${W}, ${W})))`}; } catch (e) { await say('fail', String(e.stack || e)); } })();</script>`;
+  try { ${track ? `await say('done', JSON.stringify(await __track(${+stop}, 30)))` : `await say('done', String(await __film(${+stop}, ${+from}, ${+n}, ${+fps}, ${+eye}, ${JSON.stringify(opt)})))`}; } catch (e) { await say('fail', String(e.stack || e)); } })();</script>`;
 const srv = http.createServer((q, r) => { const u = q.url; last = Date.now();
   if (q.method == 'POST' && /^\/(frame|pcm)/.test(u)) { if (u[1] == 'f') seen++; q.pipe(ff.stdin, { end: false }); q.on('end', () => { r.end('ok'); if (global.gc) gc(); }); }
   else if (q.method == 'POST') { let t = ''; q.on('data', (d) => (t += d)); q.on('end', () => { r.end('ok'); if (u == '/bad') { bad++; console.log('[e]', t.slice(0, 400)); } if (u == '/fail') { console.log('[fail]', t.slice(0, 400)); end(6); }

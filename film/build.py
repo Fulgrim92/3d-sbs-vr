@@ -1,15 +1,71 @@
 # makes film/film.html: the experience with the recorder built in and nothing hidden outside the view
-import os,shutil,subprocess,sys
+import os,re,shutil,subprocess,sys
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); D=sys.argv[1]
 shutil.rmtree(D+'/src',ignore_errors=True); os.makedirs(D,exist_ok=True); shutil.copytree(R+'/src',D+'/src')
 for f in('build.mjs','package.json'): shutil.copy(R+'/'+f,D)
 if not os.path.exists(D+'/node_modules'): os.symlink(R+'/node_modules',D+'/node_modules')
 def sub(f,a,b):
     p=D+'/src/'+f; t=open(p).read(); assert t.count(a)==1,(f,a,t.count(a)); open(p,'w').write(t.replace(a,b))
-sub('ocean/core.js',"const f = x * cam[3] + y * cam[4] + z * cam[5], d = x * x + y * y + z * z;\n  return","const f = x * cam[3] + y * cam[4] + z * cam[5], d = x * x + y * y + z * z; if (globalThis.FILM) return f > -r * 1.7 - 1;\n  return")
-sub('ocean/core.js',"if (d > r * r * 1.5 && Math","if (globalThis.FILM ? f < -r * 1.7 - 1 : d > r * r * 1.5 && Math")
+# ---- everything is seen: nothing is left out because of where he looks
+sub('ocean/core.js',"  x -= cam[0]; y -= cam[1]; z -= cam[2];\n","  if (globalThis.FILM) return true;\n  x -= cam[0]; y -= cam[1]; z -= cam[2];\n")
+sub('ocean/core.js',"if (d > r * r * 1.5 && Math","if (!globalThis.FILM && d > r * r * 1.5 && Math")
+sub('ocean/core.js',"|| cnt[l] >= cap[l])) l++;","|| !globalThis.FILM && cnt[l] >= cap[l])) l++;") # and the fine models are not rationed
 sub('peak/terrain.js',"    for (let s = 0; s < NS; s++) { let d = az","    if (globalThis.FILM) { for (let s = 0; s < NS; s++) objects[s].visible = true; for (const m of nmesh) m.visible = true; for (const m of land) m.visible = true; return; }\n    for (let s = 0; s < NS; s++) { let d = az")
 sub('ocean/abyss.js',"stacks[5].visible = cam[5] > -.75; stacks[6].visible = cam[5] < .75;","stacks[5].visible = globalThis.FILM || cam[5] > -.75; stacks[6].visible = globalThis.FILM || cam[5] < .75;")
+# ---- stereo all round (film/rig.js explains it). uH = up axis of the picture, w = half the distance between the eyes, minus for the left eye.
+# odsP: how far this eye has moved for the point at e (from the middle of the head); eyeD: where this eye is for the direction d.
+# Both follow the same rule, so points and rays agree. uQ.z = pixels of this face / pixels that sizes are measured by (the same for all faces, so nothing changes at an edge)
+ODS="""float odsR(float s){return uH.w*(1.-smoothstep(.85,.995,abs(s)));}
+vec3 odsP(vec3 e){float y=dot(e,uH.xyz);vec3 h=e-uH.xyz*y;float q=dot(h,h),r=odsR(y/sqrt(q+y*y+1e-12));q=max(q,r*r*1.0001+1e-12);return(cross(uH.xyz,h)*(r*sqrt(q-r*r))+h*(r*r))/q;}
+vec3 eyeD(vec3 d){vec3 x=cross(uH.xyz,d);return uC.xyz+uR.xyz*uR.w+x*(odsR(dot(d,uH.xyz)/length(d))/max(length(x),1e-4));}
+// a flat picture drawn on faces grows towards their edges: so must the sprites
+float spr(vec4 g){vec2 t=vec2((g.x/g.w-uP.x)*uU.w,g.y/g.w*uF.w);return uQ.z*pow(1.+dot(t,t),.75);}
+"""
+sub('ocean/core.js',"uniform vec4 U[6];","uniform vec4 U[7];\n#define uH U[6]")
+sub('ocean/core.js',"vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}",ODS+"""#if FRAG && !CAST
+vec3 eyeP(){vec2 n=gl_FragCoord.xy*uP.zw/uQ.z-1.;return eyeD(normalize(uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w)));}
+#else
+vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}
+#endif""")
+sub('ocean/core.js',"vec3 toView(vec3 p){vec3 e=p-uC.xyz;return","vec3 toView(vec3 p){vec3 e=p-uC.xyz;e-=odsP(e);return")
+sub('ocean/core.js',"vertexShader: head + med + GLSL_PART + GLSL_SWIM + sw + vs,","vertexShader: '#define FRAG 0\\n' + head + med + GLSL_PART + GLSL_SWIM + sw + (/gl_PointSize/.test(vs) ? vs.replace(/void main\\(\\s*\\)/, 'void main0()') + '\\nvoid main(){main0();gl_PointSize*=spr(gl_Position);}' : vs),")
+sub('ocean/core.js',"fragmentShader: head + 'out vec4 o;\\n'","fragmentShader: '#define FRAG 1\\n' + head + 'out vec4 o;\\n'")
+sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
+sub('ocean/water.js',"const BX = 56, BY = 42,","const BX = 120, BY = 120,") # the dark water's light is worked out at the corners of a net on the screen: finer, so that the faces fit
+sub('peak/camp.js',"(uR.xyz*u.x+vec3(0,1,0)*u.y)*.34;","(nrm(vec3(e.z,0,-e.x))*u.x+vec3(0,1,0)*u.y)*.34;") # the lamp's glow faces him, not the camera
+# space: rays start at eyeR(), points go through toEye(), round things are drawn square to their own direction (bill)
+P=D+'/src/shaders.js'; t=open(P).read()
+def rep(a,b,n=1):
+    global t; assert t.count(a)==n,(a,t.count(a)); t=t.replace(a,b)
+rep("uniform vec4 U[6];","uniform vec4 U[7];\n#define uH U[6]"); rep("vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}","vec3 eyeP(){return uC.xyz+uR.xyz*uR.w;}\n"+ODS)
+rep("+uU.xyz*q.y);}\n","+uU.xyz*q.y);}\nvec3 eyeR(){return eyeD(ray());}\n")
+L=t.split('\nexport const '); L=[l.replace('eyeP()','eyeR()') if re.match(r'\w+ = RAY',l) else l for l in L]; t='\nexport const '.join(L)
+rep("vec3 toView(vec3 e){return vec3(dot(e,uR.xyz),dot(e,uU.xyz),dot(e,uF.xyz));}\n","""vec3 toView(vec3 e){return vec3(dot(e,uR.xyz),dot(e,uU.xyz),dot(e,uF.xyz));}
+vec3 toEye(vec3 p){vec3 e=p-uC.xyz;return toView(e-odsP(e))-vec3(uR.w,0,0);}
+// corner q of a square round v (view axes) that faces the eye and reaches the angle a (as a tangent)
+vec4 bill(vec3 v,vec2 q,float a){float l=length(v);vec3 d=v/l,X=normalize(cross(toView(uH.xyz),d)+vec3(1e-5,0,0)),Y=cross(d,X);v+=(X*q.x+Y*q.y)*(a*l);return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);}
+""")
+rep("toView(pw-uC.xyz)-vec3(uR.w,0,0)","toEye(pw)",3); rep("toView(a.xyz-uC.xyz)-vec3(uR.w,0,0)","toEye(a.xyz)")
+rep("uniform vec4 B;out vec2 n;\nvec2 ext","uniform vec4 B;out vec2 n;\n#define BR (B.w+abs(uH.w))\nvec2 ext"); rep("if(dot(v,v)>B.w*B.w*1.01){","if(dot(v,v)>BR*BR*1.01){"); rep("if(v.z<-B.w){","if(v.z<-BR){"); rep("ext(v.x,v.z,B.w)/uU.w+uP.x,by=ext(v.y,v.z,B.w)/uF.w","ext(v.x,v.z,BR)/uU.w+uP.x,by=ext(v.y,v.z,BR)/uF.w")
+rep("gl_PointSize=rp*2.;gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);","gl_Position=vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,0,v.z);gl_PointSize=rp*2.*spr(gl_Position);")
+# distance instead of depth, which changes from face to face
+rep("px=max(v.z,1e-3)*uF.w*uP.w,rx","dv=length(v),px=dv*uF.w*uP.w,rx"); rep("float fd=smoothstep(.15,.4,v.z/uP.y)*hid*ed;","float fd=smoothstep(.15,.4,dv/uP.y)*hid*ed;"); rep("if(v.z<=0.||al<.004)","if(v.z<-.3*dv||al<.004)")
+rep("vec3 lv=toView(l);","vec3 X=normalize(cross(uH.xyz,rd)),lv=vec3(dot(l,X),dot(l,cross(rd,X)),dot(l,rd));"); rep("smoothstep(30.,6.,v.z)),al);","smoothstep(30.,6.,dv)),al);")
+rep("s=vec4(lv,rp);\n  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);","s=vec4(lv,rp);\n  gl_Position=bill(v,q,rp*uF.w*uP.w);")
+rep("smoothstep(.2,.75,v.z/uP.y);","smoothstep(.2,.75,length(v)/uP.y);"); rep("if(v.z<=.05||R<=0.)","if(v.z<-.5*length(v)||R<=0.)")
+rep("  float rp=R*1.04/(v.z*uF.w*uP.w);\n  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);","  gl_Position=bill(v,q,R*1.04/length(v));")
+rep("to=normalize(c.xyz-eyeP());\n  vec3 X=normalize(cross(uU.xyz,to)),Y=cross(to,X);if(dot(X,uR.xyz)<0.)X=-X;","e0=c.xyz-uC.xyz,to=normalize(e0-odsP(e0));\n  vec3 X=normalize(cross(uH.xyz,to)),Y=cross(to,X);")
+rep("sc=760./max(v.z,1.)","sc=760./max(length(v),1.)"); rep("smoothstep(.2,.45,v.z/uP.y)","smoothstep(.2,.45,length(v)/uP.y)"); rep("sc=1050./max(v.z,1.)","sc=1050./max(length(v),1.)")
+rep("  gl_Position=vec4(v.x/uU.w+v.z*(uP.x+q.x*rp*uP.z),v.y/uF.w+v.z*q.y*rp*uP.w,0,v.z);\n  if(v.z<=0.)","  gl_Position=bill(v,q,rp*uF.w*uP.w);\n  if(v.z<-.3)")
+# constellation lines: a strip along the great circle, its width an angle
+a=t.index("  vec2 k=cor();vec4 A=cl(a),B=cl(b);"); b=t.index("export const F_LINE"); t=t[:a]+"""  vec2 k=cor();float w=uF.w*uP.w;vec3 N=normalize(cross(a,b));len=length(b-a)/w;q=vec2((k.x*.5+.5)*len,k.y*2.);gl_Position=cl((k.x<0.?a:b)+N*(k.y*2.*w));
+}`;
+"""+t[b:]
+# inside the rings the near swarm reaches as far behind him as ahead
+rep("dot(k0,GB))+.2;const float W=.42;","dot(k0,GB));const float W=.60;"); open(P,'w').write(t)
+sub('main.js',"quads(30000), mat('#define NEARBY","quads(43000), mat('#define NEARBY"); sub('main.js',"const NRK = 170,","const NRK = 226,"); sub('main.js',"z = pz - 880, S = .45;","z = pz - 880, S = .6;"); sub('main.js',"* B[11]) + .22;","* B[11]);")
+sub('main.js',"const UL = new Float32Array(24), UR = new Float32Array(24)","const UL = new Float32Array(28), UR = new Float32Array(28)")
+# ---- the clock and the camera
 sub('main.js',"const free = mode || !hasO || !head, a","const free = !globalThis.FILM && (mode || !hasO || !head), a")
 sub('main.js',"\n  eye(UL, mono ? 0 : -swap,","\n  if (globalThis.FILM) return filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);\n  eye(UL, mono ? 0 : -swap,")
 sub('main.js',"function resize() {\n","function resize() {\n  if (globalThis.FILM) return;\n")
