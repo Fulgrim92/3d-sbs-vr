@@ -38,13 +38,14 @@ public class MainActivity extends Activity implements View.OnClickListener {
         v.addView(note);
         LinearLayout b = new LinearLayout(this);
         b.setGravity(Gravity.CENTER);
-        String[] n = { "Start the film", "Add films", "Draw on a computer" };
+        String[] n = { "Start the film", "Fit to my eyes", "Add films", "Draw on a computer" };
+        int[] id = { 1, 4, 2, 3 };
         for (int i = 0; i < n.length; i++) {
             Button k = new Button(this);
             k.setText(n[i]);
             k.setAllCaps(false);
             k.setTextSize(i == 0 ? 20 : 15);
-            k.setId(i + 1);
+            k.setId(id[i]);
             k.setOnClickListener(this);
             b.addView(k);
         }
@@ -59,13 +60,14 @@ public class MainActivity extends Activity implements View.OnClickListener {
         films = new Films(this);
         int n = films.count();
         String err = getSharedPreferences("film", 0).getString("error", "");
-        note.setText((n == 0 ? "No films yet. Download the scenes, then press Add films." : n + " of " + Films.N + " scenes ready. Press Start, then put the phone into the headset. Look down for the menu.") + (err.isEmpty() ? "" : "\nLast time: " + err));
+        note.setText((n == 0 ? "No films yet. Download the scenes, then press Add films." : n + " of " + Films.N + " scenes ready. Press Start, then put the phone into the headset. Inside, look down for the menu; Adjust fits the picture to your eyes.") + (err.isEmpty() ? "" : "\nLast time: " + err));
         findViewById(1).setEnabled(n > 0);
+        findViewById(4).setEnabled(n > 0);
     }
 
     @Override
     public void onClick(View v) {
-        if (v.getId() == 1) { getSharedPreferences("film", 0).edit().remove("error").apply(); startActivity(new Intent(this, FilmActivity.class)); }
+        if (v.getId() == 1 || v.getId() == 4) { android.content.SharedPreferences.Editor e = getSharedPreferences("film", 0).edit().remove("error"); if (v.getId() == 4) e.remove("fitted"); e.apply(); startActivity(new Intent(this, FilmActivity.class)); }
         if (v.getId() == 2) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
         if (v.getId() == 3) startActivity(new Intent(this, LinkActivity.class));
     }

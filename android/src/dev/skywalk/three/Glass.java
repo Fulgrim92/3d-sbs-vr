@@ -10,25 +10,33 @@ class Glass {
     /** head = first line; the film comes either from the video chip or, in tests, from an ordinary picture */
     static String frag(boolean chip) {
         return (chip ? "#extension GL_OES_EGL_image_external:require\n" : "") + "precision highp float;varying vec2 n;uniform " + (chip ? "samplerExternalOES" : "sampler2D") + " v;uniform sampler2D p;uniform mat3 H;uniform mat4 M;"
-            + "uniform vec4 L,F,T;" // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, dot shown
+            + "uniform vec4 L,F,T,G;" // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, menu lifted by, dot shown; G = middle of the picture, height between the eyes, size, step of the fitting
+            + "float ln(float a){return smoothstep(.0065,.0035,abs(a));}float in2(float a,float b,float c){return step(b,a)*step(a,c);}"
             + "vec4 lay(vec2 t,float a){vec4 c=texture2D(p,t);return c*a;}"
             + "void main(){"
             + "float e=step(.5,n.x),s=1.-2.*e;vec2 k=vec2((n.x*2.-e)*2.-1.,n.y*2.-1.);"
             // the lens stretches the picture outwards, so it is squeezed by the same amount first
-            + "vec2 q=vec2((k.x-s*L.x)*L.y,k.y*L.z);float r=dot(q,q);q*=1.+L.w*r*(1.+.35*r);float R=length(q);"
+            + "vec2 q=vec2((k.x-s*L.x)*L.y,(k.y-G.x-s*G.y)*L.z);float r=dot(q,q);q*=1.+L.w*r*(1.+.35*r);float R=length(q);q/=G.z;"
             + "if(R>1.25){gl_FragColor=vec4(0.,0.,0.,1.);return;}"
             + "vec3 d=H*normalize(vec3(q,1.));float x=atan(d.x,d.z),y=asin(clamp(d.y,-1.,1.));"
             + "float o=abs(e-T.y);vec2 u=vec2((clamp(x/3.14159265+.5,.0006,.9994)+o)*.5,clamp(y/3.14159265+.5,.0006,.9994));"
             + "vec3 c=texture2D(v,(M*vec4(u,0.,1.)).xy).rgb*smoothstep(1.565,1.46,abs(x))*F.x;"
+            // the patterns of the fitting; in the first two each eye sees its own half
+            + "float f=G.w,one=f>.5&&f<2.5?1.-e:1.,up=f>.5?.66:0.;vec3 tint=e<.5?vec3(1.,.85,.25):vec3(.35,.75,1.);"
+            + "if(f>.5&&f<4.5){c=vec3(0.);vec2 j=abs(q);"
+            + "if(f<1.5)c=vec3(.4)*ln(q.y)*in2(j.x,.14,.5)+tint*ln(q.x)*in2(q.y*s,.05,.2);"
+            + "else if(f<2.5)c=vec3(.4)*ln(q.x)*in2(-q.y,.08,.5)+tint*ln(q.y)*in2(-q.x*s,.05,.3);"
+            + "else if(f<3.5){float z=length(q);c=vec3(.6)*(ln(abs(fract(z/.2+.5)-.5)*.2)*step(.1,z)*(z<.3?1.:.6)+(ln(q.x)+ln(q.y))*step(z,.1));}"
+            + "else{vec2 z=abs(fract(q/.2+.5)-.5)*.2;c=vec3(.35,.45,.6)*max(ln(z.x),ln(z.y))*(max(j.x,j.y)>.3?1.:.4);}}"
             + "float m=x-T.x;m=atan(sin(m),cos(m))-s*.012;"
-            + "if(F.y>0.&&abs(m)<" + LONG + "&&y<" + HIGH + "&&y>" + LOW + "){vec4 a=lay(vec2(m/" + LONG * 2 + "+.5,(" + CAP + ".+(" + HIGH + "-y)/" + (HIGH - LOW) + "*" + MENU + ".)/" + SIZE + ".),F.y);c=c*(1.-a.a)+a.rgb;}"
-            + "float w=q.x-s*.012;if(F.z>0.&&abs(w)<" + CW + "&&q.y<" + CT + "&&q.y>" + CB + "){vec4 a=lay(vec2(w/" + CW * 2 + "+.5,(" + CT + "-q.y)/" + (CT - CB) + "*" + CAP + "./" + SIZE + ".),F.z);c=c*(1.-a.a)+a.rgb;}"
+            + "if(F.y>0.&&abs(m)<" + LONG + "&&y-T.z<" + HIGH + "&&y-T.z>" + LOW + "){vec4 a=lay(vec2(m/" + LONG * 2 + "+.5,(" + CAP + ".+(" + HIGH + "-y+T.z)/" + (HIGH - LOW) + "*" + MENU + ".)/" + SIZE + ".),F.y);c=c*(1.-a.a)+a.rgb;}"
+            + "float w=q.x-(f>.5?0.:s*.012);if(F.z*one>0.&&abs(w)<" + CW + "&&q.y-up<" + CT + "&&q.y-up>" + CB + "){vec4 a=lay(vec2(w/" + CW * 2 + "+.5,(" + CT + "-q.y+up)/" + (CT - CB) + "*" + CAP + "./" + SIZE + ".),F.z);c=c*(1.-a.a)+a.rgb;}"
             // the dot that shows where he looks, with a ring that fills while he waits
-            + "if(T.w>0.){float z=length(vec2(w,q.y)),g=atan(w,q.y)/6.2831853;g=g<0.?g+1.:g;float a=smoothstep(.009,.006,z)+smoothstep(.006,.003,abs(z-.038))*(g<F.w?1.:.28);c=mix(c,vec3(.85,.92,1.),min(a,1.)*T.w);}"
+            + "if(T.w>0.){float z=length(vec2(w,q.y)),g=atan(w,q.y)/6.2831853;g=g<0.?g+1.:g;float a=smoothstep(.009,.006,z)+smoothstep(.006,.003,abs(z-.038))*(g<F.w?1.:.28);c=mix(c,vec3(.85,.92,1.),min(a,1.)*T.w*one);}"
             + "gl_FragColor=vec4(c*smoothstep(1.25,1.15,R),1.);}";
     }
 
-    float spacing, bend = .35f, wide, high;
+    float spacing, bend = .35f, wide, high, tilt, middle, zoom = 1; // tilt = how much higher the left eye's picture sits, because phones lie crooked in their holders
     private final float mm;
     Glass(float mm) { this.mm = mm; spacing = Math.max(0, Math.min(.4f, 1 - 61.5f / (mm / 2))); }
     /** screen in pixels: slopes from the middle of one eye's half to its edges, for a lens of 43 mm */

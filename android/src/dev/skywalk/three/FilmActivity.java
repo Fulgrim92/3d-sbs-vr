@@ -18,9 +18,11 @@ import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.View;
 import android.view.WindowManager;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 
 /** Shows the films in the headset. */
-public class FilmActivity extends Activity implements SensorEventListener {
+public class FilmActivity extends Activity implements SensorEventListener, TextToSpeech.OnInitListener, Runnable {
     private GLSurfaceView view;
     private Show show;
     private SensorManager sm;
@@ -28,6 +30,9 @@ public class FilmActivity extends Activity implements SensorEventListener {
     private final Eye eye = new Eye();
     private boolean flip, know;
     private long seen;
+    private TextToSpeech voice;
+    private boolean talks;
+    private volatile String word = "";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -48,6 +53,33 @@ public class FilmActivity extends Activity implements SensorEventListener {
         view.setPreserveEGLContextOnPause(false);
         view.setRenderer(show);
         setContentView(view);
+        // the phone's own voice reads the fitting aloud; without one the words are only shown
+        try {
+            voice = new TextToSpeech(this, this);
+        } catch (RuntimeException e) { voice = null; }
+    }
+
+    /** the phone's voice is ready, or there is none */
+    @Override
+    public void onInit(int s) {
+        if (s != TextToSpeech.SUCCESS || voice == null) return;
+        try { talks = voice.setLanguage(Locale.US) >= TextToSpeech.LANG_AVAILABLE; voice.setSpeechRate(.92f); } catch (RuntimeException e) { talks = false; }
+        if (!word.isEmpty()) run();
+    }
+
+    /** reads aloud, whatever was being said before stops; "" = silence */
+    void speak(String s) { word = s; runOnUiThread(this); }
+    @Override
+    public void run() {
+        String s = word;
+        if (voice == null || !talks) return;
+        try { if (s.isEmpty()) voice.stop(); else voice.speak(s, TextToSpeech.QUEUE_FLUSH, null, "fit"); } catch (RuntimeException e) { talks = false; }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voice != null) { try { voice.shutdown(); } catch (RuntimeException e) { } voice = null; }
+        super.onDestroy();
     }
 
     /** Long side of the screen in millimetres; the Poco X3's when the phone reports nonsense. */
@@ -109,6 +141,7 @@ public class FilmActivity extends Activity implements SensorEventListener {
     @Override
     protected void onPause() {
         if (sm != null) sm.unregisterListener(this);
+        speak("");
         view.onPause(); // the drawing thread has stopped after this
         show.rest();
         super.onPause();
