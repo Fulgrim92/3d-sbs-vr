@@ -4,6 +4,7 @@
 import { ground as SITE } from '../peak/site.js';
 import { ride as SURF } from '../surf/ride.js';
 import { ride as SKI } from '../ski/ride.js';
+import { ride as SALMON } from '../salmon/ride.js';
 export const PATHS = [
   // Coral Garden: along the sand channel, a stop for turtle and manta, then on through the arch and out over the edge of the reef
   [[0, 0, .05, -2.3], [10, .05, 0, -1.2], [22, .1, 0, 0], [36, .3, .02, 1.4], [49, .45, .05, 2.8], [57, .55, -.10, 4.6], [64.5, .62, -.40, 6.9], [74, .66, -.45, 9.5], [82, .80, -.28, 11.6], [91, 1.0, -.05, 13.0], [101, .9, .25, 14.9], [110, .85, .45, 16.4]],
@@ -25,7 +26,7 @@ const K = PATHS.map((p) => { // position and speed at every key
 const foot = (x, z) => (SITE(x, z) * 2 + SITE(x + .8, z) + SITE(x - .8, z) + SITE(x, z + .8) + SITE(x, z - .8)) / 6;
 // place of the viewer in dive k, t seconds after arrival, into V[0..2]
 export function along(k, t, V) {
-  if (k > 4) { (k == 5 ? SURF : SKI)(t, V); return; } // The Wave and The Descent have ways of their own
+  if (k > 4) { (k == 5 ? SURF : k == 7 ? SALMON : SKI)(t, V); return; } // The Wave and The Descent have ways of their own
   const a = K[k], n = a.length / 7; let i = 0; while (i < n - 2 && t > a[i * 7 + 7]) i++;
   const o = i * 7, q = o + 7, T = a[q] - a[o], u = Math.min(1, Math.max(0, (t - a[o]) / T)), u2 = u * u, u3 = u2 * u, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
   for (let c = 0; c < 3; c++) V[c] = a[o + 1 + c] * (1 - h2) + a[q + 1 + c] * h2 + (a[o + 4 + c] * h1 + a[q + 4 + c] * h3) * T;

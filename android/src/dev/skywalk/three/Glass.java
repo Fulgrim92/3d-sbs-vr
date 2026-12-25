@@ -2,7 +2,7 @@ package dev.skywalk.three;
 
 /** The one small program that the graphics chip runs, and the shape of the lenses. */
 class Glass {
-    static final float LONG = .82f, HIGH = -.44f, LOW = -1.02f; // the menu: half its width and its top and bottom edge, in radians
+    static final float LONG = .82f, TALL = .29f, MIDST = -.73f; // the menu: half its width and height as slopes from its middle, which hangs this far down (radians) before it is moved to where he looks
     static final float CW = .74f, CT = -.08f, CB = -.58f; // the caption: half width, top and bottom, as slopes from the middle of the view
     static final int SIZE = 1024, CAP = 346, MENU = 362; // the picture that holds both: the caption's height and, below it, the menu's
 
@@ -10,7 +10,7 @@ class Glass {
     /** head = first line; the film comes either from the video chip or, in tests, from an ordinary picture */
     static String frag(boolean chip) {
         return (chip ? "#extension GL_OES_EGL_image_external:require\n" : "") + "precision highp float;varying vec2 n;uniform " + (chip ? "samplerExternalOES" : "sampler2D") + " v;uniform sampler2D p;uniform mat3 H;uniform mat4 M;"
-            + "uniform vec4 L,F,T,G;" // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, menu lifted by, dot shown; G = middle of the picture, height between the eyes, size, step of the fitting
+            + "uniform vec4 L,F,T,G;uniform vec2 B;" // B = the little bar: how full, how visible; // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, height of its middle (radians), dot shown; G = middle of the picture, height between the eyes, size, step of the fitting
             + "float ln(float a){return smoothstep(.0065,.0035,abs(a));}float in2(float a,float b,float c){return step(b,a)*step(a,c);}"
             + "vec4 lay(vec2 t,float a){vec4 c=texture2D(p,t);return c*a;}"
             + "void main(){"
@@ -28,11 +28,13 @@ class Glass {
             + "else if(f<2.5)c=vec3(.4)*ln(q.x)*in2(-q.y,.08,.5)+tint*ln(q.y)*in2(-q.x*s,.05,.3);"
             + "else if(f<3.5){float z=length(q);c=vec3(.6)*(ln(abs(fract(z/.2+.5)-.5)*.2)*step(.1,z)*(z<.3?1.:.6)+(ln(q.x)+ln(q.y))*step(z,.1));}"
             + "else{vec2 z=abs(fract(q/.2+.5)-.5)*.2;c=vec3(.35,.45,.6)*max(ln(z.x),ln(z.y))*(max(j.x,j.y)>.3?1.:.4);}}"
-            + "float m=x-T.x;m=atan(sin(m),cos(m))-s*.012;"
-            + "if(F.y>0.&&abs(m)<" + LONG + "&&y-T.z<" + HIGH + "&&y-T.z>" + LOW + "){vec4 a=lay(vec2(m/" + LONG * 2 + "+.5,(" + CAP + ".+(" + HIGH + "-y+T.z)/" + (HIGH - LOW) + "*" + MENU + ".)/" + SIZE + ".),F.y);c=c*(1.-a.a)+a.rgb;}"
+            + "if(F.y>0.){float i=d.x*sin(T.x)+d.z*cos(T.x),z=d.y*sin(T.z)+i*cos(T.z);vec2 m=vec2(d.x*cos(T.x)-d.z*sin(T.x),d.y*cos(T.z)-i*sin(T.z))/max(z,.01);m.x-=s*.012;"
+            + "if(z>.1&&abs(m.x)<" + LONG + "&&abs(m.y)<" + TALL + "){vec4 a=lay(vec2(m.x/" + LONG * 2 + "+.5,(" + CAP + ".+(.5-m.y/" + TALL * 2 + ")*" + MENU + ".)/" + SIZE + ".),F.y);c=c*(1.-a.a)+a.rgb;}}"
             + "float w=q.x-(f>.5?0.:s*.012);if(F.z*one>0.&&abs(w)<" + CW + "&&q.y-up<" + CT + "&&q.y-up>" + CB + "){vec4 a=lay(vec2(w/" + CW * 2 + "+.5,(" + CT + "-q.y+up)/" + (CT - CB) + "*" + CAP + "./" + SIZE + ".),F.z);c=c*(1.-a.a)+a.rgb;}"
             // the dot that shows where he looks, with a ring that fills while he waits
             + "if(T.w>0.){float z=length(vec2(w,q.y)),g=atan(w,q.y)/6.2831853;g=g<0.?g+1.:g;float a=smoothstep(.009,.006,z)+smoothstep(.006,.003,abs(z-.038))*(g<F.w?1.:.28);c=mix(c,vec3(.85,.92,1.),min(a,1.)*T.w*one);}"
+            // the bar that fills before the menu opens: thin, just under the middle of the view
+            + "if(B.y>0.){vec2 z=vec2(q.x-s*.012,q.y+.13);float l=length(vec2(max(abs(z.x)-.085,0.),z.y)),a=smoothstep(.0045,.0025,l);c*=1.-.6*B.y*smoothstep(.02,.003,l);c=mix(c,vec3(.92,.96,1.),a*B.y*(z.x<-.0885+.177*B.x?.95:.28));}"
             + "gl_FragColor=vec4(c*smoothstep(1.25,1.15,R),1.);}";
     }
 

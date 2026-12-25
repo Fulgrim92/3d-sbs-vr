@@ -60,7 +60,7 @@ public class MainActivity extends Activity implements View.OnClickListener {
         films = new Films(this);
         int n = films.count();
         String err = getSharedPreferences("film", 0).getString("error", "");
-        note.setText((n == 0 ? "No films yet. Download the scenes, then press Add films." : n + " of " + Films.N + " scenes ready. Press Start, then put the phone into the headset. Inside, look down for the menu; Adjust fits the picture to your eyes.") + (err.isEmpty() ? "" : "\nLast time: " + err));
+        note.setText((n == 0 ? "No films yet. Download the scenes, then press Add films." : n + " scenes ready. Press Start, then put the phone into the headset.\nMenu: look down and hold still until the small bar is full.") + (err.isEmpty() ? "" : "\nLast time: " + err));
         findViewById(1).setEnabled(n > 0);
         findViewById(4).setEnabled(n > 0);
     }

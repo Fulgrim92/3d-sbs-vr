@@ -4,7 +4,7 @@ package dev.skywalk.three;
 class Fit {
     static final int WIDTH = 1, HEIGHT = 2, MIDDLE = 3, EDGES = 4, SIZE = 5, CHECK = 6;
     static final float HOLD = 3, READ = 3, HEAR = 7; // seconds: to hold still, to read before the head counts, and to hear it all before holding still counts
-    static final String[] TITLE = { "", "One line", "Same height", "Middle", "Straight lines", "Size", "Is it one clear picture?" };
+    static final String[] TITLE = { "", "Yellow above blue", "Same height", "Rings in the middle", "Straight lines", "Size", "Is it one clear picture?" };
     static final String[] TEXT = { "",
         "Turn your head slowly left or right, until yellow stands exactly above blue. Then hold still.",
         "Nod slowly up or down, until yellow and blue are at the same height. Then hold still.",
@@ -12,6 +12,7 @@ class Fit {
         "Turn your head slowly left or right, until the lines near the edge look straight. Then hold still.",
         "Turn right for a bigger picture, left for a smaller one. Then hold still.",
         "Is it one clear picture? Look a little down and rest your eyes on Keep, Again or Undo." };
+    static final String[] SHORT = { "", "Turn slowly left or right, then hold still", "Nod slowly, then hold still", "Nod slowly, then hold still", "Turn slowly left or right, then hold still", "Turn slowly left or right, then hold still", "" }; // on the picture; the voice says it in full
     private static final float[] LOW = { 0, 0, -.1f, -.18f, 0, .75f }, HIGH = { 0, .4f, .1f, .18f, .8f, 1.3f }, GAIN = { 0, .55f, .23f, .5f, 1.15f, .9f }; // gain per radian of the head
 
     int step; // 0 = no fitting

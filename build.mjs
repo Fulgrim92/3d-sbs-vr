@@ -13,7 +13,7 @@ const own = { name: 'own', setup(b) {
     if (!a.path.startsWith(path.join(dir, 'src') + path.sep)) return;
     let s = fs.readFileSync(a.path, 'utf8');
     if (!keep) s = s.replace(/^\s*\/\/DBG\n[\s\S]*?^\s*\/\/DBG\n/gm, '');
-    if (/(bake|shaders)\.js$|[\\/](ocean|peak|ski|surf)[\\/]/.test(a.path)) s = s.replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`');
+    if (/(bake|shaders)\.js$|[\\/](ocean|peak|ski|surf|salmon)[\\/]/.test(a.path)) s = s.replace(/\/\*glsl\*\/`([^`]*)`/g, (_, c) => '`' + glsl(c) + '`');
     return { contents: s, loader: 'js' };
   });
 } };
