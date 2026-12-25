@@ -55,12 +55,12 @@ const F_AIR = COMMON + /*glsl*/`
 vec3 skyR(vec3 R,float b){b=mix(5.5,b,smoothstep(-.02,.24,R.y));vec3 c=skyB(vec3(R.x,max(R.y,.03),R.z),b);return R.y<.06?mix(c,vec3(.025,.11,.16),smoothstep(.06,-.28,R.y)):c;}
 void main(){
   get();vec3 V=eyeP()-P;float D=length(V);V/=D;vec3 n0=nrm(N);if(dot(n0,V)<.02)n0=normalize(n0+V*(.03-dot(n0,V)));
-  float wall=c.w,s=a.y,X=P.x+SHORE,t=AGE,on=b.w; // on = 1 on the face and the inside of the lip, 0 on the open sea and on the outside
+  float s=a.y,far=smoothstep(-28.,-62.,s),wall=c.w*(1.-.5*far),X=P.x+SHORE,t=AGE,on=b.w; // on = 1 on the face and the inside of the lip, 0 on the open sea and on the outside
   vec3 U=normalize(vec3(-n0.y,n0.x,0.)+1e-5),Zt=normalize(vec3(0,0,1)-n0*n0.z); // up the face, and along the wave
   // how far the pattern slides past the eye while the shutter is open
   vec3 mv=vec3(0,0,-W[15].x);float bl=length(mv-V*dot(mv,V))*.006;
   // ---- small waves: on the open sea the live ones, on the face ribs and ripples that are drawn up it
-  vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x),sl=vec2(0);float rough=.07,c0=dot(n0,V),lq=lodOf(7.,D,c0,bl/7.),lf=lodOf(3.,D,c0,bl/3.),f0=0.,fr=0.,cov=b.x;
+  vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x+(.10+.9*far)*(.5*sin(a.x*.8+1.9*sin(P.z*.31))+.25*sin(a.x*1.9+P.z*.83))),sl=vec2(0);float rough=.07,c0=dot(n0,V),lq=lodOf(7.,D,c0,bl/7.),lf=lodOf(3.,D,c0,bl/3.),f0=0.,fr=0.,cov=b.x;
   float wk=exp(-max(b.z,0.)*.45)*smoothstep(-.02,.22,b.z)*smoothstep(9.,5.,b.z),ww=.16+.22*sqrt(max(b.z,0.)),wv=b.y/ww;
   cov=max(cov,wk*(.75*exp(-wv*wv*.7)+.5*exp(-sq(abs(wv)-1.5)*5.)));
   float th=mix(1.05,.02,cov),wd=.16+.10*cov+.03*max(lq,0.); // foam shows where the pattern rises above th
@@ -74,7 +74,7 @@ void main(){
     float ms=.5+.5*sin(f1.y*.83+1.3*sin(f1.x*.31+f1.y*.21))*sin(f1.x*.52-f1.y*.17+1.7*sin(f1.y*.37));
     sl+=wall*(r1/vec2(9.,4.6)*vec2(.28,.17)*mix(1.,.3,smoothstep(5.,30.,D))*(.35+.9*ms)+r2/vec2(2.9,1.3)*.05);
     if(cov>.01){f0=textureLod(tF,f1/vec2(7.,2.6),max(lf+.2,0.)).r*wall;if(f0+.06>th-wd*.3||wk>.01)fr=textureLod(tF,f1/vec2(2.2,1.1),max(lf+2.4,0.)).a*wall;} }
-  if(wk>.01)f0=max(f0,textureLod(tF,f1/vec2(1.9,.95)+.4,max(lf+1.,0.)).r*sat(wk*3.));
+  if(wk>.01)f0=max(f0,textureLod(tF,f1/vec2(1.9,.95)+.4,max(lf+1.,0.)).r*sat(wk*3.)*exp(-wv*wv*.3));
   if(cov>.01&&wall<.998){f0+=textureLod(tF,q/5.5,max(lq+.35,0.)).r*(1.-wall);if(f0+.06>th-wd*.3)fr+=textureLod(tF,q/1.7,max(lq+3.6,0.)).a*(1.-wall);}
   sl.x+=wk*wv*exp(-wv*wv)*.5;
   vec3 n=normalize(n0-U*sl.x-Zt*sl.y);if(dot(n,V)<.01)n=normalize(n+V*(.02-dot(n,V)));
