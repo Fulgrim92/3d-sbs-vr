@@ -42,19 +42,19 @@ export const shape = (t, S) => { S.open = at(OPEN, t); S.long = at(LONG, t); S.s
 export const under = (t) => (t > T_IN ? 1 : 0), speed = (t) => at(VZ, t);
 
 // his way: first he floats, then he slides down and climbs the face at the height wanted. Worked out once in small steps and softened
-const EX = new Float64Array(N), EY = new Float64Array(N), BX = new Float64Array(N), BY = new Float64Array(N), S = {}, Q = new Float64Array(NC * 2);
+const EX = new Float64Array(N), EY = new Float64Array(N), BX = new Float64Array(N), BY = new Float64Array(N), LA = new Float64Array(N), S = {}, Q = new Float64Array(NC * 2);
 {
   const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   for (let i = 0; i < N; i++) {
     const t = i * DT; if (i % 2) continue; shape(t, S); const z = Z[i], cx = S.cx, k = ease(16.8, 19.4, t); sect(z, S, Q);
     let x = 0, y = 0, nx = 0, ny = 1;
     if (k < 1) y = top(Q, -cx, S, z); // floating
-    if (k > 0) { let j = TROUGH; const h = UP[i]; while (j < WALL - 2 && Q[j * 2 + 1] < h) j++; j = Math.max(j, TROUGH + 1); const a = j * 2 - 2, f = Math.min(1, Math.max(0, (h - Q[a + 1]) / Math.max(1e-4, Q[a + 3] - Q[a + 1]))), px = Q[a] + (Q[a + 2] - Q[a]) * f, py = Q[a + 1] + (Q[a + 3] - Q[a + 1]) * f, dx = Q[a + 2] - Q[a], dy = Q[a + 3] - Q[a + 1], l = Math.hypot(dx, dy) || 1; x = (px + cx) * k; y += (py + rest(px + cx, z, S) - y) * k; nx = dy / l * k; ny = 1 + (-dx / l - 1) * k; }
+    if (k > 0) { let j = TROUGH; const h = UP[i]; while (j < WALL - 2 && Q[j * 2 + 1] < h) j++; j = Math.max(j, TROUGH + 1); const a = j * 2 - 2, f = Math.min(1, Math.max(0, (h - Q[a + 1]) / Math.max(1e-4, Q[a + 3] - Q[a + 1]))), px = Q[a] + (Q[a + 2] - Q[a]) * f, py = Q[a + 1] + (Q[a + 3] - Q[a + 1]) * f, dx = Q[a + 2] - Q[a], dy = Q[a + 3] - Q[a + 1], l = Math.hypot(dx, dy) || 1; x = (px + cx) * k; y += (py + rest(px + cx, z, S) - y) * k; nx = dy / l * k; ny = 1 + (-dx / l - 1) * k; let q = 0; for (let i = TROUGH + 1; i < j; i++) q += Math.hypot(Q[i * 2] - Q[i * 2 - 2], Q[i * 2 + 1] - Q[i * 2 - 1]); LA[i] = q + l * f; }
     BX[i] = x; BY[i] = y; const st = ease(19, 21.5, t), cr = ease(56, 60, t) * (1 - ease(88, 91, t)); // sits, stands, crouches
     const e = .88 + .62 * st - .30 * cr; EX[i] = x + nx * (.38 * st + .02 * cr); EY[i] = y + e;
   }
-  for (const A of [EX, EY, BX, BY]) for (let i = 1; i < N - 1; i += 2) A[i] = (A[i - 1] + A[i + 1]) / 2;
-  EX.set(soft(EX, .3)); EY.set(soft(EY, .3)); BX.set(soft(BX, .22)); BY.set(soft(BY, .22));
+  for (const A of [EX, EY, BX, BY, LA]) for (let i = 1; i < N - 1; i += 2) A[i] = (A[i - 1] + A[i + 1]) / 2;
+  EX.set(soft(EX, .3)); EY.set(soft(EY, .3)); BX.set(soft(BX, .22)); BY.set(soft(BY, .22)); LA.set(soft(LA, .22));
   // from 87.5 s on he lets go: the wall comes over him and he sinks
   const i0 = Math.round(87.4 / DT), dn = track([[0, 0], [87.4, 0], [89.4, .1], [91.5, 2.0], [94, 3.7], [98, 5.0], [104, 5.6], [110, 5.6]], .5); for (let i = i0; i < N; i++) { const k = ease(87.4, 90, i * DT); EX[i] += (-.1 - EX[i]) * k; EY[i] += (1.0 - EY[i]) * k; EY[i] -= dn[i]; }
 }
@@ -68,4 +68,5 @@ const S2 = {}, Q2 = new Float64Array(NC * 2);
 export function surface(x, z, t) { shape(t, S2); const u = x - S2.cx; if (u > CORE[0] || u < CORE[1]) return rest(x, z, S2); sect(z, S2, Q2); return top(Q2, u, S2, z); }
 export function ride(t, V) { V[0] = at(EX, t); V[1] = at(EY, t); V[2] = at(Z, t); }
 export function board(t, V) { V[0] = at(BX, t); V[1] = at(BY, t); V[2] = at(Z, t); }
+export { LA as arcs }; // where the board is, in metres along the skin of the water from the trough
 export const END = [at(EX, LEN), at(EY, LEN), at(Z, LEN)], EYE = 1.5;
