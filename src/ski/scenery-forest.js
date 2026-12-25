@@ -37,15 +37,15 @@ function tree(k, lod, seed) {
     return [S, T]; }
   const cr = lod == 0, up = [0, 1, 0]; let y = K.y0, a0 = R() * 6.283; const leader = K.snag ? H * .9 : H - .35;
   while (y < leader) {
-    const t = (y - K.y0) / (H - K.y0), n = Math.max(3, Math.round(K.nb * (t > .85 ? .7 : 1)));
-    for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - .5) * .45) / n * 6.283, yy = y + (R() - .5) * K.dy * .7, X = axis(yy), L = Math.max(.12, K.reach * prof(t) * (.78 + .34 * R())), rise = mix(.10, .75, t * t) + (R() - .5) * .16, dro = K.droop * (1.15 - .5 * t) * (.8 + .4 * R()), W = Math.min(L * .55, K.w * L * (.8 + .45 * R()) + .10), th = K.snow * (.65 + .6 * R()) * Math.min(1, .35 + L * .6), ca = Math.cos(a), sa = Math.sin(a), s = R() * 99, open = mix(.42, 1, t) * (K.bare ? 1.4 : 1);
+    const t = (y - K.y0) / (H - K.y0), n = Math.max(3, Math.round((K.nb + (K.bare ? 0 : 2)) * (t > .8 ? .65 : 1)));
+    for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - .5) * .45) / n * 6.283, yy = y + (R() - .5) * K.dy * .7, X = axis(yy), L = Math.max(.12, K.reach * prof(t) * (.62 + .52 * R()) * (R() < .06 ? .5 : 1)), rise = mix(.10, .75, t * t) + (R() - .5) * .16, dro = K.droop * (1.15 - .5 * t) * (.8 + .4 * R()), W = Math.min(L * .5, K.w * .70 * L * (.75 + .5 * R()) + .09), th = K.snow * (.65 + .6 * R()) * Math.min(1, .35 + L * .6), ca = Math.cos(a), sa = Math.sin(a), s = R() * 99, open = mix(.42, 1, t) * (K.bare ? 1.4 : 1);
       const C = (u) => [ca * L * u, L * (rise * u - dro * u * u), sa * L * u], shp = (u) => Math.pow(Math.sin(Math.min(1, u * .93 + .05) * 3.1416 * .86 + .22), .75), at = (u, v, w, dy) => { const c = C(u); return [X[0] + c[0] - sa * v * w, X[1] + c[1] + dy, X[2] + c[2] + ca * v * w]; };
       // the snow: loaded where the branch is broad, lumps where twigs carry it, bare gaps near the trunk
-      const nu = cr ? 7 : 3, nv = cr ? 4 : 2; if (K.snow > .04 || cr) grid(S, nu, nv, (p, q) => { const u = .10 + .92 * p, v = q * 2 - 1, lob = 1 + .24 * Math.sin(u * 15 + s) * Math.abs(v) + .3 * vn(u * 4, v * 1.3 + s, s), w = W * shp(u) * lob * .88, c = Math.sqrt(Math.max(0, 1 - v * v)), e = p == 0 || p == 1 ? 0 : 1, h = th * c * (.75 + .7 * vn(u * 3.3 + s, v * 2.1, s)) * (e ? 1 : .15), P = at(u, v, w, h - .42 * w * Math.abs(v) ** 1.6 * (.6 + dro) + (e ? 0 : -.03)); return [...P, open * mix(.45, 1, u) * mix(.75, 1, c), 0, 1, (1 - c) * .8 + (e ? 0 : .2)]; }, -1);
-      const fr = K.bare ? .8 : R() * .25, ao = open * .75, fu = cr ? 5 : 2, W2 = W * 1.32 + .05;
-      grid(T, fu, 2, (p, q) => { const u = .02 + 1.10 * p, v = q * 2 - 1, w = W2 * shp(Math.min(1, u * .9)) ; return [...at(u, v, w, -.03 - .55 * w * Math.abs(v) ** 1.5 * (.6 + dro)), p, .5 + .5 * q, fr, ao * mix(.35, 1, u)]; }, -1);
-      const cu = K.cur * (.7 + .6 * R()) * Math.min(1, .3 + L * .5); if (cu > .08) for (const o of cr ? [-.55, .1, .6] : [0]) grid(T, cr ? 4 : 2, 1, (p, q) => { const u = .10 + .92 * p, w = W * shp(u); return [...at(u, o + (q ? .12 * Math.sin(u * 9 + s) : 0), w, -.02 - .42 * w * Math.abs(o) ** 1.6 - q * cu * (.75 + .25 * Math.sin(u * 7 + s))), p * Math.min(1, L * .7) + s, .48 - .48 * q, fr, ao * mix(.4, 1, u) * mix(1, .7, q)]; }); }
-    a0 += 2.4; y += K.dy * mix(1.12, .55, t) * (.85 + .3 * R()); }
+      const nu = cr ? 7 : 3, nv = cr ? 4 : 2; if (K.snow > .04 || cr) grid(S, nu, nv, (p, q) => { const u = .10 + .92 * p, v = q * 2 - 1, lob = 1 + .34 * Math.sin(u * 13 + s + v * 1.5) * Math.abs(v) + .3 * vn(u * 4, v * 1.3 + s, s), w = W * shp(u) * lob * .97, c = Math.sqrt(Math.max(0, 1 - v * v)), e = p == 0 || p == 1 ? 0 : 1, h = th * c * (.75 + .7 * vn(u * 3.3 + s, v * 2.1, s)) * (e ? 1 : .15), P = at(u, v, w, h - .62 * w * Math.abs(v) ** 1.6 * (.6 + dro) + (e ? 0 : -.03)); return [...P, open * mix(.45, 1, u) * mix(.75, 1, c), 0, 1, (1 - c) * .8 + (e ? 0 : .2)]; }, -1);
+      const fr = K.bare ? .8 : R() * .25, ao = open * .75, fu = cr ? 5 : 2, W2 = W * 1.24 + .06;
+      grid(T, fu, 2, (p, q) => { const u = .02 + 1.10 * p, v = q * 2 - 1, w = W2 * shp(Math.min(1, u * .9)) ; return [...at(u, v, w, -.03 - .78 * w * Math.abs(v) ** 1.5 * (.6 + dro)), p, .5 + .5 * q, fr, ao * mix(.35, 1, u)]; }, -1);
+      const cu = K.cur * (.7 + .6 * R()) * Math.min(1, .3 + L * .5); if (cu > .08) for (const o of cr ? [-.55, .1, .6] : [0]) grid(T, cr ? 4 : 2, 1, (p, q) => { const u = .10 + .92 * p, w = W * shp(u); return [...at(u, o + (q ? .12 * Math.sin(u * 9 + s) : 0), w, -.02 - .60 * w * Math.abs(o) ** 1.6 - q * cu * (.75 + .25 * Math.sin(u * 7 + s))), p * Math.min(1, L * .7) + s, .48 - .48 * q, fr, ao * mix(.4, 1, u) * mix(1, .7, q)]; }); }
+    a0 += 2.4; y += K.dy * mix(1.12, .55, t) * (.6 + .8 * R()); }
   // the tip
   if (!K.snag) { const x = axis(H - .5), g = K.snow * .55 + .02; grid(S, cr ? 6 : 4, cr ? 5 : 3, (u, v) => { const a = u * 6.2832, r = v == 1 ? .004 : g * (1 - v * .7) * (1 + .3 * Math.sin(v * 9 + u * 6)); return [x[0] + Math.cos(a) * r, x[1] - .1 + .95 * v, x[2] + Math.sin(a) * r, 1, 0, K.bare ? 0 : 1, 0]; }, -1); }
   return [S, T];
@@ -71,11 +71,17 @@ void main(){
 const V_TWIG = /*glsl*/`out vec3 P,N;out vec4 t;flat out float id;void main(){P=toWorld(position);N=qrot(iB,normal);t=part;id=iD.w;gl_Position=proj(P);}`;
 const F_TWIG = /*glsl*/`uniform sampler2D tT;in vec3 P,N;in vec4 t;flat in float id;
 void main(){
-  vec2 uv=t.xy;vec4 x=texture(tT,uv);float l=max(textureQueryLod(tT,uv).y,0.);float al=x.a*(1.+.35*l);if(al<.30)discard;
+  vec2 uv=t.xy;
+#if CAST
+  float l=2.;
+#else
+  float l=max(log2(pix(length(eyeP()-P))/.0021),0.);
+#endif
+  vec4 x=textureLod(tT,uv,l);float al=x.a*(1.+.35*l);if(al<.30)discard;
 #if !CAST
   vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d,n=facing(normalize(N),V);vec4 a=noid(P+id*31.,2.3,d);
   float f=sat(t.z+x.g*.55+(a.r-.5)*.5);vec3 col=mix(mix(vec3(.010,.021,.012),vec3(.040,.060,.030),x.r),vec3(.62,.66,.70),f*f*.85);if(t.z>.6)col=mix(col,vec3(.70,.72,.74),.55);
-  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,.08,.5,vec3(0)),sat((al-.42)/max(fwidth(al),.05)+.5));
+  gAO=sat(t.w);gWrap=.35;gRim=.35;gLift=2.;o=vec4(shade(col,P,normalize(n+(x.b-.5)*vec3(.6,.2,.6)),V,.08,.5,vec3(0)),sat((al-.42)*3.+.5));
 #else
   o=vec4(1);
 #endif
@@ -94,7 +100,7 @@ function log(seed, o) {
   const wood = (x, y, z) => { if (o.stump) { const q = Math.hypot(x, z), a = Math.atan2(z, x), w = r * (1 + .5 * Math.exp(-Math.max(0, y) * 5) * (1 + .4 * Math.sin(a * 5 + s))); return smax(q - w + .02 * vn(a * 6, y * 1.5, s), y - L - .10 * vn(x * 6, z * 6, s) - .12 * x, .03); }
     const w = r * (1 - .32 * (z / L + .5)), dy = y - r * .55, q = Math.hypot(x, dy), a = Math.atan2(dy, x); let d = Math.max(q - w - .035 * vn(a * 5, z * .8, s) - .015 * vn(a * 14, z * 1.5, s), Math.abs(z) - L / 2 - .12 * vn(x * 7, y * 7, s)); for (const b of st) { const t = cl((x * b[2] + dy * b[1]), 0, w + b[3]); d = smin(d, Math.hypot(x - b[2] * t, dy - b[1] * t, z - b[0]) - .045, .05); }
     if (o.root) { const e = z + L / 2; cell(a * 1.6, q * 2.2, s, C); d = smin(d, Math.max(Math.abs(e) - .16 - .1 * vn(x * 4, y * 4, s), q - .85 + .35 * sm(.0, .35, C[1] - C[0]) * sm(.3, .8, q)), .1); } return d; };
-  const snow = (x, y, z) => { if (o.stump) return smax(Math.hypot(x, (y - L - .16) * 1.25, z) - r * 1.65 - .06 * vn(x * 3, s, z * 3), L - .03 - y, .12); const w = r * (1 - .32 * (z / L + .5)), t = .26 + .10 * vn(z * .9, s, 3); return smax(Math.hypot(x * 1.02, y - r * .55 - t * .75) - w * 1.04 - t * .25, Math.max(Math.abs(z) - L / 2 + .15 + .1 * vn(z, s, 1), r * .62 - y + .05 * vn(z * 2, x * 3, s)), .12); };
+  const snow = (x, y, z) => { if (o.stump) return smax(Math.hypot(x, (y - L - .16) * 1.25, z) - r * 1.42 - .08 * vn(x * 3, s, z * 3), L - .03 - y, .12); const w = r * (1 - .32 * (z / L + .5)), t = .26 + .10 * vn(z * .9, s, 3); return smax(Math.hypot(x * 1.02, y - r * .55 - t * .75) - w * 1.04 - t * .25, Math.max(Math.abs(z) - L / 2 + .15 + .1 * vn(z, s, 1), r * .62 - y + .05 * vn(z * 2, x * 3, s)), .12); };
   const f = (x, y, z) => smin(wood(x, y, z), snow(x, y, z), .03), e = o.stump ? r * 2.2 : L / 2 + .4, u = o.stump ? r * 2.2 : 1.25; return { f, tag: (x, y, z) => (snow(x, y, z) < wood(x, y, z) ? 1 : 0), box: [-u, -.5, -e, u, (o.stump ? L + r * 2 : r * 2 + .9), e] };
 }
 
@@ -111,7 +117,7 @@ void main(){
 
 // ---- snow that slips off a branch: clumps, and the veil of powder they leave in the air. iA = where it lets go, iB = [time, age when gone, size, speed aside], place(tau) falls with drag
 const V_SLIP = /*glsl*/`uniform float uT;out vec3 P;out vec2 q;flat out float a,sd;
-void main(){float t=uT-iB.x,e=iD.w,k=iB.w;vec2 w=normalize(W[10].xy);float v=mix(2.2,6.5,k),T=v/9.8,fall=v*(t-T*(1.-exp(-t/T)));vec3 r=vec3(h31(vec3(e,1.,2.)),h31(vec3(e,3.,4.)),h31(vec3(e,5.,6.)))-.5;
+void main(){float t=uT-iB.x,e=iD.w,k=iB.w;vec2 w=normalize(W[10].xy);float v=mix(2.2,6.5,k),T=v/9.8,fall=v*(t-T*(1.-exp(-t/T)));vec3 r=h31(e*977.+3.)-.5;
   P=iA.xyz+r*vec3(1.1,.5,1.1)*(1.+t*mix(.55,.25,k))-vec3(0,fall,0)+vec3(w.x,0,w.y)*t*mix(.75,.2,k);float s=iB.z*(1.+t*mix(1.5,.3,k));a=t<0.||t>iB.y?0.:smoothstep(0.,.10,t)*pow(1.-t/iB.y,1.5)*mix(.30,.8,k);sd=e;
   vec3 V=normalize(eyeP()-P),X=normalize(cross(vec3(0,1,0),V)),Y=cross(V,X);q=position.xy;P+=(X*q.x+Y*q.y)*s;gl_Position=a>0.?proj(P):vec4(2,2,2,1);}`;
 const F_SLIP = /*glsl*/`in vec3 P;in vec2 q;flat in float a,sd;void main(){float r=dot(q,q);if(r>1.)discard;vec4 n=noi(vec3(q*.9+sd*19.,sd*7.),0.);float k=a*(1.-r)*(1.-r)*smoothstep(.25,.75,n.r+(1.-r)*.25);vec3 V=normalize(eyeP()-P),N=normalize(V+vec3(q,0.)*.5);

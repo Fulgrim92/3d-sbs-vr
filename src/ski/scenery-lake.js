@@ -11,17 +11,17 @@ import { mid, SHORE, LAKE } from './ride.js';
 import { Baker, sm, geo, gridI } from './scenery-kit.js';
 
 const Q = 1024, Y = LAKE[1] + .022, FROM = 1290;
-const V_ICE = /*glsl*/`out vec3 P;out float e;void main(){P=position;e=part.x;gl_Position=proj(P);}`;
-const F_ICE = /*glsl*/`in vec3 P;in float e;uniform sampler2D tQ;uniform vec4 uM;
+const V_ICE = /*glsl*/`out vec3 P;void main(){P=vec3(uC.x,0,uC.z)+position;gl_Position=proj(P);}`;
+const F_ICE = /*glsl*/`in vec3 P;uniform sampler2D q0,q1,q2,q3,q4;uniform vec4 uM;
 vec3 mirror(vec3 R){vec3 a=abs(R);vec2 q;float k;if(a.y>=a.x&&a.y>=a.z){k=4.;q=vec2(R.x,-R.z)/a.y;}else if(a.z>=a.x){k=R.z>0.?0.:2.;q=vec2(R.z>0.?R.x:-R.x,R.y)/a.z;}else{k=R.x>0.?1.:3.;q=vec2(R.x>0.?-R.z:R.z,R.y)/a.x;}
-  q=clamp(q*.5+.5,.0008,.9992);return textureLod(tQ,vec2((mod(k,3.)+q.x)/3.,(floor(k/3.)+q.y)*.5),0.).rgb;}
+  q=clamp(q*.5+.5,.0008,.9992);return (k<.5?textureLod(q0,q,0.):k<1.5?textureLod(q1,q,0.):k<2.5?textureLod(q2,q,0.):k<3.5?textureLod(q3,q,0.):textureLod(q4,q,0.)).rgb;}
 // white sheets that stand in the ice: 1 on the crack, a bit of the same crack further along at every depth
 float crackAt(vec2 p,float w,float dep){vec2 g=p+dep*vec2(.35,-.22);vec4 a=noi(vec3(g*.017,.3),0.),b=noi(vec3(g*.09,.7),0.);vec2 h=g+(a.rb-.5)*16.+(b.rb-.5)*1.1;
   vec4 n=noi(vec3(h*.011,.12),0.),m=noi(vec3(h*.037+3.,.55),0.);float A=abs(n.r-.5)/.011*.6,B=abs(m.b-.5)/.037*.55;return smoothstep(w*2.6,0.,A)*1.+smoothstep(w*1.4,0.,B)*.7;}
-float bubbles(vec2 p,float layer,float px){vec2 c=floor(p),f=fract(p);float s=0.;for(int k=0;k<4;k++){vec2 g=c+vec2(k&1,k>>1)-step(f,vec2(.5));vec3 h=h31(vec3(g,3.7));float on=step(.42,h.z);vec3 j=h31(vec3(g,layer+11.));
+float bubbles(vec2 p,float layer,float px){vec2 c=floor(p),f=fract(p);float s=0.;for(int k=0;k<4;k++){vec2 g=c+vec2(k&1,k>>1)-step(f,vec2(.5));float q=dot(g,vec2(1.,157.));vec3 h=h31(q+3.7);float on=step(.42,h.z);vec3 j=h31(q+layer*31.7+11.);
     float r=(.05+.30*h.z*h.z*j.x)*(1.-.10*layer);vec2 d=p-g-.5-(h.xy-.5)*.5-(j.yz-.5)*.10;float l=length(d*vec2(1.,1.+.3*j.y));s+=on*smoothstep(px,-px,l-r)*(.40+.60*smoothstep(r*.45,r,l));}return min(s,1.);}
 void main(){
-  vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d;vec2 p=P.xz;float px=pix(d);
+  float e=length((P.xz-vec2(${SHORE[0].toFixed(2)},${SHORE[1].toFixed(2)}))/vec2(${SHORE[2].toFixed(1)},${SHORE[3].toFixed(1)}));if(e>1.02)discard;vec3 E=eyeP()-P;float d=length(E);vec3 V=E/d;vec2 p=P.xz;float px=pix(d);
   vec4 a=noid(vec3(p,0)*vec3(1.,1.,1.),.013,d),b=noid(vec3(p.x*.9+p.y*.35,p.y*.42-p.x*.2,2.),.11,d),c=noid(vec3(p.x+p.y*.3,p.y*.35,5.),.9,d),f=noid(vec3(p,9.),4.3,d);
   // snow the wind has left: long thin drifts, nearly none in the middle, all white at the shore
   float s=a.r*.52+a.b*.26+b.r*.34+(c.r-.5)*.16,sn=smoothstep(.0,.10,s-.655+smoothstep(.80,1.,e)*.42+(f.r-.5)*.05),hz=smoothstep(.60,.66,s+smoothstep(.80,1.,e)*.42)*.22*(1.-sn);
@@ -55,17 +55,18 @@ void main(){
 }`;
 
 export function create(ctx) {
-  const jobs = [], B = new Baker(ctx), tQ = { value: null }, uM = { value: new Float32Array(4) }, cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
-  const ice = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_ICE, fs: F_ICE, side: 'both', uniforms: { tQ, uM } }), ORD.SOLID + 2), halo = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_HALO, fs: F_HALO, blend: 'add', side: 'both', uniforms: { uM } }), ORD.MIX - 4);
-  jobs.push(() => { const p = [], q = [], I = [], nu = 192, R = [0, .1, .25, .45, .65, .8, .9, .96, 1, 1.02]; for (const r of R) for (let i = 0; i <= nu; i++) { const a = i / nu * 6.28319; p.push(SHORE[0] + Math.cos(a) * SHORE[2] * r, Y - (r > 1 ? .4 : 0), SHORE[1] + Math.sin(a) * SHORE[3] * r); q.push(Math.min(r, 1), 0, 0, 0); } gridI(I, 0, nu, R.length - 1); ice.geometry = geo({ position: [p, 3], part: [q, 4] }, I, ice.geometry); });
+  const FACE = [[1, 0, 0, 0, 0, 1], [0, 0, -1, 1, 0, 0], [-1, 0, 0, 0, 0, -1], [0, 0, 1, -1, 0, 0], [1, 0, 0, 0, 1, 0]]; // right and forward axis of each square
+  const jobs = [], B = new Baker(ctx), tQ = [0, 1, 2, 3, 4].map(() => ({ value: null })), uM = { value: new Float32Array(4) }, cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
+  const ice = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_ICE, fs: F_ICE, side: 'both', uniforms: { q0: tQ[0], q1: tQ[1], q2: tQ[2], q3: tQ[3], q4: tQ[4], uM } }), ORD.SOLID + 2), halo = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_HALO, fs: F_HALO, blend: 'add', side: 'both', uniforms: { uM } }), ORD.MIX - 4);
+  // a net round the viewer that goes with him: fine at his feet, so that it bends as the film camera wants it (film/FORMAT.md)
+  jobs.push(() => { const p = [], I = [], nu = 96, R = [0]; for (let r = .2; r < 620; r *= 1.17) R.push(r); for (const r of R) for (let i = 0; i <= nu; i++) { const a = i / nu * 6.28319; p.push(Math.cos(a) * r, Y, Math.sin(a) * r); } gridI(I, 0, nu, R.length - 1); ice.geometry = geo({ position: [p, 3] }, I, ice.geometry); });
   jobs.push(() => { const p = [], I = [], R = [0, 1, 2.5, 5, 9, 14, 18, 20.5, 22, 23.5, 26, 30, 36]; for (const r of R) for (let i = 0; i <= 72; i++) p.push(r, i / 72 * 6.28319, 0); gridI(I, 0, 72, R.length - 1); halo.geometry = geo({ position: [p, 3] }, I, halo.geometry); });
-  // the squares: right and forward axis of each
-  const FACE = [[1, 0, 0, 0, 0, 1], [0, 0, -1, 1, 0, 0], [-1, 0, 0, 0, 0, -1], [0, 0, 1, -1, 0, 0], [1, 0, 0, 0, 1, 0]]; let T, was = -1; ice.visible = halo.visible = false;
-  jobs.push(() => { T = B.target(Q * 3, Q * 2, RGBAFormat, HalfFloatType, { linear: 1, wrap: false }); T.depthBuffer = true; tQ.value = T.texture; });
+  let T, was = -1; ice.visible = halo.visible = false;
+  jobs.push(() => { T = FACE.map((f, i) => { const t = B.target(Q, Q, RGBAFormat, HalfFloatType, { linear: 1, wrap: false }); t.depthBuffer = true; tQ[i].value = t.texture; return t; }); });
   const hide = []; return { objects: [ice, halo], jobs, hide, update(dt, t, c) {
     const z = c[2], a = ctx.water.age; ice.visible = z > FROM; halo.visible = a > 126; uM.value[0] = sm(127, 141, a); if (!T || !ice.visible || !ice.parent || z < 1500 || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a;
-    const U = ctx.U.value, keep = U.slice(), r = ctx.rr, rt = r.getRenderTarget(), vis = []; for (const m of [ice, ...hide]) { vis.push(m.visible); m.visible = false; }
-    T.scissorTest = true; const sc = ice.parent; FACE.forEach((f, i) => { const x = i % 3 * Q, y = Math.floor(i / 3) * Q, up = i == 4 ? [0, 0, -1] : [0, 1, 0]; U.set([c[0], 2 * Y - c[1], c[2], t, f[0], f[1], f[2], 0, ...up, 1, f[3], f[4], f[5], 1, 0, 3, 2 / Q, 2 / Q, 0, 0, 0, 0]);
-      T.viewport.set(x, y, Q, Q); T.scissor.set(x, i == 4 ? y : y + Q / 2, Q, i == 4 ? Q : Q / 2); r.setRenderTarget(T); r.clear(true, true, false); r.render(sc, cam); });
+    const U = ctx.U.value; if (!U) return; const keep = U.slice(), r = ctx.rr, rt = r.getRenderTarget(), vis = []; for (const m of [ice, ...hide]) { vis.push(m.visible); m.visible = false; }
+    const sc = ice.parent; FACE.forEach((f, i) => { const up = i == 4 ? [0, 0, -1] : [0, 1, 0]; U.fill(0); U.set([c[0], 2 * Y - c[1], c[2], t, f[0], f[1], f[2], 0, ...up, 1, f[3], f[4], f[5], 1, 0, 3, 2 / Q, 2 / Q]); if (U.length > 24) U.set([0, 1, 0, 0, 0, 2 / Q, 2 / Q, 2 / Q], 24); // the last eight: the film camera's
+      T[i].scissorTest = true; T[i].scissor.set(0, i == 4 ? 0 : Q / 2 - 2, Q, i == 4 ? Q : Q / 2 + 2); r.setRenderTarget(T[i]); r.clear(true, true, false); r.render(sc, cam); });
     U.set(keep); r.setRenderTarget(rt); [ice, ...hide].forEach((m, i) => { m.visible = vis[i]; }); } };
 }
