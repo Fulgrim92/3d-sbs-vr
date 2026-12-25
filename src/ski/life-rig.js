@@ -44,8 +44,12 @@ export class Actor {
     }
     // long leaps: after one the stride starts afresh with the hind feet
     const hops = this.hops.map((p) => ({ t: p[0], T: p[1], H: p[2], k: p[3] ?? .30, a: p[0] - .20, b: p[0] + p[1] + .13 })); this.hp = hops;
-    for (const p of hops) { const i = Math.round((p.b - T0) / DT); if (i > 0 && i < N) { const d = Math.ceil(F[i]) - F[i] + 1e-4; for (let k = i; k < N; k++) F[k] += d; } }
-    const forced = (l, t) => { for (const p of hops) { if (t > p.a - .12 && t < p.b + .06) { if (l < 2) return t < p.t - .13 - .03 * l ? 1 : t < p.t + p.T - .02 * l ? 0 : t < p.t + p.T + .11 ? 1 : 2; return t < p.t + .02 * (l - 2) ? 1 : t < p.b - .03 * (l - 2) ? 0 : 1; } } for (const p of this.rear) if (t > p[0] && t < p[0] + p[1]) return l < 2 ? 0 : 1; return 2; };
+    // at speed a leap is one long flight inside the gallop: it begins when the last hind foot pushes off (the moment is moved to the nearest such push) and ends on the forefeet
+    for (const p of hops) { const i0 = cl(Math.round((p.t - T0) / DT), 0, N - 1); p.fast = V[i0] > 4 && run[i0] > .5; if (!p.fast) continue; const n = Math.round(p.T / DT), lo = (i) => g2.off[3] + duty[i], fr = Math.min(g2.off[0], g2.off[1]); let best = i0, bd = 1e9;
+      for (let i = Math.max(1, i0 - 40); i < Math.min(N - n - 2, i0 + 40); i++) { const a = F[i - 1] - lo(i), b = F[i] - lo(i); if (Math.floor(b) > Math.floor(a) && Math.abs(i - i0) < bd) { bd = Math.abs(i - i0); best = i; } }
+      const i1 = best, i2 = Math.min(N - 1, i1 + n), f0 = F[i1], f1 = Math.max(f0 + .002, Math.floor(f0 - lo(i1) + 1e-6) + fr + .004), old = F[i2]; for (let i = i1; i <= i2; i++) F[i] = f0 + (f1 - f0) * (i - i1) / n; for (let i = i2 + 1; i < N; i++) F[i] += f1 - old; p.t = T0 + i1 * DT; p.T = n * DT; }
+    for (const p of hops) { if (p.fast) continue; const i = Math.round((p.b - T0) / DT); if (i > 0 && i < N) { const d = Math.ceil(F[i]) - F[i] + 1e-4; for (let k = i; k < N; k++) F[k] += d; } }
+    const forced = (l, t) => { for (const p of hops) { if (p.fast) { if (t > p.t - .03 && t < p.t + p.T - .001 && l < 2) return 0; if (t > p.t + .001 && t < p.t + p.T + .05 && l > 1) return 0; continue; } if (t > p.a - .12 && t < p.b + .06) { if (l < 2) return t < p.t - .13 - .03 * l ? 1 : t < p.t + p.T - .02 * l ? 0 : t < p.t + p.T + .11 ? 1 : 2; return t < p.t + .02 * (l - 2) ? 1 : t < p.b - .03 * (l - 2) ? 0 : 1; } } for (const p of this.rear) if (t > p[0] && t < p[0] + p[1]) return l < 2 ? 0 : 1; return 2; };
     // the footfalls
     this.st = []; const D2 = [0, 0, 0];
     for (let l = 0; l < 4; l++) {
@@ -75,7 +79,7 @@ export class Actor {
       const m2 = (g2.off[0] + g2.off[1]) / 2 + duty[i] / 2, m1 = g2.off[3] / 2 + (g2.off[2] / 2) + duty[i] / 2;
       yA[i] = S.A[1] * s - .02 * h * w - a1 * (b > .5 ? Math.cos(f - m2 * TAU) : Math.cos(2 * f - .5 * TAU)) + air - cr * .24 * h; yB[i] = S.B[1] * s - .02 * h * w - a1 * (b > .5 ? Math.cos(f - m1 * TAU) * .62 : Math.cos(2 * f)) + air - cr * .16 * h;
       let pit = this.pitch ? this.pitch(t) : 0, drop = 0;
-      for (const p of hops) { const u = (t - p.t) / p.T; if (u > 0 && u < 1) { const a = p.H * 4 * u * (1 - u); yA[i] += a; yB[i] += a; pit += p.k * Math.cos(PI * u); } drop += .20 * h * sm(-.42, -.18, t - p.t) * sm(.02, -.12, t - p.t) + .16 * h * sm(-.02, .08, t - p.t - p.T) * sm(.36, .10, t - p.t - p.T); if (u <= 0) pit += p.k * sm(-.22, 0, t - p.t); if (u >= 1) pit -= p.k * sm(.30, 0, t - p.t - p.T); }
+      for (const p of hops) { const u = (t - p.t) / p.T; if (u > 0 && u < 1) { const a = p.H * 4 * u * (1 - u); yA[i] += a; yB[i] += a; pit += p.k * Math.cos(PI * u); } drop += (p.fast ? .35 : 1) * .20 * h * sm(-.42, -.18, t - p.t) * sm(.02, -.12, t - p.t) + .16 * h * sm(-.02, .08, t - p.t - p.T) * sm(.36, .10, t - p.t - p.T); if (u <= 0) pit += p.k * sm(-.22, 0, t - p.t); if (u >= 1) pit -= p.k * sm(.30, 0, t - p.t - p.T); }
       for (const p of this.rear) { const u = (t - p[0]) / p[1]; if (u > -.1 && u < 1.1) { const a = p[2] * sm(-.05, .38, u) * sm(1.02, .62, u); yA[i] += Math.sin(a) * LB; yB[i] -= .03 * h * a; hop[i] = Math.max(hop[i], sm(0, .1, u) * sm(1, .9, u)); } }
       kick[i] = pit; yA[i] += Math.sin(pit) * LB * .5 - drop; yB[i] -= Math.sin(pit) * LB * .5 + drop * (pit > 0 ? 1.1 : .8);
     }
