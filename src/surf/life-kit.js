@@ -92,7 +92,7 @@ export class Swimmer {
 // The water line is a plane laid along the skin of the sea next to the animal: iD = angle and tilt of its normal, depth of the middle of the body, seed.
 // The skin of the wave (wave-water.js) is opaque where it glows, so whatever is in the water is painted just after it: blended by the metres of water and the mirror of
 // the surface in front of it, with its depth drawn forward to the skin, so that every nearer part of the wave still covers it
-export const AFTER = ORD.WATER - 1;
+export const AFTER = ORD.WATER + 3;
 const PLANE = /*glsl*/`vec3 plN(){float k=sqrt(max(1.-wD.y*wD.y,0.));float a=wD.x>50.?wD.x-100.:wD.x;return vec3(cos(a)*k,sin(a)*k,wD.y);}
 // metres below the skin, and metres of water on the way to the eye
 vec2 sunk(vec3 P){vec3 n=plN();float d=wD.z-dot(n,P-iO);if(wD.x>50.)d=max(d,.06);float e=max(-(wD.z-dot(n,eyeP()-iO)),.25);return vec2(d,d>0.?distance(P,eyeP())*d/(d+e):0.);}
