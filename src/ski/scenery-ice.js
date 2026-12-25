@@ -115,9 +115,16 @@ void main(){
   o=vec4(sunAt(P)*vec3(.92,.98,1.)*I*s*ph*.022*smoothstep(.0,.6,t1),0);
 }`.replace('FLOORK', (() => { const z = 660; return (fall(z) + .36 * z).toFixed(2); })());
 
+// the face of broken ice: blocks that stand out or lie back, each with its own tilt; ledges where layers melt unlike each other; shallow scars. Metres outwards (minus) or inwards (plus)
+const T3 = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); }, CR = [0, 0, 0];
+function relief(x, y, z, s, k = 1) {
+  cell(x * .25 + s, y * .17, z * .25, CR); const e = CR[1] - CR[0], i = CR[2], b = sm(0, .10, e); let d = b * (1.25 * (T3(i) - .5) + .8 * (T3(i + 5) - .5) * (CR[0] - .4)) + .16 * (1 - sm(0, .07, e));
+  const u = (y + .13 * x - .08 * z) / 1.25 + 1.1 * vn(x * .10 + s, y * .27, z * .10), l = Math.floor(u), f = u - l; d += (.03 + .36 * T3(l + s) ** 2) * ((f < .72 ? f / .72 : (1 - f) / .28) - .5);
+  cell(x * .62 + 7, y * .55, z * .62 + s, CR); d += .20 * (Math.min(.6, CR[0] * CR[0]) - .3); return k * d + .10 * fbm(x * .8, y * 1.3, z * .8 + s, 3); }
+
 // ---- one tower of the ice fall: half widths, height, how much it leans
 function serac(seed, w, dp, h, lean) {
-  const R = rng(seed), s = seed * 3.77, la = R() * 6.283, lx = Math.cos(la) * lean, lz = Math.sin(la) * lean, pl = [], cr = [], C = [0, 0, 0];
+  const R = rng(seed), s = seed * 3.77, la = R() * 6.283, lx = Math.cos(la) * lean, lz = Math.sin(la) * lean, pl = [], cr = []; const C = 0;
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + R() * .9, y = (R() - .35) * .5, l = Math.sqrt(1 - y * y), X = Math.cos(a) * l, Z = Math.sin(a) * l; pl.push([X, y, Z, Math.abs(X) * w + Math.abs(Z) * dp + Math.max(0, y) * h * .8 - (.15 + .5 * R()) * Math.min(w, dp)]); }
   for (let i = 0; i < 3; i++) { const a = R() * 3.14; cr.push([Math.cos(a), Math.sin(a), (R() - .5) * w * .9, .25 + .4 * R()]); }
   const st = 1.0 + .8 * R(), split = h * (.55 + .25 * R()), sa = R() * 6.283;
@@ -127,10 +134,8 @@ function serac(seed, w, dp, h, lean) {
     const wx = w * (1 - .16 * t + .16 * Math.sin(t * 4.2 + s)), wz = dp * (1 - .20 * t + .18 * Math.sin(t * 3.7 + s * 2)); let side = smax(Math.abs(x) - wx, Math.abs(z) - wz, .7);
     for (const p of pl) side = smax(side, x * p[0] + y * p[1] + z * p[2] - p[3], .35);
     const top = h - (x * Math.cos(sa) + z * Math.sin(sa) > .1 * w ? h - split : 0) * .55 + .7 * vn(x * .35 + s, 1.1, z * .35) - .12 * Math.abs(x * Math.sin(sa));
-    if (side < 1.6 && side > -1.6) {
-      cell(x * .30 + s, y * .36, z * .30, C); side += .62 * (.42 - Math.min(.75, C[0] * C[0] * 1.3)); // shell-shaped scars, their edges
-      const u = y / st + .8 * vn(x * .2, y * .35, z * .2 + s), f = u - Math.floor(u); side += .075 * (1 + vn(Math.floor(u) * 2.7, s, 0)) * (Math.abs(f * 2 - 1) - .5) + .06 * fbm(x * .9, y * 1.6, z * .9 + s, 3); }
-    for (const c of cr) { const q = Math.abs(x * c[0] + z * c[1] - c[2] + .45 * vn(y * .35, s, c[2]) + .12 * vn(y * 1.4, s, 3)), wd = .05 + .85 * Math.max(0, t - c[3]) ** 1.3; side = smax(side, wd - q, .12); }
+    if (side < 1.8 && side > -1.8) side += relief(x, y, z, s);
+    for (const c of cr) { const q = Math.abs(x * c[0] + z * c[1] - c[2] + .45 * vn(y * .35, s, c[2]) + .12 * vn(y * 1.4, s, 3)), wd = -.25 + 1.5 * Math.max(0, t - c[3]) ** 1.2; if (wd > 0) side = smax(side, wd - q, .08); }
     o[0] = side; o[1] = y - top; return o; };
   const O = [0, 0], cap = .55 + .5 * R(), solid = (o) => smax(o[0], o[1], .25), snow = (o) => smax(o[1] - cap - .25 * vn(o[0], s, 2), smax(o[0] + .12, -o[1] - .7, .2), 1.1);
   const f = (x, y, z) => { parts(x, y, z, O); return smin(solid(O), snow(O), .18); };
@@ -140,15 +145,15 @@ function serac(seed, w, dp, h, lean) {
 export function create(ctx) {
   const jobs = [], R = rng(5150), objects = [];
   const one = ctx.mat({ vs: V_ICE, fs: F_ICE, swarm: true, cast: true, defs: '#define ONE 1\n#define TUN 0\n' }), S = new Stands(ctx, one, ORD.SOLID + 1, [34, 100]);
-  const make = (seed, w, d, h, l) => { const k = serac(seed, w, d, h, l), kind = { ball: [0, h * .45, 0, Math.hypot(k.r * 1.2 + Math.abs(l) * .5, h * .62)], r: k.r, h, geo: null }, g = []; for (const e of [.26, .52, 1.2]) jobs.push(carve(k.f, k.box, e * (.6 + h / 40), (G) => { g.push(G); if (g.length == 3) kind.geo = g; }, { ao: [.5, 1.5, 4], deep: [.5, 1.3, 3.2], tag: k.tag })); return kind; };
+  const make = (seed, w, d, h, l) => { const k = serac(seed, w, d, h, l), kind = { ball: [0, h * .45, 0, Math.hypot(k.r * 1.2 + Math.abs(l) * .5, h * .62)], r: k.r, h, geo: null }, g = []; for (const e of [.26, .52, 1.2]) jobs.push(carve(k.f, k.box, e * (.6 + h / 40), (G) => { g.push(G); if (g.length == 3) kind.geo = g; }, { ao: [.5, 1.5, 4], deep: [.5, 1.3, 3.2], one: 1, tag: k.tag })); return kind; };
   const K = TOWERS.map((k) => make(...k));
   for (const o of SERACS) { const k = K[o.k], { x, z, s } = o; let y = 1e9; for (let i = 0; i < 6; i++) { const a = i * 1.047; y = Math.min(y, ground(x + Math.cos(a) * k.r * s * .8, z + Math.sin(a) * k.r * s * .8)); } S.put(k, [x, y - 1.2 * s, z], quat(o.yaw, o.lx, o.lz), s, o.id); if (s > .5) ctx.addSolid(x, y + k.h * s * .4, z, k.r * s * 1.3); }
 
   // ---- the glacier with the tunnel
-  const tun = ctx.mat({ vs: V_ICE, fs: F_ICE, cast: true, defs: '#define ONE 0\n#define TUN 1\n' }), C3 = [0, 0, 0]; let G = null;
+  const tun = ctx.mat({ vs: V_ICE, fs: F_ICE, cast: true, defs: '#define ONE 0\n#define TUN 1\n' }); let G = null;
   jobs.push(() => { G = groundMap(ground, -70, 560, 70, 830, .5); });
   const hill = (x, z) => { const o = x - mid(z), a = Math.abs(o), g = G(x, z); let h = fall(z) + 12.2 + 2.6 * room(z) + 2.2 * vn(x * .09, z * .09, 4.4) + .8 * vn(x * .3, z * .3, 1.4) - 2.5 * sm(8, 26, a); const u = z * .21 + 1.6 * vn(x * .08, z * .06, 9.1), fr = Math.abs(u - Math.floor(u) - .5); h -= 4.5 * sm(.09, .0, fr) * sm(.1, .5, vn(x * .06, z * .05, 2.2) + .35); return mix(h, g - 1.5, sm(20, 38, a)); };
-  const face = (x, y, z) => { if (z > Z0 + 7 && z < Z1 - 7) return Math.max(Z0 - z, z - Z1) + 2.5; const b = 1.7 * vn(x * .17, y * .2, 3.3) + .8 * vn(x * .5, y * .45, 1.1); cell(x * .30, y * .34, 1.5, C3); const c = .9 * (T3(C3[2]) - .5) * sm(0, .22, C3[1] - C3[0]) + .5 * C3[0] * C3[0] - .35 * sm(.10, 0, C3[1] - C3[0]); return smax(Z0 + b + c - z + .10 * (y - fall(Z0) - 6), z - Z1 - b * .9 + c - .06 * (y - fall(Z1) - 6), .5); }; // both walls, leaning a little over him
+  const face = (x, y, z) => { if (z > Z0 + 7 && z < Z1 - 7) return Math.max(Z0 - z, z - Z1) + 2.5; const b = 1.6 * vn(x * .13, y * .16, 3.3), c = relief(x, y, 0, z < 660 ? 2.2 : 6.1, 1.15) - .9 * sm(3, 0, Math.abs(y - hill(x, z) + 2.2)); return smax(Z0 + b + c - z + .10 * (y - fall(Z0) - 6), z - Z1 - b * .9 + c - .06 * (y - fall(Z1) - 6), .5); }; // both walls, leaning a little over him
   const outer = (x, y, z) => smax((y - hill(x, z)) * .85, face(x, y, z), .8);
   const B3 = [0, 0, 0]; let bowl = 0, thick = 0;
   const voidAt = (x, y, z) => { // < 0 in the air of the tunnel
@@ -159,8 +164,8 @@ export function create(ctx) {
   const body = (x, y, z) => smax(outer(x, y, z), -voidAt(x, y, z), .25);
   const paint = (x, y, z, X, Y, Z, o) => { const v = voidAt(x, y, z), bw = bowl; let th = 0; const s = [0, 1, .0]; for (th = .4; th < 9; th += .7) if (outer(x + X * -th * .5, y + th, z - Z * th * .5) > 0) break; o[0] = th; o[1] = bw; o[2] = sm(-.05, -.75, outer(x, y, z) + .15) * sm(.9, .3, Math.abs(v)); o[2] *= sm(Z0 - .5, Z0 + 3, z) * sm(Z1 + .5, Z1 - 2.5, z); o[3] = 0; };
   const chunk = (f, box, h, keep) => { const m = thing(ctx, tun, ORD.SOLID); objects.push(m); jobs.push(carve(f, box, h, (g) => { g.boundingSphere = m.geometry.boundingSphere; m.geometry = g; if (g.index.count) cull(ctx, m, ...ballOf(m)); }, { ao: [.5, 1.5, 4], deep: [.5, 1.3, 3.2], keep, paint, lip: 2 })); return m; };
-  const back = (x, y, z) => { const v = voidAt(x, y, z); return smax(outer(x, y, z) + .05 * sm(2.4, 1.3, Math.abs(v)), -v - .1, .25); }, cave = [], gl = []; for (let z = Z0 - 5; z < Z1 + 5; z += 17.5) { const a = z, b = z + 17.5, x = mid(z + 9), y0 = fall(b) - 1.2, y1 = fall(a) + 19; cave.push(chunk(body, [x - 14, y0, a, x + 14, y1, b + .3], .185, (X, Y, Z) => Z >= a && Z < b + .19 && Math.abs(voidAt(X, Y, Z)) < 1.65 && Y > G(X, Z) - .4)); }
-  for (let z = Z0 - 5; z < Z1 + 5; z += 36) { const a = z, b = z + 36, x = mid(z + 18); gl.push(chunk(back, [x - 42, fall(b) - 6, a, x + 42, fall(a) + 20, b + .6], .6, (X, Y, Z) => Z >= a && Z < b + .6 && Math.abs(voidAt(X, Y, Z)) > 1.45 && Y > G(X, Z) - 1.5)); }
+  const back = (x, y, z) => { const v = voidAt(x, y, z); return smax(outer(x, y, z) + .05 * sm(2.4, 1.3, Math.abs(v)), -v - .1, .25); }, nearFace = (Z) => Z < Z0 + 5.5 || Z > Z1 - 5.5, cave = [], gl = []; for (let z = Z0 - 5; z < Z1 + 5; z += 17.5) { const a = z, b = z + 17.5, x = mid(z + 9), y0 = fall(b) - 1.2, y1 = fall(a) + 19; cave.push(chunk(body, [x - 14, y0, a, x + 14, y1, b + .3], .185, (X, Y, Z) => Z >= a && Z < b + .19 && (nearFace(Z) ? Math.abs(X - tunX(Z)) < 8.8 : Math.abs(voidAt(X, Y, Z)) < 1.65) && Y > G(X, Z) - .4)); }
+  for (let z = Z0 - 5; z < Z1 + 5; z += 36) { const a = z, b = z + 36, x = mid(z + 18); gl.push(chunk(back, [x - 42, fall(b) - 6, a, x + 42, fall(a) + 20, b + .6], .6, (X, Y, Z) => Z >= a && Z < b + .6 && (nearFace(Z) ? Math.abs(X - tunX(Z)) > 8.3 : Math.abs(voidAt(X, Y, Z)) > 1.45) && Y > G(X, Z) - 1.5)); }
 
   // ---- the frozen fall over the mouth he leaves by: pillars at the sides, a fringe above him, all grown into each other
   const COL = []; for (let i = 0; i < 64; i++) { const u = i / 63 * 2 - 1, o = u * 6.4 + (R() - .5) * .5, z = Z1 - .6 + 2.4 * R() + 1.2 * Math.abs(u), x = tunX(Z1) + o, r = Math.sqrt(Math.max(0, 1 - (o / 7) ** 2)), top = fall(z) + 4 + 4.9 * r + .6 * R(), low = Math.abs(o) > 3.9 ? fall(z) - 1 : fall(z) + Math.max(3.5, 5.6 - 1.4 * R() - Math.abs(o) * .25); COL.push([x, top, low, z, .16 + .20 * R() + (Math.abs(o) > 3.9 ? .14 : 0), .3 * (R() - .5)]); }
@@ -180,15 +185,14 @@ export function create(ctx) {
   jobs.push(() => { const p = [], q = [], I = []; for (const s of SHAFTS) { const v = p.length / 3, o = s.p.map((x, i) => x + s.d[i] * s.top); for (let j = 0; j <= 1; j++) for (let i = 0; i <= 20; i++) { p.push(i / 20 * 6.2832, j, 0); q.push(...o, s.r * .92); } gridI(I, v, 20, 1); for (const j of [0, 1]) for (let i = 1; i < 19; i++) { const e = v + j * 21; if (j) I.push(e, e + i, e + i + 1); else I.push(e, e + i + 1, e + i); } } const nn = SHAFTS.flatMap((s) => Array(42).fill(s.d).flat()); be.geometry = geo({ position: [p, 3], normal: [nn, 3], part: [q, 4] }, I, be.geometry); });
 
   // ---- the chasm: walls of blue ice in front of the snow of run.js, whose edges are the same (ride.js ground)
-  const wob = (x) => 3 * noise(x / 9, 5.5) + 1.2 * noise(x / 2.6, 9.5), inv = (t) => .5 - Math.sin(Math.asin(1 - 2 * cl(t, 0, 1)) / 3), CH = [0, 0, 0], tab = (f, n = 1024) => { const a = new Float32Array(n + 1); for (let i = 0; i <= n; i++) a[i] = f(-128 + 256 * i / n); return (x) => { const u = cl((x + 128) / 256 * n, 0, n - .001), i = u | 0; return a[i] + (a[i + 1] - a[i]) * (u - i); }; };
+  const wob = (x) => 3 * noise(x / 9, 5.5) + 1.2 * noise(x / 2.6, 9.5), inv = (t) => .5 - Math.sin(Math.asin(1 - 2 * cl(t, 0, 1)) / 3), tab = (f, n = 1024) => { const a = new Float32Array(n + 1); for (let i = 0; i <= n; i++) a[i] = f(-128 + 256 * i / n); return (x) => { const u = cl((x + 128) / 256 * n, 0, n - .001), i = u | 0; return a[i] + (a[i + 1] - a[i]) * (u - i); }; };
   let L0, L1, W; const xm = mid(774); jobs.push(() => { W = tab((x) => wob(x + xm)); L0 = tab((x) => ground(x + xm, 753.2)); L1 = tab((x) => ground(x + xm, 794.6)); });
   const wallTop = (x, z) => (z < 774 ? L0(x - xm) - .32 * (z - 753.2) - .10 : L1(x - xm) + .9 * (794.6 - z) - .3);
-  const cliff = (x, y, z) => { const X = x - xm, w = W(X), near = z < 774, top = wallTop(x, z), D = top - y, k = inv(D / 40); cell(x * .22, y * .20, near ? 1.5 : 8.5, CH); const blk = 1.3 * T3(CH[2]) * sm(0, .22, CH[1] - CH[0]) + .5 * CH[0] * CH[0] - .6 * sm(.12, 0, CH[1] - CH[0]), fr = Math.abs(((x * .13 + 1.2 * vn(x * .05, y * .06, 3)) % 1 + 1) % 1 - .5), u = y / 2.3 + .7 * vn(x * .08, y * .1, 9), st = .22 * (Math.abs((u - Math.floor(u)) * 2 - 1) - .5), n = 1.5 * vn(x * .12, y * .13, 5.1) + .5 * vn(x * .5, y * .6, 1.7) + blk + st - .9 * sm(.07, 0, fr);
-    const d = near ? z - (754.2 + w * .6 + .5 + 5.4 * k + Math.max(-.2, n) * sm(.3, 3, D)) : (792.6 - w * .9 - .5 - 6.4 * k - Math.max(-.2, n) * sm(.3, 3, D)) - z; return smax(d * .8, (y - top) * .9, .5); };
+  const cliff = (x, y, z) => { const X = x - xm, w = W(X), near = z < 774, top = wallTop(x, z), D = top - y, k = inv(D / 40); const fl = vn(x * .42 + .8 * vn(x * .1, y * .12, 2), y * .07, near ? 3 : 8), n = .9 + 1.3 * vn(x * .11, y * .10, 5.1) + .75 * (1 - Math.abs(fl) * 2.6) - .8 * relief(x, y, 0, near ? 1.5 : 8.5);
+    const d = near ? z - (754.2 + w * .6 + .5 + 5.4 * k + Math.max(.1, n) * sm(.3, 3, D)) : (792.6 - w * .9 - .5 - 6.4 * k - Math.max(.1, n) * sm(.3, 3, D)) - z; return smax(d * .8, (y - top) * .9, .5); };
   for (const [a, b, zz] of [[749.5, 768, 0], [776, 797.5, 1]]) for (let x = -120; x < 118; x += 40) jobs.push((() => { let j = null; const m = thing(ctx, tun, ORD.SOLID); objects.push(m); const u = xm + x; return () => { if (!j) { const y1 = Math.max(...[0, 10, 20, 30, 40].map((q) => (zz ? L1 : L0)(x + q))) + 2.5, y0 = Math.min(...[0, 10, 20, 30, 40].map((q) => (zz ? L1 : L0)(x + q))) - 42; j = carve(cliff, [u, y0, a, u + 40.6, y1, b], .38, (g) => { g.boundingSphere = m.geometry.boundingSphere; m.geometry = g; if (g.index.count) cull(ctx, m, ...ballOf(m)); }, { ao: [.8, 2.4, 7], deep: [.6, 1.6, 4], lip: 1.7, keep: (X, Y, Z) => X < u + 40.4 && (zz ? Z < 794.3 : Z > 753.4), paint: (X, Y, Z, NX, NY, NZ, o) => { o[0] = 3; o[1] = 0; o[2] = 0; o[3] = Math.max(0, wallTop(X, Z) - Y); } }); } return j(); }; })());
   jobs.push(() => { for (let i = 0; i < 420; i++) { const far = i & 1, x = xm + (R() - .5) * 150, z = far ? 792.6 - W(x - xm) * .9 - .6 : 754.2 + W(x - xm) * .6 + .55, y = wallTop(x, z) - (far ? .5 : 1.3); icicle(x, y, z, .4 + 2.6 * R() * R(), .05 + .06 * R(), 0, 1); }
     im.geometry = geo({ position: [ic.p, 3], normal: [ic.n, 3], part: [ic.q, 4], color: [ic.c, 4] }, ic.I, im.geometry); });
 
   return { objects: [...S.objects, ...objects], jobs, update(dt, t, c) { S.update(c); const z = c[2]; be.visible = z > Z0 + 1 && z < Z1 + 1; fo.visible = z > 540 && z < 800; for (const m of [...cave, im]) m.visible = z > 380 && z < 1000; } };
 }
-const T3 = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };

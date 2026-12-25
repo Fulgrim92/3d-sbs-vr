@@ -31,7 +31,7 @@ export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / 
 export function carve(f, box, h, done, o = {}) {
   let g = null; return () => { g = g || net(f, box, h, o); const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 12) return false; done(r.value); };
 }
-function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null, paint = null }) {
+function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null, paint = null, one = 0 }) {
   const B = 8, S = B + 1, bx = Math.ceil((x1 - x0) / h / B), by = Math.ceil((y1 - y0) / h / B), bz = Math.ceil((z1 - z0) / h / B), nx = bx * B, ny = by * B, blocks = new Map(), half = B * h / 2, reach = half * 1.74 * lip;
   for (let k = 0; k < bz; k++) { for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
     const X = x0 + i * B * h, Y = y0 + j * B * h, Z = z0 + k * B * h; if (Math.abs(f(X + half, Y + half, Z + half)) > reach) continue;
@@ -63,6 +63,9 @@ function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], 
     if (++cnt % 40 == 0) yield;
   }
   blocks.clear(); id.clear(); const e = h * .7;
+  if (one) { // chips that hang in the air are left out: only what holds together with the main body stays
+    const u = new Int32Array(n).map((_, i) => i), root = (a) => { while (u[a] != a) a = u[a] = u[u[a]]; return a; }, c = new Int32Array(n); for (let i = 0; i < I.length; i += 3) { const a = root(I[i]); u[root(I[i + 1])] = a; u[root(I[i + 2])] = a; } let best = 0; for (let i = 0; i < I.length; i += 3) { const a = root(I[i]); if (++c[a] > c[best]) best = a; }
+    let k = 0; for (let i = 0; i < I.length; i += 3) if (c[root(I[i])] > c[best] * .06) { I[k++] = I[i]; I[k++] = I[i + 1]; I[k++] = I[i + 2]; } I.length = k; yield; }
   for (let q = 0; q < n; q++) {
     const x = P[q * 3], y = P[q * 3 + 1], z = P[q * 3 + 2], a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), d = f(x + e, y + e, z + e); let X = a - b - c + d, Y = -a - b + c + d, Z = -a + b - c + d; const l = 1 / (Math.hypot(X, Y, Z) || 1); X *= l; Y *= l; Z *= l; N.push(X, Y, Z);
     let s = 0, w = 0, g = 1; for (const r of ao) { s += g * cl(f(x + X * r, y + Y * r, z + Z * r) / r, 0, 1); w += g; g *= .8; }
