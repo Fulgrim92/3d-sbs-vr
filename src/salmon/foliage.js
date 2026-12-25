@@ -1,5 +1,5 @@
-// The Salmon Run: pictures of sprays of leaves, drawn once needle by needle into a sheet of eight tiles, which the trees and bushes are then hung with.
-//   0 red cedar   1 Sitka spruce   2 western hemlock   3 red alder   4 vine maple   5 hanging moss and lichen   6 sword fern   7 sedge
+// The Salmon Run: pictures of sprays of leaves, drawn once needle by needle into a sheet of twelve tiles, which the trees and bushes are then hung with.
+//   0 red cedar   1 Sitka spruce   2 western hemlock   3 red alder   4 vine maple   5 hanging moss and lichen   6 sword fern   7 sedge   8 to 10 whole boughs of cedar, spruce and hemlock, for trees further off
 // Every tile holds one spray that grows from the middle of its lower edge upwards. tA = colour and cover, tB = slope of the leaf (rg), how thin it is (b), light and dark (a)
 import { BufferGeometry, BufferAttribute, Color, WebGLRenderTarget, UnsignedByteType, RGBAFormat, LinearFilter, LinearMipmapLinearFilter, RawShaderMaterial, GLSL3, NoBlending, Scene, Mesh, Camera } from 'three';
 import { fix, rng } from '../ocean/core.js';
@@ -8,10 +8,10 @@ export const TILE = { cedar: 0, spruce: 1, hemlock: 2, alder: 3, maple: 4, moss:
 const V = /*glsl*/`precision highp float;in vec3 position;in vec4 c,m;out vec4 vc,vm;void main(){vc=c;vm=m;gl_Position=vec4(position,1);}`;
 const F = /*glsl*/`precision highp float;in vec4 vc,vm;out vec4 o;uniform float what;void main(){o=what<.5?vec4(vc.rgb,1):vec4(vm.xy*.5+.5,vm.z,vc.a);}`;
 
-function draw(tile) {
-  const p = [], c = [], m = [], R = rng(991 + tile * 77), rr = (a, b) => a + (b - a) * R(), X0 = (tile & 3) * .5 - 1, Y0 = (tile >> 2) - 1; let zz = 0;
+function draw(cell) {
+  const big = cell > 7, tile = big ? cell - 8 : cell, p = [], c = [], m = [], R = rng(991 + cell * 77), rr = (a, b) => a + (b - a) * R(), X0 = (cell & 3) * .5 - 1, Y0 = (cell >> 2) * 2 / 3 - 1; let zz = 0;
   // a leaf: from x, y at angle a (0 = up), so long, so wide, widest at w0 of its length; col rgb, tilt sideways, thin 0..1, shade
-  const pt = (x, y) => { p.push(X0 + (.5 + Math.max(-.492, Math.min(.492, x))) * .5, Y0 + Math.max(.006, Math.min(.994, y)), .9 - zz); };
+  const pt = (x, y) => { p.push(X0 + (.5 + Math.max(-.492, Math.min(.492, x))) * .5, Y0 + Math.max(.006, Math.min(.994, y)) * 2 / 3, .9 - zz); };
   const vert = (x, y, col, nx, ny, thin, sh) => { pt(x, y); c.push(col[0], col[1], col[2], sh); m.push(nx, ny, thin, 0); };
   const leaf = (x, y, a, L, w, col, tilt = 0, thin = .7, sh = 1, w0 = .4) => { zz += 1.2e-5; const s = Math.sin(a), k = Math.cos(a), nx = k, ny = -s, q = [[x - nx * w * .18, y - ny * w * .18], [x + nx * w * .18, y + ny * w * .18], [x + s * L * w0 + nx * w * .5, y + k * L * w0 + ny * w * .5], [x + s * L, y + k * L], [x + s * L * w0 - nx * w * .5, y + k * L * w0 - ny * w * .5]], n = [-.55, .55, .6, 0, -.6].map((v) => v + tilt); for (const t of [[0, 1, 2], [0, 2, 4], [4, 2, 3]]) for (const i of t) vert(q[i][0], q[i][1], col, nx * n[i], ny * n[i], thin, sh); };
   const strip = (pts, w0, w1, col, thin = .1, sh = .8) => { zz += 1.2e-5; for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (y1 - y0) / l, ny = -(x1 - x0) / l, a = w0 + (w1 - w0) * i / (pts.length - 1), b = w0 + (w1 - w0) * (i + 1) / (pts.length - 1), Q = [[x0 - nx * a / 2, y0 - ny * a / 2, -.7], [x0 + nx * a / 2, y0 + ny * a / 2, .7], [x1 - nx * b / 2, y1 - ny * b / 2, -.7], [x1 + nx * b / 2, y1 + ny * b / 2, .7]]; for (const j of [0, 1, 2, 2, 1, 3]) vert(Q[j][0], Q[j][1], col, nx * Q[j][2], ny * Q[j][2], thin, sh); } };
@@ -20,13 +20,13 @@ function draw(tile) {
   const wood = [.10, .070, .045];
   if (tile == 0) { // flat fans of small scales, drooping, side fronds shorter towards the tip
     const old = [.105, .150, .030], young = [.215, .270, .055]; const M = along(0, 0, 0, .95, .12, 40); strip(M, .014, .004, mul(wood, 1.3));
-    const frond = (x, y, a, L, side, lv) => { const S = along(x, y, a, L, side * rr(.25, .7), lv ? 6 : 14), col = mixc(old, young, R()); strip(S, lv ? .0085 : .010, lv ? .0050 : .004, mul(col, lv ? 1 : .8), .6, rr(.7, 1)); if (lv > 1) return; for (let i = 1; i < S.length; i++) for (const s of [-1, 1]) { if (R() < .08) continue; frond(S[i][0], S[i][1], S[i][2] + s * rr(.55, .85), (lv ? .026 : L * .34) * (1 - .62 * i / S.length) * rr(.7, 1.2), s, lv + 1); } leaf(S.at(-1)[0], S.at(-1)[1], S.at(-1)[2], .014, .008, young, 0, .7); };
-    for (let k = 0; k < 2; k++) for (let i = 1; i < 40; i += 1) for (const s of [-1, 1]) { if ((i + (s > 0 ? 1 : 0) + k) % 2) continue; const q = M[i], u = i / 40, L = .43 * Math.pow(Math.sin(Math.PI * Math.min(1, .16 + u * .84)), .8) * (1 - .35 * u) * rr(.75, 1.05) * (k ? .8 : 1); frond(q[0], q[1], q[2] + s * rr(.75, 1.05), L, s, 0); }
+    const frond = (x, y, a, L, side, lv) => { const S = along(x, y, a, L, side * rr(.25, .7), lv ? 6 : 14), col = mixc(old, young, R()); strip(S, lv ? .0085 : .010, lv ? .0050 : .004, mul(col, lv ? 1 : .8), .6, rr(.7, 1)); if (lv > 1) return; for (let i = 1; i < S.length; i++) for (const s of [-1, 1]) { if (R() < .16) continue; frond(S[i][0], S[i][1], S[i][2] + s * rr(.55, .85), (lv ? .026 : L * .34) * (1 - .62 * i / S.length) * rr(.7, 1.2), s, lv + 1); } leaf(S.at(-1)[0], S.at(-1)[1], S.at(-1)[2], .014, .008, young, 0, .7); };
+    for (let k = 0; k < 2; k++) for (let i = 1; i < 40; i += 1) for (const s of [-1, 1]) { if ((i + (s > 0 ? 2 : 0) + k * 2) % (big ? 4 : 5) || R() < .12) continue; const q = M[i], u = i / 40, L = .43 * Math.pow(Math.sin(Math.PI * Math.min(1, .16 + u * .84)), .8) * (1 - .35 * u) * rr(.5, 1.12) * (k ? .7 : 1); frond(q[0], q[1], q[2] + s * rr(.75, 1.05), L, s, 0); }
   }
-  if (tile == 1 || tile == 2) { const hem = tile == 2, cols = hem ? [[.045, .085, .030], [.13, .19, .055]] : [[.050, .090, .060], [.13, .175, .105]], nl = hem ? .021 : .030, nw = hem ? .0062 : .0054;
-    const twig = (x, y, a, L, bend, lv) => { const n = Math.max(4, L / (hem ? .0052 : .0056) | 0), S = along(x, y, a, L, bend, n), tone = R(); strip(S, .006 - lv * .0015, .002, mul(wood, rr(.8, 1.4)));
+  if (tile == 1 || tile == 2) { const hem = tile == 2, cols = hem ? [[.045, .085, .030], [.13, .19, .055]] : [[.050, .090, .060], [.13, .175, .105]], sc = big ? .5 : .72, nl = (hem ? .021 : .030) * sc, nw = (hem ? .0062 : .0054) * (big ? .62 : .8);
+    const twig = (x, y, a, L, bend, lv) => { const n = Math.max(4, L / ((hem ? .0052 : .0056) * sc) | 0), S = along(x, y, a, L, bend, n), tone = R(); strip(S, .006 - lv * .0015, .002, mul(wood, rr(.8, 1.4)));
       for (let i = 1; i <= n; i++) { const [px, py, pa] = S[i], u = i / n; for (const s of [-1, 1]) { const col = mixc(cols[0], cols[1], Math.min(1, .15 + .5 * tone + .5 * u * u * R())); leaf(px, py, pa + s * rr(hem ? .95 : .55, hem ? 1.35 : 1.15) * (1 - .55 * u * u), nl * rr(.6, 1.15), nw, col, s * rr(-.3, .3), .5, rr(.65, 1), .45); } if (!hem && R() < .75) leaf(px, py, pa + rr(-.6, .6), nl * .8, nw, mixc(cols[0], cols[1], .5 * tone + .4), 0, .4, 1); } return S; };
-    const M = twig(0, 0, 0, .95, rr(-.1, .1), 0), N = M.length; for (let i = 8; i < N - 6; i += hem ? 5 : 7) for (const s of [-1, 1]) { const u = i / N, L = (hem ? .46 : .44) * Math.pow(1 - u, .75) * (.45 + .55 * Math.min(1, u * 5)) * rr(.75, 1.1), q = M[Math.min(N - 1, i + (s > 0 ? 3 : 0))], S = twig(q[0], q[1], q[2] + s * rr(.75, 1.0), L, -s * rr(-.05, .35), 1); for (let j = 6; j < S.length - 5; j += hem ? 7 : 10) { const v = j / S.length, z = R() < .5 ? -1 : 1; for (const w of hem ? [-1, 1] : [z]) twig(S[j][0], S[j][1], S[j][2] + w * rr(.6, .95), L * .30 * (1 - v) * rr(.7, 1.2) + .02, 0, 2); } }
+    const M = twig(0, 0, 0, .95, rr(-.1, .1), 0), N = M.length; for (let i = 8; i < N - 6; i += big ? 11 : 9) for (const s of [-1, 1]) { if (R() < .14) continue; const u = i / N, L = (hem ? .46 : .44) * Math.pow(1 - u, .75) * (.45 + .55 * Math.min(1, u * 5)) * rr(.45, 1.2), q = M[Math.min(N - 1, i + (s > 0 ? 3 : 0))], S = twig(q[0], q[1], q[2] + s * rr(.75, 1.0), L, -s * rr(-.05, .35), 1); for (let j = 6; j < S.length - 5; j += big ? 9 : 10) { const v = j / S.length, z = R() < .5 ? -1 : 1; for (const w of hem ? [-1, 1] : [z]) twig(S[j][0], S[j][1], S[j][2] + w * rr(.6, .95), L * .30 * (1 - v) * rr(.7, 1.2) + .02, 0, 2); } }
   }
   if (tile == 3) { const M = along(0, 0, 0, .9, .2, 20); strip(M, .012, .004, wood); const lf = (x, y, a, s) => { const g = R(), col = g < .55 ? mixc([.10, .155, .035], [.20, .245, .05], R()) : g < .85 ? mixc([.33, .31, .05], [.42, .33, .06], R()) : [.30, .19, .06]; const t = rr(-.35, .35), sh = rr(.7, 1); for (const e of [-1, 1]) { zz += 1e-5; const O = []; for (let i = 0; i <= 9; i++) { const u = i / 9, w = .33 * Math.pow(Math.sin(Math.PI * Math.pow(u, .75)), .9) * (1 + .07 * ((i % 2) * 2 - 1)); O.push([u, w]); } for (let i = 0; i < 9; i++) for (const [u, w] of [[O[i][0], 0], O[i], O[i + 1], [O[i][0], 0], O[i + 1], [O[i + 1][0], 0]]) { const X = x + Math.sin(a) * u * s + Math.cos(a) * e * w * s, Y = y + Math.cos(a) * u * s - Math.sin(a) * e * w * s; vert(X, Y, mul(col, w ? 1 : 1.25), Math.cos(a) * (e * .4 + t), -Math.sin(a) * (e * .4 + t), .95, sh); } } };
     for (let i = 2; i < 20; i += 2) for (const s of [-1, 1]) { const q = M[i], S = along(q[0], q[1], q[2] + s * rr(.6, 1), .34 * (1 - i / 26) * rr(.7, 1.1), -s * .3, 5); strip(S, .006, .003, wood); for (let j = 1; j <= 5; j++) for (let k = 0; k < 2; k++) lf(S[j][0], S[j][1], S[j][2] + rr(-1.2, 1.2), rr(.075, .12)); } }
@@ -40,20 +40,20 @@ function draw(tile) {
 
 // the finished sheets, and the jobs that draw them
 export function foliage(ctx) {
-  if (ctx.riverLeaves) return ctx.riverLeaves; const rr = ctx.rr, W = 4096, H = 2048;
+  if (ctx.riverLeaves) return ctx.riverLeaves; const rr = ctx.rr, W = 4096, H = 3072;
   const T = () => new WebGLRenderTarget(W, H, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true }), A = T(), B = T(), cam = new Camera(), sc = new Scene(), what = { value: 0 }; for (const t of [A, B]) t.texture.mipmapsAutoUpdate = false;
   sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; const mat = new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: V, fragmentShader: F, uniforms: { what }, blending: NoBlending, side: 2 });
   // every tile first gets a floor of its own middle colour without cover, so that the smaller copies do not darken at the edges
   const FLOOR = [[.15, .20, .042], [.09, .13, .08], [.085, .135, .042], [.24, .25, .05], [.62, .26, .03], [.22, .25, .12], [.10, .17, .035], [.33, .30, .10]];
-  const jobs = []; for (let i = 0; i < 8; i++) { let D = null; jobs.push(() => { D = draw(i); }, Object.assign(() => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(D.p, 3)); g.setAttribute('c', new BufferAttribute(D.c, 4)); g.setAttribute('m', new BufferAttribute(D.m, 4)); g.boundingSphere = ctx.empty().boundingSphere; const q = fix(new Mesh(g, mat), 0); sc.children = [q]; const col = new Color();
-    for (const t of [A, B]) { what.value = t == A ? 0 : 1; t.scissor.set((i & 3) * W / 4, (i >> 2) * H / 2, W / 4, H / 2); t.scissorTest = true; const f = FLOOR[i]; rr.setRenderTarget(t); if (t == A) rr.setClearColor(col.setRGB(...f), 0); else rr.setClearColor(col.setRGB(.5, .5, .6), .8); rr.clear(true, true, false); t.texture.mipmapsAutoUpdate = i == 7; rr.render(sc, cam); }
+  const jobs = []; for (let i = 0; i < 11; i++) { let D = null; jobs.push(() => { D = draw(i); }, Object.assign(() => { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(D.p, 3)); g.setAttribute('c', new BufferAttribute(D.c, 4)); g.setAttribute('m', new BufferAttribute(D.m, 4)); g.boundingSphere = ctx.empty().boundingSphere; const q = fix(new Mesh(g, mat), 0); sc.children = [q]; const col = new Color();
+    for (const t of [A, B]) { what.value = t == A ? 0 : 1; t.scissor.set((i & 3) * W / 4, (i >> 2) * H / 3, W / 4, H / 3); t.scissorTest = true; const f = FLOOR[i & 7]; rr.setRenderTarget(t); if (t == A) rr.setClearColor(col.setRGB(...f), 0); else rr.setClearColor(col.setRGB(.5, .5, .6), .8); rr.clear(true, true, false); t.texture.mipmapsAutoUpdate = i == 10; rr.render(sc, cam); }
     rr.setRenderTarget(null); rr.setClearColor(0, 0); g.dispose(); D = null; }, { heavy: 1 })); }
   return ctx.riverLeaves = { jobs, uniforms: { tLA: { value: A.texture }, tLB: { value: B.texture } } };
 }
 // q = place on the spray 0..1, tile number. Cover, a little stronger in the small copies so that far trees do not grow thin
 export const GLSL_LEAF = /*glsl*/`uniform sampler2D tLA,tLB;
-vec2 leafUV(vec2 q,float t){return (vec2(mod(t,4.),floor(t/4.+.001))+clamp(q,.004,.996))*vec2(.25,.5);}
+vec2 leafUV(vec2 q,float t){return (vec2(mod(t,4.),floor(t/4.+.001))+clamp(q,.004,.996))*vec2(.25,.33333);}
 // D = distance, s = metres that the 1024 texels of a tile cover
 float leafLod(float D,float s){return max(log2(pix(D)*1024./s)-.35,0.);}
-float cover(float a,float l){a*=1.+.16*l;return sat((a-.42)*mix(1.6,2.6,sat(l*.3))+.5);}
+float cover(float a,float l){a*=1.+.07*l;return sat((a-.42)*mix(1.6,2.2,sat(l*.3))+.5);}
 `;

@@ -45,7 +45,7 @@ class Wood { // trunks and branches: round tubes. k = around 0..1, metres along,
 }
 // ---- one tree. sp: 0 cedar 1 spruce 2 hemlock 3 alder 4 vine maple 5 snag; fine 0..1 how closely it is worked. Heights in metres at size 1
 export const HEIGHT = [46, 48, 35, 15, 6, 20], RAD = [1.25, .95, .5, .2, .09, .42];
-const SORT = [{ n: 118, u0: .15, len: 5.6, pw: .72, rise: .16, droop: .62, tip: .34, tile: 0, sag: .5, w: .62 }, { n: 124, u0: .17, len: 4.9, pw: .86, rise: .20, droop: .40, tip: .10, tile: 1, sag: .30, w: .60 }, { n: 104, u0: .13, len: 4.3, pw: .80, rise: .16, droop: .46, tip: 0, tile: 2, sag: .34, w: .66 }];
+const SORT = [{ n: 118, u0: .15, len: 5.6, pw: .72, rise: .16, droop: .62, tip: .34, tile: (near) => near ? 0 : 8, sag: .5, w: .62 }, { n: 124, u0: .17, len: 4.9, pw: .86, rise: .20, droop: .40, tip: .10, tile: (near) => near ? 1 : 9, sag: .30, w: .60 }, { n: 104, u0: .13, len: 4.3, pw: .80, rise: .16, droop: .46, tip: 0, tile: (near) => near ? 2 : 10, sag: .34, w: .66 }];
 function tree(sp, seed, fine) {
   const R = rng(seed * 131 + sp * 17 + 5), rr = (a, b) => a + (b - a) * R(), H = HEIGHT[sp], r0 = RAD[sp], L = new Leaves(), W = new Wood(), lean = [rr(-.012, .012), rr(-.012, .012)], ph = R() * 6, near = fine > .5;
   const axis = (y) => { const k = .22 * Math.min(1, y / 12) * (sp < 3 ? 1 : 1.6); return [lean[0] * y + k * Math.sin(y * .21 + ph), y, lean[1] * y + k * Math.sin(y * .17 + ph * 2)]; };
@@ -65,7 +65,7 @@ function tree(sp, seed, fine) {
   // trunk: a flared foot with roots, bark in ridges
   const rows = near ? 30 : 12, sides = near ? 28 : 9, T = [], nr = 5 + (R() * 3 | 0), p2 = R() * 6;
   for (let i = 0; i <= rows; i++) { const y = H * Math.pow(i / rows, 1.7) * (sp == 5 ? 1 : .985) - (i ? 0 : .9), u = Math.max(0, y / H), a = axis(Math.max(0, y)); T.push([a[0], y, a[2], r0 * (sp == 5 ? 1 - .55 * u : Math.pow(1 - u, .8) * .96 + .03) + .01]); }
-  W.tube(T, sides, sp == 0 ? 0 : sp == 5 ? 3 : sp == 3 ? 2 : 1, (i, an, q) => { const y = Math.max(0, q[1]), fl = Math.exp(-y / (r0 * 1.5)), root = Math.pow(.5 + .5 * Math.cos(an * nr + p2 + .4 * Math.sin(an * 2)), 2.2); return 1 + fl * (.35 + 1.15 * root) + (sp == 0 ? .10 * Math.sin(an * 7 + 3 * vn(y * .05, seed, 2)) * Math.exp(-y / 14) : 0) + .06 * vn(Math.cos(an) * 1.6 + seed, y * .35, Math.sin(an) * 1.6); });
+  W.tube(T, sides, sp == 0 ? 0 : sp == 5 ? 3 : sp == 3 ? 2 : 1, (i, an, q) => { const y = Math.max(0, q[1]), fl = Math.exp(-y / (r0 * 1.5)), root = Math.pow(.5 + .5 * Math.cos(an * nr + p2 + .4 * Math.sin(an * 2)), 2.2); return 1 + fl * (.18 + .95 * root) + (sp == 0 ? .10 * Math.sin(an * 7 + 3 * vn(y * .05, seed, 2)) * Math.exp(-y / 14) : 0) + .06 * vn(Math.cos(an) * 1.6 + seed, y * .35, Math.sin(an) * 1.6); });
   const at = (y) => { const a = axis(y), u = y / H; return [a[0], y, a[2], r0 * (Math.pow(1 - u, .8) * .96 + .03)]; };
   if (sp == 5) {
     for (let i = 0; i < 16; i++) { const y = H * rr(.35, .97), q = at(y), a = R() * 6.28, l = rr(.4, 2.2), c = Math.cos(a), s = Math.sin(a); W.tube([[q[0], y, q[2], .06], [q[0] + c * l * .6, y + rr(-.1, .2), q[2] + s * l * .6, .035], [q[0] + c * l, y + rr(-.3, .4), q[2] + s * l, .012]], 5, 3); if (i % 2) L.spray([q[0] + c * l * .5, y, q[2] + s * l * .5], [0, -1, 0], [-s, 0, c], rr(.4, .9), .4, 0, TILE.moss, .8, R(), .6); }
@@ -80,23 +80,23 @@ function tree(sp, seed, fine) {
     return { L, W };
   }
   // conifers: branches all the way up, longest low down
-  const S = SORT[sp], nb = Math.round(S.n * (near ? 1 : .62)), gap = R() * 3, k = near ? 1 : 2;
+  const S = SORT[sp], T1 = S.tile(near), nb = Math.round(S.n * (near ? 1 : .62)), gap = R() * 3, k = near ? 1 : 2;
   for (let b = 0; b < nb; b++) {
     const u = S.u0 + (1 - S.u0) * Math.pow((b + R() * .8) / nb, .92), q = at(H * u), y = q[1], an = b * 2.39996 + rr(-.5, .5), thin = .72 + .5 * vn(b * .3 + gap, seed, 1), l = Math.max(.35, S.len * Math.pow(1 - u, S.pw) * (.55 + .45 * Math.min(1, (u - S.u0) * 6)) * rr(.62, 1.22) * thin * 1.12), c = Math.cos(an), s = Math.sin(an), hi = u > .72 ? (u - .72) * 2.2 : 0;
     const P = (t) => { const o = q[3] * .6 + l * t, h = l * ((S.rise + hi) * t - S.droop * t * t + S.tip * t * t * t); return [q[0] + c * o, y + h, q[2] + s * o]; }, rb = .012 + .011 * l * (1 - .4 * u), way = (t, e) => { const f = P(t), g = P(t + e); return nz([g[0] - f[0], g[1] - f[1], g[2] - f[2]]); };
     { const pts = [], n = near ? 5 : 3; for (let i = 0; i <= n; i++) pts.push([...P(i / n * .92), rb * (1 - .85 * i / n)]); W.tube(pts, near ? 5 : 3, sp == 0 ? 0 : 1); }
-    const np = Math.max(2, Math.round(l * (near ? 2.5 : .95)));
+    const np = Math.max(2, Math.round(l * (near ? 3.8 : 1.35)));
     for (let i = 0; i < np; i++) {
       const t = .16 + .80 * (i + .35 * R()) / np, f = P(t), d = way(t, .06);
       for (const e of [-1, 1]) {
         const a2 = e * rr(.75, 1.15), ca = Math.cos(a2), sa = Math.sin(a2), dir = nz([d[0] * ca - s * sa, d[1] * ca - rr(-.02, .34), d[2] * ca + c * sa]), roll = rr(-.6, .6), sd0 = nz(X(dir, [0, 1, 0])), up = X(sd0, dir), sd = nz(add(sd0.map((v) => v * Math.cos(roll)), up, Math.sin(roll)));
-        const Ls = Math.min(1.35, .42 + .30 * l * (1 - .62 * t)) * rr(.8, 1.2) * k * (sp == 0 ? 1.12 : 1); L.spray(f, dir, sd, Ls, Ls * S.w * rr(.85, 1.15), Ls * S.sag * rr(.5, 1.5), S.tile, .30 + .70 * Math.min(1, t * 1.15) * (.65 + .35 * u), R(), .35);
+        const Ls = Math.min(1.0, .40 + .20 * l * (1 - .62 * t)) * rr(.6, 1.3) * k * (sp == 0 ? 1.12 : 1); L.spray(f, dir, sd, Ls, Ls * S.w * rr(.85, 1.15), Ls * S.sag * rr(.5, 1.5), T1, .30 + .70 * Math.min(1, t * 1.15) * (.65 + .35 * u), R(), .35);
       }
     }
-    { const Ls = Math.min(1.5, .5 + .22 * l) * k; L.spray(P(.80), way(.80, .2), [-s, 0, c], Ls, Ls * S.w, Ls * S.sag * .8, S.tile, 1, R(), .4); }
-    if (u < .5 && near && R() < (sp == 2 ? .35 : .55)) { const a3 = an + rr(-1, 1); L.spray(P(rr(.2, .6)), [0, -1, 0], [Math.cos(a3), 0, Math.sin(a3)], rr(.5, 1.5), rr(.35, .7), 0, TILE.moss, .7, R(), .8); }
+    { const Ls = Math.min(1.1, .45 + .16 * l) * k; L.spray(P(.80), way(.80, .2), [-s, 0, c], Ls, Ls * S.w, Ls * S.sag * .8, T1, 1, R(), .4); }
+    if (u < .5 && near && R() < .8) for (let m = 0; m < 2; m++) { const a3 = an + rr(-1, 1); L.spray(P(rr(.2, .6)), [0, -1, 0], [Math.cos(a3), 0, Math.sin(a3)], rr(.5, 1.5), rr(.35, .7), 0, TILE.moss, .7, R(), .8); }
   }
-  { const q = axis(H * .97); for (let i = 0; i < 5; i++) { const a = i * 1.26, c = Math.cos(a), s = Math.sin(a); L.spray([q[0], H * .955, q[2]], nz([c * .35, 1, s * .35]), [-s, 0, c], H * .04, H * .022, sp == 2 ? .7 : .1, S.tile, 1, R(), .5); } }
+  { const q = axis(H * .97); for (let i = 0; i < 5; i++) { const a = i * 1.26, c = Math.cos(a), s = Math.sin(a); L.spray([q[0], H * .955, q[2]], nz([c * .35, 1, s * .35]), [-s, 0, c], H * .04, H * .022, sp == 2 ? .7 : .1, T1, 1, R(), .5); } }
   return { L, W };
 }
 
@@ -113,12 +113,12 @@ const F_CUT = GLSL_LEAF + /*glsl*/`in vec3 P,N;in vec4 q;in vec3 c;void main(){v
 #endif
 }`;
 const LEAF_LIT = /*glsl*/`
-vec3 leafTone(vec3 a,float t,float tree){return a*mix(vec3(.74,.80,.78),vec3(1.22,1.14,.90),t)*mix(.82,1.16,tree);}
+vec3 leafTone(vec3 a,float t,float tree){return a*mix(vec3(.74,.80,.78),vec3(1.12,1.08,.90),t)*mix(.80,1.12,tree);}
 `;
 const F_LEAF = GLSL_LEAF + LEAF_LIT + /*glsl*/`in vec3 P,N;in vec4 q;in vec3 c;
 void main(){
   vec3 V=eyeP()-P;float D=length(V);V/=D;vec2 u=leafUV(q.xy,q.z);float l=leafLod(D,q.w);vec4 a=textureLod(tLA,u,l),b=textureLod(tLB,u,l);vec3 n=facing(normalize(N),V),s=normalize(cross(n,vec3(.3,1.,.2)));n=normalize(n+(s*(b.x-.5)+cross(s,n)*(b.y-.5))*1.5);
-  gAO=c.x*(.45+.65*b.a);gWrap=.30;gRim=.35;gLift=2.;o=vec4(shade(leafTone(a.rgb,c.y,c.z),P,n,V,.22,.9*b.z,vec3(0)),1);}`;
+  gAO=c.x*(.45+.65*b.a);gWrap=.30;gRim=.35;gLift=2.;o=vec4(shade(leafTone(a.rgb,c.y,c.z),P,n,V,.22,(q.z>2.5&&q.z<4.5?.85:.42)*b.z,vec3(0)),1);}`;
 const V_BARK = PUT + /*glsl*/`in vec4 k;out vec3 P,N,L;out vec4 q;void main(){float r=mix(1.,iB.z,step(.09,k.z));vec3 p=vec3(position.x*r,position.y,position.z*r);L=p;P=iA.xyz+turn(p)*iA.w;N=turn(normal);q=k;gl_Position=proj(P);}`;
 const F_BARK = GLSL_ROCK + /*glsl*/`in vec3 P,N,L;in vec4 q; // L = the tree's own metres
 void main(){
@@ -128,7 +128,7 @@ void main(){
   else if(q.w<2.5){vec4 a=noid(vec3(g*vec2(1.,.8),.2),1.4,D);al=mix(vec3(.30,.29,.26),vec3(.11,.10,.075),smoothstep(.45,.6,a.r))*(.7+.5*a.b);}
   else{vec4 a=noid(vec3(g.x,g.y*.06,.3),2.1,D),b=noid(vec3(g.x,g.y*.2,.5),6.,D);al=mix(vec3(.10,.09,.08),vec3(.42,.39,.35),smoothstep(.3,.7,a.r*.6+b.r*.4));n=normalize(n+t*(a.g-.45)*1.2);}
   // moss climbs from the foot and lies on every branch; grey lichen above
-  vec4 m0=noid(P,.55,D),m1=noid(P,3.3,D);float up=n.y,m=big*smoothstep(.36,.66,m0.r*.5+.32*m1.r+.55*exp(-max(L.y,0.)*.16)-.06*n.x)+(1.-big)*smoothstep(-.35,.45,up+.6*(m1.r-.5))*(q.w>2.5?.35:.85);m=sat(m);
+  vec4 m0=noid(P,.55,D),m1=noid(P,3.3,D);float up=n.y,m=big*smoothstep(.50,.72,m0.r*.62+.30*m1.r+.34*exp(-max(L.y,0.)*.22)-.06*n.x)+(1.-big)*smoothstep(-.35,.45,up+.6*(m1.r-.5))*(q.w>2.5?.35:.85);m=sat(m);
   vec3 mc=mix(vec3(.040,.070,.012),vec3(.15,.185,.035),m1.r)*(.55+.8*m1.g);al=mix(al,mc,m);n=normalize(mix(n,normalize(n+(vec3(m1.b,m1.r,m1.a)-.5)*1.1),m));al=mix(al,vec3(.30,.32,.26),(1.-m)*smoothstep(.62,.72,m1.a*.6+m0.b*.4)*.55);
   gWrap=.22*m;gAO=mix(.55,1.,smoothstep(-.3,1.6,L.y))*(big>.5?1.:.75);gRim=.5;o=vec4(shade(al,P,n,V,.10,0.,vec3(0)),1);}`;
 
@@ -156,10 +156,10 @@ void main(){
   vec3 v=P-e;float R=length(v);a=airLight(e,v/R,R,12);gl_Position=proj(P);if(MIRROR>.5&&iA.y+iA.w<0.)gl_Position=vec4(2,2,2,1);}`;
 const F_FAR = /*glsl*/`uniform sampler2D tIA,tIB;in vec3 P;in vec2 u;in vec4 a;flat in vec4 c;flat in vec4 X;flat in vec3 Z;
 void main(){
-  if(unseen(P))discard;vec2 w=(vec2(c.x,c.y)+clamp(u,.01,.99))/vec2(8.,4.);float l=max(log2(pix(distance(P,eyeP()))*448./X.w)-.1,0.);
+  if(unseen(P)||MIRROR<.5&&wetOf(P)>.5)discard;vec2 w=(vec2(c.x,c.y)+clamp(u,.01,.99))/vec2(8.,4.);float l=max(log2(pix(distance(P,eyeP()))*448./X.w)-.1,0.);
   vec4 t=textureLod(tIA,w,l);float al=sat((t.a*(1.+.12*l)-.40)*2.+.5);if(al<.05)discard;vec4 b=textureLod(tIB,w,l);vec3 n=normalize(b.xyz*2.-1.);n=normalize(X.xyz*n.x+vec3(0,1,0)*(n.y+.15)+Z*abs(n.z));
   float nl=dot(n,L_SUN),h=u.y,ao=(.30+.70*b.a)*mix(.38,1.,smoothstep(-.05,.65,h)),sh=mix(c.w*smoothstep(.15,.75,h),1.,c.w*c.w);
-  vec3 al0=t.rgb*mix(vec3(.72,.84,.86),vec3(1.25,1.10,.82),c.z),q=al0*(W[14].rgb*sh*(max((nl+.35)/1.35,0.)*.85+.5*max(dot(-Z,L_SUN),0.)*smoothstep(.2,.9,b.a))+ambient(n)*ao)*.3183;o=vec4(q*a.a+a.rgb,al);}`;
+  vec3 al0=t.rgb*mix(vec3(.72,.84,.86),vec3(1.06,1.02,.86),c.z),q=al0*(W[14].rgb*sh*(max((nl+.35)/1.35,0.)*.85+.5*max(dot(-Z,L_SUN),0.)*smoothstep(.2,.9,b.a))+ambient(n)*ao)*.3183;o=vec4(q*a.a+a.rgb,al);}`;
 
 // ---- ferns and sedge: tufts of bent fronds
 function tuft(R, n, len, tile, out, wid) { const L = new Leaves(); for (let i = 0; i < n; i++) { const a = i / n * 6.28 + (R() - .5) * .6, l = len * (.7 + .5 * R()), up = out * (.7 + .6 * R()), c = Math.cos(a), s = Math.sin(a); L.spray([c * .05, 0, s * .05], nz([c, up, s]), [-s, 0, c], l, l * wid, l * (.45 + .25 * R()), tile, .55 + .45 * R(), R(), .8); } return L; }
@@ -191,6 +191,7 @@ export function create(ctx) {
     // trunks that fell long ago: on the forest floor, down the banks, some with their heads in the water
     const log = (x, z, a, len, r, kind, tip) => {
       const P = [], n = 14, c = Math.cos(a), s = Math.sin(a), y0 = ground(x, z) + r * .7, y1 = tip != null ? tip : ground(x + s * len, z + c * len) + r * .5;
+      if (tip == null && Math.abs(y1 - y0) > .28 * len) return;
       for (let i = 0; i <= n; i++) { const u = i / n; P.push([x + s * len * u + .15 * Math.sin(u * 5), Math.max(y0 + (y1 - y0) * u, ground(x + s * len * u, z + c * len * u) + (tip != null ? -.1 : r * .35)), z + c * len * u, r * (1 - .5 * u) * (i == n ? .5 : 1)]); }
       W.tube(P, 16, kind, (i, an) => 1 + .10 * vn(Math.cos(an) * 2 + x, i * .8, Math.sin(an) * 2));
       if (kind != 3) for (let i = 0; i < len * 1.4; i++) { const p = P[1 + (R() * (n - 2) | 0)], a2 = R() * 6.28; L.spray([p[0] + rr(-.2, .2), p[1] + r * .8, p[2] + rr(-.2, .2)], nz([Math.cos(a2), rr(.5, 1.2), Math.sin(a2)]), [-Math.sin(a2), 0, Math.cos(a2)], rr(.35, .7), rr(.12, .2), .25, TILE.fern, .8, R(), .6); }
@@ -201,14 +202,14 @@ export function create(ctx) {
   }
   // ferns under the trees, sedge at the mouth of the river and between the stones
   {
-    const F = [], kinds = [[13, 1.05, TILE.fern, .95, .27], [10, .8, TILE.fern, 1.2, .27], [7, .85, TILE.sedge, 2.6, .8]], cells = new Map(); kinds.forEach((k, i) => jobs.push(() => { F[i] = tuft(rng(77 + i), ...k).geo(); }));
+    const F = [], kinds = [[13, 1.25, TILE.fern, .95, .27], [10, .95, TILE.fern, 1.2, .27], [7, .85, TILE.sedge, 2.6, .8], [16, .95, TILE.alder, 1.1, .85], [15, .85, TILE.hemlock, 1.3, .62], [14, 1.0, TILE.maple, 1.0, .85]], cells = new Map(); kinds.forEach((k, i) => jobs.push(() => { F[i] = tuft(rng(77 + i), ...k).geo(); }));
     const putT = (k, x, z, s) => { const key = k + '.' + Math.floor(z / 16) + (x < mid(z) ? 'l' : 'r'), y = rnd() * 6.283; if (!cells.has(key)) cells.set(key, { k, list: [] }); cells.get(key).list.push({ a: [x, ground(x, z) - .04, z, s], b: [Math.sin(y), Math.cos(y), 1, rnd()] }); };
-    for (let i = 0; i < 5200; i++) { const z = 146 + 150 * rnd(), sd = rnd() < .5 ? -1 : 1, s = .5 + 30 * rnd() ** 1.7, x = mid(z) + sd * (wide(z, sd) + s); if (vn(x * .14, 3, z * .14) < -.15 || Math.abs(z - 229) < 3 && s < 3) continue; putT(rnd() < .6 ? 0 : 1, x, z, .65 + .6 * rnd()); }
+    for (let i = 0; i < 11000; i++) { const z = 146 + 150 * rnd(), sd = rnd() < .5 ? -1 : 1, s = .5 + 30 * rnd() ** 1.7, x = mid(z) + sd * (wide(z, sd) + s); if (vn(x * .14, 3, z * .14) < -.15 || Math.abs(z - 229) < 3 && s < 3) continue; const q = rnd(); putT(q < .42 ? 0 : q < .66 ? 1 : q < .80 ? 3 : q < .96 ? 4 : 5, x, z, (.6 + .8 * rnd() ** 1.5) * (q > .66 ? .8 + .7 * rnd() : 1)); }
     for (let i = 0; i < 5200; i++) {
       const z = 134 + 130 * rnd() ** 2.2, sd = rnd() < .5 ? -1 : 1, s = -3 + 22 * rnd() ** 1.5, x = mid(z) + sd * (wide(z, sd) + s), up = ground(x, z) - water(x, z), off = Math.abs(x - mid(z)); if (up < .22 || up > 2.2 || z > 162 && s > 2.4 || vn(x * .3, 9, z * .3) < -.1) continue;
       if (BARS.some((b) => z > b[0] + 2 && z < b[1] - 2 && b[2] == sd && off < b[4] - 1.2 && off > b[3] - 2)) continue; putT(2, x, z, .7 + .6 * rnd());
     }
-    for (const g of cells.values()) { const [a, b] = trio(2, 1); jobs.push(() => { const B = ballAround(g.list, 0, 1.6); a.geometry = b.geometry = inst(F[g.k], g.list, a.geometry); cull(ctx, a, ...B); cull(ctx, b, ...B); }); }
+    for (const g of cells.values()) { const [a, b] = trio(2, 1); a.userData.mirror = b.userData.mirror = false; jobs.push(() => { const B = ballAround(g.list, 0, 1.6); a.geometry = b.geometry = inst(F[g.k], g.list, a.geometry); cull(ctx, a, ...B); cull(ctx, b, ...B); }); }
   }
 
   // ---- far trees
@@ -233,10 +234,11 @@ export function create(ctx) {
   const FR = rng(9091); jobs.push(...[-2, -1, 0, 1, 2, 3].map((q) => () => {
     const z0 = q * 400 - 100; // a slice of the valley
     for (const sd of [-1, 1]) for (let s = 6, ds = 6; s < 1500; s += ds) {
-      const D = Math.max(s, z0 < -200 ? -z0 - 200 : z0 > 300 ? z0 - 300 : 0); ds = D < 260 ? 8 : D < 600 ? 12 : 19;
+      const D = Math.max(s, z0 < -200 ? -z0 - 200 : z0 > 300 ? z0 - 300 : 0); ds = D < 260 ? 5.6 : D < 600 ? 9 : 14;
       for (let z = z0; z < z0 + 400; z += ds) {
         const zz = z + ds * FR(), s1 = s + ds * FR(), x = mid(zz) + sd * (wide(zz, sd) + s1), k = FR(), k2 = FR(), k3 = FR(), turn = FR(), tone = FR(); if (zz > 84 && zz < 420 && s1 < 84 && !(zz < 142 && s1 > 42)) continue; if (zz > -62 && zz < 102 && s1 < 46) continue;
-        const y = ground(x, zz), e = 5, sl = Math.hypot(ground(x + e, zz) - y, ground(x, zz + e) - y) / e; if (y > 640 + 160 * k3 || sl > 1.5 + .9 * k2 || vn(x * .012, 1, zz * .012) + .35 * k3 > (y < 300 ? .92 : .62)) continue;
+        const y = ground(x, zz), e = 5, sl = Math.hypot(ground(x + e, zz) - y, ground(x, zz + e) - y) / e; if (y > 640 + 160 * k3 || sl > 2.3 + 1.4 * k2 || vn(x * .012, 1, zz * .012) + .35 * k3 > (y < 300 ? .92 : .62)) continue;
+        if (D < 900 && ctx.riverFar.some((f) => Math.abs(f[1] - zz) < f[2] + 4 && Math.abs(f[0] - x) < 9)) continue;
         const kind = k < .22 ? 0 : k < .56 ? 1 : k < .93 ? 2 : 3, h = (kind == 3 ? 15 : kind == 2 ? 30 : 38) * (.55 + .55 * k2) * (1 - .55 * ease(260, 760, y)) * (D > 600 ? 1.15 : 1); putF([x, y - 1.2 - sl * 1.5, zz, h, kind == 3 ? 6 : kind * 2 + (k3 < .5 ? 0 : 1), turn, tone, .35 + .5 * vn(x * .01, 4, zz * .01) + .25 * k3]);
       }
     }
