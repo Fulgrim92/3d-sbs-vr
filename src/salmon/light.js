@@ -74,7 +74,7 @@ float domeLine(vec3 d){return uC.y+d.y*.10+.0045*sin(d.x*5.+d.z*3.+AGE*1.7)+.003
 float wetOf(vec3 P){
   if(MIRROR>.5)return 0.;float e=uC.y-eyeTop;if(abs(e)>.13)return step(e,0.);
   return step(domeLine(normalize(P-eyeP())),0.);}
-bool unseen(vec3 P){float h=P.y-level(P.xz);return MIRROR>.5?h<-.02:h>.12&&WET>-1.&&uC.y<eyeTop+.13&&wetOf(P)>.5;}
+bool unseen(vec3 P){float h=P.y-level(P.xz);return MIRROR>.5?h<-.02:max(h,P.y-eyeTop)>.12&&uC.y<eyeTop+.13&&wetOf(P)>.5;}
 // ---- the sky, painted once while loading (F_SKYBAKE)
 vec2 skyUV(vec3 d){return vec2(atan(d.x,d.z)*.1591549+.5,sqrt(clamp((asin(clamp(d.y,-1.,1.))*57.29578+2.)/92.,0.,1.)));}
 vec3 skyB(vec3 d,float b){return textureLod(tK,skyUV(vec3(d.x,max(d.y,.004),d.z)),b).rgb;}
@@ -115,7 +115,7 @@ vec4 airLight(vec3 e,vec3 d,float D,int n){
     vec2 f=forest(p,clamp(log2(dt)-.5,0.,3.));float k=mistAt(p,dt),x=k+base,a=1.-exp(-x*dt);
     s+=T*a*mix(far,S*f.x+A*(.25+.75*f.y),k/x);T*=1.-a;}
   return vec4(s,T);}
-int airSteps(float D){return MIRROR>.5?(D<30.?2:5):D<5.?1:D<30.?3:D<120.?6:10;}
+int airSteps(float D){return MIRROR>.5?(D<30.?1:4):D<10.?1:D<40.?2:D<150.?4:8;}
 vec3 inAir(vec3 c,vec3 e,vec3 d,float D){vec4 a=airLight(e,d,D,airSteps(D));return c*a.a+a.rgb;}
 // ---- the water: the formulas of ocean/water.js
 float phase(float x){float g=wG,k=1.+g*g-2.*g*x;return .30+.70*(1.-g*g)/(k*sqrt(k));}
@@ -286,7 +286,7 @@ export function createCoast(ctx, over) {
   const depthMap = (n, cmp) => { const s = new WebGLRenderTarget(n, n, { format: RedFormat, type: UnsignedByteType, depthBuffer: true }); s.depthTexture = new DepthTexture(n, n, UnsignedIntType); if (cmp) { s.depthTexture.compareFunction = LessEqualCompare; s.depthTexture.minFilter = s.depthTexture.magFilter = LinearFilter; } return s; };
   const sh = depthMap(2048, true), st = depthMap(MS, true), tops = new WebGLRenderTarget(TS, TS, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true });
   // three mirrors: a fine one for the quiet inlet, a coarse one for the ripples of the river, one for the pool
-  const cubes = [512, 288, 416].map((n) => new WebGLCubeRenderTarget(n, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true })); let cube = cubes[0];
+  const cubes = [416, 240, 336].map((n) => new WebGLCubeRenderTarget(n, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: true })); let cube = cubes[0];
   const none = new WebGLCubeRenderTarget(1, { depthBuffer: false }); // stands in for the mirror while the mirror itself is drawn
   const N3 = [128, 64, 192], vol = new WebGL3DRenderTarget(...N3, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }); vol.texture.mipmapsAutoUpdate = false;
   const uniforms = { W: { value: W }, Y: { value: Y }, Rg: { value: Rg }, Rk: { value: Rk }, Wk: { value: Wk }, Wd: { value: Wd }, tC: maps.uniforms.tC, tW: maps.uniforms.tW, tL: maps.uniforms.tL, tK: { value: tK.texture }, tSh: { value: sh.depthTexture }, tSt: { value: st.depthTexture }, tV: { value: vol.texture }, tR: { value: cube.texture } };
@@ -306,8 +306,8 @@ export function createCoast(ctx, over) {
   const seaCol = [0, 0, 0];
   function update(dt, time, c) {
     if (t0 === null) t0 = time; const t = a.age = time - t0, x = c[0], y = c[1], z = c[2], top = surface(x, z, t), k = ease(118, 160, z); a.wet = y < top ? 1 : 0;
-    mixv(2, [.165, .076, .112], [.19, .105, .125], k, top); mixv(3, [.105, .056, .085], [.14, .07, .09], k, t); mixv(4, [3.6, 2.6, 1.35], [3.3, 2.6, 1.6], k, .55); mixv(5, [.30, .40, .26], [.36, .42, .34], k); mixv(6, [.09, .14, .08], [.22, .22, .14], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
-    for (let q = 0; q < 3; q++) { const s = [.070, .160, .075][q] + ([.105, .165, .110][q] - [.070, .160, .075][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
+    mixv(2, [.165, .076, .112], [.140, .086, .112], k, top); mixv(3, [.105, .056, .085], [.14, .07, .09], k, t); mixv(4, [3.6, 2.6, 1.35], [3.7, 2.6, 1.55], k, .55); mixv(5, [.30, .40, .26], [.36, .42, .34], k); mixv(6, [.09, .14, .08], [.22, .22, .14], k); mixv(7, [.75, 1.35, 1.25], [.6, .9, .9], k); W[7] = 7 - 4.4 * k;
+    for (let q = 0; q < 3; q++) { const s = [.070, .160, .075][q] + ([.100, .140, .100][q] - [.070, .160, .075][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
     W[67] = cast.length ? 1 : 0;
     // mist: density on the water, its height, density of the hanging bands, level it lies on
     const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0013 + .0034 * q + .0016 * w; Y[21] = 9 - 3 * q; Y[22] = .0075; Y[23] = z > 229 ? 4 : 1.1 * ease(148, 224, z);
@@ -316,7 +316,7 @@ export function createCoast(ctx, over) {
     const S = 2048, X = x, Yy = y - .5, Z = z + 5, sx = sun[0], sy = sun[1], sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, h = 1 / 22;
     const A = Math.round((X * rx + Z * rz) * S * h / 2) / (S * h / 2), B = Math.round((X * ux + Yy * uy + Z * uz) * S * h / 2) / (S * h / 2), D = X * sx + Yy * sy + Z * sz;
     W.set([rx * h, 0, rz * h, -A * h, ux * h, uy * h, uz * h, -B * h, -sx / 60, -sy / 60, -sz / 60, D / 60], 44);
-    pick(t, x, z);
+    pick(t, x, z); let n = 0; for (let i = 0; i < NWAKE; i++) if (Wk[i * 4 + 2] > 0) n = i + 1; Y[38] = n;
   }
   // ---- what breaks the surface: the newest and nearest events are given to the shaders. Rg = x, z, seconds since, size; Rk = kind (0 ring .. 4 breach), seed, height, 1
   const KIND = { ring: 0, leap: 1, splash: 2, blow: 3, breach: 4 }, LIFE = [7, 7, 9, 9, 16], best = [];
@@ -329,17 +329,17 @@ export function createCoast(ctx, over) {
   }
   function wake(i, x, z, dx, dz, speed, size) { const k = i * 4; Wk[k] = x; Wk[k + 1] = z; Wk[k + 2] = size; Wk[k + 3] = speed; const l = Math.hypot(dx, dz) || 1; Wd[k] = dx / l; Wd[k + 1] = dz / l; Wd[k + 2] = 0; }
   // ---- once a frame: the net of light, moving shadows, and the world upside down in the water
-  const UM = new Float32Array(24), hidden = [], FACE = [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], UPS = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]], RTS = [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [-1, 0, 0], [-1, 0, 0], [1, 0, 0]];
+  const UM = new Float32Array(32), hidden = [], FACE = [[-1, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], UPS = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]], RTS = [[0, 0, -1], [0, 0, 1], [-1, 0, 0], [-1, 0, 0], [-1, 0, 0], [1, 0, 0]];
   const all = (o) => { const g = o.geometry; if (g.userData.full != null) g.drawRange.count = g.userData.full; };
   function pre(r) {
     r = r || rr; maps.pre();
     if (cast.length) { for (const c of cast) { c[1].geometry = c[0].geometry; c[1].visible = c[0].visible; } r.setRenderTarget(sh); r.clear(true, true, false); r.render(sc, cam); }
     const U = ctx.U.value, y = U[1], z = U[2], up = z > 229.3, L = up ? 4.05 : water(U[0], Math.min(z, 226)), world = a.objects[1].parent;
     // where one takes over from the other the finer one has already been blurred as far as the coarser one is
-    const w = z < 150 ? 0 : z < 236 ? 1 : 2, N = cubes[w].width; cube = cubes[w]; Y[19] = w == 0 ? .83 * ease(132, 150, z) : w == 2 ? .53 * ease(240, 236, z) : 0;
+    const w = z < 150 ? 0 : z < 236 ? 1 : 2, N = cubes[w].width; cube = cubes[w]; Y[19] = w == 0 ? .79 * ease(132, 150, z) : w == 2 ? .49 * ease(240, 236, z) : 0;
     if (y > W[11] - .3 && world && a.mirror !== false) {
       hidden.length = 0; for (const o of world.children) if (o.visible && !(o.userData && o.userData.mirror)) { o.visible = false; hidden.push(o); }
-      UM.set(U); UM[1] = 2 * L - y; UM[7] = 0; UM[11] = UM[15] = 1; UM[16] = 0; UM[18] = UM[19] = 2 / N; UM[20] = UM[21] = 0; ctx.U.value = UM; W[71] = 1; uniforms.tR.value = none.texture; const e = Y[23]; Y[23] = L;
+      UM.set(U); UM[1] = 2 * L - y; UM[7] = 0; UM[11] = UM[15] = 1; UM[16] = 0; UM[18] = UM[19] = 2 / N; UM[20] = UM[21] = 0; UM[27] = UM[28] = 0; UM[29] = UM[30] = UM[31] = 2 / N; /* the last eight are used by the film's camera only: no bending here */ ctx.U.value = UM; W[71] = 1; uniforms.tR.value = none.texture; const e = Y[23]; Y[23] = L;
       for (let f = 0; f < 6; f++) { if (f == 3) continue; for (let k = 0; k < 3; k++) { UM[4 + k] = RTS[f][k]; UM[8 + k] = UPS[f][k]; UM[12 + k] = FACE[f][k]; } cube.texture.generateMipmaps = f == 5; r.setRenderTarget(cube, f); r.clear(true, true, false); r.render(world, cam); }
       Y[23] = e; W[71] = 0; uniforms.tR.value = cube.texture; ctx.U.value = U; for (const o of hidden) o.visible = true;
     }

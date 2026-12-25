@@ -84,7 +84,7 @@ function tree(sp, seed, fine) {
   for (let b = 0; b < nb; b++) {
     const u = S.u0 + (1 - S.u0) * Math.pow((b + R() * .8) / nb, .92), q = at(H * u), y = q[1], an = b * 2.39996 + rr(-.5, .5), thin = .72 + .5 * vn(b * .3 + gap, seed, 1), l = Math.max(.35, S.len * Math.pow(1 - u, S.pw) * (.55 + .45 * Math.min(1, (u - S.u0) * 6)) * rr(.62, 1.22) * thin * 1.12), c = Math.cos(an), s = Math.sin(an), hi = u > .72 ? (u - .72) * 2.2 : 0;
     const P = (t) => { const o = q[3] * .6 + l * t, h = l * ((S.rise + hi) * t - S.droop * t * t + S.tip * t * t * t); return [q[0] + c * o, y + h, q[2] + s * o]; }, rb = .012 + .011 * l * (1 - .4 * u), way = (t, e) => { const f = P(t), g = P(t + e); return nz([g[0] - f[0], g[1] - f[1], g[2] - f[2]]); };
-    { const pts = [], n = near ? 5 : 3; for (let i = 0; i <= n; i++) pts.push([...P(i / n * .92), rb * (1 - .85 * i / n)]); W.tube(pts, near ? 5 : 3, sp == 0 ? 0 : 1); }
+    { const pts = [], n = near ? 4 : 2; for (let i = 0; i <= n; i++) pts.push([...P(i / n * .92), rb * (1 - .85 * i / n)]); if (near || l > 1.6) W.tube(pts, near ? 4 : 3, sp == 0 ? 0 : 1); }
     const np = Math.max(2, Math.round(l * (near ? 3.8 : 1.35)));
     for (let i = 0; i < np; i++) {
       const t = .16 + .80 * (i + .35 * R()) / np, f = P(t), d = way(t, .06);
@@ -204,7 +204,7 @@ export function create(ctx) {
   {
     const F = [], kinds = [[13, 1.25, TILE.fern, .95, .27], [10, .95, TILE.fern, 1.2, .27], [7, .85, TILE.sedge, 2.6, .8], [16, .95, TILE.alder, 1.1, .85], [15, .85, TILE.hemlock, 1.3, .62], [14, 1.0, TILE.maple, 1.0, .85]], cells = new Map(); kinds.forEach((k, i) => jobs.push(() => { F[i] = tuft(rng(77 + i), ...k).geo(); }));
     const putT = (k, x, z, s) => { const key = k + '.' + Math.floor(z / 16) + (x < mid(z) ? 'l' : 'r'), y = rnd() * 6.283; if (!cells.has(key)) cells.set(key, { k, list: [] }); cells.get(key).list.push({ a: [x, ground(x, z) - .04, z, s], b: [Math.sin(y), Math.cos(y), 1, rnd()] }); };
-    for (let i = 0; i < 11000; i++) { const z = 146 + 150 * rnd(), sd = rnd() < .5 ? -1 : 1, s = .5 + 30 * rnd() ** 1.7, x = mid(z) + sd * (wide(z, sd) + s); if (vn(x * .14, 3, z * .14) < -.15 || Math.abs(z - 229) < 3 && s < 3) continue; const q = rnd(); putT(q < .42 ? 0 : q < .66 ? 1 : q < .80 ? 3 : q < .96 ? 4 : 5, x, z, (.6 + .8 * rnd() ** 1.5) * (q > .66 ? .8 + .7 * rnd() : 1)); }
+    for (let i = 0; i < 7200; i++) { const z = 146 + 140 * rnd(), sd = rnd() < .5 ? -1 : 1, s = .5 + 20 * rnd() ** 1.7, x = mid(z) + sd * (wide(z, sd) + s); if (vn(x * .14, 3, z * .14) < -.15 || Math.abs(z - 229) < 3 && s < 3) continue; const q = rnd(); putT(q < .42 ? 0 : q < .66 ? 1 : q < .80 ? 3 : q < .96 ? 4 : 5, x, z, (.6 + .8 * rnd() ** 1.5) * (q > .66 ? .8 + .7 * rnd() : 1)); }
     for (let i = 0; i < 5200; i++) {
       const z = 134 + 130 * rnd() ** 2.2, sd = rnd() < .5 ? -1 : 1, s = -3 + 22 * rnd() ** 1.5, x = mid(z) + sd * (wide(z, sd) + s), up = ground(x, z) - water(x, z), off = Math.abs(x - mid(z)); if (up < .22 || up > 2.2 || z > 162 && s > 2.4 || vn(x * .3, 9, z * .3) < -.1) continue;
       if (BARS.some((b) => z > b[0] + 2 && z < b[1] - 2 && b[2] == sd && off < b[4] - 1.2 && off > b[3] - 2)) continue; putT(2, x, z, .7 + .6 * rnd());
