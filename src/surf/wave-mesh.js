@@ -1,0 +1,85 @@
+// The whole surface of the sea as one skin: rows along z (fine near the surfer, wide far off), each row a cross-section from the horizon in front, up the face,
+// round the lip, over the back and on to the horizon behind. Worked out afresh for every picture, in fill(t).
+// Per corner: position, normal, and
+//   d0 = (metres along the skin from the trough, up the face counts +;  metres behind the breaking point;  water in front of the eye if it looks straight in;  way of the sunlight through the water to here)
+//   d1 = (foam 0..1;  metres from the surfer's wake, measured along the skin;  seconds since he passed;  which part: 0 sea, 1 face and inside of the lip, 2 outside of the lip)
+//   d2 = (middle of the tube x, y;  its size;  how far it has collapsed 0..1)
+import { BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, DynamicDrawUsage, Sphere } from 'three';
+import { sect, rest, other, W1, G, TRAIN, NC, NF, NW, NT, NO, NB, TROUGH, WALL, OUTER, BACK, CORE, ease, n1 } from './wave-shape.js';
+import { shape, ride, board, at, arcs, speed } from './ride.js';
+import { SUN } from './sea.js';
+
+const front = [], back = []; // places of the far columns, metres from the big wave: close together near every crest
+{ const gap = (u, d) => { let g = 3.2 + d / 90; for (const w of TRAIN) { const q = u - w[0]; g = Math.min(g, .7 + d / 260 + Math.max(0, Math.abs(q - 1) - 6) * .16); } return g; };
+  let x = CORE[0]; for (;;) { const g = gap(x, x); x += x > 330 ? g * 1 + (x - 330) * .2 : g; front.push(x); if (x > 9000) break; } front.reverse();
+  x = CORE[1]; for (;;) { const g = gap(x, -x); x -= x < -600 ? g + (-600 - x) * .2 : g; back.push(x); if (x < -9000) break; } }
+const FF = front.length, BF = back.length, M = FF + NC + BF, DZ = .15, zs = [];
+{ let z = 0, g = DZ; const up = []; while (z < 9000) { if (z > 17) g *= 1.075; z += g; up.push(z); } z = 0; g = DZ; const dn = []; while (z > -9000) { if (z < -14) g *= 1.075; z -= g; dn.push(z); } zs.push(...dn.reverse(), 0, ...up); }
+const R = zs.length, STR = 18, el = SUN.elev * Math.PI / 180, az = SUN.azim * Math.PI / 180, SX = Math.sin(az) * Math.cos(el), SY = Math.sin(el), SL = Math.hypot(SX, SY);
+export const SIZE = [M, R];
+
+export function createSheet() {
+  const V = new Float32Array(M * R * STR), Q = new Float64Array(NC * 2), S = {}, B = [0, 0, 0], E = [0, 0, 0], pos = new Float64Array(M * R * 3), prev = new Int32Array(M), next = new Int32Array(M), poly = new Float64Array(80);
+  const ib = new InterleavedBuffer(V, STR); ib.setUsage(DynamicDrawUsage); const geo = [];
+  const own = (a, b) => { // index list for columns a..b, rows from the far ends towards the surfer, so that near water is laid over far water
+    const I = []; let lo = 0, hi = R - 2; const mid = zs.indexOf(0); const row = (r) => { for (let i = a; i < b; i++) { const p = r * M + i; I.push(p, p + 1, p + M, p + M, p + 1, p + M + 1); } };
+    while (lo <= hi) { if (mid - lo > hi - mid) row(lo++); else row(hi--); } return I; };
+  const make = (...lists) => { const g = new BufferGeometry(); g.setAttribute('position', new InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('normal', new InterleavedBufferAttribute(ib, 3, 3)); g.setAttribute('d0', new InterleavedBufferAttribute(ib, 4, 6)); g.setAttribute('d1', new InterleavedBufferAttribute(ib, 4, 10)); g.setAttribute('d2', new InterleavedBufferAttribute(ib, 4, 14));
+    let n = 0; for (const l of lists) n += l.length; const I = new Uint32Array(n); n = 0; for (const l of lists) { I.set(l, n); n += l.length; } g.setIndex(new BufferAttribute(I, 1)); g.boundingSphere = new Sphere(); return g; };
+  // sea first, then the face, then the outside of the lip: what can be seen through something else is drawn before it
+  const g = make(own(0, FF + TROUGH), own(FF + BACK - 1, M - 1), own(FF + TROUGH, FF + WALL), own(FF + WALL, FF + BACK - 1));
+
+  function fill(t) {
+    shape(t, S); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t;
+    for (let r = R - 1; r >= 0; r--) {
+      const z = z0 + zs[r]; S.fine = Math.min(1, .5 / Math.max(.15, Math.abs(zs[r]) * .075)); sect(z, S, Q);
+      const s = S.bz - z, o = r * M * STR, gx = G.cx + cx, gy = G.cy, gk = G.k, m = G.broken;
+      // his track: when did he pass here, and where has the rising water carried it since
+      let wa = 1e3, wt = 99; if (z <= B[2] && t > 19) { while (tp > 0 && zAt(tp) > z) tp -= .02; wt = t - tp; if (wt < 9 && tp > 19.5) wa = at(arcs, tp) + Math.min(4 * wt, 2.2 * wt + .5); else wt = 99; }
+      // positions
+      let k = o, p = r * M * 3; const put = (x, y) => { V[k] = pos[p] = x; V[k + 1] = pos[p + 1] = y; V[k + 2] = pos[p + 2] = z; k += STR; p += 3; };
+      for (let i = 0; i < FF; i++) { const x = front[i] + cx; put(x, rest(x, z, S)); }
+      for (let i = 0; i < NC; i++) { const x = Q[i * 2] + cx; put(x, Q[i * 2 + 1] + rest(x, z, S)); }
+      for (let i = 0; i < BF; i++) { const x = back[i] + cx; put(x, rest(x, z, S)); }
+      // length along the skin, 0 in the trough
+      let a = 0; const c0 = FF + TROUGH; V[o + c0 * STR + 6] = 0;
+      for (let i = c0 + 1; i < M; i++) { const u = o + i * STR, v = u - STR; a += Math.hypot(V[u] - V[v], V[u + 1] - V[v + 1]); V[u + 6] = a; }
+      a = 0; for (let i = c0 - 1; i >= 0; i--) { const u = o + i * STR, v = u + STR; a -= Math.hypot(V[u] - V[v], V[u + 1] - V[v + 1]); V[u + 6] = a; }
+      // thickness of the water, and how far the sunlight has come through it: rays from the face to the outside of the lip and the back
+      const np = 34; for (let i = 0; i < np; i++) { const q = (OUTER + Math.round(i * (NO + NB - 1) / (np - 1))) * 2; poly[i * 2] = Q[q]; poly[i * 2 + 1] = Q[q + 1]; }
+      const cut = (x, y, dx, dy, no) => { let b = no; for (let i = 0; i < np - 1; i++) { const ax = poly[i * 2] - x, ay = poly[i * 2 + 1] - y, ex = poly[i * 2 + 2] - poly[i * 2], ey = poly[i * 2 + 3] - poly[i * 2 + 1], D = dx * ey - dy * ex; if (Math.abs(D) < 1e-9) continue; const q = (ax * ey - ay * ex) / D, w = (ax * dy - ay * dx) / D; if (q > .02 && w >= 0 && w <= 1 && q < b) b = q; } return b; };
+      let l0 = 40, s0 = 40; const ST = 3;
+      for (let i = 0; i < NW; i += ST) {
+        const j = TROUGH + Math.min(i, NW - 1), q = j * 2, h = Math.min(j + 1, WALL), g0 = Math.max(j - 1, TROUGH); const dx = Q[h * 2] - Q[g0 * 2], dy = Q[h * 2 + 1] - Q[g0 * 2 + 1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
+        const th = cut(Q[q], Q[q + 1], -nx, -ny, 30), sp = cut(Q[q], Q[q + 1], SX / SL, SY / SL, 30) / SL;
+        for (let n = 0; n < ST; n++) { const jj = i - ST + 1 + n; if (jj < 0) continue; const f = (n + 1) / ST, u = o + (FF + TROUGH + jj) * STR; V[u + 8] = i ? l0 + (th - l0) * f : th; V[u + 9] = i ? s0 + (sp - s0) * f : sp; }
+        l0 = th; s0 = sp; if (i + ST >= NW) for (let jj = i + 1; jj < NW; jj++) { const u = o + (FF + TROUGH + jj) * STR; V[u + 8] = l0; V[u + 9] = s0; }
+      }
+      // foam and the rest
+      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.16 + .16 * n1(z / 23) + .08 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
+      for (let i = 0; i < M; i++) {
+        const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 40, Ls = 0;
+        if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2); f += (1 - f) * ease(.0, .7, m); }
+        else if (c > WALL && c < BACK) { part = 2; const e = V[u + 6] - tipA; L = .12 + e * .11; f = .10 + .7 * over * Math.exp(-e / .7) + .5 * hit; f += (.96 - f) * ease(0, .6, m); }
+        else if (c >= 0 && c < TROUGH) { const e = -V[u + 6]; f = lace; f += (1 - f) * hit * Math.exp(-Math.max(0, e - 6 - 5 * m) / 2.5) * (.5 + .5 * m); }
+        else if (c >= BACK && c < NC) { f = trail * ease(4, S.open + 8, s) * .9; L = 3; }
+        else { const j = near(X); if (j >= 0) { const w = X - TRAIN[j][0], q = other(j, z, S), b = W1[1]; f = w > -3 ? ease(16 - 8 * b, 1, w) * b : b * .75 * Math.exp((w + 3) / 26) * Math.exp(-Math.max(0, q) / 90); f = Math.max(f, .5 * ease(-26, -2, q) * Math.exp(-w * w / 1.2)); } if (c < 0) f = Math.max(f, lace * ease(190, 60, X)); else f = Math.max(f, trail * .55 * Math.exp((X + 46) / 60)); }
+        V[u + 8] = L; V[u + 9] = Ls; V[u + 10] = Math.min(1, f); V[u + 11] = V[u + 6] - wa; V[u + 12] = wt; V[u + 13] = part; V[u + 14] = gx; V[u + 15] = gy; V[u + 16] = gk; V[u + 17] = m;
+      }
+    }
+    // normals from the neighbours; where the crest is only one point wide, the next different points are used
+    for (let r = 0; r < R; r++) {
+      const a = Math.max(0, r - 1) * M * 3, b = Math.min(R - 1, r + 1) * M * 3, c = r * M * 3, o = r * M * STR; let q = 0;
+      for (let i = 0; i < M; i++) { if (i && Math.abs(pos[c + i * 3] - pos[c + q * 3]) + Math.abs(pos[c + i * 3 + 1] - pos[c + q * 3 + 1]) > .012) { prev[i] = i - 1; q = i; } else prev[i] = i ? prev[i - 1] : 0; }
+      q = M - 1; for (let i = M - 1; i >= 0; i--) { if (i < M - 1 && Math.abs(pos[c + i * 3] - pos[c + q * 3]) + Math.abs(pos[c + i * 3 + 1] - pos[c + q * 3 + 1]) > .012) { next[i] = i + 1; q = i; } else next[i] = i < M - 1 ? next[i + 1] : M - 1; }
+      for (let i = 0; i < M; i++) {
+        const g0 = c + prev[i] * 3, h = c + next[i] * 3, ax = pos[h] - pos[g0], ay = pos[h + 1] - pos[g0 + 1], j = i * 3, bx = pos[b + j] - pos[a + j], by = pos[b + j + 1] - pos[a + j + 1], bz = pos[b + j + 2] - pos[a + j + 2];
+        let nx = ay * bz, ny = -ax * bz, nz = ax * by - ay * bx; const l = 1 / (Math.hypot(nx, ny, nz) || 1); const u = o + i * STR; V[u + 3] = nx * l; V[u + 4] = ny * l; V[u + 5] = nz * l;
+      }
+    }
+    ib.needsUpdate = true;
+  }
+  const near = (X) => { for (let j = 0; j < TRAIN.length; j++) { const u = X - TRAIN[j][0]; if (u < 34 && u > -70) return j; } return -1; };
+  const zAt = (q) => { ride(q, E); return E[2]; };
+  return { geo: g, fill, S };
+}
