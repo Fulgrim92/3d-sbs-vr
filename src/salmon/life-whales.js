@@ -38,7 +38,7 @@ const F_ORCA = GLSL_LIFE + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 void main(){
   gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,y=M.y,an=q.y,D=distance(P,uC.xyz),px=pix(D)/LO,g=.86,tl=0.,sd=M.x>0.?1.:-1.;
   vec4 a=noid(M*LO+t.w*3.,.35,D),b=noid(M*LO+t.w*5.,2.6,D),f=noid(M*LO+t.w*5.,14.,D);
-  vec3 blk=mix(vec3(.010,.012,.016),vec3(.026,.030,.036),b.r),wh=mix(vec3(.70,.70,.66),vec3(.82,.82,.79),b.g)*mix(1.,vec3(.96,.93,.84),.5);float w=.0016+px,j=(a.r-.5)*.012+(b.r-.5)*.003,white=0.;c=blk;
+  vec3 blk=mix(vec3(.010,.012,.016),vec3(.026,.030,.036),b.r),wh=mix(vec3(.70,.70,.66),vec3(.82,.82,.79),b.g)*vec3(.98,.965,.92);float w=.0016+px,j=(a.r-.5)*.012+(b.r-.5)*.003,white=0.;c=blk;
   if(id==0){
     // eye patch: a long oval behind and above the eye
     vec2 e=vec2(s-.150-.004*sd*(t.w-.5),y-.0235+.10*(s-.15));e.x/=e.x<0.?.036:.046;e.y/=.0165+.004*smoothstep(-1.,1.,e.x);float ep=length(e);white=max(white,smoothstep(1.+w*60.,1.-w*60.,ep));

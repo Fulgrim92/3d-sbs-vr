@@ -9,7 +9,7 @@
 import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage } from 'three';
 import { ORD } from '../ocean/core.js';
 import { loft, fin, ball, tube, merge, mirror, normals, n as num, smooth } from '../ocean/mesh.js';
-import { GLSL_LIFE, headed } from './life-kit.js';
+import { GLSL_LIFE, headed, inFace } from './life-kit.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
 const BODY = 0, EYE = 2, BILL = 3, SKIN = 4, SEC = 5, PRI = 6, TAIL = 7, LEG = 8, COV = 9, BEARD = 10;
@@ -222,22 +222,25 @@ function pose(Q, k) {
 }
 const P0 = [0, 0, 0], P1 = [0, 0, 0], P2 = [0, 0, 0], Q4 = [0, 0, 0, 0];
 const HIPS = { eagle: [-.105, -.045, .135], young: [-.105, -.045, .135], gull: [-.05, -.02, .08], raven: [-.048, -.02, .075], dipper: [-.022, -.004, .032] }; // hip above and ahead of the middle, length of the leg
-export class Birds { // all birds of one kind in one draw
-  constructor(ctx, kind, list, jobs, k = 1) {
-    this.ctx = ctx; this.kind = kind; this.list = list; this.buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16); this.buf.setUsage(DynamicDrawUsage); this.objects = [];
-    const mesh = this.mesh = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_BIRD, fs: F_BIRD, swarm: true, side: 'both', defs: DEF[kind], cast: true }), ORD.SOLID); mesh.visible = false; this.objects.push(mesh);
-    jobs.push(() => { const src = { eagle, young: eagle, gull: small('gull'), raven: small('raven'), dipper: small('dipper') }[kind](k), g = new InstancedBufferGeometry(); g.setIndex(src.index); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); ['iA', 'iB', 'iC', 'iD'].forEach((a, i) => g.setAttribute(a, new InterleavedBufferAttribute(this.buf, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = src.boundingSphere; mesh.geometry = g; this.ready = true; });
+const LOD = [[1, 7], [.5, 17], [.22, 1e9]], KILO = { eagle: [1, .5, .24], young: [1, .5, .24], gull: [1, .5, .26], raven: [1, .55, .28], dipper: [1, .5, .3] };
+export class Birds { // all birds of one kind; three models, the finer ones for the near
+  constructor(ctx, kind, list, jobs) {
+    this.ctx = ctx; this.kind = kind; this.list = list; this.all = new Float32Array(list.length * 16); this.objects = []; this.L = []; this.n = 0; const mat = ctx.mat({ vs: V_BIRD, fs: F_BIRD, swarm: true, side: 'both', defs: DEF[kind], cast: true });
+    for (let l = 0; l < 3; l++) { const buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16), mesh = ctx.mesh(ctx.empty(), mat, ORD.SOLID); buf.setUsage(DynamicDrawUsage); mesh.visible = false; this.objects.push(mesh); const o = { buf, mesh, n: 0 }; this.L.push(o);
+      jobs.push(() => { const src = { eagle, young: eagle, gull: small('gull'), raven: small('raven'), dipper: small('dipper') }[kind](KILO[kind][l]), g = new InstancedBufferGeometry(); g.setIndex(src.index); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); ['iA', 'iB', 'iC', 'iD'].forEach((a, i) => g.setAttribute(a, new InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = src.boundingSphere; mesh.geometry = g; o.ready = true; }); }
   }
+  face(c) { const A = this.all, e = this.cam; for (const o of this.L) o.n = 0; for (let i = 0; i < this.n; i++) { const j = i * 16, x = A[j], y = A[j + 1], z = A[j + 2], s = A[j + 3]; if (c && !inFace(c, x, y, z, 1.25 * s)) continue; const d = Math.hypot(x - e[0], y - e[1], z - e[2]) / s; let l = 0; while (d > LOD[l][1]) l++; const o = this.L[l]; o.buf.array.set(A.subarray(j, j + 16), o.n++ * 16); }
+    for (const o of this.L) { o.mesh.visible = o.n > 0 && !!o.ready; if (o.ready) o.mesh.geometry.instanceCount = o.n; if (o.n) o.buf.needsUpdate = true; } }
   // a bird that sits: body upright, wings folded, legs straight down, head turning now and then, or towards look(t, o4)
   seated(b, t, n) {
-    const B = this.buf.array, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? .85) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
+    const B = this.all, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? .85) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
     B[o] = x - sy * fw * s; B[o + 1] = y + (H[2] - up) * s + bob; B[o + 2] = z - cy * fw * s; B[o + 3] = s; headed(B, o + 4, sy * c, S, cy * c, 0);
     let pi = -th * .92; const f = t * .45 + b.seed * 5, u = f - Math.floor(f), tu = (i) => .55 * Math.sin(i * 2.4 + b.seed * 11); let ya = mix(tu(Math.floor(f) - 1), tu(Math.floor(f)), ss(0, .16, u));
     if (b.look) { b.look(t, lo); if (lo[3] > 0) { const dx = lo[0] - x, dy = lo[1] - B[o + 1] - .35 * s, dz = lo[2] - z, A = Math.atan2(dx, dz) - yaw, w = cl(lo[3], 0, 1); ya = mix(ya, cl(A - Math.round(A / TAU) * TAU, -1.4, 1.4), w); pi = mix(pi, -th + Math.atan2(dy, Math.hypot(dx, dz)), w); } }
     B[o + 8] = b.seed * 7; B[o + 9] = 0; B[o + 10] = 1 + 2 * Math.round(20 * (1 - th / 1.5)); B[o + 11] = 1; B[o + 12] = ya; B[o + 13] = cl(pi, -1.5, .8); B[o + 14] = 0; B[o + 15] = 0;
   }
-  update(t) {
-    if (!this.ready) return; const B = this.buf.array, wd = this.ctx.water.windDir || [0, 0]; let n = 0;
+  update(t, cam) {
+    this.cam = cam; globalThis.filmParts?.add(this); const B = this.all, wd = this.ctx.water.windDir || [0, 0]; let n = 0;
     for (const b of this.list) {
       if (t < b.t0 || t > b.t1) continue; if (b.sit) { this.seated(b, t, n++); continue; } const h = b.h || .16, o = n * 16; b.at(t - h, P0); b.at(t, P1); b.at(t + h, P2); const w = (b.wind ?? 1) * 5;
       let vx = (P2[0] - P0[0]) / (2 * h) - wd[0] * w, vy = (P2[1] - P0[1]) / (2 * h), vz = (P2[2] - P0[2]) / (2 * h) - wd[1] * w; const v = hyp3(vx, vy, vz) + 1e-6; vx /= v; vy /= v; vz /= v;
@@ -248,7 +251,7 @@ export class Birds { // all birds of one kind in one draw
       let yaw = 0, pit = 0; if (b.look) { b.look(t, Q4); const dx = Q4[0] - P1[0], dy = Q4[1] - P1[1], dz = Q4[2] - P1[2], xx = fy * vz - fz * vy, xy = fz * vx - fx * vz, xz = fx * vy - fy * vx, X = dx * xx + dy * xy + dz * xz, Y = dx * fx + dy * fy + dz * fz, Z = dx * vx + dy * vy + dz * vz; yaw = cl(Math.atan2(X, Z), -(b.turn || 1.3), b.turn || 1.3) * Q4[3]; pit = cl(Math.atan2(Y, hyp2(X, Z)), -.8, .6) * Q4[3]; }
       B[o + 12] = yaw; B[o + 13] = pit; B[o + 14] = b.level ? cl(-Math.atan2(fy * vz - fz * vy > 9 ? 0 : (fz * vx - fx * vz), Math.max(fy, .1)) * -.6, -.7, .7) * Math.cos(yaw) : 0; B[o + 15] = .25 * Math.sin(t * 1.3 + b.seed) * .3; n++;
     }
-    this.mesh.geometry.instanceCount = n; this.mesh.visible = n > 0; this.buf.needsUpdate = true;
+    this.n = n; this.face(null);
   }
 }
 

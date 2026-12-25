@@ -2,7 +2,7 @@
 // tables; place, heading, bend, bank and beat are read from them. So nothing slides, and a film that starts in the middle shows the same as one from the start.
 // Grown out of surf/life-kit.js (The Wave): keys, Way, face and the exact throw of a leap are the same.
 import * as RIDE from './ride.js';
-export const { ride, dist, when, speed, mid, ground, water } = RIDE;
+export const { ride, dist, when, speed, mid, ground, water, POOL } = RIDE;
 export const surface = RIDE.surface || ((x, z, t) => water(x, z));
 export const TAU = Math.PI * 2, GR = 9.81, cl = (x, a, b) => (x < a ? a : x > b ? b : x), mix = (a, b, t) => a + (b - a) * t, ease = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const hs = (a, b = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + 1.7) * 43758.5453; return x - Math.floor(x); };
@@ -80,3 +80,6 @@ vec3 mirrorOf(vec3 P,vec3 R){return P.y<gTop?waterLight(R)*1.25+sunAt(P)*pow(max
 // what is wet and out of the water: a thin film that shines
 float wetness(vec3 P,float dry){return 1.-smoothstep(0.,dry,P.y-gTop);}
 `;
+
+// can a ball be seen in the picture of 90 degrees that looks along c (place, forward, right, up)? The film camera asks before each of its faces
+export function inFace(c, x, y, z, r) { x -= c[0]; y -= c[1]; z -= c[2]; const f = 1.04 * (x * c[3] + y * c[4] + z * c[5]) + r * 1.45 + .2; return Math.abs(x * c[6] + y * c[7] + z * c[8]) < f && Math.abs(x * c[9] + y * c[10] + z * c[11]) < f; }

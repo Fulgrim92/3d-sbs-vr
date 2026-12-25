@@ -176,19 +176,19 @@ export class Actor {
 const TP = [-.10, -.14, -.16, -.16, -.14, -.10, -.05, 0], TB = [-.35, -.4, -.45, -.5, -.5, -.5, -.5, -.5], TQ = [-1.15, -1.22, -1.25, -1.2, -1.1, -1.0, -.85, -.7]; // an otter's tail trails, a bear's is a stub, a wolf's hangs
 
 // ---- the skin. K = shells, animals, first row, length of the fur; SHELL 1 draws the fur round it, layer by layer
-export const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;in vec4 bI,bW;
+export const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;in vec4 bI,bW;in vec2 iR;
 out vec3 P,N,M,G;out vec4 q;out float e,h,wt;flat out vec4 k,ks;
 vec3 pp,nn,gg;
 vec3 of,oo;
 void bone(float b,int r,float w){if(w<=0.)return;int c=int(b)*2;vec4 a=texelFetch(tB,ivec2(c,r),0),t=texelFetch(tB,ivec2(c+1,r),0);pp+=w*(qrot(a,M)*t.w+t.xyz);nn+=w*qrot(a,N);gg+=w*qrot(a,G);oo+=w*t.w*qrot(a,of);}
 void main(){
-  int id=partId(part),n=int(K.y),r=int(K.z)+gl_InstanceID%n;M=position;N=normal;q=part;h=0.;
+  int id=partId(part),r=int(iR.x+.5);M=position;N=normal;q=part;h=0.;
   // hair lies towards the tail, on the legs towards the feet
   G=id==5?vec3(0.,-1.,-.12):vec3(0.,-.30,-1.);G=nrm(G-N*dot(G,N));
   k=texelFetch(tB,ivec2(70,r),0);ks=texelFetch(tB,ivec2(71,r),0);vec3 S=M;of=vec3(0);
   if(id==4){vec3 b=vec3(position.x<0.?-1.:1.,1,1)*HORN;S=b+(M-b)*ks.w;}
 #if SHELL
-  h=(float(gl_InstanceID/n)+1.)/K.x;float l=part.w*K.w*h;of=N*l*(1.-.25*h)+(G-vec3(0,.35,0)*h)*l*h*.8;if(id>0&&id<5)S=vec3(0);
+  h=iR.y;float l=part.w*K.w*h;of=N*l*(1.-.25*h)+(G-vec3(0,.35,0)*h)*l*h*.8;if(id>0&&id<5)S=vec3(0);
 #endif
   vec4 w=bW/dot(bW,vec4(1));vec3 m=M;M=S;pp=nn=gg=oo=vec3(0);bone(bI.x,r,w.x);bone(bI.y,r,w.y);bone(bI.z,r,w.z);bone(bI.w,r,w.w);M=m;
   // wet fur lies down in locks
