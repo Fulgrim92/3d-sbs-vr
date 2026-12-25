@@ -1,6 +1,6 @@
 // What hangs in the air along The Descent: the mist he lands in under the chasm, haze between the trunks with shafts of sun, steam over the lake, and the avalanche.
 //
-// All of it is one march through a density that is a pure function of place and time, drawn once a frame into a panorama round the viewer (fine near the horizon, PANO of scenery-sky.js)
+// All of it is one march through a density that is a pure function of place and time, drawn once a frame into a panorama round the viewer (finer near the horizon)
 // in three layers by distance (0-14, 14-45, 45- m), each with its own mean depth, so that trees and rocks stand in it and both eyes see it in depth.
 //
 // THE AVALANCHE. A slab breaks along a crack 370 m up the left flank at T0. Powder clouds of dry-snow avalanches run at 20 to 60 m/s and stand 20 to 60 m high (McClung and Schaerer, The Avalanche
@@ -12,8 +12,12 @@ import { ORD, rng, GLSL_BASE } from '../ocean/core.js';
 import { GLSL_AIR } from '../peak/air.js';
 import { ground, mid, fall } from './ride.js';
 import { Baker, sm, vn, geo, gridI } from './scenery-kit.js';
-import { PANO } from './scenery-sky.js';
 
+// the panorama: angle round, and height angle from straight down to straight up, finer near the horizon
+const PANO = /*glsl*/`
+float upOf(float v){float t=v*2.-1.;return radians(40.*t+50.*t*t*t);}
+float vOf(float e){float q=degrees(e)/50.;const float p=.8,s=.5163978;return .5+s*sinh(asinh(1.5*q/(p*s))/3.);}
+`;
 const PW = 1280, PH = 640, LAY = 3, O0 = -460, OW = 620, Q0 = 735, QW = 1225;
 export const T0 = 113.2;
 const F_AIR = PANO + /*glsl*/`
@@ -54,7 +58,7 @@ void main(){
       t+=ds;}
   }
   if(A.z>0.){
-    float ph=.14+.22*pow(sat(c*.5+.5),3.)+1.1*pow(sat(c),8.)+2.4*pow(sat(c),40.),t=.8;const int N=26;
+    float ph=.14+.22*pow(sat(c*.5+.5),3.)+.75*pow(sat(c),8.)+1.0*pow(sat(c),40.),t=.8;const int N=26;
     for(int i=0;i<N;i++){float t1=.8*pow(230.,float(i+1)/float(N)),ds=t1-t;t=mix(t,t1,j);vec3 P=E+d*t;float q=mist(P);
       if(q>1e-5){int L=t<14.?0:t<45.?1:2;vec3 C=haze(sunAt(P)*valley(P)*shadow(P)*ph+ambient(vec3(0,1,0))*.24,P);float a=1.-exp(-q*ds);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;}
       t=t1;}
