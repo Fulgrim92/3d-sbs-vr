@@ -227,8 +227,8 @@ SP.sperm = { spec: SPERM,
 SP.jelly = { spec: { L: .32, U: .06, bank: 0, ease: 1.5 }, hz: () => .55,
   build(k) { // Aurelia: a shallow saucer with a scalloped edge, four frilled mouth arms about as long as the bell is wide, a short fringe
     const P = [], bell = revolve({ id: 0, seg: [n(16, k, 6), n(28, k, 10)], prof: [[.001, .080], [.05, .076], [.10, .058], [.140, .026], [.158, -.008], [.150, -.020], [.120, -.004], [.07, .034], [.001, .050]] }); P.push(bell);
-    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4, ca = Math.cos(a), sa = Math.sin(a), lg = .30 + .05 * Math.sin(i * 2.3); P.push(sheet(n(18, k, 6), n(4, k, 2), false, (u, v) => { const x = v * 2 - 1, w = x * (.012 + .026 * Math.sin(Math.min(1, u * 2.2) * 1.57)) * (1 - .8 * u), hem = Math.abs(x), rr = .022 + .040 * Math.sin(u * 2.6) + hem * .013 * Math.sin(u * 46 + x * 1.7 + i) * (1 - .6 * u) + .012 * (1 - hem), tw = .7 * u * Math.sin(i * 1.9 + u * 3); const c = Math.cos(a + tw), s = Math.sin(a + tw); return [c * rr - s * w, .036 - u * lg, s * rr + c * w, u, x, u]; }, 1)); }
-    const N = n(40, k, 14); for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), l = .085 + .055 * Math.abs(Math.sin(i * 2.4)); P.push(sheet(n(8, k, 4), 1, false, (u, v) => [c * .154 - s * (v - .5) * .0022, -.012 - u * l, s * .154 + c * (v - .5) * .0022, u, v, u], 2)); } return merge(P);
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + .4, ca = Math.cos(a), sa = Math.sin(a), lg = .24 + .04 * Math.sin(i * 2.3); P.push(sheet(n(18, k, 6), n(4, k, 2), false, (u, v) => { const x = v * 2 - 1, w = x * (.012 + .026 * Math.sin(Math.min(1, u * 2.2) * 1.57)) * (1 - .8 * u), hem = Math.abs(x), rr = .022 + .040 * Math.sin(u * 2.6) + hem * .013 * Math.sin(u * 46 + x * 1.7 + i) * (1 - .6 * u) + .012 * (1 - hem), tw = .7 * u * Math.sin(i * 1.9 + u * 3); const c = Math.cos(a + tw), s = Math.sin(a + tw); return [c * rr - s * w, .036 - u * lg, s * rr + c * w, u, x, u]; }, 1)); }
+    const N = n(40, k, 14); for (let i = 0; i < N; i++) { const a = i / N * TAU, c = Math.cos(a), s = Math.sin(a), l = .032 + .034 * Math.abs(Math.sin(i * 2.4)); P.push(sheet(n(8, k, 4), 1, false, (u, v) => [c * .154 - s * (v - .5) * .0022, -.012 - u * l, s * .154 + c * (v - .5) * .0022, u, v, u], 2)); } return merge(P);
   },
   // the bell squeezes in a quarter of the beat, then its elastic jelly opens it again slowly; the edge follows the crown late, flares while it closes and curls under at the end
   mat: (ctx) => ctx.mat({ swarm: true, blend: 'mix', side: 'both', vs: /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
@@ -244,9 +244,9 @@ SP.jelly = { spec: { L: .32, U: .06, bank: 0, ease: 1.5 }, hz: () => .55,
       vec3 L=wUp*1.1+waterLight(-V)*.55+sunAt(P)*(.22+.75*pow(sat(dot(-V,wL)),3.));
       if(id==0){ // clear jelly, whitish where one looks along it; fine canals that fork towards the edge; four horseshoes open to the middle
         float w1=abs(sin(an*8.)),fk=abs(sin(an*16.+1.57)),w=.10+px*8./max(r,.02),rib=smoothstep(w*1.6,0.,w1)*smoothstep(.055,.08,r)+smoothstep(w*2.,0.,fk)*smoothstep(.095,.115,r)*.7,g=0.;
-        for(int i=0;i<4;i++){float w=float(i)*1.5708+.4;vec2 d=vec2(cos(w),sin(w)),k=M.xz-d*.047;float l=length(k),open=smoothstep(-.80,-.35,dot(k/max(l,1e-4),d));g=max(g,(1.-smoothstep(.0045,.0095+px,abs(l-.024)))*open);}
+        for(int i=0;i<4;i++){float w=float(i)*1.5708+.4;vec2 d=vec2(cos(w),sin(w)),k=M.xz-d*.047;float l=length(k),open=smoothstep(-.80,-.35,dot(k/max(l,1e-4),d))*step(.68,q.x);g=max(g,(1.-smoothstep(.0045,.0095+px,abs(l-.024)))*open);}
         float z=noid(vec3(M.xz,t.w),24.,D).r,hem=smoothstep(.146,.157,r);
-        a=.055+.07*z+.50*rim*rim*rim+.13*rib+.20*hem+(M.y>.0?.50*g:0.);c=mix(t.rgb*(.85+.3*z),vec3(.92,.56,.74)*(.75+.5*z),g*.85);c=mix(c,vec3(1.),.4*rib+.4*hem);}
+        a=.022+.045*z+.52*rim*rim*rim+.12*rib+.24*hem+.85*g;c=mix(t.rgb*(.85+.3*z),vec3(.88,.46,.80)*(.75+.5*z),g*.85);c=mix(c,vec3(1.),.4*rib+.4*hem);}
       else if(id==1){float h=abs(q.y),fr=.5+.5*sin(q.x*46.+q.y*1.7);a=(.16+.30*h*h+.22*exp(-q.y*q.y*18.)+.12*fr*h)*(1.-.65*q.x);c=mix(vec3(1.),t.rgb,.55)*(.78+.34*fr);}else{a=.34*(1.-q.x*.8)*min(1.,.0022/max(px,1e-5));c=vec3(.95);}
       a=min(a,.92);vec3 H=haze(c*L*1.0,P);o=vec4(H*a,a);}` }) };
 
