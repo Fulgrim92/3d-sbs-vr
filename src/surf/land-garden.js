@@ -7,7 +7,7 @@ import * as reef from '../ocean/reef.js';
 import * as school from '../ocean/school.js';
 import { shore, END, LEN } from './ride.js';
 
-export const FROM = 88.6; // seconds: before this nothing of it is drawn or moved
+export const FROM = 89.21; // seconds: before this nothing of it is drawn or moved; from this moment on the foam hides everything
 export function createGarden(ctx, { back = false } = {}) {
   // reef frame: sea level at y = 8, the swimmer's first place in the next scene at (0, .05, -2.3)
   const at = new Float32Array(3), end = [shore(LEN) + END[0] + .0, -8, END[2] + 2.6], u0 = new Float32Array(ctx.U.value.length || 24), U = { get value() { u0.set(ctx.U.value); u0[0] -= at[0]; u0[1] -= at[1]; u0[2] -= at[2]; return u0; } };
