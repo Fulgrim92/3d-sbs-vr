@@ -40,7 +40,7 @@ float mist(vec3 P){
   d+=.040*smoothstep(788.,824.,P.z)*smoothstep(915.,868.,P.z)*exp(-max(q.y,0.)/8.)*k*1.6;           // the bank he lands in
   d+=.0042*smoothstep(840.,940.,P.z)*smoothstep(1300.,1230.,P.z)*exp(-max(q.y,0.)/16.)*(.45+1.1*k);   // the forest's breath
   float bed=(texture(tG,vec2(.5,(P.z-${Q0}.)/${QW}.)).b-.47*P.z);if(P.z>748.&&P.z<804.)d+=.085*smoothstep(749.,758.,P.z)*smoothstep(803.,790.,P.z)*smoothstep(-13.,-27.,P.y-bed+(m.r-.5)*14.)*(.5+k);  // the chasm
-  if(P.z>1540.){float e=smoothstep(1560.,1640.,P.z);d+=.050*e*exp(-max(q.y,0.)/(.5+1.9*n.r*n.r*4.))*smoothstep(.42,.72,m.r*.6+n.b*.4)*smoothstep(-.4,.1,q.y);d+=.0007*e*exp(-max(q.y,0.)/12.);}   // steam over the ice
+  if(P.z>1540.){float e=smoothstep(1560.,1640.,P.z);d+=.050*e*exp(-max(q.y,0.)/(.5+1.9*n.r*n.r*4.))*smoothstep(.42,.72,m.r*.6+n.b*.4)*smoothstep(.02,.16,q.y);d+=.0007*e*exp(-max(q.y,0.)/12.)*step(0.,q.y);}   // steam over the ice
   return d;}
 void main(){
   float e=upOf(uv.y),az=uv.x*6.2831853;vec3 d=vec3(sin(az)*cos(e),sin(e),cos(az)*cos(e)),E=uC.xyz;
@@ -73,7 +73,7 @@ vec2 at(vec3 d){return vec2(atan(d.x,d.z)*.15915494,vOf(asin(clamp(d.y,-1.,1.)))
 void main(){vec3 d=normalize(r);vec2 u=at(d);float z=max(textureLod(t3,u,0.)[L],1.);d=normalize(d*z+eyeP()-uC.xyz);u=at(d);u.y=clamp(u.y,.002,.998);
   // the march is jittered over 4 x 4 pixels: the mean of just that square (four linear taps) takes the pattern out again
   vec2 e=1./vec2(${PW}.,${PH}.);vec4 c=(lay(u+e*vec2(-1,-1))+lay(u+e*vec2(1,-1))+lay(u+e*vec2(-1,1))+lay(u+e*vec2(1,1)))*.25;
-  if(c.a<.003)discard;z=textureLod(t3,u,0.)[L]*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
+  if(c.a<.003)discard;z=(textureLod(t3,u+e*vec2(-1,-1),0.)[L]+textureLod(t3,u+e*vec2(1,-1),0.)[L]+textureLod(t3,u+e*vec2(-1,1),0.)[L]+textureLod(t3,u+e*vec2(1,1),0.)[L])*.24*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
   o=vec4(c.rgb*(1.+(ign(gl_FragCoord.xy)-.5)*.02),c.a);}`;
 
 // the crack: the slab above stands higher by its thickness, a blue-shadowed step that runs along the flank
