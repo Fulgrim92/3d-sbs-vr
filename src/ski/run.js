@@ -55,9 +55,11 @@ void main(){
   // rock where it is too steep for snow
   float rk=0.;if(steepn>.8){vec4 rn=noi(vec3(P.x*.021,P.y*.05,P.z*.021),0.),r2=noi(P*.13,0.);rk=smoothstep(1.0,1.16,steepn+(rn.r-.5)*.9+(r2.g-.5)*.5)*smoothstep(7.,14.,abs(q.x));N=normalize(N+(r2.rgb-.5)*rk*1.1);}
   float nl=dot(N,L_SUN),lit=a.z;
+  // under the glacier: no sun, and the light of its two mouths
+  float cv=smoothstep(597.,599.,P.z)*smoothstep(730.,728.,P.z)*smoothstep(12.,9.,abs(q.x)),cl=mix(1.,.06+.7*exp(-(P.z-597.)*.09)+.9*exp(-(730.-P.z)*.06),cv);lit*=1.-cv;
   lit*=shadow(P+N*.05);
   vec3 S=sunAt(P)*lit,wr=vec3(.08,.12,.20)+smoothstep(.0,.06,abs(tr))*vec3(.22,.26,.32),d=max((nl+wr)/(1.+wr),0.),al=mix(vec3(.80,.825,.855),vec3(.150,.135,.125)*(.6+.9*fract(P.y*.011+a.w)),rk);wr*=1.-rk;
-  vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.)))*.3183;
+  vec3 c=al*(S*d+ambient(N)*(.5+.5*sat(a.w*2.))*cl)*.3183;
   // against the light the crust shines
   vec3 H=normalize(L_SUN+V);float nv=max(dot(N,V),.02),fr=pow(1.-max(dot(V,H),0.),5.),nh=max(dot(N,H),0.);
   c+=S*step(0.,nl)*(.25*pow(nh,24.)+1.2*pow(nh,140.)*up*pat*keep)*(.04+.96*fr)*.6;
