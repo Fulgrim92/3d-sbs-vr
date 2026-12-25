@@ -181,7 +181,7 @@ function lids(k) {
 const KNOB = [[1.55, -.05, 1, 0], [1.05, .10, .35, .25], [.68, .36, .1, .7], [.34, .52, .2, 1], [0, .56, 1, 1]], KNOB2 = [KNOB[0], KNOB[2], KNOB[4]], SHELL = [[1.05, -.2, 0, .5], [.92, .35, 0, .8], [.60, .74, .4, 1], [.42, .66, .5, .35], [0, .30, 1, .05]], SHELL2 = [SHELL[0], SHELL[2], SHELL[4]];
 const ARM = [[-.12, .02, -.22], [0, .20, -.33], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
 function whaleArm(k, rnd) {
-  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .115 : .070) * (.8 + .4 * rnd())]);
+  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .150 : .100) * (.8 + .4 * rnd())]);
   const X = (t) => .42 + t * (len + .53), T = (t) => (X(t) - .95) / len; // the root starts well inside the body
   const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .027); q[1] = 0; q[2] = HZ(.31) + z; return q; };
   const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .014 * Math.sin(t * 43) * Math.sin(t * 17 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
@@ -274,7 +274,7 @@ ${RAKE}void main(){
       float u=(1.+an)*12.,i=floor(u),x=fract(u)-.5,e=.50+.07*h11(i+3.)-.02*i/12.,nv=dot(n,V),k=smoothstep(.0,-.05,an+.05+.34*smoothstep(.20,.36,s))*smoothstep(.012,.05,s)*smoothstep(e,e-.05,s);
       // seen edge-on or from afar the folds are finer than a pixel: let them go before they glitter
       k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)))*(1.-.65*ov);
-      float v=exp(-sq((.5-abs(x))/.13));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.35*abs(x)));gAO*=1.-.72*k*v;
+      float v=exp(-sq((.5-abs(x))/.17));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.45*abs(x)));gAO*=1.-.80*k*v;
       white*=1.-.35*k*v;c=vec3(0);dark=mix(dark,dark*.8+vec3(.03,.02,.018),k*v);
       // mouth line, blowholes
       float m=smoothstep(.020+pix(D)*.3,.004,abs(an-.004))*smoothstep(.232,.218,s)*smoothstep(.004,.02,s);gAO*=1.-.8*m;white*=1.-m;dark*=1.-.6*m;
@@ -359,12 +359,12 @@ void main(){
     side=mix(side,grey*.55,smoothstep(.68,.90,s));c=mix(white,side,smoothstep(-.011-w,.013+w,y-bel));
     float sf=w+.0035*smoothstep(.45,.7,s);c=mix(c,mix(side,cape,.45),smoothstep(-.016,.0,y-dip)*.30);c=mix(c,cape,smoothstep(-sf,sf,y-dip));
     // stripe from the jaw to the flipper, dark lips and beak tip, patch round the eye with a line to the beak
-    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,mix(cape,grey,.35),(1.-smoothstep(.0015,.0085+w,abs(y-st)))*smoothstep(.055,.075,s)*smoothstep(.255,.235,s)*.78);
-    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.75,1.-smoothstep(.0085,.020,ey+(b.r-.5)*.004));c=mix(c,grey*.55,smoothstep(.0022,.0,abs(ey-.0098))*.6);gAO*=1.-.45*smoothstep(.0098,.0070,ey);c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.066,.075,s)*smoothstep(.13,.12,s));
+    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,mix(cape,grey,.35),(1.-smoothstep(.0015,.0085+w,abs(y-st)))*smoothstep(.060,.085,s)*smoothstep(.255,.235,s)*.78);
+    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.75,1.-smoothstep(.0085,.020,ey+(b.r-.5)*.004));c=mix(c,grey*.55,smoothstep(.0022,.0,abs(ey-.0098))*.6);gAO*=1.-.45*smoothstep(.0098,.0070,ey);c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.060,.068,s)*smoothstep(.13,.12,s));
     float lip=1.-smoothstep(.0012,.0034,abs(y+.0062+.02*(s-.05)*step(s,.12)-.0012));c=mix(c,vec3(.02),max(lip*smoothstep(.125,.10,s),smoothstep(.026,.0,s)*.9));gAO*=1.-.6*lip*smoothstep(.125,.11,s);
     float bh=length(vec2(M.x*1.,(s-.152)*2.1*1.8));gAO*=smoothstep(.010,.024,bh+step(y,0.));
     // the crease where the melon meets the beak: a dark line over the snout that runs out below the eye
-    float cz=abs(s-.0668+.10*sq(max(-y,0.)*10.));gAO*=1.-.62*smoothstep(.0034+px*.4,.0008,cz)*smoothstep(-.020,.0,y);c=mix(c,cape,smoothstep(.007,.0,cz)*smoothstep(-.016,.002,y)*.45);
+    float cz=abs(s-.0668+.10*sq(max(-y,0.)*10.));gAO*=1.-.50*smoothstep(.0040+px*.4,.0006,cz)*smoothstep(-.010,.008,y);c=mix(c,cape,smoothstep(.009,.0,cz)*smoothstep(-.004,.010,y)*.55);
   }else if(id==5){
     // brown iris, a pupil like a lying half moon, the upper lid half over it, and the bright window of the surface mirrored in it
     vec3 e=nrm((M-vec3(sd*.0983,.0084,.7812))*vec3(1.,1.25,1.));float r=length(vec2(e.y,e.z)),lid=smoothstep(.40,.52,e.y+.10*e.z)+smoothstep(-.55,-.66,e.y),pu=smoothstep(.50,.42,length(vec2(e.z*.80,(e.y+.10)*1.5)));
