@@ -16,7 +16,7 @@ export function CAST(ctx) {
   const him = (K) => { const w = curve(K); return (t, q) => { ride(t, E); q[0] = E[0]; q[1] = E[1]; q[2] = E[2]; q[3] = w(t); return q; }; };
   const R = ROCKS.map((r) => rock(r)), onRock = (r) => (x, z) => Math.max(ground(x, z), r.top(x, z));
   // the snow leopard: watches him come, leaps off its rock and bounds down beside him, then turns up into the couloir
-  { const s0 = ROCKS[0].s; add(LEO, { scale: 1.08, t0: 0, t1: 38, yaw0: .25, ground: onRock(R[0]), gait: 'bound', long: 1.4, sink: .15, tail: .1, hops: [[13.95, .62, .88, .22], [18.6, .60, .75]],
+  { const s0 = ROCKS[0].s; add(LEO, { scale: 1.08, t0: 0, t1: 38, yaw0: .25, ground: onRock(R[0]), gait: 'bound', long: 1.4, sink: .15, tail: .1, hops: [[13.95, .62, 1.12, .22], [18.6, .60, .75]],
     path: way([[0, 'at', s0, -6.7], [13.6, 'at', s0, -6.7], [16, 'run', 1.5, -6.2], [19.4, 'run', 2.6, -5.5], [22.5, 'run', 2.2, -6.6], [25, 'run', -1, -13], [28.4, 'stop', -21]], { follow: .8 }), look: him([[0, 1], [13.4, 1], [14.2, 0], [17.4, 0], [18.1, .8], [20.4, .8], [21.2, 0], [28.4, 0], [29.4, 1], [40, 1]]), crouch: (t) => .8 * sm(11.6, 12.8, t) * sm(14.0, 13.7, t) }); }
   // ibex: a herd comes off the rim on the right and gallops down beside him; the last two cross over behind the leader's tracks, well ahead of him
   const herd = [[3.2, 7.6, 1.04, 1], [-.6, 9.4, .93, .55], [6.6, 9.8, .97, .8], [1.6, 11.8, .90, .4], [9.8, 7.9, .88, .35], [-4.2, 7.9, .98, .9], [5.0, 13.6, .86, .3]];
