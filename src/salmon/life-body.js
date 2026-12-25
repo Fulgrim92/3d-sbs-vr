@@ -23,7 +23,7 @@ const paws = (g, b, x, y, z, r, w) => [-1, -.34, .34, 1].map((k) => [g, b, x + k
 const hoof = (g, b, x, y, z, r) => [-1, 1].map((k) => [g, b, x + k * r * .55, y + r * .9, z, r, x + k * r * .6, y + r * .25, z + r * 1.3, r * .72, .8, r * .3]);
 
 // a big male of the coast in autumn: hump over the shoulder blades as the highest point, neck as thick as the head, dished face, deep belly, trousers down to the heel, five long claws.
-// Head from nose to occiput .20 of nose to rump, nose to eye .45 of the head, head .65 as wide as long (measured on photographs; skull lengths after Mammalian Species 439)
+// Head from nose to occiput .20 of nose to rump, nose to eye .45 of the head, head .65 as wide as long (estimates from general knowledge, checked by eye against two photographs)
 const bear = (p) => ({
   L: 1.0, tau: .034, rmax: .50, A: [0, .78, .34], B: [0, .80, -.44], plant: 1, flex: .20,
   ax: { joints: [[0, .84, -.68], [0, .88, -.22], [0, .88, .05], [0, .85, .42], [0, .895, .58], [0, .935, .735]], hw: [.05, .16, .16, .12, .09, .06], lean: .35, y0: .86 },
