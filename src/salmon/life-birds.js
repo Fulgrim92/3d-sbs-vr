@@ -142,7 +142,7 @@ vec3 roof(vec3 n,vec3 f,float k){vec3 t=nrm(B-n*dot(B,n));return nrm(n+k*(t*(smo
 `;
 const F_BIRD = GLSL_LIFE + F_PLUME + /*glsl*/`
 void main(){
-  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.25,tl=0.;gWrap=.15;
+  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.25,tl=0.;gWrap=.15;gRim=.35;
   bool thin=id==5||id==6||id==7||id==9;float side=thin?dot(n,V):R.y;bool under=side<0.;float t=q.x,x=q.y,ax=abs(R.z);
   if(id==5||id==6||id==7){
     vec4 z=noid(vec3(t*2.+q.w*7.,x*.35,q.w*3.),1.6,D);float w=id==6?.036:.032,sh=max(.045,.6*px/w),shaft=smoothstep(sh*1.6,sh*.6,abs(x))*min(1.,.05/sh);tl=.45;
@@ -174,7 +174,7 @@ void main(){
 #else
     c=vec3(.060,.059,.060);
 #endif
-    c*=1.-(WHO==2?.10:.40)*smoothstep(.72,1.,f.x)*k;c*=.86+.28*f.z;if(id==4)n=roof(n,f,k*(WHO==2?.3:.8));else tl=.35;gRim=.5;
+    c*=1.-(WHO==2?.10:.40)*smoothstep(.72,1.,f.x)*k;c*=.86+.28*f.z;if(id==4)n=roof(n,f,k*(WHO==2?.3:.8));else tl=.35;gRim=.4;
   }else if(id==3){
 #if WHO==0
     c=mix(vec3(.78,.50,.045),vec3(.70,.42,.04),noi(M*9.,0.).r);c=mix(c,vec3(.35,.20,.03),smoothstep(.004,.0,abs(M.y-.002-.12*(M.z-.36)))*step(M.z,.41));gl=.62;
@@ -209,7 +209,7 @@ void main(){
 #endif
     c*=1.-k*(WHO==2?.07:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:.5));gWrap=.32;gl=WHO==3?.55:.08;
   }
-  n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.5;}if(WHO==2)gWrap=.3;
+  n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.4;}if(WHO==2)gWrap=.3;
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
 }`;
 
@@ -233,7 +233,7 @@ export class Birds { // all birds of one kind; three models, the finer ones for 
     for (const o of this.L) { o.mesh.visible = o.n > 0 && !!o.ready; if (o.ready) o.mesh.geometry.instanceCount = o.n; if (o.n) o.buf.needsUpdate = true; } }
   // a bird that sits: body upright, wings folded, legs straight down, head turning now and then, or towards look(t, o4)
   seated(b, t, n) {
-    const B = this.all, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? .85) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
+    const B = this.all, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? 1.08) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
     B[o] = x - sy * fw * s; B[o + 1] = y + (H[2] - up) * s + bob; B[o + 2] = z - cy * fw * s; B[o + 3] = s; headed(B, o + 4, sy * c, S, cy * c, 0);
     let pi = -th * .92; const f = t * .45 + b.seed * 5, u = f - Math.floor(f), tu = (i) => .55 * Math.sin(i * 2.4 + b.seed * 11); let ya = mix(tu(Math.floor(f) - 1), tu(Math.floor(f)), ss(0, .16, u));
     if (b.look) { b.look(t, lo); if (lo[3] > 0) { const dx = lo[0] - x, dy = lo[1] - B[o + 1] - .35 * s, dz = lo[2] - z, A = Math.atan2(dx, dz) - yaw, w = cl(lo[3], 0, 1); ya = mix(ya, cl(A - Math.round(A / TAU) * TAU, -1.4, 1.4), w); pi = mix(pi, -th + Math.atan2(dy, Math.hypot(dx, dz)), w); } }
