@@ -117,7 +117,7 @@ void main(){
 
 // ---- snow that slips off a branch: clumps, and the veil of powder they leave in the air. iA = where it lets go, iB = [time, age when gone, size, speed aside], place(tau) falls with drag
 const V_SLIP = /*glsl*/`uniform float uT;out vec3 P;out vec2 q;flat out float a,sd;
-void main(){float t=uT-iB.x,e=iD.w,k=iB.w;vec2 w=normalize(W[10].xy);float v=mix(2.2,6.5,k),T=v/9.8,fall=v*(t-T*(1.-exp(-t/T)));vec3 r=vec3(h31(vec3(e,1.,2.)),h31(vec3(e,3.,4.)),h31(vec3(e,5.,6.)))-.5;
+void main(){float t=uT-iB.x,e=iD.w,k=iB.w;vec2 w=normalize(W[10].xy);float v=mix(2.2,6.5,k),T=v/9.8,fall=v*(t-T*(1.-exp(-t/T)));vec3 r=h31(e*977.+3.)-.5;
   P=iA.xyz+r*vec3(1.1,.5,1.1)*(1.+t*mix(.55,.25,k))-vec3(0,fall,0)+vec3(w.x,0,w.y)*t*mix(.75,.2,k);float s=iB.z*(1.+t*mix(1.5,.3,k));a=t<0.||t>iB.y?0.:smoothstep(0.,.10,t)*pow(1.-t/iB.y,1.5)*mix(.30,.8,k);sd=e;
   vec3 V=normalize(eyeP()-P),X=normalize(cross(vec3(0,1,0),V)),Y=cross(V,X);q=position.xy;P+=(X*q.x+Y*q.y)*s;gl_Position=a>0.?proj(P):vec4(2,2,2,1);}`;
 const F_SLIP = /*glsl*/`in vec3 P;in vec2 q;flat in float a,sd;void main(){float r=dot(q,q);if(r>1.)discard;vec4 n=noi(vec3(q*.9+sd*19.,sd*7.),0.);float k=a*(1.-r)*(1.-r)*smoothstep(.25,.75,n.r+(1.-r)*.25);vec3 V=normalize(eyeP()-P),N=normalize(V+vec3(q,0.)*.5);

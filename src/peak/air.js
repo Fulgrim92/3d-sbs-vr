@@ -203,7 +203,7 @@ export function createAir(ctx, over) {
   function update(dt, time, c) {
     if (t0 === null) t0 = time; a.age = time - t0;
     let sa = Math.sin(az), ca = Math.cos(az); if (SKI) { skiSun(a.age, SA); sa = Math.sin(SA[0] * Math.PI / 180); ca = Math.cos(SA[0] * Math.PI / 180); }
-    const e = a.elev = a.hold != null ? a.hold : SKI ? SA[1] : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .21 * sat((e - .5) / 6)) * (SKI ? .80 : 1), wb = SKI ? 1.5 * sat((e - 3) / 6) : sat((e - 2) / 6);
+    const e = a.elev = a.hold != null ? a.hold : SKI ? SA[1] : -4.2 + 18.2 * (1 - Math.exp(-a.age / 75)), el = e * Math.PI / 180, z = sat((e - E0) / (E1 - E0)) * (NS - 1), i = Math.min(NS - 2, z | 0), f = z - i, k = i * ROW, x = (key[k + 21] * (1 - f) + key[k + ROW + 21] * f) * (1 - .21 * sat((e - .5) / 6)) * (SKI ? .90 : 1), wb = SKI ? 1.5 * sat((e - 3) / 6) : sat((e - 2) / 6);
     a.day = W[3] = sat((e + 1) / 7); W[0] = sun[0] = sa * Math.cos(el); W[1] = sun[1] = Math.sin(el); W[2] = sun[2] = ca * Math.cos(el);
     W[4] = sa; W[5] = ca; W[6] = (z + .5) / NS; W[7] = x;
     for (let q = 0; q < 4; q++) row(2 + q, k, f, q * 3, x, wb);

@@ -4,7 +4,7 @@
 // Lanes kept free for animals (s = metres along z, off = metres right of the middle): KEEP.
 import { rng } from '../ocean/core.js';
 import { mid, swing, dist, SHORE } from './ride.js';
-export const KEEP = [[150, 330, -9.3, -4.8], [270, 450, 5.8, 14.3], [dist(41.6) - 5, dist(41.6) + 5, -11.5, -4.8], [830, 960, 5.8, 11.2], [940, 1080, -12.3, -5.8], [dist(100.4) - 5, dist(100.4) + 5, 4.8, 8.5], [dist(99) - 2, dist(107) + 2, -4.5, 4.5], [1250, 1500, -10.8, -4.8], [1250, 1500, 4.8, 10.8]];
+export const KEEP = [[150, 330, -9.3, -4.8], [270, 450, 5.8, 14.3], [dist(41.6) - 5, dist(41.6) + 5, -11.5, -4.8], [830, 960, 5.8, 11.2], [830, 960, -9.6, -5.6], [940, 1080, -12.3, -5.8], [dist(100.4) - 5, dist(100.4) + 5, 4.8, 8.5], [dist(99) - 2, dist(107) + 2, -4.5, 4.5], [1250, 1500, -10.8, -4.8], [1250, 1500, 4.8, 10.8]];
 const free = (z, off, r) => { for (const [a, b, l, h] of KEEP) if (z > a - r && z < b + r && off > l - r && off < h + r) return false; return true; };
 // kinds: [seed, half width, height, options]  (scenery-rock.js)
 export const ISLE = [[1, 3.2, 3.4], [2, 4.2, 2.8], [3, 2.4, 3.8, { tall: .5 }], [4, 5.4, 5.2, { cap: .5 }], [5, 2.0, 1.7], [6, 3.4, 5.6, { tall: .8 }], [7, 1.5, 1.1, { cap: .28 }], [8, 6.8, 6.6, { cap: .6 }], [11, 4.6, 13, { tall: 1, cap: .3, from: .6 }], [12, 3.6, 17, { tall: 1.3, cap: .25, from: .7 }], [13, 6.4, 11, { tall: .7, cap: .4, from: .5 }], [14, 9, 22, { tall: 1.1, cap: .4, from: .55 }]];
@@ -39,7 +39,7 @@ const thick = (z) => ease(815, 1000, z) * (1 - .75 * ease(1190, 1270, z)) + .25 
 for (const r of ROCKS) if (r.z > 800) { const K = key(r.x, r.z); if (!near.has(K)) near.set(K, []); near.get(K).push([r.x, r.z, ISLE[r.k][1] * r.s * .8]); }
 // fallen trunks and stumps: [k: 0, 1 trunks, 2, 3 stumps]
 export const LOGS = []; for (const [k, z, o, s, yaw] of [[0, 868, 9.5, 1, .5], [2, 902, -6.5, 1, 0], [1, 931, -10, .9, 1.9], [3, 946, 5, 1.1, 0], [0, 1012, 8, .9, 2.5], [2, 1031, 5.2, .9, 0], [1, 1066, -14, 1.1, .9], [3, 1093, -5.4, 1, 0], [0, 1109, 10.5, 1, 1.2], [2, 1128, 5.8, 1.2, 0], [1, 1151, -8.6, 1, 2.2], [3, 1180, 6, .9, 0], [0, 1204, -9.5, 1.1, .4], [2, 1222, -5.5, 1, 0], [1, 1240, 9, 1, 1.4]]) { LOGS.push({ k, x: mid(z) + o, z, s, yaw }); for (let i = -2; i < 3; i++) { const x = mid(z) + o + (k < 2 ? Math.sin(yaw) * i * 1.6 : 0), Z = z + (k < 2 ? Math.cos(yaw) * i * 1.6 : 0), K = key(x, Z); if (!near.has(K)) near.set(K, []); near.get(K).push([x, Z, .7]); } }
-const one = (z, o, big) => { if (z > STREAM.z0 && z < STREAM.z1 && Math.abs(o - STREAM.off(z)) < STREAM.half(z) + .5) return;
+const one = (z, o, big) => { if (o < 0 && o > -11 && z > 828 && z < 962 && Q() < .6) return; if (z > STREAM.z0 && z < STREAM.z1 && Math.abs(o - STREAM.off(z)) < STREAM.half(z) + .5) return;
   const f = thick(z), u = Q(); let k = u < .22 ? 0 : u < .40 ? 1 : u < .58 ? 2 : u < .70 ? 3 : u < .78 ? 4 : u < .90 ? 5 : u < .93 ? 6 : u < .955 ? 7 : 8; if (f < .35 && k < 3 && Q() < .6) k = [5, 8, 2][Q() * 3 | 0];
   const s = (k == 5 ? .5 + .9 * Q() : (.62 + .5 * Q()) * (.72 + .42 * f)) * big, x = mid(z) + o, r = REACH[k] * s; if (z > 1545 && Math.hypot((x - SHORE[0]) / SHORE[2], (z - SHORE[1]) / SHORE[3]) < 1.03) return; const d = Math.abs(o - swing(z)) - r; if (d < 2.0 || Math.abs(o) - r < 2.6 && z > dist(98) && z < dist(108)) return; if (!free(z, o, .35)) return; if (room(x, z, r * .62)) tree(k, x, z, s, r * .62); };
 for (let i = 0; i < 900; i++) { const z = 818 + 440 * Q(), side = Q() < .5 ? -1 : 1; if (Q() < thick(z) * 1.1 + .05) one(z, side * (4.6 + 13 * Q()), 1); } // close to his way
