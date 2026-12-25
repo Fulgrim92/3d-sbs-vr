@@ -102,7 +102,9 @@ export const speed = (t) => (dist(Math.min(LEN, t + .05)) - dist(Math.max(0, t -
 export const when = (s) => { let a = 0, b = LEN; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (dist(m) < s) a = m; else b = m; } return a; };
 // carving: metres to the side of the middle. Short rounded turns in the powder, longer ones further down, straight in the cave and in the air
 const beat = curve([[-100, .05], [30, .072], [120, .08], [400, .072], [590, .06], [860, .058], [1000, .07], [1262, .062], [1540, .05], [1800, .04]]), PH = []; { let p = 0; for (let z = -100; z <= 2000; z++) { PH.push(p); p += beat(z); } } const phase = table(PH, -100, 1);
-export const swing = (z) => { const k = 3.1 * bump(22, 70, 380, 430, z) + 3.9 * bump(385, 440, 545, 600, z) + 4.2 * bump(822, 875, 1230, 1300, z) + 4.6 * bump(1240, 1310, 1500, 1600, z); return k * Math.sin(phase(z)); };
+export const rhythm = phase; // the turns: he starts one to the right each time this passes an odd multiple of pi, one to the left at an even one
+export const sway = (z) => 3.1 * bump(22, 70, 380, 430, z) + 3.9 * bump(385, 440, 545, 600, z) + 4.2 * bump(822, 875, 1230, 1300, z) + 4.6 * bump(1240, 1310, 1500, 1600, z);
+export const swing = (z) => sway(z) * Math.sin(phase(z));
 const PX = []; for (let z = -100; z <= 2000; z++) PX.push(mid(z) + swing(z)); export const pathX = table(PX, -100, 1);
 const Y = new Float64Array(N + 1), FEET = new Float64Array(N + 1);
 { const a = ground(pathX(AIR[0]), AIR[0]), b = ground(pathX(AIR[1]), AIR[1]);
@@ -114,6 +116,6 @@ const eyeY = table(Y, 0, 1 / HZ); export const feet = table(FEET, 0, 1 / HZ); //
 export function ride(t, V) { t = Math.max(0, Math.min(LEN, t)); const z = dist(t); V[0] = pathX(z); V[1] = eyeY(t) + EYE; V[2] = z; }
 
 // ---- the sun: it goes on where the sunrise of the mountain ended, low to the right, and comes round to the front, so that the jump goes into the light
-const SAZ = curve([[0, 66], [12, 60], [38, 44], [54, 32], [68, 14], [75, 14], [88, 40], [112, 48], [132, 34], [156, 20]]), SEL = curve([[0, 8], [14, 9], [38, 10], [56, 10.5], [72, 10.5], [90, 11.5], [112, 10.5], [134, 7], [156, 4.8]]);
+const SAZ = curve([[0, 72], [14, 70], [36, 64], [54, 50], [58, 48], [66, 15], [76, 14], [92, 48], [112, 56], [132, 46], [156, 24]]), SEL = curve([[0, 5.4], [14, 7.6], [38, 9.6], [56, 10.5], [72, 10.5], [90, 11.5], [112, 10.5], [134, 7], [156, 4.8]]);
 const AZ = [], EL = []; for (let i = 0; i <= LEN + 8; i++) { AZ.push(SAZ(Math.min(i, LEN))); EL.push(SEL(Math.min(i, LEN))); } smoothen(AZ, 2); smoothen(EL, 2); const az = table(AZ, 0, 1), el = table(EL, 0, 1);
 export const sun = (t, o) => { o[0] = az(t); o[1] = el(t); return o; };
