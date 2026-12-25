@@ -693,7 +693,7 @@ export function create(ctx, only) {
   // ---- comb jellies
   if (deep && want('comb')) {
     const n = 26, herd = new Herd(ctx, n, ctx.mat({ vs: COMB_V, fs: SOFT + COMB_F, blend: 'mix', side: 'both', swarm: true }), ORD.MIX), m = new Movers(ctx, n, { L: COMB.L, U: COMB.U, turn: COMB.turn, acc: .05, ease: .9, bank: 0, pitchMax: 1.2 }), hz = new Float32Array(n * 3), id = new Int32Array(n), ph = new Float32Array(n), focus = foci.comb = new Float32Array(3); dbg.comb = m; keepM(m); keep(ph); add(herd.mesh); herds.push([herd, 6]); jobs.push(() => herd.setGeo(combGeo(), combGeo(1)));
-    const P0 = [[.62, .12, 2.35], [-.62, .30, 2.9], [.95, -.15, -2.3], [-.45, -.32, 2.2], [.55, .50, 3.5], [1.0, -.20, 2.9]]; while (P0.length < n) { const i = P0.length, a = i * 2.39996, r = 1.15 + 2.3 * ((i * .618) % 1); P0.push([Math.sin(a) * r, -1.3 + 2.8 * ((i * .381) % 1), .9 + Math.cos(a) * r * 1.35]); } // and all round him
+    const P0 = [[.62, .12, 2.35], [-.62, .30, 2.9], [.95, -.15, -2.3], [-.45, -.32, 2.2], [.55, .50, 3.5], [1.0, -.20, 2.9]]; while (P0.length < n) { const i = P0.length, a = i * 2.39996, r = 1.5 + 2 * ((i * .618) % 1); P0.push([Math.sin(a) * r, -1.3 + 2.8 * ((i * .381) % 1), .9 + Math.cos(a) * r * 1.35]); } // and all round him
     for (let i = 0; i < n; i++) { const p = P0[i]; hz.set(p, i * 3); m.place(i, p[0], p[1], p[2], range(-1, 1), range(-.5, .5), range(-1, 1), range(.95, 1.45)); herd.D[i * 4] = range(.9, 1.2); herd.D[i * 4 + 1] = range(.8, 1); herd.D[i * 4 + 2] = range(.85, 1.1); id[i] = beacon(.07, 12); ph[i] = rnd() * 6; }
     ups.push((dt, time, cam) => {
       const A = m.A;

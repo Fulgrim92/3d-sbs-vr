@@ -112,10 +112,10 @@ export function slim(L, rows, { tail = [.13, .92], at = [.10, .32, .62] } = {}) 
   const m = v(0, 0, tail[1] - .08, 1, 0, 0, .1, 1), h = v(0, 0, tail[1], 1, 0, 0, .6, 1), u = v(0, tail[0], 1, 1, 0, 0, 1, 1), d = v(0, -tail[0], 1, 1, 0, 0, 1, 1); i.push(m, u, h, m, h, d); return merge([{ p, q, i, n: N }]);
 }
 // hue = GLSL body of vec3 hue(float s, float up, int id): the colour; may set gMir (mirror) and gl
-export function far(ctx, spec, hue, { env = 'SUBCAR', lam = 1 } = {}) {
+export function far(ctx, spec, hue, { env = 'SUBCAR', lam = 1, tint = 'iD.rgb' } = {}) {
   return ctx.mat({ swarm: true, side: 'both', vs: /*glsl*/`out vec3 c;float gl=.7;
 vec3 hue(float s,float up,int id){` + hue + /*glsl*/`}
 void main(){vec3 p=position,n=normal;int id=partId(part);float up=normal.y;swimSide(p,n,part,LEN,iC,ENV,LAM,.2);vec3 P=toWorld(p),N=qrot(iB,n),V=nrm(eyeP()-P);if(id==1)N=facing(N,V);
-  N=nrm(N+(h31(iD.w*97.)-.5)*.14);vec3 a=hue(part.x,up,id);c=max(shade(a*iD.rgb,P,N,V,gl,id==1?.6:.1,sunAt(P)*pow(max(dot(N,nrm(wL+V)),0.),6.)*gMir*.9),0.);gl_Position=proj(P);}`,
+  N=nrm(N+(h31(iD.w*97.)-.5)*.14);vec3 a=hue(part.x,up,id);c=max(shade(a*` + tint + /*glsl*/`,P,N,V,gl,id==1?.6:.1,sunAt(P)*pow(max(dot(N,nrm(wL+V)),0.),6.)*gMir*.9),0.);gl_Position=proj(P);}`,
     fs: 'in vec3 c;void main(){o=vec4(max(c,0.),1);}', defs: `#define LEN ${spec.L.toFixed(4)}\n#define ENV ${env}\n#define LAM ${lam.toFixed(3)}` });
 }
