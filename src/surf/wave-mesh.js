@@ -6,7 +6,7 @@
 //   d2 = (middle of the tube x, y;  its size;  how much the pattern of the face counts 0..1)
 import { BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, DynamicDrawUsage, Sphere } from 'three';
 import { sect, rest, other, W1, G, TRAIN, NC, NF, NW, NT, NO, NB, TROUGH, WALL, OUTER, BACK, CORE, ease, n1 } from './wave-shape.js';
-import { shape, ride, board, at, arcs, speed } from './ride.js';
+import { shape, ride, board, at, arcs, speed, T_IN } from './ride.js';
 import { SUN } from './sea.js';
 
 const front = [], back = []; // places of the far columns, metres from the big wave: close together near every crest
@@ -35,7 +35,7 @@ export function createSheet() {
       const z = z0 + zs[r]; S.fine = Math.min(1, .5 / Math.max(.15, Math.abs(zs[r]) * .075)); sect(z, S, Q);
       const s = S.bz - z, o = r * M * STR, gx = G.cx + cx, gy = G.cy, gk = G.k, m = G.broken;
       // his track: when did he pass here, and where has the rising water carried it since
-      let wa = 1e3, wt = 99; if (z <= B[2] && t > 19) { while (tp > 0 && zAt(tp) > z) tp -= .02; wt = t - tp; if (wt < 9 && tp > 19.5) wa = at(arcs, tp) + Math.min(4 * wt, 2.2 * wt + .5); else wt = 99; }
+      let wa = 1e3, wt = 99; if (t > 19.5 && t < T_IN + 1) { if (z > B[2]) { wt = (B[2] - z) * .11; wa = at(arcs, t); } else { while (tp > 0 && zAt(tp) > z) tp -= .02; wt = t - tp; wa = at(arcs, tp) + Math.min(4 * wt, 2.2 * wt + .5) + 9 * (1 - ease(19.5, 21.5, tp)); } }
       // positions
       let k = o, p = r * M * 3; const put = (x, y) => { V[k] = pos[p] = x; V[k + 1] = pos[p + 1] = y; V[k + 2] = pos[p + 2] = z; k += STR; p += 3; };
       for (let i = 0; i < FF; i++) { const x = front[i] + cx; put(x, rest(x, z, S)); }

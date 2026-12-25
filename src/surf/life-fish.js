@@ -36,5 +36,5 @@ export const F_FLY = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 void main(){vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),gl=.85,tl=0.;vec4 b=noid(M+t.w,36.,D);
   if(id==5){c=vec3(.012,.012,.02);gl=1.1;}
   else if(id==0){float y=M.y/.02,k=smoothstep(-.05,.45,y+(b.r-.5)*.25);c=mix(vec3(.70,.74,.76),mix(vec3(.012,.040,.115),vec3(.03,.09,.17),b.g),k);n=nrm(n+(b.rbg-.5)*.12);}
-  else{float x=abs(q.y);vec2 u=vec2(abs(M.x),M.z-.06);float a=atan(u.x,-u.y+.06),ray=abs(fract(a*11.)-.5),f=smoothstep(.004,.0008,pix(D));c=mix(vec3(.20,.26,.34),vec3(.05,.07,.11),f*(1.-smoothstep(.05,.16,ray))*.45);if(id==2)c=vec3(.10,.13,.17);tl=.8;gl=.5;n=facing(n,V);gRim=1.2;}
+  else{float x=abs(q.y);vec2 u=vec2(abs(M.x),M.z-.06);float a=atan(u.x,-u.y+.06),ray=abs(fract(a*11.)-.5),f=smoothstep(.004,.0008,pix(D));c=mix(vec3(.20,.26,.34),vec3(.05,.07,.11),f*(1.-smoothstep(.05,.16,ray))*.45);if(id==2)c=vec3(.10,.13,.17);tl=.55;gl=.35;n=facing(n,V);gRim=.7;}
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);}`;

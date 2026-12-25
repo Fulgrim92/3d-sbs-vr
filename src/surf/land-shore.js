@@ -103,8 +103,8 @@ const F_SPR = GLSL_MIST + /*glsl*/`uniform vec4 G;in vec3 P;in vec4 k;void main(
 const V_FALL = /*glsl*/`uniform vec4 G;out vec3 P;out vec4 q;void main(){P=position-vec3(G.x,0,0);q=part;gl_Position=proj(P);}`;
 const F_FALL = GLSL_MIST + /*glsl*/`uniform vec4 G;in vec3 P;in vec4 q;void main(){float D=distance(P,eyeP()),y=P.y+G.y*17.;
   vec4 a=noid(vec3(q.y*.9,y*.012,3.),1.,D),b=noid(vec3(q.y*2.3,y*.034,7.),1.,D);float e=1.-abs(q.y),w=smoothstep(.0,.45,e)*smoothstep(.20,.62,a.r*.6+b.g*.5+e*.35-.1*q.x)*mix(.95,.45,q.x)*smoothstep(0.,.06,q.x)*smoothstep(1.,.9,q.x)*(.45+.8*b.r);
-  if(q.z*32767.>1.5)w=.26*pow(e,1.5)*smoothstep(0.,.3,q.x)*smoothstep(1.,.45,q.x)*(.5+a.g); // mist at its foot
-  vec3 L=(sunAt(P)*.4+ambient(vec3(0,1,0))*1.1)*.3183;o=vec4(mist(haze(L*1.9,P),P)*w,w);}`;
+  if(q.z*32767.>1.5)w=.13*pow(e,1.5)*smoothstep(0.,.3,q.x)*smoothstep(1.,.45,q.x)*(.5+a.g); // mist at its foot
+  vec3 L=(sunAt(P)*.4+ambient(vec3(0,1,0))*1.1)*.3183;w*=.72;o=vec4(mist(haze(L*1.5,P),P)*w,w);}`;
 
 // high islands far out: only their outline, in the haze
 const V_FAR = /*glsl*/`uniform vec4 G;out vec3 P,N;out vec4 k;void main(){P=position-vec3(G.x,0,0);N=normal;k=color;gl_Position=proj(P);}`;

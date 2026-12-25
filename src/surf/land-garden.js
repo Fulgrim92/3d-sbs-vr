@@ -10,7 +10,7 @@ import { shore, END, LEN } from './ride.js';
 export const FROM = 88.6; // seconds: before this nothing of it is drawn or moved
 export function createGarden(ctx, { back = false } = {}) {
   // reef frame: sea level at y = 8, the swimmer's first place in the next scene at (0, .05, -2.3)
-  const at = new Float32Array(3), end = [shore(LEN) + END[0] + .0, -8, END[2] + 2.6], u0 = new Float32Array(24), U = { get value() { u0.set(ctx.U.value); u0[0] -= at[0]; u0[1] -= at[1]; u0[2] -= at[2]; return u0; } };
+  const at = new Float32Array(3), end = [shore(LEN) + END[0] + .0, -8, END[2] + 2.6], u0 = new Float32Array(ctx.U.value.length || 24), U = { get value() { u0.set(ctx.U.value); u0[0] -= at[0]; u0[1] -= at[1]; u0[2] -= at[2]; return u0; } };
   const sub = createCtx({ rr: ctx.rr, U, tN: ctx.tN, dive: 0, seed: 1, quality: 1 }), cam = new Float32Array(6), objects = [], jobs = [];
   const near = 'v.z*1.00025003-.1000125', far = 'v.z*1.0000067-.4000013', mat = sub.mat;
   const fix = (m) => { if (m.vertexShader.includes(near)) m.vertexShader = m.vertexShader.replace(near, far); return m; };
