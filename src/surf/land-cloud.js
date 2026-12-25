@@ -40,7 +40,7 @@ void main(){
   q=(vec2(mod(t.x,uG.x),floor(t.x/uG.x))+q)*uG.yz;vec4 c=texture(tA,q);if(c.a<.004)discard;
   vec3 V=normalize(P-eyeP()),S=sunAt(P+vec3(0,600,0));float m=max(dot(V,L_SUN),0.);
   vec3 k=S*(c.r*.25+c.b*(.03+.75*pow(m,6.)))+(ambient(vec3(0,1,0))*.72+ambient(vec3(0,-1,0))*.28)*c.g*.36;
-  k/=max(c.a,.01);vec3 h=t.z>0.?haze(k,P):haze(k,P);h=mist(h,P);o=vec4(h*c.a,c.a);
+  k*=vec3(.80,.77,.74)/max(c.a,.01);vec3 h=t.z>0.?haze(k,P):haze(k,P);h=mist(h,P);o=vec4(h*c.a,c.a);
 }`;
 
 export function createClouds(ctx, G) {
@@ -52,12 +52,12 @@ export function createClouds(ctx, G) {
   const heap = (n = 9) => { const p = []; for (let i = 0; i < n; i++) { const x = R(-.72, .72), m = 1 - x * x; const r = (.13 + .13 * rnd()) * (.6 + .6 * m); p.push([x, .10 + r * .7 + .24 * m * rnd(), R(-.25, .25), r]); } return p; };
   createClouds.make && createClouds.make(add);
   // summits (land-isle.js SPIRES): in front of the high ground, a little below the tops
-  add(3560, 640, 1200, 1300, 460, cap(9), { rag: 1.2, solid: .5 }); add(4300, 900, 250, 1900, 620, cap(11), { rag: 1.0, solid: .5 }); add(3000, 470, -560, 900, 330, cap(8), { rag: 1.3, solid: .5 }); add(3450, 700, -2350, 1500, 520, cap(10), { rag: 1.1, solid: .5 });
-  add(4350, 860, 2650, 1700, 560, cap(11), { rag: 1.0, solid: .5 }); add(2800, 380, 1900, 620, 210, cap(7), { rag: 1.35, solid: .5 }); add(3750, 700, 4500, 1300, 420, cap(9), { rag: 1.2, solid: .5 }); add(2830, 520, 3400, 560, 200, cap(7), { rag: 1.4, solid: .5 }); add(3250, 560, -3650, 1100, 420, cap(9), { rag: 1.2, solid: .5 });
+  add(3560, 640, 1200, 1300, 460, cap(9), { rag: 1.2, solid: .34 }); add(4300, 900, 250, 1900, 620, cap(11), { rag: 1.0, solid: .34 }); add(3000, 470, -560, 900, 330, cap(8), { rag: 1.3, solid: .34 }); add(3450, 700, -2350, 1500, 520, cap(10), { rag: 1.1, solid: .34 });
+  add(4350, 860, 2650, 1700, 560, cap(11), { rag: 1.0, solid: .34 }); add(2800, 380, 1900, 620, 210, cap(7), { rag: 1.35, solid: .34 }); add(3750, 700, 4500, 1300, 420, cap(9), { rag: 1.2, solid: .34 }); add(2830, 520, 3400, 560, 200, cap(7), { rag: 1.4, solid: .34 }); add(3250, 560, -3650, 1100, 420, cap(9), { rag: 1.2, solid: .34 });
   // behind the island, high heaps of the trade wind that is lifted over it
   add(7600, 1000, 1500, 5200, 2300, heap(12), { freq: 2.1 }); add(8200, 1050, -2800, 4600, 2100, heap(11), { freq: 2.1 }); add(7800, 1000, 6200, 4200, 1900, heap(11), { freq: 2.0 });
   // the open ocean: towers far off, small heaps between them. Degrees round from +z, km
-  for (const [a, d, w, h, k] of [[-14, 24, 7, 5.2, 1], [-31, 31, 9, 7.6, 1], [-47, 26, 9, 3.0, 0], [-66, 34, 10, 9.0, 1], [-83, 27, 8, 4.8, 1], [-104, 36, 13, 5.0, 0], [-122, 30, 9, 8.0, 1], [-141, 27, 9, 3.4, 0], [-158, 33, 9, 6.6, 1], [-176, 26, 8, 3.6, 0], [6, 30, 8, 4.2, 0], [168, 32, 9, 5.4, 1], [-22, 22, 9, 1.5, 0], [-39, 20, 8, 1.3, 0], [-57, 23, 9, 1.7, 0], [-75, 19, 8, 1.2, 0], [-93, 22, 9, 1.5, 0], [-113, 20, 8, 1.4, 0], [-131, 22, 9, 1.6, 0], [-150, 19, 8, 1.3, 0], [-167, 21, 9, 1.5, 0]])
+  for (const [a, d, w, h, k] of [[-31, 31, 9, 6.6, 1], [-66, 34, 10, 8.0, 1], [-122, 30, 9, 7.0, 1], [-158, 33, 9, 5.6, 1], [168, 32, 9, 4.6, 1], [-22, 22, 9, 1.5, 0], [-39, 20, 8, 1.3, 0], [-57, 23, 9, 1.7, 0], [-75, 19, 8, 1.2, 0], [-93, 22, 9, 1.5, 0], [-113, 20, 8, 1.4, 0], [-131, 22, 9, 1.6, 0], [-150, 19, 8, 1.3, 0], [-167, 21, 9, 1.5, 0]])
     add(Math.sin(a * Math.PI / 180) * d * 1000, 480, Math.cos(a * Math.PI / 180) * d * 1000, w * 1000, h * 1000, k ? tower() : heap(), { freq: k ? 1.9 : 2.2, drift: 0, near: 0, rag: .85 });
   const n = list.length, ROWS = Math.ceil(n / COLS), rt = new WebGLRenderTarget(COLS * TILE, ROWS * TILE, { format: RGBAFormat, type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
   const Q = { value: new Float32Array(56) }, bake = ctx.mat({ vs: V_BAKE, fs: F_BAKE, uniforms: { Q }, side: 'both' }); bake.depthTest = bake.depthWrite = false;

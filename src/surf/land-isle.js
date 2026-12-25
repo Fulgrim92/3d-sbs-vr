@@ -82,8 +82,8 @@ export function createIsle(ctx, G) {
 
 // air over a warm sea holds more water low down: it veils the feet of the ridges and fills the valleys. d = metres, y = height
 export const GLSL_MIST = /*glsl*/`
-vec3 mist(vec3 c,vec3 P){vec3 e=eyeP(),v=P-e;float D=length(v),y=max(P.y,1.),k=(1.-exp(-y/260.))*260./y;vec3 d=v/D;d.y=max(d.y,.03);
-  float a=1.-exp(-D*(.000052*k+.0000085));return mix(c,sky(nrm(d))*1.03,a);}
+vec3 mist(vec3 c,vec3 P){vec3 e=eyeP(),v=P-e;float D=length(v),y=max(P.y,1.),k=(1.-exp(-y/260.))*260./y;
+  float a=1.-exp(-D*(.000052*k+.0000085));return mix(c,skyB(vec3(v.x,D*.035,v.z)/D,5.)*1.02,a);}
 `;
 const V_ISLE = /*glsl*/`uniform vec4 G;in float hz;out vec3 P,N;out vec4 q;out float h;
 void main(){P=position-vec3(G.x,0,0);N=normal;q=color;h=hz;gl_Position=proj(P);}`;

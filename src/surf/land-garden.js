@@ -7,8 +7,8 @@ import * as reef from '../ocean/reef.js';
 import * as school from '../ocean/school.js';
 import { shore, END, LEN } from './ride.js';
 
-export const FROM = 86; // seconds: before this nothing of it is drawn or moved
-export function createGarden(ctx, { back = true } = {}) {
+export const FROM = 88.6; // seconds: before this nothing of it is drawn or moved
+export function createGarden(ctx, { back = false } = {}) {
   // reef frame: sea level at y = 8, the swimmer's first place in the next scene at (0, .05, -2.3)
   const at = new Float32Array(3), end = [shore(LEN) + END[0] + .0, -8, END[2] + 2.6], u0 = new Float32Array(24), U = { get value() { u0.set(ctx.U.value); u0[0] -= at[0]; u0[1] -= at[1]; u0[2] -= at[2]; return u0; } };
   const sub = createCtx({ rr: ctx.rr, U, tN: ctx.tN, dive: 0, seed: 1, quality: 1 }), cam = new Float32Array(6), objects = [], jobs = [];
@@ -16,7 +16,7 @@ export function createGarden(ctx, { back = true } = {}) {
   const fix = (m) => { if (m.vertexShader.includes(near)) m.vertexShader = m.vertexShader.replace(near, far); return m; };
   for (const o of sub.water.objects) fix(o.material); sub.mat = (o) => fix(mat(o));
   const mods = [reef, school].map((m) => m.create(sub));
-  if (back) objects.push(...sub.water.objects.filter((o) => o.renderOrder != -100)); // without the headset's ring
+  if (back) objects.push(...sub.water.objects.filter((o) => o.renderOrder != -100 && o.renderOrder != 20)); // without the headset's ring
   for (const m of mods) { objects.push(...m.objects); jobs.push(...(m.jobs || [])); } jobs.unshift(...sub.water.jobs);
   const kept = objects.map(() => true); let on = null;
   return { objects, jobs, sub, mods, end, start() { on = null; }, update(dt, time, t, c) {
