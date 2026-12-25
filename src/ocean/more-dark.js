@@ -151,38 +151,38 @@ void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);float op=iC.
 // fills like a balloon and closes again slowly while the water runs out. A whip of a tail with a pink light at its end. Lengths after photographs (estimates)
 function gulper(ctx, objects, jobs, U) {
   const L = .85, kg = keys([[52, -4.8, -.7, 7.6], [60, -2.3, -.40, 5.9], [67, -1.05, -.22, 4.9], [72, -1.25, -.05, 3.9], [80, -2.4, .1, 2.0], [92, -5, -.3, -2]]), c = new Crowd(ctx, objects, jobs, { spec: { L, U: .2, bank: .2, ease: .4 }, n: 1, details: [1], when: [52, 1e9], off: 1.0, scale: [1.1, 1.1], hz: () => .7, mat: ctx.mat({ swarm: true, side: 'both', defs: '#define LEN .85', vs: /*glsl*/`out vec3 P,N,M;out vec4 q;out float op;
-const float ZH=.255,JL=.180; // the hinge of the jaws, length of the jaw
+const float ZH=.215,HY=-.030,JL=.205; // the hinge of the jaws, length of the jaw
 // the bag: r = 0 at the rim (the lower jaw, from hinge to chin to hinge, a = -1..1), 1 at the throat
 vec3 bag(float r,float a){
-  float o1=smoothstep(0.,1.,op),be=-1.12*o1-.02,th=a*1.5708,wide=mix(.017,.070,sqrt(o1)),l=JL*pow(max(cos(th),0.),.72);
-  vec3 h=vec3(sign(a)*wide*pow(abs(sin(th)),.8)*mix(1.,.62+.38*cos(th*.9),o1),mix(-.005,-.010,o1)+sin(be)*l,ZH+cos(be)*l);
-  vec3 T=vec3(0.,-.016,ZH-.055),d=nrm(vec3(sin(th)*1.05,-.80-.25*cos(th),.30*cos(th)-.35*o1));
+  float o1=smoothstep(0.,1.,op),be=.12-1.12*o1,th=a*1.5708,A=abs(a),wide=mix(.022,.062,sqrt(o1)),l=JL*(1.-pow(A,1.15));
+  vec3 h=vec3(sign(a)*wide*pow(A,.75),HY+sin(be)*l,ZH+cos(be)*l);
+  vec3 T=vec3(0.,-.030,ZH-.055),d=nrm(vec3(sin(th)*1.05,-.80-.25*cos(th),.18*cos(th)-.35*o1));
   float s=r*r*(3.-2.*r),f=sin(r*3.14159),pl=sin(a*21.+r*3.)*(1.-.75*o1)*f; // pleats, pulled smooth when it is full
-  return mix(h,T,mix(r,s,.4))+d*pow(f,.72)*mix(.012,.098,o1)+d*pl*.0035;}
+  return mix(h,T,mix(r,s,.4))+d*pow(f,.72)*mix(.010,.092,o1)+d*pl*.0035;}
 // the skin of the cheeks: from the lower jaw (v = 0) up to the upper one (1); its free edge is hollowed
-vec3 cheek(float u,float v,float sd){float o1=smoothstep(0.,1.,op),l=u*(.30+.62*sq(2.*v-1.));float c=acos(min(pow(l,1./.72),1.))/1.5708;vec3 A=bag(0.,sd*max(c,.03)*.99),B=vec3(sd*mix(.017,.044,o1)*sqrt(1.-l*.75),-.004,ZH+JL*1.12*l),n=vec3(0);hinge(B,n,vec3(0,.004,ZH),vec3(1,0,0),-.62*o1);vec3 C=mix(A,B,v);C.x+=sd*.030*o1*sin(v*3.1416)*(1.-l);C.z-=.02*o1*sin(v*3.1416)*(1.-u);return C;}
+vec3 cheek(float u,float v,float sd){float o1=smoothstep(0.,1.,op),l=u*(.30+.62*sq(2.*v-1.));vec3 A=bag(0.,sd*max(pow(1.-l,1./1.15),.02)*.99),B=vec3(sd*mix(.021,.034,o1)*(1.-l*.75),mix(HY,-.002,l),ZH+JL*l),n=vec3(0);hinge(B,n,vec3(0,.012,ZH-.01),vec3(1,0,0),-.46*o1);vec3 C=mix(A,B,v);C.x+=sd*.030*o1*sin(v*3.1416)*(1.-l);C.z-=.02*o1*sin(v*3.1416)*(1.-u);return C;}
 void main(){vec3 p=position,n=normal;q=part;op=iC.y;int id=partId(part);M=p;float s=part.x;
   if(id==4){float sd=part.w>.5?1.:-1.,u=part.x,v=part.y;p=cheek(u,v,sd);n=nrm(cross(cheek(u+.03,v,sd)-p,cheek(u,v+.03,sd)-p)+vec3(1e-7));M=p;s=.24;}
   else if(id==1){float a=part.y*1.98-.99,r=part.x;p=bag(r,a);vec3 u=bag(min(r+.02,1.),a)-bag(max(r-.02,0.),a),v=bag(r,a+.02)-bag(r,a-.02);n=nrm(cross(u,v)+vec3(0,-1e-6,0));M=p;s=.24;}
-  else if(id<4){float k=smoothstep(.255,.19,s)*smoothstep(0.,1.,op);p.x*=1.+1.7*k*smoothstep(.0,.07,s);p.y*=1.-.25*k;hinge(p,n,vec3(0,.004,ZH),vec3(1,0,0),-.62*k);p.y+=.010*k*sin(s*15.);}
+  else if(id<4){float k=smoothstep(.29,.21,s)*smoothstep(0.,1.,op);p.x*=1.+.55*k*smoothstep(.0,.07,s);hinge(p,n,vec3(0,.012,ZH-.01),vec3(1,0,0),-.46*k);}
   // the wave of the body grows towards the tail, which trails in loose loops
-  float b=smoothstep(.22,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.085*b+.05*b*b)*sin(ph);p.y+=LEN*.07*b*b*sin(s*6.-iC.x*.6);n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
+  float b=smoothstep(.24,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.075*b+.07*b*b)*sin(ph);p.y+=LEN*(.11*b*b*sin(s*7.-iC.x*.6)-.05*b*b);p.z+=LEN*.10*b*b*b;n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
     fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.62,tl=0.,px=pix(D);vec4 a=noid(M,30.,D),b=noid(M*vec3(1.,1.,.35),9.,D);
     c=mix(vec3(.040,.034,.040),vec3(.092,.074,.076),a.r*.6+b.g*.4);gRim=1.3;
     if(id==0){float y=q.y;c=mix(c,vec3(.20,.18,.18),smoothstep(.93,.985,y)*step(.27,q.x)*.6); // the pale groove along the back, small pale knobs of the side line
       float dt=length(vec2(fract(q.x*52.)-.5,(M.y-.002)*62.));c=mix(c,vec3(.34,.32,.33),smoothstep(.26,.12,dt)*step(.30,q.x)*step(q.x,.80)*(1.-smoothstep(.001,.004,px))*.38);
-      float mr=smoothstep(.0035,.0,abs(M.y+.0045))*step(q.x,.25);c*=1.-.7*mr*(1.-op);if(q.x<.25&&n.y<-.2)c=mix(c,vec3(.17,.10,.11),op*.8);
+      float mr=smoothstep(.0035,.0,abs(M.y+.004+.026*smoothstep(0.,.24,q.x)))*step(q.x,.25);c*=1.-.7*mr*(1.-op);if(q.x<.23&&q.y<-.55)c=mix(c,vec3(.15,.10,.105)*(.7+.5*a.r),op*.7);
       e=vec3(1.,.10,.32)*smoothstep(.972,.988,q.x)*(1.4+1.3*sin(uTime*3.))+vec3(1.,.10,.32)*.03*smoothstep(.90,.98,q.x);}
     else if(id==1){float th=q.y*1.98-.99,rim=1.-smoothstep(.0,.045,q.x),fold=.5+.5*sin(th*42.+q.x*4.+b.r*3.),vein=smoothstep(.55,.72,b.b*.6+a.g*.4),st=op*sin(min(q.x*1.1,1.)*3.1416);
-      c=mix(c,vec3(.120,.085,.095),st*.7);c*=mix(.62+.55*fold,.86+.22*fold,op);c=mix(c,c*.55,vein*.6*st);if(in1)c=mix(vec3(.13,.070,.080),vec3(.030,.020,.026),smoothstep(.0,.75,q.x))*(.7+.6*a.r);
-      c=mix(c,vec3(.23,.19,.19),rim*.75);tl=.40*st;gAO=in1?mix(1.,.45,q.x):1.;n=nrm(n+(b.rgb-.5)*.35*(1.-.5*op)+(a.rgb-.5)*.18);g=.72;}
-    else if(id==4){c=mix(c,vec3(.115,.082,.092),op*.7)*(.80+.3*sin(q.x*40.+b.r*4.)*(1.-.6*op));c=mix(c,vec3(.21,.17,.17),smoothstep(.93,.99,q.x)*.6);if(in1)c*=.6;tl=.35;g=.7;n=nrm(n+(b.rgb-.5)*.3);}
+      c=mix(c,vec3(.074,.055,.060),st*.7);c*=mix(.62+.55*fold,.86+.22*fold,op);c=mix(c,c*.55,vein*.6*st);if(in1)c=mix(vec3(.105,.066,.070),vec3(.024,.017,.021),smoothstep(.0,.75,q.x))*(.7+.6*a.r);
+      c=mix(c,vec3(.17,.14,.14),rim*.7);tl=.40*st;gAO=in1?mix(1.,.45,q.x):1.;n=nrm(n+(b.rgb-.5)*.35*(1.-.5*op)+(a.rgb-.5)*.18);g=.72;}
+    else if(id==4){c=mix(c,vec3(.070,.054,.058),op*.7)*(.80+.3*sin(q.x*40.+b.r*4.)*(1.-.6*op));c=mix(c,vec3(.21,.17,.17),smoothstep(.93,.99,q.x)*.6);if(in1)c*=.6;tl=.35;g=.7;n=nrm(n+(b.rgb-.5)*.3);}
     else if(id==2){c=vec3(.10,.085,.09)*(.6+.5*step(.5,fract(q.x*150.)));tl=.5;g=.3;}
     else{float r=length(cross(nrm(M-vec3(sign(M.x)*.0105,.0068,.482*LEN)),vec3(sign(M.x),0.,0.)));c=r<.55?vec3(.004,.006,.010):vec3(.22,.26,.30);g=1.3;e=vec3(.01,.04,.05);}
     o=vec4(shade(c,P,n,V,g,tl,e),1);}`.replaceAll('LEN)', '.85)') }),
-    build: () => { const P = [loft({ len: L, id: 0, seg: [84, 12], nose: .02, tail: .01, keys: [[0, .006, .005, -.003], [.04, .013, .011, -.004], [.10, .017, .014, -.005], [.17, .018, .017, -.007], [.24, .021, .021, -.015], [.32, .018, .021, -.019], [.45, .011, .014, -.013], [.65, .006, .008, -.0075], [.90, .003, .004, -.004], [.975, .0045, .0065, -.0065], [1, .0015, .002, -.002]] }), sheet(20, 26, false, (u, v) => [0, u, v, u, v, 0], 1)];
+    build: () => { const P = [loft({ len: L, id: 0, seg: [84, 12], nose: .02, tail: .01, keys: [[0, .005, .004, -.003], [.04, .011, .012, -.006], [.10, .017, .018, -.013], [.17, .022, .023, -.022], [.24, .025, .026, -.031], [.30, .022, .025, -.030], [.38, .015, .020, -.020], [.48, .010, .014, -.013], [.65, .0055, .008, -.0075], [.88, .0026, .0035, -.0035], [.975, .0040, .0060, -.0060], [1, .0012, .0016, -.0016]] }), sheet(20, 26, false, (u, v) => [0, u, v, u, v, 0], 1)];
       for (const w of [0, 1]) P.push(sheet(6, 8, false, (u, v) => [w, u, v, u, v, w], 4));
-      for (const y of [1, -1]) P.push(sheet(64, 1, false, (u, v) => { const s = (y > 0 ? .30 : .36) + (y > 0 ? .62 : .56) * u, h = .013 * (1 - s * .55); return [0, y * (h * .6 + v * .011 * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - .5 * u)), (.5 - s) * L, s, v, 0]; }, 2));
+      for (const y of [1, -1]) P.push(sheet(64, 1, false, (u, v) => { const s = (y > 0 ? .27 : .40) + (y > 0 ? .64 : .52) * u, h = .022 * (1 - s) ** .9 + .003; return [0, y * (h * .6 + v * .013 * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - .5 * u)), (.5 - s) * L, s, v, 0]; }, 2));
       const e = ball({ r: .0034, sub: 1, id: 3, at: [.0105, .0068, .482 * L], s: .02 }); P.push(e, mirror(e)); return merge(P); },
     where: (i, t, o) => { const k = kg(t); o[0] = k[0]; o[1] = k[1]; o[2] = k[2]; }, beat: (i, t) => ease(63.5, 65.5, t) * (1 - .9 * ease(67.5, 71, t)) + .04 });
   return (t, dt, cam) => { c.update(dt, t, cam); if (t > 58) { const k = kg(t), g = 1.5 * ease(58, 62, t) * (1 - ease(78, 86, t)); ctx.water.light(3, k[0] + .5, k[1] + .7, k[2] - .5, 3, .9 * g, .9 * g, 1.1 * g); } };

@@ -63,14 +63,14 @@ export const CUTTLE = { L: .34, U: .16, bank: .2, ease: .5 };
 export function cuttle(ctx, objects, jobs, { n: N = 2, where, look, when, scale = [.9, 1.15], off = 1.1, face }) {
   const EY = [.124, .020, .283], ER = .037; // the eye, parts of the length
   const geo = (k) => { const L = .34, P = [], near = k > .7;
-    const M = loft({ len: L, id: 0, seg: [n(46, k, 14), n(30, k, 12)], nose: .03, tail: .05, to: 1, from: .30, keys: [[.30, .125, .096, -.078, 2.2], [.35, .166, .128, -.104, 2.2], [.46, .184, .146, -.120, 2.1], [.60, .180, .142, -.118], [.74, .152, .116, -.098], [.87, .098, .076, -.062], [.96, .040, .034, -.030], [1, .014, .014, -.014]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2]) }); P.push(M);
+    const M = loft({ len: L, id: 0, seg: [n(46, k, 14), n(30, k, 12)], nose: .03, tail: .05, to: 1, from: .30, keys: [[.30, .125, .096, -.074, 2.2], [.35, .166, .130, -.090, 2.2], [.46, .184, .150, -.096, 2.1], [.60, .180, .146, -.094], [.74, .152, .120, -.080], [.87, .098, .078, -.056], [.96, .040, .034, -.034], [1, .014, .010, -.018]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2, .30]) }); P.push(M);
     // the mantle's front edge reaches forward over the neck as a broad tongue
     for (let v = 0; v < M.p.length; v += 3) { const x = M.p[v] / L, y = M.p[v + 1] / L, s = .5 - M.p[v + 2] / L; M.p[v + 2] += .040 * L * Math.exp(-((x / .075) ** 2)) * smooth(.0, .07, y) * smooth(.42, .31, s); }
     // head: swollen round the eyes, a brow above them
     P.push(loft({ len: L, id: 1, seg: [n(26, k, 8), n(26, k, 10)], nose: .10, tail: .03, from: .06, to: .36, keys: [[.06, .060, .052, -.056], [.12, .088, .070, -.076], [.17, .106, .080, -.086], [.22, .116, .084, -.088], [.28, .112, .080, -.084], [.36, .105, .074, -.074]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L]),
       disp: (s, a, x, y, z) => { const dy = y / L - EY[1], dz = z / L - EY[2]; return L * (.016 * Math.exp(-(dy * dy + dz * dz) / .0040) + .016 * Math.exp(-((dy - .050) ** 2 / .0004 + dz * dz / .0022))) * smooth(.02, .07, Math.abs(x) / L); } }));
     // the fin all round the mantle
-    for (const s of [1, -1]) P.push(sheet(n(110, k, 40), n(5, k, 3), false, (u, v) => { const z = .325 + .670 * u, w = Math.sin(Math.min(1, u * 1.02) * Math.PI) ** .30, b = [.146, .182, .181, .157, .096, .012], x = u * 5, i = Math.min(4, Math.floor(x)), h = b[i] + (b[i + 1] - b[i]) * (x - i); return [s * (h * .96 + v * .082 * w) * L, (-.010 - .010 * v) * L, (.5 - z) * L, z, v, v]; }, 2));
+    for (const s of [1, -1]) P.push(sheet(n(110, k, 40), n(5, k, 3), false, (u, v) => { const z = .325 + .670 * u, w = Math.sin(Math.min(1, u * 1.02) * Math.PI) ** .30, b = [.146, .182, .181, .157, .096, .012], x = u * 5, i = Math.min(4, Math.floor(x)), h = b[i] + (b[i + 1] - b[i]) * (x - i); return [s * (h * .96 + v * .082 * w) * L, (-.024 - .008 * v) * L, (.5 - z) * L, z, v, v]; }, 2));
     // arms: four pairs, flat and broad at the root, laid together into a wedge that droops
     for (let a = 0; a < 8; a++) { const s = (a & 1 ? -1 : 1), j = a >> 1, x = s * [.022, .052, .066, .032][j] * L, y = [.040, .020, -.016, -.046][j] * L, pts = [], W = [.028, .032, .036, .038][j], len = [.27, .29, .31, .33][j]; for (let i = 0; i <= 6; i++) { const u = i / 6; pts.push([x * (1 + .35 * u - 1.05 * u * u), y * (1 - .35 * u) - .115 * L * u * u, (.355 + (len + .055) * u) * L, (W * (1 - u) ** .75 * (.62 + .38 * Math.min(1, u * 5)) + .0025) * L]); } const t = tube({ pts, seg: [n(18, k, 6), n(8, k, 4)], id: j ? 3 : 4, ridge: (u, c) => 1 + .22 * Math.abs(Math.cos(c)) }); P.push(t); }
     P.push(tube({ pts: [[0, -.072 * L, .13 * L, .040 * L], [0, -.084 * L, .19 * L, .032 * L], [0, -.090 * L, .245 * L, .020 * L]], seg: [n(6, k, 3), n(10, k, 5)], id: 1, flex: 0 })); // funnel
@@ -91,7 +91,7 @@ void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);b=B[int(iD.w
   if(id==0){float br=sin(uTime*1.7+iD.w*3.),f=smoothstep(-.35,.20,M.z/L);p.xy*=1.+.022*br*f*(1.-.6*step(0.,M.y));} // it breathes with the lower front of the mantle
   P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: SKINS + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 b;
 void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=distance(P,uC.xyz),L=.34,s=.5-M.z/L,x=abs(M.x)/L,g=.42,px=pix(D),ao=1.;
-  float top=smoothstep(-.055,.045,M.y/L+.02),hw=.184*(1.-sq(sq((s-.50)/.52)));
+  float top=smoothstep(-.050,.030,M.y/L+.014),hw=.184*(1.-sq(sq((s-.50)/.52)));
   vec4 w=noid(vec3(M.x,M.y,M.z*.7)+b.x*.0+q.z*0.,5.,D),m=noid(M+3.,17.,D),f=noid(M,55.,D);
   // zebra: ten wavy bands, broken here and there, softer on the head; on the arms the stripes run along them
   float an=s*12.5+(w.r-.5)*2.0+(m.g-.5)*.7+1.8*x,z=.5+.5*sin(an*6.2832),br=smoothstep(.30,.55,w.b*.6+m.r*.4),zeb=smoothstep(.30,.72,z+(f.r-.5)*.35);
@@ -107,7 +107,7 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
     float fade=smoothstep(.0011,.0004,px);vec4 d=noi(M*230.,0.);c*=1.+(d.r-.5)*.9*fade;}
   c=mix(mix(vec3(.62,.56,.47),vec3(.72,.68,.62),m.r)*(.9+.2*f.g),c,.22+.78*top);                       // pale below
   vec3 bump1=(m.rbg-.5)*.42+(f.gbr-.5)*.50;
-  if(id==0){float ln=1.-smoothstep(.004,.010,abs(x-hw*.985)+abs(M.y/L+.004)*.5);c=mix(c,vec3(.58,.80,.86),ln*.45*(.5+.5*step(.4,fract(s*34.))));ao*=1.-.30*smoothstep(.014,.0,abs(x-hw))*step(M.y,.012);}
+  if(id==0){float ln=1.-smoothstep(.004,.010,abs(x-hw*.985)+abs(M.y/L+.018)*.5);c=mix(c,vec3(.58,.80,.86),ln*.45*(.5+.5*step(.4,fract(s*34.))));ao*=1.-.30*smoothstep(.014,.0,abs(x-hw))*step(M.y,.012);}
   if(id==2){float h=q.w;vec3 fc=mix(c,mix(vec3(.36,.29,.22),vec3(.58,.52,.43),m.g),.45+.25*h);fc*=.80+.30*sin(s*150.+m.r*4.)*.35*(1.-smoothstep(.0008,.003,px))+.12;c=mix(fc,vec3(.60,.84,.92),.45*(1.-smoothstep(.02,.09,abs(h-.10))));c=mix(c,vec3(.80,.79,.74),smoothstep(.91,.97,h)*.5);ao*=mix(.72,1.,smoothstep(0.,.25,h));bump1*=.5;}
   if(id==1){vec2 e=vec2(M.z/L-.283,M.y/L-.020);float r=length(e*vec2(.87,1.));if(M.y/L>-.06){c*=mix(1.,.80,smoothstep(.060,.038,r)*step(.10,x));ao*=1.-.25*smoothstep(.050,.036,r)*step(.10,x);}}
   if(id==3||id==4){float u=q.x;c=mix(c,vec3(.42,.62,.58),.22*smoothstep(.3,1.,u));ao*=mix(.62,1.,smoothstep(-.9,.5,n.y));}
