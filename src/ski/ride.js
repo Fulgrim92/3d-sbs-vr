@@ -116,6 +116,6 @@ const eyeY = table(Y, 0, 1 / HZ); export const feet = table(FEET, 0, 1 / HZ); //
 export function ride(t, V) { t = Math.max(0, Math.min(LEN, t)); const z = dist(t); V[0] = pathX(z); V[1] = eyeY(t) + EYE; V[2] = z; }
 
 // ---- the sun: it goes on where the sunrise of the mountain ended, low to the right, and comes round to the front, so that the jump goes into the light
-const SAZ = curve([[0, 72], [14, 70], [36, 64], [54, 50], [58, 48], [66, 15], [76, 14], [92, 48], [112, 56], [132, 46], [156, 24]]), SEL = curve([[0, 8], [14, 9], [38, 10], [56, 10.5], [72, 10.5], [90, 11.5], [112, 10.5], [134, 7], [156, 4.8]]);
+const SAZ = curve([[0, 72], [14, 70], [36, 64], [54, 50], [58, 48], [66, 15], [76, 14], [92, 48], [112, 56], [132, 46], [156, 24]]), SEL = curve([[0, 5.4], [14, 7.6], [38, 9.6], [56, 10.5], [72, 10.5], [90, 11.5], [112, 10.5], [134, 7], [156, 4.8]]);
 const AZ = [], EL = []; for (let i = 0; i <= LEN + 8; i++) { AZ.push(SAZ(Math.min(i, LEN))); EL.push(SEL(Math.min(i, LEN))); } smoothen(AZ, 2); smoothen(EL, 2); const az = table(AZ, 0, 1), el = table(EL, 0, 1);
 export const sun = (t, o) => { o[0] = az(t); o[1] = el(t); return o; };
