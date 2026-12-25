@@ -28,8 +28,9 @@ import org.json.JSONObject;
 
 /** Plays one film after the other and draws view, captions and menu. Everything here happens on the drawing thread. */
 class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener {
-    static final int BACK = 0, HOLD = 1, NEXT = 2, CENTRE = 3, ADJUST = 4, OCEAN = 5, PEAK = 6, SPACE = 7, SOUND = 8, CLOSER = 9, APART = 10, LESS = 11, MORE = 12, SWAP = 13, DONE = 14, ALL = 15, STEP = 15 /* + step of the fitting */, KEEP = 21, AGAIN = 22, UNDO = 23;
-    private static final int[][] MAIN = { { BACK, HOLD, NEXT, CENTRE, ADJUST }, { OCEAN, PEAK, SPACE, SOUND } }, TUNE = { { ALL, SWAP, DONE }, { STEP + 1, STEP + 2, STEP + 3 }, { STEP + 4, STEP + 5 } }, ASK = { {}, { KEEP, AGAIN, UNDO } };
+    static final int BACK = 0, HOLD = 1, NEXT = 2, CENTRE = 3, ADJUST = 4, OCEAN = 5, PEAK = 6, SPACE = 7, SOUND = 8, CLOSER = 9, APART = 10, LESS = 11, MORE = 12, SWAP = 13, DONE = 14, ALL = 15, STEP = 15 /* + step of the fitting */, KEEP = 21, AGAIN = 22, UNDO = 23, WORDS = 24;
+    private static final int[][] MAIN = { { BACK, HOLD, NEXT, CENTRE, ADJUST }, { OCEAN, PEAK, SPACE, SOUND, WORDS } }, TUNE = { { ALL, SWAP, DONE }, { STEP + 1, STEP + 2, STEP + 3, STEP + 4, STEP + 5 } }, ASK = { {}, { KEEP, AGAIN, UNDO } };
+    static final float DOWN = -.5f, FILL = 3, LEAVE = 4; // looking down this far and holding the head calm fills the little bar in FILL seconds, only then the menu opens; without a choice it leaves again
     private static final float LIFT = .6f; // the question at the end of the fitting stands almost straight ahead
 
     private final FilmActivity a;
@@ -46,15 +47,15 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private final ArrayList<Integer> acts = new ArrayList<Integer>();
     private final float[] M = new float[16];
 
-    private int prog, film, page, uH, uM, uL, uF, uT, uG;
+    private int prog, film, page, uH, uM, uL, uF, uT, uG, uB;
     private FloatBuffer tri;
     private SurfaceTexture tex;
     private Surface surface;
     private MediaPlayer mp;
     private volatile boolean ready, over, broken;
-    private boolean playing, hold, mute, swap, tune, menu, dirty, first;
+    private boolean playing, hold, mute, words, swap, tune, menu, dirty, first, spent;
     private int cur, want = -1, over1 = -1, told = -1;
-    private float light, sheen, capA, menuYaw, wait, gone;
+    private float light, sheen, capA, menuYaw, lift, arm, idle, swing, seenYaw, seenPitch, wait, gone;
     private long last;
     private String title = "", text = "", small = "";
     private float capFor;
@@ -71,6 +72,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         glass.tilt = p.getFloat("tilt", 0); glass.middle = p.getFloat("middle", 0); glass.zoom = p.getFloat("zoom", 1);
         swap = p.getBoolean("swap", false);
         mute = p.getBoolean("mute", false);
+        words = p.getBoolean("words", false);
         cur = p.getInt("scene", 0);
         if (!films.has(cur)) cur = Math.max(0, films.next(cur, 1));
     }
@@ -88,7 +90,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
         if (ok[0] == 0) fail("graphics: " + GLES20.glGetProgramInfoLog(prog));
         GLES20.glUseProgram(prog);
-        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G");
+        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G"); uB = at("B");
         GLES20.glUniform1i(at("v"), 0);
         GLES20.glUniform1i(at("p"), 1);
         tri = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -133,7 +135,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     // ---- the films
     private void load(int k, int ms) {
         drop();
-        if (worn) eye.centre(); // the next scene begins wherever he is looking
+        if (worn) { menuYaw -= eye.yaw; eye.centre(); } // the next scene begins wherever he is looking
         cur = k; ready = over = broken = false; playing = false; first = true; gone = 0; want = -1; said = 0; nameId = -1; nameT = 0;
         p.edit().putInt("scene", k).putInt("at", ms).apply();
         tex = new SurfaceTexture(film);
@@ -173,12 +175,11 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         if (k == BACK) n = films.next(cur, -1);
         else if (k == NEXT) n = films.next(cur, 1);
         else if (k == HOLD) { if (worn) hold = !hold; else { worn = true; eye.centre(); } }
-        else if (k == CENTRE) { eye.centre(); menu = false; }
+        else if (k == CENTRE) { eye.centre(); shut(); }
         else if (k == ADJUST || k == DONE) tune = k == ADJUST;
-        else if (k == OCEAN) { n = cur >= 2 && cur < 5 && films.has(cur + 1) ? cur + 1 : films.next(1, 1); }
-        else if (k == PEAK) n = films.has(6) ? 6 : -1;
-        else if (k == SPACE) n = cur >= 7 ? films.next(cur, 1) : films.next(6, 1);
+        else if (k >= OCEAN && k <= SPACE) n = films.of(k - OCEAN, cur);
         else if (k == SOUND) mute = !mute;
+        else if (k == WORDS) { words = !words; if (words) title(); else capFor = 0; }
         else if (k == CLOSER) glass.spacing = Math.min(.4f, glass.spacing + .006f);
         else if (k == APART) glass.spacing = Math.max(0, glass.spacing - .006f);
         else if (k == LESS) glass.bend = Math.max(0, glass.bend - .03f);
@@ -190,18 +191,18 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
             if (k == UNDO) fit.undo(glass);
             fit.step = 0; menu = tune = false; sheen = 0; eye.centre(); a.speak("");
             p.edit().putBoolean("fitted", true).putFloat("tilt", glass.tilt).putFloat("middle", glass.middle).putFloat("zoom", glass.zoom).apply();
-            say(k == UNDO ? "As before" : "Saved", "", "To fit it again: look down and rest your eyes on Adjust.", 7);
+            spent = true; arm = 0;
         }
-        if (n >= 0) { want = n; hold = false; menu = false; }
-        p.edit().putFloat("spacing", glass.spacing).putFloat("bend", glass.bend).putBoolean("swap", swap).putBoolean("mute", mute).apply();
+        if (n >= 0) { want = n; hold = false; shut(); }
+        p.edit().putFloat("spacing", glass.spacing).putFloat("bend", glass.bend).putBoolean("swap", swap).putBoolean("mute", mute).putBoolean("words", words).apply();
         dirty = true;
     }
 
     /** a step of the fitting begins */
     private void step() {
         dirty = true; wait = 0; over1 = -1; tune = false;
-        if (fit.step == Fit.CHECK) { eye.centre(); a.look(eye); menu = true; menuYaw = 0; }
-        else menu = false;
+        if (fit.step == Fit.CHECK) { eye.centre(); a.look(eye); menu = true; menuYaw = 0; lift = LIFT; }
+        else shut();
         if (!mute) a.speak(Fit.TEXT[fit.step]);
     }
 
@@ -214,7 +215,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         a.look(eye);
         for (Integer k; (k = asked.poll()) != null; ) act(k);
         if (!worn) {
-            say("Put the phone into the headset", "", "Look straight ahead and hold still for a moment. The film starts by itself.", 1);
+            say("Look ahead and hold still", "", "", 1);
             float v = (Math.abs(eye.yaw - yaw0) + Math.abs(eye.pitch - pitch0)) / dt;
             still = Math.abs(eye.pitch) < .5f && v < .15f ? still + dt : 0;
             yaw0 = eye.yaw; pitch0 = eye.pitch;
@@ -226,7 +227,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         boolean stop = hold || fit.busy();
         int ms = 0, len = 0;
         if (mp != null && ready && !broken && worn) try {
-            if (first) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; say(films.title(cur), "", films.info[cur] == null ? "" : films.info[cur].optString("text"), 11); } else capFor = 0; }
+            if (first) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; if (words) title(); else capFor = 0; } else capFor = 0; }
             if (playing == stop && !over) { if (stop) mp.pause(); else mp.start(); playing = !stop; }
             ms = mp.getCurrentPosition(); len = mp.getDuration();
         } catch (IllegalStateException e) { broken = true; }
@@ -247,20 +248,23 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glUniformMatrix3fv(uH, 1, false, eye.h, 0);
         GLES20.glUniformMatrix4fv(uM, 1, false, M, 0);
         GLES20.glUniform4f(uL, glass.spacing, glass.wide, glass.high, glass.bend);
-        GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .45f * sheen * (fit.step > 0 ? .2f : tune ? .4f : 1)), sheen, capA * (1 - sheen), Math.max(0, Math.min(1, fit.busy() ? fit.still / Fit.HOLD : wait / dwell())));
-        GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, fit.step == Fit.CHECK ? LIFT : 0, fit.busy() ? .85f : sheen);
+        GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .15f * sheen), sheen, capA * (1 - sheen), Math.max(0, Math.min(1, fit.busy() ? fit.still / Fit.HOLD : wait / dwell())));
+        GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, Glass.MIDST + lift, fit.busy() ? .85f : sheen);
         GLES20.glUniform4f(uG, glass.middle, glass.tilt, glass.zoom, fit.busy() ? fit.step : 0);
+        GLES20.glUniform2f(uB, arm > .12f && !menu ? Math.min(1, (arm - .12f) / .83f) : 0, Math.min(1, Math.max(0, arm - .12f) * 9));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
     }
 
     // ---- words
     private void say(String t, String s, String x, float sec) { if (!t.equals(title) || !s.equals(small) || !x.equals(text)) { title = t; small = s; text = x; dirty = true; } capFor = sec; }
 
+    private void title() { say(films.title(cur), "", films.info[cur] == null ? "" : films.info[cur].optString("text"), 9); }
+
     private void captions(int ms, float dt) {
         capFor -= dt;
-        if (fit.step > 0) { if (fit.busy()) say(Fit.TITLE[fit.step], "", Fit.TEXT[fit.step], 1); capA = Math.max(0, Math.min(1, capA + (fit.busy() ? dt : -dt) / .3f)); return; }
+        if (fit.step > 0) { if (fit.busy()) say(Fit.TITLE[fit.step], "", Fit.SHORT[fit.step], 1); capA = Math.max(0, Math.min(1, capA + (fit.busy() ? dt : -dt) / .3f)); return; }
         JSONObject o = films.info[cur];
-        if (o != null && ready && want < 0) {
+        if (o != null && ready && want < 0 && words) {
             JSONArray s = o.optJSONArray("says");
             if (s != null && said < s.length() && ms >= s.optJSONArray(said).optDouble(0) * 1000) { JSONArray c = s.optJSONArray(said++); if (ms < c.optDouble(0) * 1000 + 3000) say(c.optString(1), "", c.optString(2), 10); }
             // the animal he has looked at for a moment tells its name
@@ -282,14 +286,24 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
 
     private float dwell() { return over1 >= 0 && over1 < acts.size() && acts.get(over1) >= CLOSER && acts.get(over1) <= MORE ? .55f : 1.5f; }
 
+    /** closes the menu; it can only come back after he has looked up */
+    private void shut() { menu = tune = false; spent = true; arm = 0; }
+
     private void menu(float dt) {
-        boolean ask = fit.step == Fit.CHECK, open = ask || !fit.busy() && (menu ? eye.pitch < -.27f : eye.pitch < -.47f);
-        if (open != menu) { menu = open; wait = 0; over1 = -1; dirty = true; if (open) menuYaw = eye.yaw; else tune = false; }
+        boolean ask = fit.step == Fit.CHECK;
+        float turn = (Math.abs(eye.pitch - seenPitch) + Math.abs((float) Math.sin(eye.yaw - seenYaw))) / Math.max(dt, .001f);
+        seenPitch = eye.pitch; seenYaw = eye.yaw; swing += (turn - swing) * Math.min(1, dt * 6);
+        if (eye.pitch > DOWN + .2f) spent = false;
+        if (!menu && !fit.busy()) { // who only looks round down there is left alone: the bar fills while the head is calm
+            boolean low = worn && !spent && want < 0 && eye.pitch < DOWN;
+            arm = Math.max(0, arm + (low && swing < .22f ? dt / FILL : low ? -dt : -dt * 4));
+            if (arm >= 1) { menu = true; arm = 0; menuYaw = eye.yaw; lift = Math.max(-.3f, Math.min(.23f, eye.pitch - Glass.MIDST)); wait = idle = 0; over1 = -1; dirty = true; }
+        } else arm = 0;
+        if (menu && !ask) { idle = over1 >= 0 ? 0 : idle + dt; if (idle > LEAVE) shut(); else if (eye.pitch > Glass.MIDST + lift + .3f) { shut(); spent = false; } }
         sheen = Math.max(0, Math.min(1, sheen + (menu ? dt : -dt) / .3f));
         if (!menu || !worn) return;
-        float d = eye.yaw - menuYaw;
-        d = (float) Math.atan2(Math.sin(d), Math.cos(d));
-        float x = (d / (2 * Glass.LONG) + .5f) * Glass.SIZE, y = (Glass.HIGH - eye.pitch + (ask ? LIFT : 0)) / (Glass.HIGH - Glass.LOW) * Glass.MENU + Glass.CAP;
+        double d = eye.yaw - menuYaw, c = Glass.MIDST + lift, fx = Math.sin(d) * Math.cos(eye.pitch), fy = Math.sin(eye.pitch), fz = Math.cos(d) * Math.cos(eye.pitch), z = Math.max(.01, fy * Math.sin(c) + fz * Math.cos(c));
+        float x = (float) (fx / z / (2 * Glass.LONG) + .5) * Glass.SIZE, y = (float) (.5 - (fy * Math.cos(c) - fz * Math.sin(c)) / z / (2 * Glass.TALL)) * Glass.MENU + Glass.CAP;
         int h = -1;
         for (int i = 0; i < spots.size(); i++) if (spots.get(i).contains(x, y)) h = i;
         if (h != over1) { over1 = h; wait = 0; dirty = true; }
@@ -300,9 +314,9 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
 
     private String word(int k) {
         switch (k) {
-            case BACK: return "\u25C0 Back"; case NEXT: return "Next \u25B6"; case HOLD: return hold ? "Play" : "Pause"; case CENTRE: return "Centre"; case ADJUST: return "Adjust";
-            case OCEAN: return cur >= 2 && cur < 5 ? "Next dive" : "Ocean"; case PEAK: return "Mountain"; case SPACE: return "Space"; case SOUND: return mute ? "Sound off" : "Sound on";
-            case CLOSER: return "Eyes closer"; case APART: return "Eyes apart"; case LESS: return "Less bend"; case MORE: return "More bend"; case SWAP: return "Swap eyes"; case ALL: return "Fit to my eyes"; case KEEP: return "Keep"; case AGAIN: return "Again"; case UNDO: return "Undo"; case DONE: return "Done"; default: return Fit.TITLE[k - STEP];
+            case BACK: return "Back"; case NEXT: return "Next"; case HOLD: return hold ? "Play" : "Pause"; case CENTRE: return "Centre"; case ADJUST: return "Adjust";
+            case OCEAN: return "Ocean"; case PEAK: return "Mountain"; case SPACE: return "Space"; case SOUND: return mute ? "Sound on" : "Sound off"; case WORDS: return words ? "Words off" : "Words on";
+            case SWAP: return "Swap eyes"; case ALL: return "Fit to my eyes"; case KEEP: return "Keep"; case AGAIN: return "Again"; case UNDO: return "Undo"; case DONE: return "Done"; default: return k > STEP && k < STEP + 6 ? Fit.TITLE[k - STEP] : "";
         }
     }
 
@@ -322,22 +336,21 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
             l.append(l.length() > 0 ? " " : "").append(w);
         }
         ink.clearShadowLayer();
-        // menu
+        // menu: signs; only the one he looks at says its name
         spots.clear(); acts.clear();
-        ink.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); ink.setTextSize(33);
         int[][] rows = fit.step == Fit.CHECK ? ASK : tune ? TUNE : MAIN;
-        boolean three = rows.length > 2;
-        if (rows == ASK) { ink.setTextSize(46); ink.setColor(0xffffffff); ink.setShadowLayer(9, 0, 0, 0xff000000); for (int i = 0; i < 2; i++) pen.drawText(Fit.TITLE[Fit.CHECK], mid, Glass.CAP + 95, ink); ink.clearShadowLayer(); ink.setTextSize(33); }
-        for (int r = 0; r < rows.length; r++) {
-            float all = -18; for (int k : rows[r]) all += ink.measureText(word(k)) + 62;
-            float x = mid - all / 2, top = Glass.CAP + (three ? 16 + r * 112 : 40 + r * 130);
-            for (int k : rows[r]) {
-                float w = ink.measureText(word(k)) + 44; RectF b = new RectF(x, top, x + w, top + 84); boolean on = over1 == acts.size();
-                ink.setStyle(Paint.Style.FILL); ink.setColor(on ? 0xf02b4a86 : 0xe00d1322); pen.drawRoundRect(b, 42, 42, ink);
-                ink.setStyle(Paint.Style.STROKE); ink.setStrokeWidth(2.5f); ink.setColor(on ? 0xffcfe0ff : 0xff4a5677); pen.drawRoundRect(b, 42, 42, ink);
-                ink.setStyle(Paint.Style.FILL); ink.setColor(on ? 0xffffffff : 0xffdfe6f5); pen.drawText(word(k), b.centerX(), b.centerY() + 12, ink);
-                RectF h = new RectF(b); h.inset(-8, three ? -12 : -20); spots.add(h); acts.add(k); x += w + 18;
-            }
+        float half = Glass.CAP + Glass.MENU / 2f, r = 39;
+        ink.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        if (rows == ASK) { ink.setTextSize(42); ink.setColor(0xffffffff); ink.setShadowLayer(9, 0, 0, 0xff000000); for (int i = 0; i < 2; i++) pen.drawText(Fit.TITLE[Fit.CHECK], mid, half - 50, ink); ink.clearShadowLayer(); }
+        for (int j = 0; j < rows.length; j++) for (int i = 0; i < rows[j].length; i++) {
+            int k = rows[j][i]; boolean on = over1 == acts.size();
+            float x = mid + (i - (rows[j].length - 1) / 2f) * 100, cy = half + (j == 0 ? -66 : 66);
+            RectF b = new RectF(x - r, cy - r, x + r, cy + r);
+            ink.setStyle(Paint.Style.FILL); ink.setColor(on ? 0xe82b4a86 : 0xa80b1020); pen.drawRoundRect(b, r, r, ink);
+            if (on) { ink.setStyle(Paint.Style.STROKE); ink.setStrokeWidth(3); ink.setColor(0xffcfe0ff); pen.drawRoundRect(b, r, r, ink); }
+            ink.setColor(on ? 0xffffffff : 0xffdfe6f5); Signs.draw(pen, ink, k, x, cy, 19, k == HOLD ? hold : k == SOUND ? !mute : words);
+            if (on) { ink.setTextSize(27); ink.setShadowLayer(6, 0, 0, 0xff000000); for (int q = 0; q < 2; q++) pen.drawText(word(k), x, cy + r + 28, ink); ink.clearShadowLayer(); }
+            RectF h = new RectF(b); h.inset(-7, -8); spots.add(h); acts.add(k);
         }
     }
     private void fit(String s, float w) { float m = ink.measureText(s); if (m > w) ink.setTextSize(ink.getTextSize() * w / m); }
