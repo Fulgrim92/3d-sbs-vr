@@ -92,6 +92,10 @@ void main(){
   o=vec4(veil(c,d,D)*(1.+(ign(gl_FragCoord.xy)-.5)*.03),1);
 }`;
 
+// ---- the surface right at his eyes. The picture begins 20 cm in front of him; when he passes through the water the surface comes closer than that, so what is missing is drawn by a small disc of its own
+const V_NEAR = /*glsl*/`uniform vec4 nk;out vec3 P;out vec4 q;void main(){P=vec3(uC.x+position.x,0,uC.z+position.z);P.y=level(P.xz)+waves(P.xz);q=nk;gl_Position=proj(P);gl_Position.z+=.396;}`;
+const nearOnly = (fs, below) => fs.replace('void main(){', `void main(){if(MIRROR>.5||toView(P).z>=.27||P.y${below ? '<' : '>'}uC.y)discard;`);
+
 // ---- drops, spray and the breath of whales, thrown up by the events. 200 for each, all worked out from the time since it happened
 const PER = 200, V_DROP = /*glsl*/`out vec2 u;flat out vec4 c,f;
 void main(){
@@ -125,6 +129,8 @@ export function create(ctx) {
   const sea = even(60, 1.6); for (let z = -120; z < 118; z += 34) S.push(skin(seq(z, Math.min(z + 34, 118), z > -20 ? .42 : z > -60 ? 1.2 : 3), sea));
   const rv = even(56); S.push(skin(seq(118, 150, .5), rv)); for (let z = 150; z < 222; z += 18) S.push(skin(seq(z, z + 18, .25), rv));
   S.push(skin(seq(222, 231.5, .125), rv, (x, z) => Math.min(z, lip(x) - .02))); S.push(skin(seq(228.5, 246, .16), rv, (x, z) => Math.max(z, lip(x) + .03))); S.push(skin(seq(246, 264, .25), rv)); S.push(skin(seq(264, 330, .6), rv)); S.push(skin(seq(330, 900, 3, 1.04), even(14)));
+  const nk = { value: new Float32Array(4) }, disc = { p: [], I: [] }; for (let j = 0; j <= 16; j++) for (let i = 0; i <= 40; i++) { const r = j ? .012 * Math.pow(1.27, j) : 0, a = i / 40 * 6.28318; disc.p.push(Math.sin(a) * r, 0, Math.cos(a) * r); if (j < 16 && i < 40) { const v = j * 41 + i; disc.I.push(v, v + 41, v + 1, v + 1, v + 41, v + 42); } }
+  const near = [F_TOP, F_LOW].map((fs, i) => { const m = ctx.mat({ vs: V_NEAR, fs: nearOnly(fs, i), blend: i ? 'solid' : 'mix', uniforms: { ...u, nk }, side: 'both' }); m.depthTest = m.depthWrite = false; const o = ctx.mesh(geo({ position: [disc.p, 3] }, disc.I, ctx.empty()), m, ORD.WATER + (i ? 2.4 : 2.5)); o.visible = false; objects.push(o); return o; });
   const q = new InstancedBufferGeometry(); q.setIndex([0, 1, 2, 2, 1, 3]); q.instanceCount = NRING * PER; const dm = ctx.mat({ vs: V_DROP, fs: F_DROP, blend: 'mix', side: 'both' }), dr = ctx.mesh(q, dm, ORD.MIX + 4); objects.push(dr);
-  return { objects, jobs, update(dt, t, c) { const near = c[1] < ctx.water.W[11] + .2; for (const s of S) if (s[2]) s[1].visible = near; let any = false; const Rk = ctx.water.uniforms.Rk.value; for (let i = 0; i < NRING; i++) if (Rk[i * 4 + 3] > 0 && Rk[i * 4] > 0) any = true; dr.visible = any; } };
+  return { objects, jobs, update(dt, t, c) { const h = c[1] - ctx.water.W[11], low = h < .2; for (const s of S) if (s[2]) s[1].visible = low; near[0].visible = h > -.14 && h < .4; near[1].visible = h < .14 && h > -.4; if (Math.abs(h) < .4) current(c[0], c[2], nk.value); let any = false; const Rk = ctx.water.uniforms.Rk.value; for (let i = 0; i < NRING; i++) if (Rk[i * 4 + 3] > 0 && Rk[i * 4] > 0) any = true; dr.visible = any; } };
 }
