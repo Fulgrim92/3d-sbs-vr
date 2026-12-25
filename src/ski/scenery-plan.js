@@ -27,6 +27,8 @@ for (const [z, side, d, k, s] of [[398, 1, 15, 7, 1], [407, -1, 9.5, 2, .9], [41
 for (let i = 0; i < 46; i++) { const z = 408 + 176 * R(), side = R() < .55 ? -1 : 1, o = side < 0 ? -(24 + 47 * R()) : 24 + 24 * R(); add(SERACS, R() * 10 | 0, mid(z) + o, z, .75 + .6 * R(), .14); }
 for (let i = 0; i < 70; i++) { const z = 400 + 186 * R(), side = R() < .5 ? -1 : 1, k = [2, 7, 4, 0][R() * 4 | 0], s = .10 + .20 * R(), o = swing(z) + side * (4.6 + 16 * R() * R()); if (free(z, o, 1)) add(SERACS, k, mid(z) + o, z, s, .3); }
 
+// a frozen stream beside the way: metres right of the middle, half width
+export const STREAM = { z0: 968, z1: 1196, off: (z) => 12.6 + 1.6 * Math.sin(z * .047) + .9 * Math.sin(z * .13 + 1), half: (z) => 1.5 + .4 * Math.sin(z * .09) };
 // the forest: single trees that crouch in the snow after the landing, then denser and taller, open again on the avalanche's side, a last belt before the lake
 // kinds: 0-2 tall spruces, 3-4 broad firs, 5 young ones, 6 larch, bare with frost, 7 dead trunk, 8 bent under its load
 const Q = rng(1848), ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, near = new Map(), key = (x, z) => Math.floor(x / 4) + 4096 * Math.floor(z / 4);
@@ -35,7 +37,9 @@ const tree = (k, x, z, s, r) => { TREES.push({ k, x, z, s, yaw: Q() * 6.283, lx:
 export const REACH = [2.0, 2.3, 1.7, 3.1, 2.8, 1.2, 2.2, .7, 1.7]; // how far the lowest branches reach at size 1
 const thick = (z) => ease(815, 1000, z) * (1 - .75 * ease(1190, 1270, z)) + .25 * ease(1500, 1560, z);
 for (const r of ROCKS) if (r.z > 800) { const K = key(r.x, r.z); if (!near.has(K)) near.set(K, []); near.get(K).push([r.x, r.z, ISLE[r.k][1] * r.s * .8]); }
-const one = (z, o, big) => {
+// fallen trunks and stumps: [k: 0, 1 trunks, 2, 3 stumps]
+export const LOGS = []; for (const [k, z, o, s, yaw] of [[0, 868, 9.5, 1, .5], [2, 902, -6.5, 1, 0], [1, 931, -10, .9, 1.9], [3, 946, 5, 1.1, 0], [0, 1012, 8, .9, 2.5], [2, 1031, 5.2, .9, 0], [1, 1066, -14, 1.1, .9], [3, 1093, -5.4, 1, 0], [0, 1109, 10.5, 1, 1.2], [2, 1128, 5.8, 1.2, 0], [1, 1151, -8.6, 1, 2.2], [3, 1180, 6, .9, 0], [0, 1204, -9.5, 1.1, .4], [2, 1222, -5.5, 1, 0], [1, 1240, 9, 1, 1.4]]) { LOGS.push({ k, x: mid(z) + o, z, s, yaw }); for (let i = -2; i < 3; i++) { const x = mid(z) + o + (k < 2 ? Math.sin(yaw) * i * 1.6 : 0), Z = z + (k < 2 ? Math.cos(yaw) * i * 1.6 : 0), K = key(x, Z); if (!near.has(K)) near.set(K, []); near.get(K).push([x, Z, .7]); } }
+const one = (z, o, big) => { if (z > STREAM.z0 && z < STREAM.z1 && Math.abs(o - STREAM.off(z)) < STREAM.half(z) + .5) return;
   const f = thick(z), u = Q(); let k = u < .22 ? 0 : u < .40 ? 1 : u < .58 ? 2 : u < .70 ? 3 : u < .78 ? 4 : u < .90 ? 5 : u < .93 ? 6 : u < .955 ? 7 : 8; if (f < .35 && k < 3 && Q() < .6) k = [5, 8, 2][Q() * 3 | 0];
   const s = (k == 5 ? .5 + .9 * Q() : (.62 + .5 * Q()) * (.72 + .42 * f)) * big, x = mid(z) + o, r = REACH[k] * s; if (z > 1545 && Math.hypot((x - SHORE[0]) / SHORE[2], (z - SHORE[1]) / SHORE[3]) < 1.03) return; const d = Math.abs(o - swing(z)) - r; if (d < 2.0 || Math.abs(o) - r < 2.6 && z > dist(98) && z < dist(108)) return; if (!free(z, o, .35)) return; if (room(x, z, r * .62)) tree(k, x, z, s, r * .62); };
 for (let i = 0; i < 900; i++) { const z = 818 + 440 * Q(), side = Q() < .5 ? -1 : 1; if (Q() < thick(z) * 1.1 + .05) one(z, side * (4.6 + 13 * Q()), 1); } // close to his way
@@ -44,6 +48,7 @@ for (let i = 0; i < 160; i++) { const z = 1255 + 250 * Q(), side = Q() < .35 ? -
 for (let i = 0; i < 900; i++) { const a = Q() * 6.283, q = 1.05 + .30 * Q(), x = SHORE[0] + Math.cos(a) * SHORE[2] * q, z = SHORE[1] + Math.sin(a) * SHORE[3] * q; if (z < 1575 && Math.abs(x - mid(z)) < 24) continue; if (Q() < .55) one(z, x - mid(z), 1.0); }
 
 export const TRUNKS = [];
+for (const r of LOGS) for (let i = -2; i < 3; i++) if (r.k < 2 || !i) TRUNKS.push([r.x + (r.k < 2 ? Math.sin(r.yaw) * i * 1.6 : 0), r.z + (r.k < 2 ? Math.cos(r.yaw) * i * 1.6 : 0), .7]);
 for (const r of ROCKS) if (Math.abs(r.x - mid(r.z)) < 25) TRUNKS.push([r.x, r.z, ISLE[r.k][1] * r.s * 1.05]);
 for (const r of SERACS) if (Math.abs(r.x - mid(r.z)) < 25) TRUNKS.push([r.x, r.z, Math.max(TOWERS[r.k][1], TOWERS[r.k][2]) * r.s * 1.1]);
 for (const r of TREES) if (Math.abs(r.x - mid(r.z)) < 25) TRUNKS.push([r.x, r.z, r.k == 5 ? REACH[5] * r.s * .8 : .35 * r.s + .1]);
