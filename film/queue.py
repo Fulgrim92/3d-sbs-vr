@@ -1,8 +1,9 @@
 # films every scene in pieces, then joins and compresses them: python3 film/queue.py PAGE OUT [workers]. Finished pieces are kept, so it can be stopped and started again.
 import json,os,subprocess,sys,threading,time
-R=os.path.dirname(os.path.abspath(__file__)); PAGE,OUT=sys.argv[1:3]; WORK=int(sys.argv[3]) if len(sys.argv)>3 else 2
+R=os.path.dirname(os.path.abspath(__file__)); PAGE,OUT=sys.argv[1:3]; WORK=int(sys.argv[3]) if len(sys.argv)>3 else 2; ONLY=int(sys.argv[4])-1 if len(sys.argv)>4 else -1 # a fourth number NN only compresses scene NN again
 ORDER=[6,2,9,4,0,3,10,5,1,11,12,8,7,13]; LEN=[40,46,93,84,80,76,103,40,42,50,56,50,56,60]; FPS=30; PIECE=150
-HEVC=['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',os.environ.get('CRF','28'),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited','-tag:v','hvc1']
+CRFS={10:31} # the ring's thousands of ice blocks would need 32 Mbit/s otherwise
+HEVC=lambda s:['-c:v','libx265','-preset',os.environ.get('PRESET','medium'),'-crf',str(CRFS.get(s,os.environ.get('CRF','28'))),'-x265-params','log-level=error:pools=2:frame-threads=1:rc-lookahead=15:keyint=60:min-keyint=60:open-gop=0:aq-mode=3:vbv-maxrate=20000:vbv-bufsize=20000:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited','-tag:v','hvc1']
 os.makedirs(OUT+'/parts',exist_ok=True); lock=threading.Lock()
 def log(*a):
     with lock: open(OUT+'/log.txt','a').write(time.strftime('%d %H:%M:%S ')+' '.join(map(str,a))+'\n')
@@ -31,12 +32,13 @@ def sound(s):
     return os.path.exists(j)
 def join(s):
     f=f'{OUT}/skywalk-{s+1:02d}.mp4'; L=[part(s,a) for k,a,n in jobs if k==s]
-    if os.path.exists(f) or not all(map(os.path.exists,L)): return
+    if (os.path.exists(f) and s!=ONLY) or not all(map(os.path.exists,L)): return
     if not sound(s): return
     l=f'{OUT}/{s+1:02d}.txt'; open(l,'w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in L)); t=f.replace('.mp4','.tmp.mp4'); T=LEN[s]
-    r=run(['nice','-n','-10','ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC,'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
+    r=run(['nice','-n','-10' if ONLY<0 else '0','ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC(s),'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
     if r.returncode==0 and frames(t)==T*FPS: os.rename(t,f); log('SCENE DONE',s+1,round(os.path.getsize(f)/1e6,1),'MB')
     else: log('JOIN FAILED',s+1,r.stderr[-300:],frames(t))
+if ONLY>=0: join(ONLY); sys.exit()
 it=iter(jobs)
 def worker():
     while True:
