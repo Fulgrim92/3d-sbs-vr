@@ -34,7 +34,7 @@ def join(s):
     if os.path.exists(f) or not all(map(os.path.exists,L)): return
     if not sound(s): return
     l=f'{OUT}/{s+1:02d}.txt'; open(l,'w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in L)); t=f.replace('.mp4','.tmp.mp4'); T=LEN[s]
-    r=run(['ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC,'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
+    r=run(['nice','-n','-10','ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC,'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
     if r.returncode==0 and frames(t)==T*FPS: os.rename(t,f); log('SCENE DONE',s+1,round(os.path.getsize(f)/1e6,1),'MB')
     else: log('JOIN FAILED',s+1,r.stderr[-300:],frames(t))
 it=iter(jobs)
