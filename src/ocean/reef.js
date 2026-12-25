@@ -611,7 +611,7 @@ class Bag {
 // The reef is cut into stretches: strips along the way (XB), each cut across (ZB). Every stretch shows one of three levels of detail, chosen by its distance from the viewer
 const XB = [-62, -9, -5, -2.3, .4, 3.1, 5.8, 10, 62], ZB = [-62, -12, -6, -3.6, -2.2, -.8, .6, 2, 3.4, 4.8, 6.2, 7.6, 9, 10.4, 11.8, 13.2, 15, 18, 24, 62], NZ = ZB.length - 1, NS = (XB.length - 1) * NZ;
 const find = (B, x) => { let i = 0; while (i < B.length - 2 && x > B[i + 1]) i++; return i; }, stretch = (x, z) => find(XB, x) * NZ + find(ZB, z);
-const REACH = [4.0, 11]; // metres up to which the fine and the middle models are drawn
+const REACH = [2.6, 6.0]; // metres up to which the fine and the middle models are drawn
 const LOW = new Uint8Array(NS); // the finest level a stretch ever needs, seen from anywhere on the way
 for (let c = 0; c < NS; c++) { let m = 1e9; const i = Math.floor(c / NZ), j = c % NZ; for (const p of WAY) m = Math.min(m, Math.hypot(Math.max(XB[i] - p[0], 0, p[0] - XB[i + 1]), Math.max(ZB[j] - p[2], 0, p[2] - ZB[j + 1]))); LOW[c] = m < REACH[0] ? 0 : m < REACH[1] ? 1 : 2; }
 
