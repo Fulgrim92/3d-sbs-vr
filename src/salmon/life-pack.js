@@ -1,7 +1,7 @@
 // All four-legged animals together (after ski/life-pack.js): their bodies are built once per kind, every picture the ones on show get a row of bones each.
 import { DataTexture, InstancedBufferAttribute, DynamicDrawUsage, RGBAFormat, FloatType, UnsignedByteType, NearestFilter, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping } from 'three';
 import { ORD } from '../ocean/core.js';
-import { inFace } from './life-kit.js';
+import { inFace, mirrored } from './life-kit.js';
 import { KINDS, TW, build } from './life-body.js';
 import { V_SKIN, F_SKIN, LOOK } from './life-rig.js';
 
@@ -13,8 +13,8 @@ export class Pack {
     for (const S of used) {
       const B = build(S, jobs), tC = new DataTexture(B.px, B.AT, B.AT, RGBAFormat, UnsignedByteType), L = LOOK[S.id]; tC.minFilter = LinearMipmapLinearFilter; tC.magFilter = LinearFilter; tC.wrapS = tC.wrapT = ClampToEdgeWrapping; tC.generateMipmaps = true; tC.anisotropy = 4;
       const K = new Float32Array([14, 1, 0, S.fur]), K1 = new Float32Array([14, 1, 0, S.fur]), I = { value: new Float32Array(L.I) }, defs = (s) => `#define SHELL ${s}\n#define HORN ${HORN[S.id]}\n#define EARIN ${L.inn}\n#define EAROUT ${L.out}\n#define PUPIL ${L.pupil}\n#define HAIR ${L.hair}`;
-      const skin = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SKIN, fs: F_SKIN, cast: true, defs: defs(0), uniforms: { tB: { value: tB }, tK: { value: tC }, K: { value: K }, I } }), ORD.SOLID), hair = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SKIN, fs: F_SKIN, blend: 'mix', defs: defs(1), uniforms: { tB: { value: tB }, tK: { value: tC }, K: { value: K1 }, I } }), ORD.MIX + 2);
-      skin.visible = hair.visible = false; const R = new InstancedBufferAttribute(new Float32Array(max * 2), 2), RH = new InstancedBufferAttribute(new Float32Array(1040), 2); R.setUsage(DynamicDrawUsage); RH.setUsage(DynamicDrawUsage); jobs.push(() => { tC.needsUpdate = true; B.skin.setAttribute('iR', R); B.long.setAttribute('iR', RH); skin.geometry = B.skin; hair.geometry = B.long; }); this.objects.push(skin, hair); this.kinds.push({ S, B, R, RH, skin, hair, on: [] });
+      const skin = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SKIN, fs: mirrored(F_SKIN), cast: true, defs: defs(0), uniforms: { tB: { value: tB }, tPelt: { value: tC }, K: { value: K }, I } }), ORD.SOLID), hair = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SKIN, fs: F_SKIN, blend: 'mix', defs: defs(1), uniforms: { tB: { value: tB }, tPelt: { value: tC }, K: { value: K1 }, I } }), ORD.MIX + 2);
+      skin.visible = hair.visible = false; skin.userData.mirror = true; const R = new InstancedBufferAttribute(new Float32Array(max * 2), 2), RH = new InstancedBufferAttribute(new Float32Array(1040), 2); R.setUsage(DynamicDrawUsage); RH.setUsage(DynamicDrawUsage); jobs.push(() => { tC.needsUpdate = true; B.skin.setAttribute('iR', R); B.long.setAttribute('iR', RH); skin.geometry = B.skin; hair.geometry = B.long; }); this.objects.push(skin, hair); this.kinds.push({ S, B, R, RH, skin, hair, on: [] });
     }
     for (const a of actors) jobs.push(() => a.make(a.ground || H)); this.live = []; globalThis.filmParts?.add(this);
   }

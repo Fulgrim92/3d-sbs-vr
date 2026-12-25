@@ -68,7 +68,7 @@ void main(){
     vec2 cu=vec2(s,y)*vec2(30.,30.),ci=floor(cu);vec3 h=h31(dot(ci,vec2(1.,71.))+floor(t.w*50.));float sp=smoothstep(.20,.13,length((fract(cu)-.5-(h.xy-.5)*.6)*vec2(.8,1.)))*step(.45,h.z)*back*smoothstep(.10,.16,s)*(1.-smoothstep(.12,.4,px/LL*30.));
     sea*=1.-.75*sp;
     // in the river: red body, olive green head, darker along the back; the change comes in patches
-    vec3 red=mix(vec3(.62,.040,.022),vec3(.40,.018,.014),smoothstep(-.1,.8,an))*(.75+.55*a.r),grn=mix(vec3(.10,.155,.055),vec3(.045,.085,.035),smoothstep(-.2,.6,an))*(.75+.5*b.r);red=mix(red,vec3(.45,.20,.13),smoothstep(-.55,-.95,an)*.6);
+    vec3 red=mix(vec3(.36,.052,.032),vec3(.20,.024,.018),smoothstep(-.1,.8,an))*(.75+.55*a.r),grn=mix(vec3(.10,.155,.055),vec3(.045,.085,.035),smoothstep(-.2,.6,an))*(.75+.5*b.r);red=mix(red,vec3(.45,.20,.13),smoothstep(-.55,-.95,an)*.6);
     vec3 riv=mix(grn,red,smoothstep(.165,.215,s+.03*an*an+(b.b-.5)*.03));if(s<.2)riv=mix(riv,vec3(.42,.42,.33),smoothstep(-.25,-.7,an)*.8);
     // half way there: olive bronze with dull red bars, as chum salmon wear it
     vec3 half1=mix(vec3(.23,.21,.125),vec3(.085,.095,.050),back);half1=mix(half1,vec3(.30,.055,.045),smoothstep(.45,.75,.5+.5*sin(s*34.+a.b*7.+t.w*9.)+(a.r-.5)*.8)*smoothstep(.9,.2,abs(an))*smoothstep(.22,.3,s));

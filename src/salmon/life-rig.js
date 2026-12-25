@@ -194,7 +194,7 @@ void main(){
   // wet fur lies down in locks
   wt=1.-smoothstep(-.10,.10,pp.y-k.y+(noi(m*2.7+k.w,0.).r-.5)*.24);P=pp+oo*mix(1.,.42,wt);N=nn;G=gg;e=color.r;gl_Position=proj(P);
 }`;
-export const F_SKIN = /*glsl*/`uniform sampler2D tK;uniform vec4 K;uniform vec4 I;
+export const F_SKIN = /*glsl*/`uniform sampler2D tPelt;uniform vec4 K;uniform vec4 I;
 in vec3 P,N,M,G;in vec4 q;in float e,h,wt;flat in vec4 k,ks;
 void main(){
 #if SHELL
@@ -203,7 +203,7 @@ void main(){
   vec3 V=normalize(eyeP()-P),n=nrm(N),g=nrm(G);float D=distance(P,uC.xyz);int id=partId(q);
   // hair in locks and single: the same place on the skin whatever the layer, so strands stand up through the shells
   vec3 hp=(id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.17))*HAIR;hp+=k.w*.37;vec4 z=noid(hp,12.,D),y=noid(hp,3.6,D),w4=noid(hp,1.3,D);
-  vec4 t=texture(tK,q.xy+(id==0||id==5?(z.rg-.5)*.008+(y.rg-.5)*.004:vec2(0)));
+  vec4 t=texture(tPelt,q.xy+(id==0||id==5?(z.rg-.5)*.008+(y.rg-.5)*.004:vec2(0)));
   vec3 a=t.rgb*t.rgb*ks.rgb;float gl=0.,fur=1.;gAO=.25+.75*e;gWrap=.34;
   if(id==1){float r=q.y;a=q.x>.5?mix(EARIN*.35,EARIN,smoothstep(.2,.85,r)):EAROUT;a*=ks.rgb;}
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
