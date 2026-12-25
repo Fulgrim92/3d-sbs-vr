@@ -43,7 +43,7 @@ export class Actor {
       const v = V[i], q = v / Math.sqrt(G * h), a = sm(.75, 1.15, q), b = this.gallop ? sm(.2, .6, q) : sm(1.9, 2.6, q), st = h * (.8 + q) * mix(1, this.long, b), f = v < .06 ? 0 : v / st; hz[i] = f; run[i] = b; tb[i] = sm(.05, .5, q); ph += f * DT; F[i] = ph; duty[i] = mix(mix(g0.duty, g1.duty, a), Math.min(g2.duty, g2.reach * leg / st), b); for (let k = 0; k < 4; k++) off[k][i] = mix(mix(g0.off[k], g1.off[k], a), g2.off[k], b);
     }
     // long leaps: after one the stride starts afresh with the hind feet
-    const hops = this.hops.map((p) => ({ t: p[0], T: p[1], H: p[2], k: p[3] ?? .30, a: p[0] - .20, b: p[0] + p[1] + .13 })); this.hp = hops;
+    const hops = this.hops.map((p) => ({ t: p[0], T: p[1], H: p[2], k: p[3] ?? .19, a: p[0] - .20, b: p[0] + p[1] + .13 })); this.hp = hops;
     // at speed a leap is one long flight inside the gallop: it begins when the last hind foot pushes off (the moment is moved to the nearest such push) and ends on the forefeet
     for (const p of hops) { const i0 = cl(Math.round((p.t - T0) / DT), 0, N - 1); p.fast = V[i0] > 4 && run[i0] > .5; if (!p.fast) continue; const n = Math.round(p.T / DT), lo = (i) => g2.off[3] + duty[i], fr = Math.min(g2.off[0], g2.off[1]); let best = i0, bd = 1e9;
       for (let i = Math.max(1, i0 - 40); i < Math.min(N - n - 2, i0 + 40); i++) { const a = F[i - 1] - lo(i), b = F[i] - lo(i); if (Math.floor(b) > Math.floor(a) && Math.abs(i - i0) < bd) { bd = Math.abs(i - i0); best = i; } }

@@ -6,14 +6,17 @@ import { ORD } from '../ocean/core.js';
 import { cl, sm, mix } from './life-body.js';
 
 const hs = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
-const V_PUFF = /*glsl*/`in vec4 iP,iS;out vec3 P,C;out vec2 u;out vec4 s;void main(){vec2 c=position.xy;u=c;s=iS;vec3 v=toView(iP.xyz);v.xy+=c*iP.w;P=iP.xyz;
+// small pictures face the place of the head, not the camera, so they go on unbroken from one face of the film's cube to the next
+const FACE = /*glsl*/`vec3 facing2(vec3 at,vec2 c){vec3 d=normalize(at-eyeP()),r=normalize(vec3(d.z,0.,-d.x)+vec3(1e-5,0,0));return at+r*c.x+cross(d,r)*c.y;}
+`;
+const V_PUFF = FACE + /*glsl*/`in vec4 iP,iS;out vec3 P,C;out vec2 u;out vec4 s;void main(){vec2 c=position.xy;u=c;s=iS;vec3 v=toView(facing2(iP.xyz,c*iP.w));P=iP.xyz;
   vec3 V=normalize(eyeP()-P);float m=dot(-V,L_SUN),l=.35+.65*shadow(P);
   C=(sunAt(P)*l*(.50+.30*m*m+1.15*pow(sat(m*.5+.5),9.))+ambient(vec3(0,1,0))*1.25)*.3183*.92;gl_Position=projV(v);}`;
 const F_PUFF = /*glsl*/`in vec3 P,C;in vec2 u;in vec4 s;void main(){float r=dot(u,u);if(r>1.){o=vec4(0);return;}
   vec4 z=noi(vec3(u*.17+s.yz,s.w),0.),y=noi(vec3(u*.42+s.zy,s.w*1.7),0.);float f=1.-r,a=s.x*f*f*sat((z.r-.40)*3.2+(y.r-.5)*2.2+f*.50);
   a*=smoothstep(.45,1.1,distance(P,eyeP()));o=vec4(haze(C*(.86+.28*sat(dot(u,vec2(.35,.8))+.5)*z.g*1.6),P)*a,a);}`;
 // a lump of snow thrown up: a small bright bead, never thinner than a pixel
-const V_BIT = /*glsl*/`in vec4 iP,iS;out vec4 c;out vec2 u;void main(){u=position.xy;vec3 v=toView(iP.xyz);float r=max(iP.w,pix(v.z)*.8);v.xy+=u*r;vec3 V=normalize(eyeP()-iP.xyz);float m=dot(-V,L_SUN);
+const V_BIT = FACE + /*glsl*/`in vec4 iP,iS;out vec4 c;out vec2 u;void main(){u=position.xy;float r=max(iP.w,pix(distance(iP.xyz,eyeP()))*.8);vec3 v=toView(facing2(iP.xyz,u*r));vec3 V=normalize(eyeP()-iP.xyz);float m=dot(-V,L_SUN);
   c=vec4(haze((sunAt(iP.xyz)*(.3+.7*shadow(iP.xyz))*(.75+.6*sat(m))+ambient(vec3(0,1,0))*1.2)*.3183*.9,iP.xyz),iS.x*min(1.,iP.w*iP.w/(r*r)*1.6));gl_Position=projV(v);}`;
 const F_BIT = /*glsl*/`in vec4 c;in vec2 u;void main(){float a=c.a*smoothstep(1.,.5,dot(u,u));o=vec4(c.rgb*a,a);}`;
 // flat things on the snow. iS: x strength, y kind (0 a print, 1 the dark under a body, 2 a furrow), z yaw; iQ = normal of the ground and length / width

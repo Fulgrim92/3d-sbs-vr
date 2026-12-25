@@ -60,7 +60,7 @@ const V_LINE = /*glsl*/`out vec3 P,N;flat out float k;void main(){P=position;N=n
 const F_LINE = /*glsl*/`in vec3 P,N;flat in float k;void main(){vec3 V=normalize(eyeP()-P);vec4 n=noid(P*vec3(1.,.2,1.),3.,2.);o=vec4(shade(k>.5?vec3(.55,.52,.48):mix(vec3(.10,.065,.04),vec3(.24,.17,.11),n.r),P,normalize(N),V,.1,0.,vec3(0)),1);}`;
 
 export function create(ctx) {
-  const jobs = [], S = new Stands(ctx, ctx.mat({ vs: V_ROCK, fs: F_ROCK, swarm: true, cast: true }), ORD.SOLID + 1), objects = S.objects;
+  const jobs = [], S = new Stands(ctx, ctx.mat({ vs: V_ROCK, fs: F_ROCK, swarm: true, cast: true }), ORD.SOLID + 1, [30, 90]), objects = S.objects;
   const make = (seed, r, h, o) => { const k = rock(seed, r, h, o), kind = { ball: [0, h * .4, 0, Math.hypot(r * 1.2, h * .75)], r, h, geo: null }, g = []; const m = Math.max(r, h * .5); for (const e of [.036, .075, .16]) jobs.push(carve(k.f, k.box, m * e, (G) => { g.push(G); if (g.length == 3) kind.geo = g; }, { ao: [m * .1, m * .3, m * .9], deep: [m * .2], tag: k.tag })); return kind; };
   const kinds = ISLE.map((k) => make(...k));
   for (const o of ROCKS) { const kind = kinds[o.k], { x, z, s } = o; let y = 1e9; for (let i = 0; i < 6; i++) { const a = i * 1.047; y = Math.min(y, ground(x + Math.cos(a) * kind.r * s * .7, z + Math.sin(a) * kind.r * s * .7)); }

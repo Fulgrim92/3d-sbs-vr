@@ -29,7 +29,7 @@ function plan(K, o) {
   const wob = o.wob || 0, w0 = o.seed || 0, push = [], ta = K[0][0], tb = K[n - 1][0];
   const X = (t, z) => { let x = mid(z) + follow * swing(z) + off(t) + wob * Math.sin(z * .11 + w0 * 9); for (const [tz, p, w] of push) { const u = (z - tz) / w; if (u > -1 && u < 1) x += p * (1 - u * u) * (1 - u * u); } return x; };
   // round trunks and rocks: the side is chosen once, for the moment he comes to it, so a way never jumps. Hard to the outside if in doubt
-  if (!o.free) for (let pass = 0; pass < 3; pass++) for (const [x, z, r] of TRUNKS) { if (z < S(ta) - 2 || z > S(tb) + 2) continue; let a = ta, b = tb; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (S(m) < z) a = m; else b = m; }
+  if (!o.free) for (let pass = 0; pass < 6; pass++) for (const [x, z, r] of TRUNKS) { if (z < S(ta) - 2 || z > S(tb) + 2) continue; let a = ta, b = tb; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (S(m) < z) a = m; else b = m; }
     const d = X(a, z) - x, c = r + (o.room ?? .95) - Math.abs(d); if (c > 0) push.push([z, (d < 0 ? -1 : 1) * (c + .1), Math.max(9, r * 1.6 + c * 4.5)]); }
   const f = (t, p) => { const z = S(t); p[1] = z; p[0] = X(t, z); return p; }; f.s = S; return f;
 }
