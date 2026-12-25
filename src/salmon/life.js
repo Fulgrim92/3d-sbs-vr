@@ -144,7 +144,7 @@ export function create(ctx) {
   const o = new Array(10).fill(0), W = [], cut = (x, z, dx, dz, v, s, d) => W.push([x, z, dx, dz, v, s, d]);
   const wakes = (t, cam) => { if (!ctx.water.wake) return; W.length = 0;
     for (const s of swim) if (s.d < 80 && s.y > -1.3 * s.L * .16 - .4) { const big = s.swarm === H.body ? 3 : s.swarm === O ? 1.6 * s.scale : .5; cut(s.x, s.z, s.F[0], s.F[2], s.v * Math.hypot(s.F[0], s.F[2]), big * ease(-1.2 * big, -.2 * big, s.y - s.top), s.d - big * 6); }
-    for (const a of pack.live) { const w = water(a.x, a.z) - (a.ground || ground)(a.x, a.z); if (w > .06 && a.far < 45) { cut(a.x, a.z, Math.sin(a.yaw), Math.cos(a.yaw), a.v, .55 * a.scale * Math.min(1, w * 3), a.far); } }
+    for (const a of pack.live) { const w = water(a.x, a.z) - (a.ground || ground)(a.x, a.z); if (w > .06 && a.far < 45) { cut(a.x, a.z, Math.sin(a.yaw), Math.cos(a.yaw), a.v, .55 * a.scale * Math.min(1, w * 3) * (a.S === OTTER ? .3 : 1), a.far); } }
     W.sort((a, b) => a[6] - b[6]); for (let i = 0; i < 12; i++) { const w = W[i]; if (w) ctx.water.wake(i, w[0], w[1], w[2], w[3], w[4], w[5]); else ctx.water.wake(i, 0, 0, 0, 1, 0, 0); } };
   return { objects, jobs, dive: 7, packs: [pack], cast: { A, swim, prey, B, pack }, update(dt, time, cam) {
     const t = ctx.water.age; for (const s of swim) s.update(t, cam); O.commit(cam); H.commit(cam);

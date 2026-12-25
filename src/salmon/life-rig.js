@@ -223,7 +223,7 @@ void main(){
     float tip=wt*smoothstep(.46,.72,y.r+.12*(h-.5));a*=mix(vec3(1.),vec3(.88,.83,.78)*(.72+.75*smoothstep(.30,.72,y.r)),wt);a+=tip*(a*.7+.010)*(.4+h);gl=max(gl,wt*(.06+.22*smoothstep(.52,.80,y.r+z.r*.25-.12))*(.45+.55*smoothstep(.08,.45,q.w)));}
   if(id==6){a=vec3(.10,.11,.12);gl=.95;fur=0.;gAO=1.;gWrap=.6;}
   if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.18,m);fur*=1.-m;}
-  n=nrm(n+V*max(0.,mix(.12,mix(.55,.12,smoothstep(.08,.45,q.w)),fur)-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
+  n=nrm(n+V*max(0.,mix(.12,mix(.55,mix(.12,.46,wt),smoothstep(.08,.45,q.w)),fur)-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
   vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*(.003+a*.12)*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045*(1.-.85*wt))*rim*(.35+1.1*h));
