@@ -12,11 +12,11 @@ const F_ATLAS = /*glsl*/`precision highp float;precision highp int;precision hig
 float sat(float x){return clamp(x,0.,1.);}
 vec4 no(vec3 p){return textureLod(tN,p,0.);}
 vec3 h3(float x){vec3 p=fract(vec3(x)*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.xxy+p.yzz)*p.zyx);}
-float hill(vec2 q,float k){float r=length(q);vec3 p=vec3(q*.36,k*.37+.1);vec4 w=no(p*.7+.3);p.xy+=(w.rb-.5)*.16;float a=no(p).g,b=no(p*2.3+.2).g,c=no(p*5.1+.5).a,d=no(p*11.+.1).a;
-  return (1.-r*1.12)*1.15+(a-.62)*1.5+(b-.6)*.62+(.42-c)*.34+(.42-d)*.17;}
+float hill(vec2 q,float k,float f){float r=length(q);vec3 p=vec3(q*.36,k*.37+.1);vec4 w=no(p*.7+.3);p.xy+=(w.rb-.5)*.16;float a=no(p).g,b=no(p*2.3+.2).g,c=no(p*5.1+.5).a,d=no(p*11.+.1).a;
+  return (1.-r*1.12)*1.15+(a-.62)*1.5+(b-.6)*.62+(.42-c)*.34*f+(.42-d)*.13*f;}
 void main(){
   vec2 c=gl_FragCoord.xy/512.,q=fract(c)*2.-1.;float k=floor(c.x)+4.*floor(c.y),r=length(q),edge=smoothstep(1.,.86,max(abs(q.x),abs(q.y)));vec3 n=vec3(0,0,1);float a=0.,b=1.;
-  if(k<1.5){float h=hill(q,k),e=.012,x=hill(q+vec2(e,0),k),y=hill(q+vec2(0,e),k);a=smoothstep(.02,.34,h);float z=sqrt(max(h,.02));
+  if(k<1.5){float h0=hill(q,k,1.),e=.05,h=hill(q,k,.25),x=hill(q+vec2(e,0),k,.25),y=hill(q+vec2(0,e),k,.25);a=smoothstep(.02,.40,h0);float z=sqrt(max(h,.02));
     n=normalize(vec3(-(sqrt(max(x,.02))-z)/e*.55+q.x*.5,-(sqrt(max(y,.02))-z)/e*.55+q.y*.5,1.));b=.55+.6*no(vec3(q*.9,k*.31)).g+.25*(no(vec3(q*2.7,.4+k*.31)).g-.5);
     // single drops thrown off the edge
     float d=0.;for(int i=0;i<60;i++){vec3 g=h3(float(i)*3.7+k*91.);float t=g.x*6.283,l=.62+.36*g.y;d=max(d,smoothstep(1.,.5,length(q-vec2(cos(t),sin(t))*l)/(.006+.018*g.z*g.z)));}a=max(a,d*.9);}
@@ -31,30 +31,28 @@ void main(){
     a=smoothstep(.40,.72,f)*sat(1.-q.y*q.y)*sat(1.-q.x*q.x);n=normalize(vec3(q*.4,1.));b=.8+.5*f;}
   o=vec4(n.xy*.5+.5,b*.5,a*edge);
 }`;
-const V_SPRAY = /*glsl*/`in vec4 iA,iB,iC;out vec3 X,Yy,Zz,P;out vec2 uv;flat out vec4 c;flat out float k; // iA = place, size; iB = direction it is drawn out along (0 = none: then w turns it), stretch; iC = cover, sunlight 0..1, daylight 0..1, picture + turn
+const V_SPRAY = /*glsl*/`in vec4 iA,iB,iC;out vec3 X,Yy,Zz,P;out vec2 uv;flat out vec4 c;flat out float k;flat out vec3 cM,cF,cT; // iA = place, size; iB = direction it is drawn out along (0 = none: then w turns it), stretch; iC = cover, sunlight 0..1, daylight 0..1, picture + turn
 void main(){
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec3 d=iA.xyz-uC.xyz;float D=length(d);d/=max(D,1e-4);k=floor(iC.w);float w=fract(iC.w)*6.2831853;
   X=nrm(cross(vec3(0,1,0),d)+vec3(1e-4,0,0));Yy=cross(d,X);
   if(dot(iB.xyz,iB.xyz)>.01){Yy=nrm(iB.xyz-d*dot(iB.xyz,d)+vec3(0,1e-4,0));X=cross(Yy,d);}else{float C=cos(w),S=sin(w);vec3 x=X*C+Yy*S;Yy=Yy*C-X*S;X=x;}
   Zz=-d;P=iA.xyz+(X*q.x+Yy*q.y*iB.w)*iA.w;uv=(vec2(mod(k,4.),floor(k/4.))+q*.498+.5)*vec2(.25,.5);c=iC;
+  // what changes little across a sprite is worked out here: light of mist, light thrown forwards by drops, air between
+  float x=dot(d,L_SUN),fw=.10+.45*pow(max(x*.5+.5,0.),4.)+2.6*pow(max(x,0.),18.);cT=vec3(1);cF=vec3(0);
+  if(WET<.5){cM=W[14].rgb*iC.y*fw*.30;if(D>60.){cT=exp(-D*W[12].rgb);cF=skyB(vec3(d.x,.012,d.z),4.5)*(1.-cT);}if(k==2.||k==7.){vec3 n=nrm(Zz+vec3(0,.6,0));cM+=(W[14].rgb*iC.y*.42+ambient(n)*iC.z*1.15)*.3183*vec3(.90,.96,1.);}}
+  else{cM=vec3(1);cT=exp(-wC*D);cF=waterLight(d)*(1.-exp(-rate(d)*D));}
   // drawn as if a little nearer, so that it does not end in a hard line where it touches the water
   vec4 g=proj(P),h=proj(P-d*min(iA.w*.6,D*.3));g.z=h.z/h.w*g.w;gl_Position=g;
 }`;
-const F_SPRAY = /*glsl*/`in vec3 X,Yy,Zz,P;in vec2 uv;flat in vec4 c;flat in float k;uniform sampler2D tA;
+const F_SPRAY = /*glsl*/`in vec3 X,Yy,Zz,P;in vec2 uv;flat in vec4 c;flat in float k;flat in vec3 cM,cF,cT;uniform sampler2D tA;
 void main(){
-  vec4 t=texture(tA,uv);float a=t.a*c.x;if(a<.004)discard;vec2 m=t.rg*2.-1.;vec3 N=normalize(X*m.x+Yy*m.y+Zz*sqrt(max(1.-dot(m,m),.05)));float b=t.b*2.,x=dot(-Zz,L_SUN);
-  vec3 col;
-  if(WET<.5){
-    float nl=dot(N,L_SUN),thin=1.-a*.75;
-    // drops throw most light forwards: against the sun thin spray blazes
-    float fw=.10+.45*pow(max(x*.5+.5,0.),4.)+2.6*pow(max(x,0.),18.);
-    col=(W[14].rgb*c.y*(.62*pow(max(nl*.5+.5,0.),1.4)+.16)+ambient(N)*c.z)*.3183*vec3(.93,.96,.97)*b+W[14].rgb*c.y*fw*thin*.30;
-    vec3 T=exp(-distance(P,eyeP())*W[12].rgb);col=col*T+skyB(vec3(-Zz.x,.012,-Zz.z),4.5)*(1.-T);
-  }else{
-    float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
-    col=(S*c.y*(.55*max(nl*.6+.4,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up)*2.2*c.z)*vec3(.55,.92,1.)*b*.30;
-    vec3 v=P-eyeP();float D=length(v);col=veil(col,v/D,D);
-  }
+  vec4 t=texture(tA,uv);float a=t.a*c.x;if(a<.006)discard;float b=t.b*2.;vec3 col;
+  if(WET<.5&&(k==2.||k==7.))col=cM*(.35+.65*b);
+  else{vec2 m=t.rg*2.-1.;vec3 N=normalize(X*m.x+Yy*m.y+Zz*sqrt(max(1.-dot(m,m),.05)));
+    if(WET<.5)col=(W[14].rgb*c.y*(.62*pow(max(dot(N,L_SUN)*.5+.5,0.),1.4)+.16)+ambient(N)*c.z*1.15)*.3183*mix(vec3(.66,.90,1.),vec3(.92,.96,1.),c.y)*(.35+.65*b)+cM*(1.-a*.75);
+    else{N=normalize(mix(Zz,N,.55));b=mix(1.,b,.45);float up=N.y*.5+.5,nl=dot(N,L_WATER);vec3 S=W[4].rgb*exp(wK*min(P.y,0.)/wL.y);
+      col=(S*c.y*(.55*max(nl*.6+.4,0.)+.25*pow(max(dot(-Zz,L_WATER),0.),3.))+mix(wDown,wUp,up)*2.2*c.z)*vec3(.62,.93,1.)*b*.40;}}
+  col=col*cT+cF;
   o=vec4(col*a,a);
 }`;
 
@@ -107,9 +105,9 @@ export function createSpray(ctx) {
       else { const life = .35 + .35 * h(k, 26), a = h(k, 27) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 13, 28), v = 2 + 3 * q; put(x + dx * v * ta + (q - .5) * .1, y + dy * v * ta - 4.9 * ta * ta * th + (1 - th) * 1.3 * ta, z + (h(k, 29) - .5) * ta, (.06 + .13 * h(k, 30)) * (1 + 1.6 * u), r < .75 ? 3 : 2, st * (1 - u) * (r < .75 ? .9 : .45), sl, .9, 0, 0, 0, 1, h(k, 31), .5); }
     }
     // ---- spindrift: the wave runs into the trade wind, which tears a veil off the crest and leaves it hanging behind
-    for (let k = Math.floor((bz - op - 9) / .22); k * .22 < bz + 42; k++) {
-      const z = (k + h(k, 41)) * .22, s = bz - z; if (Math.abs(z - ez) > 60 && (k & 1)) continue; const c = cut(z, S), i = OUTER + NO - 1, life = .9 + .8 * h(k, 42), a = h(k, 43) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 5, 44), gu = .35 + .65 * ease(-.35, .55, n1(z * .14 - t * .35) + .5 * n1(z * .5 - t));
-      const st = ease(-40, -3, s) * (1 - ease(op + 2, op + 9, s)) * gu, x = c.Q[i * 2] + cx - 8.5 * ta - .2, y = c.Q[i * 2 + 1] + c.r + .1 + (1.0 + 1.5 * q) * ta - 1.25 * ta * ta;
+    for (let k = Math.floor((bz - op - 9) / .22); k * .22 < Math.max(bz + 42, ez + 90); k++) {
+      const z = (k + h(k, 41)) * .22, s = bz - z; if (Math.abs(z - ez) > 40 && (k & 1) || Math.abs(z - ez) > 100) continue; const c = cut(z, S), i = OUTER + NO - 1, life = .9 + .8 * h(k, 42), a = h(k, 43) + t / life, u = fr(a), ta = u * life, q = h(k + Math.floor(a) * 5, 44), gu = .35 + .65 * ease(-.35, .55, n1(z * .14 - t * .35) + .5 * n1(z * .5 - t));
+      const st = (.22 + .78 * ease(-40, -3, s)) * (1 - ease(op + 2, op + 9, s)) * gu, x = c.Q[i * 2] + cx - 8.5 * ta - .2, y = c.Q[i * 2 + 1] + c.r + .1 + (1.0 + 1.5 * q) * ta - 1.25 * ta * ta;
       put(x, y, z + 2.2 * ta, .22 + 1.0 * u + .3 * q, q < .3 ? 3 : 7, st * (q < .3 ? .55 : .30) * (1 - u) ** 1.2 * ease(0, .08, u), 1, 1, -.95, .16 - .25 * ta, .25, q < .3 ? 1 : 1.9, h(k, 45));
     }
     // ---- the other waves of the set
@@ -126,13 +124,13 @@ export function createSpray(ctx) {
         const sx = w > 0 ? 1 : -1, z0 = B[2] - .55 - .5 * h(k, 63);
         if (fan) { const p = r ** .7, vx = sx * (.5 + 3.4 * p) * (.35 + hard), vy = (.7 + 3.6 * p * (.6 + .4 * h(k, 64))) * (.25 + hard), vz = v * (.30 + .28 * h(k, 65)), x = B[0] - sx * .12 + vx * ta + (sx < 0 ? -.4 * ta : 0), y = B[1] + .04 + vy * ta - 4.9 * ta * ta; if (y < B[1] - 1.8) continue;
           put(x, y, z0 + vz * ta, (.035 + .06 * h(k, 66)) * (1 + 4.5 * ta), h(k, 67) < .62 ? 3 : 2, (.22 + .78 * hard) * (1 - ta / 1.25) * (h(k, 67) < .62 ? .95 : .5), lit(x, y, z0, S), .95, 0, 0, 0, 1, h(k, 68), .9); }
-        else if (ta < .9) put(B[0] + (r - .5) * .3 * (1 + 2 * ta), B[1] + .05 + 1.1 * ta - 2.4 * ta * ta, z0 + v * .12 * ta, .05 + .20 * ta, h(k, 69) < .4 ? k & 1 : 2, .6 * (1 - ta / .9), lit(B[0], B[1], z0, S), .9, 0, 0, 0, 1, h(k, 68), .9);
+        else if (ta < .9) put(B[0] + (r - .5) * .3 * (1 + 2 * ta), B[1] + .05 + 1.1 * ta - 2.4 * ta * ta, z0 + v * .12 * ta, .035 + .17 * ta, h(k, 69) < .3 ? k & 1 : h(k, 69) < .65 ? 3 : 2, .42 * (1 - ta / .9), lit(B[0], B[1], z0, S), .9, 0, 0, 0, 1, h(k, 68), .9);
       } }
     // ---- inside the tube: the foam ball that chases him, mist, and the breath the tube blows out now and then
     if (dp > -4) {
       const z1 = Math.min(bz - op - 2.2, ez - 5.2);
       for (let k = Math.floor((z1 - 15) / .10); k * .10 < z1; k++) { const z = (k + h(k, 71)) * .10, c = cut(z, S), de = ease(0, 6, z1 - z), an = h(k, 72) * 6.283 - t * (2.2 + h(k, 73)), r = Math.sqrt(h(k, 74)) * (1.0 - .1 * de), low = h(k, 75) < .4;
-        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .45 + .6 * h(k, 76) + .35 * de, k & 1, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .30, .75 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
+        const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .5 + .7 * h(k, 76) + .5 * de, h(k, 78) < .75 ? k & 1 : 2, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .30, .75 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
       const puff = (t0) => { const q = t - t0; return q > 0 && q < 5 ? q : -1; };
       for (const t0 of [63.4, 72.6, 82.2]) { const q = puff(t0); if (q < 0) continue; for (let k = 0; k < 150; k++) { const v = 9 + 9 * h(k, 81), z = ez - 11 + (v - 1.5 * q) * q * .72 - 4 * h(k, 82), an = h(k, 83) * 6.283, r = Math.sqrt(h(k, 84)) * (1.5 + .35 * q), c = cut(z, S), out = ease(-2, 6, z - bz + 5);
           put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, .7 + .8 * h(k, 85) + .35 * q, 2, .13 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
@@ -151,7 +149,7 @@ export function createSpray(ctx) {
     for (let j = Math.floor((ez - 26) / 3.1); j * 3.1 < Math.min(ez + 40, bz - 3); j++) { const z0 = (j + h(j, 11)) * 3.1, s = bz - z0, on = ease(S.open - 2, S.open + 5, s); for (let k = 0; k < 130; k++) { const p = (k + h(k + j * 31, 12)) / 130, u = -1.5 + 15 * p, x = cx - u, age = u / 9, an = p * 26 + t * 5 + j, r = (.10 + .30 * p) * (1 + .3 * Math.sin(p * 9 + j)), y0 = -.9 - 1.5 * Math.sin(Math.min(1, p * 1.25) * 2.6) + .35 * Math.sin(p * 7 + j * 2 + t * .8);
         put(x, y0 + Math.sin(an) * r, z0 + .9 * Math.sin(p * 4 + j) + Math.cos(an) * r, .07 + .16 * p * (.6 + .8 * h(k, 13)), h(k, 14) < .45 ? 6 : k & 1, on * .75 * (1 - p) ** .7 * ease(0, .06, p), 1, 1, 0, 0, 0, 1, h(k, 15) + t * .3, .9); } }
     // ---- what he takes down with him: a burst of white that clears within two seconds, then streams of bubbles on their way up
-    for (let k = 0; k < 420; k++) { const a = h(k, 21) * 6.283, el = Math.asin(h(k, 22) * 2 - 1), r = .9 + 2.6 * h(k, 23) + q0 * .5, v = .25 + .35 * h(k, 24); put(ex + Math.cos(a) * Math.cos(el) * r, ey + at0(t) * 0 + Math.sin(el) * r + v * q0 - .4 * q0, ez + Math.sin(a) * Math.cos(el) * r, .25 + .55 * h(k, 25), h(k, 26) < .4 ? 6 : 2 * (k & 1), .55 * (1 - ease(.5, 2.6 + 1.5 * h(k, 27), q0)), .9, 1, 0, 0, 0, 1, h(k, 28) + t * .1, .55); }
+    for (let k = 0; k < 420; k++) { const a = h(k, 21) * 6.283, el = Math.asin(h(k, 22) * 2 - 1), r = .9 + 2.6 * h(k, 23) + q0 * .5, v = .25 + .35 * h(k, 24); put(ex + Math.cos(a) * Math.cos(el) * r, ey + at0(t) * 0 + Math.sin(el) * r + v * q0 - .4 * q0, ez + Math.sin(a) * Math.cos(el) * r, .25 + .55 * h(k, 25), h(k, 26) < .4 ? 6 : 2 * (k & 1), .34 * (1 - ease(.3, 2.2 + 1.5 * h(k, 27), q0)), .9, 1, 0, 0, 0, 1, h(k, 28) + t * .1, .55); }
     for (let k = 0; k < 700; k++) { const col = k % 28, a = h(col, 31) * 6.283, r = 1.6 + 5.5 * h(col, 32), life = 5 + 3 * h(col, 33), w = h(k, 34) + t / life, u = fr(w), y = -9 + 9.2 * u; put(Math.cos(a) * r + .16 * Math.sin(u * 14 + k) + .3 * Math.sin(u * 3 + col), y, 658 - 5 * h(col, 35) * 0 + Math.sin(a) * r + (ez - 658) * .8 + .16 * Math.cos(u * 11 + k * 2), .02 + .045 * u * h(k, 36), 6, .8 * ease(0, .1, u) * ease(1, 3, q0), 1, 1, 0, 0, 0, 1, h(k, 37), .7); }
   }
   const at0 = () => 0;
@@ -160,5 +158,5 @@ export function createSpray(ctx) {
     ord.length = n; for (let i = 0; i < n; i++) ord[i] = i; ord.sort((a, b) => key[b] - key[a]); const A = ib.array; for (let i = 0; i < n; i++) { const a = ord[i] * F; for (let j = 0; j < F; j++) A[i * F + j] = D[a + j]; }
     ib.needsUpdate = true; g.instanceCount = n;
   }
-  return { objects: [mesh], jobs: [bake], fill, count: () => n };
+  return { objects: [mesh], jobs: [bake], fill, lit, count: () => n };
 }
