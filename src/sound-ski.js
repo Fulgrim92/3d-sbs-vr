@@ -1,15 +1,19 @@
 // The sound of The Descent (scene 6): snow, wind, ice, forest, avalanche, frozen lake, and the score that carries the run. Tools and instruments: sound-kit.js.
 //
-// Nothing here has times of its own: the acts come from ACTS, the hiss of the skis from the sideways acceleration of ride(), jumps and landings from its height over ground().
+// Hardly anything here has times of its own: the acts come from ACTS, trees and towers go by where they stand (TRUNKS in scenery-plan.js), animals are heard when MEET says that they are there, the hiss of the skis from the sideways acceleration of ride(), jumps and landings from its height over ground().
 // What is real and what is guessed. Snow under a ski: a dense rain of tiny grain fractures, so noise with grain in it; louder and brighter with the load of the edge (levels are estimates).
 //   Weak layer: a slab avalanche starts with a dull "whumpf", the collapse of a layer in the snow, and a crack that runs across the slope (van Herwijnen and Schweizer 2011, Cold Reg. Sci. Technol. 69).
 //     Moving snow gives a low rumble, most of its energy below some 100 Hz, that swells as it comes and lasts after it passed.
 //   Lake: bending waves in an ice sheet run faster the higher they are, so a far crack arrives as a tone that falls: "pew" (dispersion of flexural waves, cg ~ sqrt(f)). Here f = A / (t + t1)^2, which is that law.
 //   Wolf: howls lie between 150 and 780 Hz and last .5 to 11 s (Theberge and Falls 1967, Am. Zool. 7). Great spotted woodpecker: 10 to 16 blows in about .6 s. Coal and crested tits: thin whistles at 5 to 7 kHz (pitches estimated).
 //   The seracs' groans and the singing of the cave are imagination in the manner of recordings of glaciers.
-import { ACTS, LEN, EYE, ride, ground } from './ski/ride.js';
+import { ACTS, LEN, EYE, ride, ground, when, pathX } from './ski/ride.js';
+import { TRUNKS } from './ski/scenery-plan.js';
 import { TAU, R, up, smooth, lin, ping, ring, noise, svf, add, fresh, finish, BAND, stage } from './sound-kit.js';
 const { sin, exp, min, max, abs, hypot, round } = Math;
+
+// whom he meets, in seconds since the start: as in the header of ski/life-cast.js
+export const MEET = { eagle: [4, 13], ibex: [25.6, 38], clash: 41.35, pigeons: [41, 54], deer: [79.8, 90], wolves: [86, 99], flight: [106, 128], swans: [131, 146], circling: [142, 156] };
 
 const howl = (keys, breaks = 0) => [1, 7, function* (x, y, r) { // a throat: six partials that follow one line, a little breath, a slow tremble once the note stands
   const N = x.length, b = fresh(x), e = keys[keys.length - 1][0]; let p = 0, j = 0;
@@ -61,6 +65,11 @@ export const MAKE = {
   }],
   pecker: [1, 1.2, function* (x, y, r) { for (let i = 0; i < 13; i++) { const t = .01 + .62 * (i / 13) ** .92, g = [.5, .8, 1, 1, 1, .95, .9, .8, .7, .6, .45, .3, .2][i]; for (const [f, a, d] of [[1080, 1, .011], [1730, .6, .007], [640, .7, .016], [2900, .25, .003]]) ring(x, r, t, g * a * R(.85, 1.1), f, d, 0, .0004); } finish(.5, r, .2, x); yield; }],
   raven: [1, .6, function* (x, y, r) { for (let t = .01; t < .4;) { const u = t / .4, g = smooth(u * 6) * smooth((1 - u) * 3); for (const [f, a] of [[820, 1], [1340, .8], [2300, .3], [430, .4]]) ring(x, r, t, g * a * R(.7, 1.1), f * (1 - .12 * u), .0045, 0, .0003); t += 1 / (92 - 22 * u) * R(.94, 1.06); } finish(.5, r, .1, x); yield; }],
+  yelp: [1, .5, function* (x, y, r) { let p = 0; const n = fresh(x); for (let i = 0; i < x.length; i++) { const t = i / r, f = lin([[0, 1900], [.05, 2750], [.2, 2500], [.36, 1700]], t); p += TAU * f / r; x[i] = (sin(p) + .4 * sin(2 * p) + .12 * n[i]) * smooth(t / .03) * smooth((.36 - t) / .2); } finish(.4, r, .05, x); yield; }], // golden eagle: thin, high, falling
+  honk: [1, .7, function* (x, y, r) { let p = 0; for (let i = 0; i < x.length; i++) { const t = i / r, f = lin([[0, 520], [.05, 610], [.17, 600], [.2, 735], [.42, 720], [.5, 600]], t), e = smooth(t / .025) * smooth((.52 - t) / .12) * (1 - .55 * exp(-(((t - .185) / .018) ** 2))); p += TAU * f / r; let s = 0; for (let h = 1; h < 8; h++) s += sin(h * p) * exp(-(((h * f - 1250) / 850) ** 2)); x[i] = s * e; } finish(.4, r, .05, x); yield; }], // whooper swan: two notes of a bugle, the second higher
+  horn: [2, 1.2, function* (x, y, r) { for (const z of [x, y]) { for (const [t, g] of [[.005, 1], [.021, .55]]) for (const [f, a, d] of [[310, .6, .03], [690, 1, .035], [1180, .8, .022], [1910, .45, .012], [3150, .2, .005]]) ring(z, r, t, g * a * R(.8, 1.1), f * R(.98, 1.02), d, 0, .0003); yield; } finish(.6, r, .2, x, y); }], // horn on horn
+  hoof: [1, .45, function* (x, y, r) { const a = svf(fresh(x), r, 420, .7, 0), b = svf(fresh(x), r, 2100, .6, 1); for (let i = 0; i < x.length; i++) { const t = i / r; x[i] = .9 * a[i] * min(1, t / .008) * exp(-t / .045) + .3 * b[i] * smooth(t / .05) * exp(-t / .07); } ring(x, r, .003, .5, 74, .04, -1, .008); finish(.5, r, .1, x); yield; }], // a leg goes deep into the snow
+  wings: [2, 3.1, function* (x, y, r, N) { for (let k = 0; k < 150; k++) { const i0 = R(0, N) | 0, p = R(.1, .9), g = R(.2, 1); let u = 0, v = 0; for (let j = 0; j < r * .07; j++) { const t = j / r, w = R(-1); u += (w - u) * .3; v += (u - v) * .07; const s = (u - v) * g * smooth(t / .012) * exp(-t / .018), i = (i0 + j) % N; x[i] += s * p; y[i] += s * (1 - p); } if (k % 10 == 0) yield; } }], // a flock turns: claps of many wings
   howl0: howl([[0, 270], [.4, 430], [.95, 578], [3.6, 588], [4.5, 540], [5.6, 390], [6.1, 300]]),
   howl1: howl([[0, 310], [.5, 455], [.52, 640], [1.1, 690], [2.6, 676], [3.5, 520], [4.6, 380]]),
   howl2: howl([[0, 220], [.9, 392], [2.8, 440], [4.6, 436], [5.4, 330], [6, 250]]),
@@ -107,7 +116,7 @@ export const ski = (K) => {
     inn = within(A.cave, .7, .7); trees = within(A.forest, 1, 1.5); lake = within([A.lake[0] + 2, LEN], 3, 1); slab = within(A.seracs, 1.2, 1); if (air) load = 0;
   });
   const go = () => smooth(v / 11), touch = () => (air ? 0 : 1), snow = run('snow'), snow2 = run('snow', .71), lumps = run('crumbs'), wind = K.noise, wind2 = run('p', .81);
-  const own = gain(.5), silk = filt(8200), feet = pan(0, own), spray = pan(0, own), l = pan(-.75, own), r = pan(.75, own), hood = filt(9000); link(hood, own); link(own, silk, fx); // skis and wind together: they carry, they do not shout
+  const own = gain(.5), silk = filt(8200), feet = pan(0, own), spray = pan(0, own), l = pan(-.75, own), r = pan(.75, own), hood = filt(9000); link(hood, own); link(own, silk, fx); { const [a, b] = MEET.wolves; auto(own.gain, [[a - 5.4, .5], [a - 4.2, .3], [a - .2, .3], [a + 1.5, .5], [b, .5], [b + 1.4, .26], [b + 5.6, .26], [b + 7.5, .5]]); } // skis and wind together: they carry, they do not shout
   on(() => { const s = turn > 0 ? -1 : 1; to(feet.pan, s * .22 * min(1, load), .2); to(spray.pan, s * .55 * min(1, load), .3); });
   bed(snow, 3600, .45, feet, () => touch() * go() * (.55 - .2 * trees) * (1 - .35 * lake), .05);                                            // gliding
   bed(snow, 1500, .6, feet, () => touch() * go() * 1.9 * load ** 1.4 * (1 - .5 * lake), .1, () => 1050 + 1150 * min(1, load));                   // the edge cuts: the pitch climbs with the load
@@ -137,8 +146,6 @@ export const ski = (K) => {
   { const [a, b] = A.seracs, L = b - a, w = [0, 1, 2].map((i) => { const p = pan([-.7, .65, -.25][i], fx), s = gain(.8); link(p, s, valley); return p; });
     [[.06, 'groan0', .55, 0], [.24, 'groan1', .4, 1], [.4, 'groan2', .6, 2], [.55, 'groan1', .3, 0, .8], [.7, 'groan0', .55, 1, 1.12], [.86, 'groan2', .5, 0, 1.2]].forEach(([u, n, g, p, q = 1]) => cue(a + u * L, (d) => hit(n, d, g, q, w[p])));
     [.31, .63, .9].forEach((u, i) => cue(a + u * L, (d) => hit('snap', d, .16, 1.5 + .2 * i, w[i], 0, .3)));
-    // the towers go by: short dull breaths of air, left and right
-    for (let i = 0; i < 5; i++) cue(a + (.1 + .18 * i) * L, (d) => sweep(d, 1.3, 900, 260, .7, .55, w[i % 2], .45));
     // his own skis come back from the walls
     const s = gain(0); link(feet, s, valley); auto(s.gain, [[a - 1, 0], [a + 1, .35], [b - 1, .35], [b, 0]]); }
   // ---- the ice cave: the world outside goes away; drops, and ice that sings
@@ -154,9 +161,19 @@ export const ski = (K) => {
     const songs = [[le, .02, [[62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57]], .1, .17], [ri, .017, [[66, 64], [66, 64], [63, 60, 63, 60, 62]], .16, .22], [mi, .015, [[64, 63.8], [64, 63.8], [64, 63.8], [59, 60, 58]], .12, .2]];
     [.1, .19, .27, .36, .46, .66, .76, .86].forEach((u, i) => { const [p, g, ...s] = songs[(i * 2 + (i > 3 ? 1 : 0)) % 3]; cue(a + u * L, tit(p, g * R(.8, 1.2), ...s)); });
     cue(a + .15 * L, (d) => hit('pecker', d, .3, 1, ri)); cue(a + .4 * L, (d) => hit('pecker', d, .22, 1.08, le)); cue(a + .32 * L, (d) => { hit('raven', d, .16, 1, mi); hit('raven', d + .62, .13, .97, mi); }); cue(a + .72 * L, (d) => hit('raven', d, .12, .93, le));
-    cue(a + .5 * L, (d) => hit('howl0', d, .19, 1, thin)); cue(a + .5 * L + 3.4, (d) => hit('howl2', d, .14, 1, thin)); cue(a + .5 * L + 5, (d) => hit('howl1', d, .12, 1, thin));
-    [.12, .3, .53, .8].forEach((u, i) => cue(a + u * L, (d) => hit('drop', d, .22, 1.25 + .1 * i, i % 2 ? le : ri)));  // snow slides from a branch
-    const n = L / 1.45 | 0; for (let i = 1; i < n; i++) { const p = i % 2 ? le : ri, g = R(.14, .4), q = R(420, 800), e = R(.4, .7); cue(a + (i + R(-.3, .3)) * L / n, (d) => sweep(d, e, q * 1.5, q * .7, .8, g, p, .5)); } } // trunks go by
+    const W = [MEET.wolves[0] - 4.6, MEET.wolves[1] + 1.2]; cue(W[0], (d) => hit('howl0', d, .19, 1, thin)); cue(W[1], (d) => hit('howl2', d, .14, 1, thin)); cue(W[1] + 1.9, (d) => hit('howl1', d, .12, 1, thin));
+    [.12, .3, .53, .8].forEach((u, i) => cue(a + u * L, (d) => hit('drop', d, .22, 1.25 + .1 * i, i % 2 ? le : ri)));  } // snow slides from a branch
+  // ---- what stands close to his way: a short dull breath of air as it goes by, on its side, stronger the nearer and bigger it is
+  { const go = []; for (const [x, z, q] of TRUNKS) { const t = when(z), o = x - pathX(z), d = max(1, abs(o) - q); if (d < 11 && t > 13 && t < A.lake[0]) go.push([t, min(1.2, (.35 + .4 * min(3, q)) * 3 / (d + 1.2)), o, q]); }
+    go.sort((a, b) => b[1] - a[1]); const kept = []; for (const w of go) if (kept.every((k) => abs(k[0] - w[0]) > .42)) kept.push(w); const w = [pan(-.7, fx), pan(.7, fx)];
+    for (const [t, g, o, q] of kept) { const e = (.35 + .22 * min(3, q)) * (1 + 6 / max(6, pace(t))), f = 900 / (1 + .35 * min(3, q)), v = max(1, pace(t)) / 14; cue(t - e * .5, (d) => sweep(d, e, f * 1.5, f * .7, .8, .5 * g * v, w[o > 0 ? 1 : 0], .5)); } }
+  // ---- whom he meets
+  { const M = MEET, seat = (q, g, far = 0) => { const p = pan(q, fx), s = gain(g); link(p, s, far ? valley : wood); return p; }, hi = seat(-.45, .5, 1), le = seat(-.6, .3), ri = seat(.6, .3), rim = seat(-.55, .35, 1), sky = seat(.1, .45, 1);
+    const herd = ([a, b], p, n, g, f = 2.3) => { for (let k = 0; k < n; k++) { const o = R(), q = f * R(.92, 1.08); for (let t = a + o / q; t < b; t += 1 / q) { const u = (t - a) / (b - a), s = g * smooth(u * 4) * smooth((1 - u) * 3) * R(.5, 1); for (const [e, h] of [[0, 1], [.09, .7], [.17, .85], [.25, .6]]) cue(t + e, (d) => hit('hoof', d, s * h, R(.85, 1.25), p)); } } };
+    for (const [t, g] of [[M.eagle[0] + .6, .07], [M.eagle[0] + 1.15, .06], [M.eagle[1] - 1.4, .05], [M.circling[0] + 2, .05], [M.circling[0] + 2.6, .045], [M.circling[0] + 8, .04]]) cue(t, (d) => hit('yelp', d, g, R(.95, 1.05), hi));
+    herd(M.ibex, ri, 3, .16); cue(M.clash, (d) => hit('horn', d, .5, 1, rim)); herd(M.deer, ri, 3, .17, 2); herd(M.wolves, le, 2, .07, 2.5); herd([M.flight[0], M.flight[1] - 4], le, 2, .12, 2.6); herd([M.flight[0] + 1, M.flight[1]], ri, 2, .12, 2.6);
+    { const w = pan(0, fx), g = gain(0), n = run('wings'); link(n, filt(3200), g, w); auto(g.gain, [[M.pigeons[0], 0], [M.pigeons[0] + 2, .5], [(M.pigeons[0] + M.pigeons[1]) / 2, .32], [M.pigeons[1] - 2, .6], [M.pigeons[1] + 1, 0]]); on(() => to(w.pan, .7 * sin(K.age * .9), .3)); }
+    { const [a, b] = M.swans; for (let t = a, i = 0; t < b; t += R(.5, 1.5), i++) { const u = (t - a) / (b - a), g = .15 * smooth(u * 4) * (1 - .8 * u) * R(.6, 1), q = [1, .94, 1.06, .89][i % 4]; cue(t, (d) => hit('honk', d, g, q, sky)); } } }
   // ---- the avalanche: a dull collapse, the crack, silence for a breath, then it comes, passes at the side, and its dust falls hissing
   { const [a, b] = A.avalanche, L = b - a, way = [[a, -.3], [a + .35 * L, -.5], [a + .62 * L, -.85], [b, -.7], [b + 5, -.4]], near = [[a + .8, 0], [a + .2 * L, .16], [a + .45 * L, .5], [a + .64 * L, 1], [a + .8 * L, .72], [b, .3], [b + 3, .1], [b + 8, 0]];
     const w = pan(0, fx), sub = gain(1); link(sub, fx); auto(w.pan, way); const D = () => lin(near, K.age), low = run('rumble'), low2 = run('rumble', .63);
@@ -211,5 +228,5 @@ export const ski = (K) => {
     cue(a, (d) => hit('boom', d, .85, .9, mu)); drum(a, .5, .8); [D, Gg, Bm, Gg, D].forEach((X, i) => pads(a + i * T, T * (i == 4 ? 1.7 : 1), X, [.44, .32, .26, .22, .24][i], i < 2 ? ['c', 'strings', 'brass'] : ['c', 'strings'], i ? .9 : .08));
     tune([[a, 28, 4], [a + T, 7, 3], [a + 1.5 * T, 12, 3], [a + 2 * T, 14, 3], [a + 2.5 * T, 16, 5], [a + 3.5 * T, 19, 3], [a + 4 * T, 24, 3], [a + 4.4 * T, 26, 3], [a + 4.8 * T, 28, 7]], .4, ['felt']); [[0, 28], [2.5, 28], [4.8, 28], [5.2, 24]].forEach(([k, n]) => cue(a + k * T, () => bell(n, .16, high))); }
   // the music steps back where the place speaks
-  auto(mu.gain, [[0, .8], [A.dropIn[1] - .3, .9], [A.dropIn[1], 1], [A.powder[1], 1], [A.seracs[0] + 2, .8], [A.cave[0], .8], [A.cave[1], 1], [A.forest[0] + .44 * (A.forest[1] - A.forest[0]), .9], [A.forest[0] + .5 * (A.forest[1] - A.forest[0]), .55], [A.forest[0] + .72 * (A.forest[1] - A.forest[0]), .6], [A.forest[1] - 1, .9], [A.avalanche[1], 1.05], [LEN - 3, .95], [LEN, .4]].map(([t, g]) => [t, 1.55 * g]), .2);
+  auto(mu.gain, [[0, .8], [A.dropIn[1] - .3, .9], [A.dropIn[1], 1], [A.powder[1], 1], [A.seracs[0] + 2, .8], [A.cave[0], .8], [A.cave[1], 1], [MEET.wolves[0] - 5, .9], [MEET.wolves[0] - 4, .6], [MEET.wolves[0], .65], [MEET.wolves[0] + 2, .95], [MEET.wolves[1], .85], [MEET.wolves[1] + 1.5, .5], [MEET.wolves[1] + 6.5, .55], [A.forest[1] - 1, .9], [A.avalanche[1], 1.05], [LEN - 3, .95], [LEN, .4]].map(([t, g]) => [t, 1.55 * g]), .2);
 };

@@ -5,11 +5,13 @@
 //   that quicken to a buzz; most of their energy lies above what we hear. Sperm whales: about one or two clicks a second while they search, a quickening creak near the prey, and a click is
 //   really a few pulses some milliseconds apart (Norris and Harvey 1972; Madsen et al. 2002). Codas: 1+1+3 is the pattern of the Caribbean clans (Weilgart and Whitehead 1997).
 //   A school that turns: a soft rush of water below 1 kHz (heard by divers; strengths here are estimates). Low song and moans near by: own inventions in the manner of humpbacks.
-import { R, smooth, ring, svf, fresh, add, finish, stage } from './sound-kit.js';
-const { exp, min } = Math;
+import { TAU, R, smooth, lin, ring, svf, fresh, add, finish, stage } from './sound-kit.js';
+const { sin, exp, min } = Math;
 
-// what the pictures show, in seconds since arrival: see the headers of ocean/more-reef.js and ocean/index.js. [from, to]
-export const SHOW = { silversides: [0, 14], eagleRays: [20, 34], bumpheads: [44, 62], tornado: [90, 110] };
+// what the pictures show, in seconds since arrival: see the headers of ocean/more-reef.js, more-blue.js and more-dark.js. [from, to]
+export const SHOW = { silversides: [0, 14], eagleRays: [20, 34], bumpheads: [44, 62], tornado: [92, 110], // reef
+  gannets: [42, 68], devilRays: [70, 94], orcas: [94, 110], // giants
+  alarms: [24, 50, 71], squid: [44, 62] }; // midnight
 
 const crunch = (len, n, f0) => [1, len, function* (x, y, r) { // a beak on rock: grains that break, close together, then a rattle of crumbs
   for (let i = 0; i < n; i++) { const u = R(), t = .01 + (len - .15) * u ** 1.4, g = R() ** 1.6 * smooth(t * 40) * (1 - .7 * u); ring(x, r, t, g, f0 * 2.6 ** R(), R(.0008, .0035), 0, .0002); if (i % 40 == 0) yield; }
@@ -25,6 +27,12 @@ export const MAKE = {
   sperm: [1, .25, function* (x, y, r) { thump(x, r, .004, 1); finish(.6, r, .05, x); yield; }],
   creak: [1, 3.4, function* (x, y, r) { let t = .02, d = .3; while (t < 3.2) { thump(x, r, t, .8 * R(.7, 1) * (.4 + .6 * exp(-t))); t += d; d = .022 + .3 * exp(-t * 2.2); yield; } finish(.5, r, .1, x); }],
   coda: [1, 1.7, function* (x, y, r) { for (const t of [.02, .42, .82, 1.0, 1.18]) thump(x, r, t, 1); finish(.6, r, .1, x); yield; }],
+  dive: [2, 2.2, function* (x, y, r) { // a bird of three kilos hits the water at 24 m/s, seen from below: a dull blow, then the trail of air
+    for (const z of [x, y]) { const a = svf(fresh(z), r, (t) => 300 + 1500 * exp(-t / .06), .7, 0); add(z, a, (i) => { const t = i / r; return min(1, t / .004) * exp(-t / .07); }); ring(z, r, .002, .8, 105, .06, -2, .005); for (let i = 0; i < 160; i++) { const t = .03 + 1.7 * R() ** 1.6; ring(z, r, t, .16 * R() ** 1.6 * exp(-t * 1.4), 420 * 5 ** R(), R(.004, .014), R(2, 8), .001); if (i % 50 == 0) yield; } } finish(.6, r, .4, x, y);
+  }],
+  orca: [1, 1.3, function* (x, y, r) { // a call of pulses so quick that they are a tone, with a jump at the end (contour: own invention)
+    let p = 0, q = 0; for (let i = 0; i < x.length; i++) { const t = i / r, f = lin([[0, 560], [.12, 760], [.62, 700], [.7, 1180], [1.0, 1420], [1.15, 1300]], t); p += TAU * f / r; q += TAU * 5200 * (1 + .1 * smooth(t * 2)) / r; let s = 0; for (let h = 1; h < 9; h++) s += sin(h * p) * [0, .7, 1, .9, .6, .45, .3, .2, .12][h]; x[i] = (s + .25 * sin(q)) * smooth(t / .05) * smooth((1.17 - t) / .12); if (i % 20000 == 0) yield; } finish(.4, r, .05, x);
+  }],
   // the sea answers from far: a long dark tail
   deep: [2, 4.4, function* (x, y, r, N) { for (const z of [x, y]) { for (let i = 0; i < N; i++) { const t = i / r; z[i] = R(-1) * min(1, t / .06) * exp(-t * 1.25) * smooth(4.4 - t); } svf(z, r, (t) => 350 + 2600 * exp(-t * 1.6), .6, 0); yield; } finish(1, r, .3, x, y); }]
 };
@@ -57,13 +65,19 @@ export const sea = {
     K.rare(14, 16, 24, () => { sweep(0, 3.2, 70, 160, .7, 1, l, .5); });                                                                                                                      // the fluke pushes water
     pod(K, S, 19, 33, .6); pod(K, S, 55, 70, .5);
     for (let i = 0; i < 5; i++) cue(8 + i * 15.3, (d) => sweep(d, R(1.8, 2.8), 300, 700, .5, .5, i % 2 ? l : r, .35));                                                                         // small fish turn as one
-    cue(44, (d) => { for (let i = 0; i < 9; i++) hit('sperm', d + i * .92, .05 + .01 * i, .8, r); });
+    cue(12, (d) => hit('coda', d, .1, .82, l)); cue(37, (d) => hit('coda', d, .08, .9, r)); // the sleeping family: one of them says something in its dream
+    { const [a, b] = SHOW.gannets, p = [at(-.5, .4, 1), at(.15, .4, 1), at(.6, .4, 1)]; for (let t = a, i = 0; t < b; t += R(.7, 2.9), i++) { const g = R(.12, .34), q = R(.85, 1.25), w = p[i * 2 % 3]; cue(t, (d) => hit('dive', d, g, q, w)); } }
+    { const [a, b] = SHOW.devilRays; for (let i = 0; i < 6; i++) cue(a + (b - a) * (.05 + .15 * i), (d) => sweep(d, 3, 130, 300, .6, .5, i % 2 ? l : r, .5)); }
+    { const [a, b] = SHOW.orcas, w = K.filt(5200), g = K.gain(0); K.link(w, g, at(.45, .5, 1)); S.auto(g.gain, [[a, .3], [a + 7, .85], [b, .5]]); [[.8, 1], [3.1, .84], [4.6, 1.12], [7.4, .95], [8.3, .8], [11.2, 1.05], [13.5, .9]].forEach(([t, q]) => cue(a + t, (d) => hit('orca', d, .16, q, w))); [2, 6, 9.6].forEach((t) => cue(a + t, (d) => hit('click1', d, .3, .8, w))); }
   },
   midnight(K) {
     const S = tools(K), { cue, hit, at, tone, sweep } = S, p = at(-.4, .9, 1), q = at(.55, .9, 1), veil = K.filt(2600); K.link(veil, p); S.auto(p.pan, [[8, -.6], [40, .45], [70, .6]], .5);
     // a sperm whale hunts far below, comes nearer, creaks, and is gone; another answers with a coda
     for (let t = 9, i = 0; t < 33; t += R(.84, .96), i++) { const g = .05 + .2 * smooth((t - 9) / 22); cue(t, (d) => hit('sperm', d, g, .93, veil)); } cue(33.6, (d) => hit('creak', d, .24, .93, veil));
     cue(43, (d) => hit('coda', d, .2, 1.04, q)); cue(48.5, (d) => hit('coda', d, .24, .93, veil)); cue(61, (d) => hit('coda', d, .12, 1.04, q)); for (let i = 0; i < 9; i++) cue(66 + i * .93, (d) => hit('sperm', d, .13 - .012 * i, .93, veil));
+    // a front of light runs through all that lives here: glass, from one side to the other (score, not nature)
+    SHOW.alarms.forEach((t, k) => { for (let i = 0; i < 9; i++) { const w = S.pan((k & 1 ? 1 : -1) * (.75 - .19 * i), S.fx); cue(t + i * .16, () => K.bell([24, 28, 31, 35, 38, 40, 36, 33, 31][i] - 5, .05 * (1 - i * .06), w)); } });
+    { const [a, b] = SHOW.squid; cue(a + 2, (d) => sweep(d, 6, 48, 95, .7, .28, q, .5)); cue(a + 9, (d) => sweep(d, 6, 95, 45, .7, .28, p, .4)); }
     const veil2 = K.filt(420); K.link(veil2, q); K.rare(17, 19, 27, () => K.call(1, 0, R(4, 6), .05, [-22, -19, -17, -24], veil2, 1));                                                           // a whale very far off
     K.rare(12, 11, 18, () => sweep(0, 4.5, 60, 130, .7, .22, R() < .5 ? p : q, .5));                                                                                                           // something large goes by in the dark
   },

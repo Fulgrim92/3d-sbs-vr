@@ -93,7 +93,7 @@ export const stage = (K) => {
     // f(delay) is called shortly before age a, once; a scene that is entered later leaves out what is long over
     cue: (a, f) => { list.push([a, f]); sorted = 0; },
     // a value that follows [age, value] keys
-    auto: (p, keys, tau = .25) => on(() => to(p, lin(keys, K.age + .1), tau)),
+    auto: (p, keys, tau = .25) => (keys.sort((a, b) => a[0] - b[0]), on(() => to(p, lin(keys, K.age + .1), tau))),
     // how much we are in [a, b]: rises for i seconds before a, falls for o seconds after b
     within: ([a, b], i, o, t = K.age) => min(smooth((t - a + i) / i), smooth((b + o - t) / o)),
     // one note: sound, semitones above D3, delay, length, strength, where to, rise and fall in seconds
