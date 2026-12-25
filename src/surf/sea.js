@@ -133,13 +133,13 @@ void main(){
     c=mix(c,L*sunT(8.5)*(.17+.55*hg(cs,.6)+.10*hg(cs,.88))+vec3(.05,.07,.11),k*.75);}
   // the cumulus
   float t0=.7/d.y,t1=2.7/d.y;if(t0<75.){
-    t1=min(t1,t0+min(26.,3.+t0*.9));t1=min(t1,78.);const int N=56;float dt=(t1-t0)/float(N),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),A=1.,wd=0.,wt=0.;vec3 s=vec3(0);
+    t1=min(t1,t0+min(26.,3.+t0*.9));t1=min(t1,78.);const int N=72;float dt=(t1-t0)/float(N),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),A=1.,wd=0.,wt=0.;vec3 s=vec3(0);
     float p1=hg(cs,.80)*.42+hg(cs,.30)*.45+hg(cs,-.25)*.30;
     for(int i=0;i<N;i++){float t=t0+(float(i)+j)*dt;vec3 p=d*t+vec3(40.,0.,11.);p.y+=t*t/12742.;float k=dens(p,0.);if(k<=0.)continue;
       float b=0.,g=.10;for(int n=0;n<4;n++){b+=dens(p+S.xyz*g*(1.+.5*float(n)),1.)*g;g*=2.1;}
       float h=sat((p.y-.7)/2.),be=26.*b,x=k*dt*20.;
       // light straight through, and light scattered many times inside, which goes further and comes from everywhere
-      vec3 l=L*sunT(p.y)*(exp(-be)*p1*3.0+exp(-be*.22)*.105+exp(-be*.06)*.035)*(.45+.55*(1.-exp(-k*7.)))+vec3(.105,.140,.205)*(.35+.75*h)+vec3(.035,.045,.055)*(1.-h);
+      vec3 l=L*sunT(p.y)*(exp(-be)*p1*3.0+exp(-be*.22)*.15+exp(-be*.05)*.065)*(.45+.55*(1.-exp(-k*7.)))+vec3(.15,.19,.27)*(.40+.8*h)+vec3(.07,.085,.10)*(1.-h);
       float a=1.-exp(-x);s+=A*a*l;wd+=A*a*t;wt+=A*a;A*=1.-a;if(A<.012){A=0.;break;}}
     if(wt>0.){vec3 Ta,ai=air(d,wd/wt,Ta)*E;c=c*A+s*Ta+ai*wt;}
   }
@@ -151,12 +151,12 @@ const F_SKY = /*glsl*/`in vec3 r;
 void main(){
   vec3 d=normalize(r),c=sky(d);float e=acos(min(dot(d,L_SUN),1.))*57.2958;
   // the sun, and the glow of the air and the eye round it
-  c+=W[14].rgb*(smoothstep(.36,.27,e)*14.+.42*exp(-e*.9)+.085*exp(-e*.20));
+  c+=W[14].rgb*(smoothstep(.36,.27,e)*14.+.30*exp(-e*1.1)+.035*exp(-e*.22));
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)*c*.02,1);
 }`;
 
 export function createSurf(ctx, over) {
-  const SW = globalThis.__film ? 3072 : 1536, SH = SW / 3; // the film gets a finer sky than a quick look
+  const SW = 3072, SH = 1024;
   const rr = ctx.rr, W = new Float32Array(96), p = { ...DIVES[0], depth: 0, wind: 5, ...SUN, ...over }, sun = new Float32Array(3), wd = [-.94, .34];
   // the moving net of light and the small waves are those of the reef: a stand-in for ctx is enough to get them
   const maps = createWater({ dive: 0, rr, U: ctx.U, mat: () => ({}), mesh: (g) => ({ geometry: g, material: {} }) });
@@ -175,7 +175,7 @@ export function createSurf(ctx, over) {
     if (t0 === null) t0 = time; const t = a.age = time - t0, wet = a.wet = under(t), y = Math.max(-40, Math.min(0, cam[1])) + 8;
     W[3] = wet; W[11] = shore(t); W[15] = t;
     // seen from the air the sea is darker: with the sun this low most of its light is thrown back at the surface
-    const g = wet ? 1 : .62; for (let k = 0; k < 3; k++) W[32 + k] = p.sea[k] * Math.exp(p.kd[k] * y) * g;
+    const g = wet ? 1 : .42; for (let k = 0; k < 3; k++) W[32 + k] = p.sea[k] * Math.exp(p.kd[k] * y) * g;
   }
   const sc = new Scene(), cam = new Camera(), tri = new BufferGeometry(); tri.setDrawRange(0, 3);
   const bake = fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: V_TRI, fragmentShader: F_SKYBAKE, uniforms: { tN: ctx.tN, S: { value: sun }, Z: { value: new Float32Array([SW, SH, 0, 0]) } }, depthTest: false, depthWrite: false, blending: NoBlending, side: 2 })), 0);

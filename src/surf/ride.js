@@ -68,5 +68,7 @@ const S2 = {}, Q2 = new Float64Array(NC * 2);
 export function surface(x, z, t) { shape(t, S2); const u = x - S2.cx; if (u > CORE[0] || u < CORE[1]) return rest(x, z, S2); sect(z, S2, Q2); return top(Q2, u, S2, z); }
 export function ride(t, V) { V[0] = at(EX, t); V[1] = at(EY, t); V[2] = at(Z, t); }
 export function board(t, V) { V[0] = at(BX, t); V[1] = at(BY, t); V[2] = at(Z, t); }
+// -1 .. 1: how hard he turns: + pressing up from the bottom of the face, - turning down from the top
+export const turn = (t) => (at(BY, t + .15) + at(BY, t - .15) - 2 * at(BY, t)) / .0225 / 1.6;
 export { LA as arcs }; // where the board is, in metres along the skin of the water from the trough
 export const END = [at(EX, LEN), at(EY, LEN), at(Z, LEN)], EYE = 1.5;
