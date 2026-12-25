@@ -72,10 +72,10 @@ const O = [0, 0, 0];
 export class Crowd {
   // spec: L, St, sweep, bank, bankMax, ease as in Movers; hz(u) beats a second instead of St; mat one or one per level; build(k) for each of details, or geos a list of functions
   constructor(ctx, objects, jobs, o) {
-    this.ctx = ctx; this.o = o; this.sp = { St: .3, sweep: .2, bank: .25, bankMax: .7, ease: .22, bendMax: .9, ...o.spec }; this.n = o.n; this.where = o.where;
+    this.ctx = ctx; this.o = o; this.sp = { St: .3, sweep: .2, bank: .25, bankMax: .7, ease: .22, bendMax: .9, glide: 0, ...o.spec }; this.n = o.n; this.where = o.where;
     const s = this.s = ctx.swarm({ n: o.n, radius: this.sp.L * (o.reach || .7), mat: o.mat, dist: o.dist || [], cap: o.cap || [], levels: (o.dist || []).length + 1, order: o.order ?? ORD.SOLID }); objects.push(...s.objects); this.A = s.A; this.D = s.D; this.C = s.C; this.Q = s.Q;
     const G = [], list = o.geos || (o.details || [.8, .4, .12]).map((k) => () => o.build(k)); for (const f of list) jobs.push(() => { G.push(f()); if (G.length == list.length) s.setGeo(G); });
-    const [a, b] = o.scale || [.85, 1.12], [v, w] = o.tint || [.86, 1.1]; this.sc = new Float32Array(o.n); this.P = new Float32Array(o.n * 3); this.H = new Float32Array(o.n * 3); this.roll = new Float32Array(o.n); this.u = new Float32Array(o.n);
+    const [a, b] = o.scale || [.85, 1.12], [v, w] = o.tint || [.86, 1.1]; this.sc = new Float32Array(o.n); this.P = new Float32Array(o.n * 3); this.H = new Float32Array(o.n * 3); this.roll = new Float32Array(o.n); this.u = new Float32Array(o.n); this.gw = Float32Array.from({ length: o.n * 2 }, (_, i) => i & 1 ? hash(i >> 1, 34) * 40 : .5 + .5 * hash(i >> 1, 33));
     for (let i = 0; i < o.n; i++) { const c = mix(v, w, hash(i, 21)); this.sc[i] = mix(a, b, hash(i, 20)); this.D[i * 4] = c; this.D[i * 4 + 1] = c * mix(.97, 1.03, hash(i, 22)); this.D[i * 4 + 2] = c * mix(.96, 1.04, hash(i, 23)); this.D[i * 4 + 3] = hash(i, 24); this.C[i * 4] = hash(i, 25) * TAU; if (o.dress) o.dress(i, this.D, i * 4, this); }
     this.fresh = true; this.hold = o.off || 0; this.live = true;
   }
@@ -96,7 +96,7 @@ export class Crowd {
       vx /= u; vy /= u; vz /= u; if (o.level) vy *= o.level; if (o.aim) { o.aim(i, t, O, cam); vx = O[0]; vy = O[1]; vz = O[2]; } let hx = H[j], hy = H[j + 1], hz1 = H[j + 2]; const q = first ? 1 : o.aim ? e : e * Math.min(1, u / (L * .12 + .01)); // almost still: it keeps the heading it has
       let nx = hx + (vx - hx) * q, ny = hy + (vy - hy) * q, nz = hz1 + (vz - hz1) * q; let l = Math.sqrt(nx * nx + ny * ny + nz * nz); if (l < .05) { nx = hx + vz * .1; nz = hz1 - vx * .1; ny = hy; l = Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6; } nx /= l; ny /= l; nz /= l;
       const hr = nx * nx + nz * nz + .02, yaw = first ? 0 : ((nx - hx) * nz - (nz - hz1) * nx) / hr / dt, pit = first ? 0 : (ny - hy) / dt; H[j] = nx; H[j + 1] = ny; H[j + 2] = nz;
-      const f = hz ? hz(u, i) : sp.St * u / (sp.sweep * L); C[k] = (C[k] + TAU * Math.min(f, 9) * dt) % TAU; C[k + 1] = o.beat ? o.beat(i, t, u) : cl(.35 + .65 * u / (L * 1.6), .3, 1.15);
+      const f = hz ? hz(u, i) : sp.St * u / (sp.sweep * L); C[k] = (C[k] + TAU * Math.min(f, 9) * dt) % TAU; C[k + 1] = o.beat ? o.beat(i, t, u) : cl(.35 + .65 * u / (L * 1.6), .3, 1.15); if (sp.glide) C[k + 1] *= 1 - sp.glide * ease(-.1, .7, Math.sin(t * this.gw[i * 2] + this.gw[i * 2 + 1])); // a few strokes, then a glide, each at its own time
       const b = L / Math.max(u, L * .4); C[k + 2] += (cl(yaw * b, -sp.bendMax, sp.bendMax) - C[k + 2]) * e2; C[k + 3] += (cl(pit * b, -.5, .5) - C[k + 3]) * e2; roll[i] += (cl(yaw * sp.bank * Math.min(3, u / L), -sp.bankMax, sp.bankMax) - roll[i]) * e2;
       quatFrom(Q, k, nx, ny, nz, roll[i] + (o.tilt ? o.tilt(i, t) : 0));
     }

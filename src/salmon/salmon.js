@@ -79,7 +79,7 @@ export function create(ctx) {
       seaAt(f, t, D, p); const e = Math.min(ease(-BACK, -BACK + 3, p[4]), ease(W - BACK, W - BACK - 4, p[4])) * ease(143, 135, p[2]); if (e < .02) continue; const Dq = dist(t + h); seaAt(f, t + h, Dq, q); if (Math.abs(q[2] - p[2]) > 5) continue;
       // nobody bumps into his mask
       let dx = p[0] - E[0], dy = p[1] - E[1], dz = p[2] - E[2], d = Math.hypot(dx, dy, dz); if (d < 1.5 && E[1] < .2) { const k = Math.sqrt(d * d * .62 + .86) / Math.max(d, .05); p[0] = E[0] + dx * k; p[1] = Math.min(E[1] + dy * k, -.28); p[2] = E[2] + dz * k; }
-      const vx = (q[0] - p[0]) / h * .9, vy = (q[1] - p[1]) / h * .6, vz = (q[2] - p[2]) / h, v = Math.hypot(vx, vy, vz), z = f.v; p[3] = 0; put(S, n++, p, vx, vy, Math.max(vz, .2), f.s * e, (f.v * f.f / f.s * t / LEN * .62 + f.g) * TAU, .75 + .35 * ease(2.4, 5, v), .25 * Math.sin(t * .5 + f.w), 0, f.g, .12 * Math.sin(t * .4 + f.w * 2), .9 + .2 * f.g);
+      const vx = (q[0] - p[0]) / h * .9, vy = (q[1] - p[1]) / h * .6, vz = (q[2] - p[2]) / h, v = Math.hypot(vx, vy, vz), z = f.v; p[3] = 0; put(S, n++, p, vx, vy, Math.max(vz, .2), f.s * e, (f.v * f.f / f.s * t / LEN * .62 + f.g) * TAU, (.78 + .35 * ease(2.4, 5, v)) * (1 - .35 * ease(.1, .8, Math.sin(t * (.6 + .5 * f.g) + f.w * 5))), .25 * Math.sin(t * .5 + f.w), 0, f.g, .12 * Math.sin(t * .4 + f.w * 2), .9 + .2 * f.g);
     }
     if (t > 40 && t < 118) for (const f of riv) { // river
       rivAt(f, t, D, p); if (p[1] < -50) continue; const e = Math.min(ease(-BR, -BR + 2, p[4]), ease(WR - BR, WR - BR - 3, p[4])) * ease(137, 145, p[2]) * ease(228.4, 226.5, p[2]); if (e < .03) continue; const lit = p[3], x = p[0], y = p[1], z = p[2]; rivAt(f, t + h, dist(t + h), q); if (q[1] < -50 || Math.abs(q[2] - z) > 5) continue; p[3] = lit;
