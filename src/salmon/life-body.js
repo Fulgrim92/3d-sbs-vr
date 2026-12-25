@@ -16,39 +16,45 @@ export const PEL = 0, LOIN = 1, CH = 2, NK1 = 3, NK2 = 4, HEAD = 5, JAW = 6, EAR
 
 // ---- the animals. flesh: [group (0 trunk, 1 foreleg, 2 hind leg), bone in the leg, a xyz, radius, b xyz, radius, squash in x, blend]; legs are given for the right side
 // lofts: group, side, centre line, rows, columns, rounded rows at start and end, atlas rectangle
-const lofts = (body, head, tail, max, k = 1) => [
-  { g: 0, pts: body, seg: [Math.round(34 * k), 28], cap: [4, 0], r: [0, 0, 400, 280], max }, { g: 0, pts: head, seg: [18, 24], cap: [0, 5], r: [0, 280, 190, 232], head: 1 }, { g: 0, pts: tail, seg: [Math.round(18 * k), 12], cap: [0, 4], r: [400, 0, 112, 280], tail: 1 },
+const lofts = (body, head, tail, max, k = 1, hs = [18, 24]) => [
+  { g: 0, pts: body, seg: [Math.round(34 * k), 28], cap: [4, 0], r: [0, 0, 400, 280], max }, { g: 0, pts: head, seg: hs, cap: [0, 5], r: [0, 280, 190, 232], head: 1 }, { g: 0, pts: tail, seg: [Math.round(18 * k), 12], cap: [0, 4], r: [400, 0, 112, 280], tail: 1 },
   ...[1, 2].flatMap((g) => [-1, 1].map((side, i) => ({ g, side, pts: g == 1 ? 'front' : 'hind', seg: [22, 12], cap: [0, 3], r: [190 + 80 * (g * 2 - 2 + i), 280, 80, 232] })))];
 const paws = (g, b, x, y, z, r, w) => [-1, -.34, .34, 1].map((k) => [g, b, x + k * w, y, z - Math.abs(k) * r * .9, r, x + k * w * 1.06, y - r * .1, z + r * .8 - Math.abs(k) * r * .7, r * .9, 1, r * .45]);
 const hoof = (g, b, x, y, z, r) => [-1, 1].map((k) => [g, b, x + k * r * .55, y + r * .9, z, r, x + k * r * .6, y + r * .25, z + r * 1.3, r * .72, .8, r * .3]);
 
-// a big male of the coast in autumn: hump over the shoulders, dished face, belly close to the water, five long pale claws
+// a big male of the coast in autumn: hump over the shoulder blades as the highest point, neck as thick as the head, dished face, deep belly, trousers down to the heel, five long claws.
+// Head from nose to occiput .20 of nose to rump, nose to eye .45 of the head, head .65 as wide as long (estimates from general knowledge, checked by eye against two photographs)
 const bear = (p) => ({
-  L: 1.0, tau: .030, rmax: .46, A: [0, .78, .34], B: [0, .80, -.44], plant: 1, flex: .20,
-  ax: { joints: [[0, .84, -.68], [0, .88, -.22], [0, .88, .05], [0, .84, .42], [0, .895, .60], [0, .945, .775]], hw: [.05, .15, .15, .11, .09, .05], lean: .35, y0: .86 },
-  tail: { z: -.70, y: .83, d: .014 }, jaw: [0, .882, .885], ear: [p.ex, p.ey, .775], muz: [0, .872, 1.175], earH: .03,
-  front: [[.10, 1.00, .20], [.170, .72, .41], [.185, .50, .27], [.170, .150, .32], [.165, .060, .375], [.165, 0, .42]],
-  hind: [[.14, .78, -.46], [.200, .46, -.30], [.170, .125, -.515], [.165, .062, -.36], [.165, 0, -.30]],
+  L: 1.0, tau: .034, rmax: .50, A: [0, .78, .34], B: [0, .80, -.44], plant: 1, flex: .20,
+  ax: { joints: [[0, .84, -.68], [0, .88, -.22], [0, .88, .05], [0, .85, .42], [0, .895, .58], [0, .935, .735]], hw: [.05, .16, .16, .12, .09, .06], lean: .35, y0: .86 },
+  tail: { z: -.70, y: .80, d: .010 }, jaw: [0, .884, .835], ear: [p.ex, p.ey, .752], muz: [0, .880, 1.090], earH: .03,
+  front: [[.10, 1.00, .22], [.175, .73, .41], [.188, .49, .265], [.172, .150, .32], [.165, .060, .375], [.165, 0, .42]],
+  hind: [[.14, .78, -.46], [.205, .47, -.29], [.172, .125, -.515], [.165, .062, -.36], [.165, 0, -.30]],
   flesh: [
-    [0, 0, 0, .715, .34, .225, 0, .665, .02, .268 * p.fat, .84, .12], [0, 0, 0, .665, .02, .268 * p.fat, 0, .705, -.32, .255 * p.fat, .90, .12], [0, 0, 0, .750, -.36, .228, 0, .765, -.56, .180, .95, .12],
-    [0, 0, 0, p.hump, .37, .110, 0, p.hump + .015, .22, .105, 1.05, .14], [0, 0, 0, .895, .06, .080, 0, .915, -.46, .085, 1, .12],
-    [0, 0, 0, .790, .46, .195, 0, .925, .74, .142, .92, .10], [0, 0, 0, .690, .48, .140, 0, .850, .74, .110, .95, .10], // neck and throat
+    [0, 0, 0, .745, .36, .245, 0, .672, .03, .282 * p.fat, .95, .14], [0, 0, 0, .672, .03, .282 * p.fat, 0, .700, -.30, .276 * p.fat, 1.0, .14], [0, 0, 0, .735, -.34, .255, 0, .745, -.53, .222, 1.02, .14],
+    [0, 0, 0, p.hump, .33, .110, 0, p.hump - .035, .16, .115, 1.15, .16], [0, 0, 0, .895, .06, .090, 0, .890, -.44, .098, 1.2, .14],
+    [0, 0, 0, .835, .44, .222, 0, .920, .695, .152, .95, .12], [0, 0, 0, .715, .46, .165, 0, .845, .70, .122, .95, .12], [0, 0, .070, .895, .700, .095, .080, .905, .770, .080, 1, .07], // neck, throat, ruff on the cheeks
     // head: skull, cheeks, muzzle, bridge, jaw, brows, nose
-    [0, 0, 0, .955, .800, .122, 0, .957, .870, .106, 1.12, .06], [0, 0, .078, .918, .810, .082, .050, .905, .925, .058, 1, .045], [0, 0, 0, .902, .950, .066, 0, .886, 1.095, .049, 1.0, .035],
-    [0, 0, 0, p.brow, .930, .042, 0, .914, 1.105, .031, 1.15, .035], [0, 0, 0, .858, .915, .044, 0, .846, 1.065, .031, 1.15, .020], [0, 0, .050, .988, .905, .030, .066, .974, .880, .026, 1, .030], [0, 0, 0, .905, 1.112, .031, 0, .902, 1.142, .026, 1.15, .012],
-    [0, 0, 0, .820, -.68, .060, 0, .790, -.79, .036, 1, .05],
-    [1, 0, .125, .900, .250, .100, .165, .740, .390, .128, .80, .10], [1, 1, .170, .725, .400, .122, .187, .520, .280, .094, .85, .08], [1, 2, .186, .505, .272, .092, .172, .175, .322, .068, .95, .05], [1, 3, .170, .150, .322, .068, .167, .075, .362, .066, 1.08, .03],
-    [1, 4, .165, .062, .378, .062, .165, .052, .425, .055, 1.38, .03], ...[-2, -1, 0, 1, 2].map((k) => [1, 4, .165 + k * .037, .040, .445 - Math.abs(k) * .012, .030, .165 + k * .039, .031, .490 - k * k * .008, .025, 1, .014]),
-    [2, 0, .132, .740, -.420, .170, .192, .500, -.320, .115, .78, .10], [2, 0, .128, .700, -.550, .145, .178, .410, -.480, .082, .80, .10], [2, 1, .198, .465, -.306, .098, .172, .190, -.490, .066, .90, .06], [2, 2, .170, .098, -.515, .064, .166, .064, -.385, .062, 1.10, .04],
-    [2, 3, .165, .058, -.365, .060, .165, .050, -.315, .054, 1.38, .03], ...[-2, -1, 0, 1, 2].map((k) => [2, 3, .165 + k * .035, .038, -.295 - Math.abs(k) * .012, .028, .165 + k * .037, .030, -.255 - k * k * .008, .023, 1, .013])],
-  lofts: lofts([[0, .800, -.62], [0, .760, -.42], [0, .700, -.08], [0, .715, .16], [0, .765, .34], [0, .825, .50], [0, .880, .64], [0, .935, .79]], [[0, .925, .730], [0, .938, .840], [0, .912, .950], [0, .886, 1.070]], [[0, .820, -.66], [0, .795, -.78]], .40, 1.25),
-  eyeAt: [[0, .957, .860], [.50, .13, .85], .0140, .0070], eyeF: [.52, .10, .85], ears: [p.ear * .98, p.ear, [.40, .91, -.08], [.34, .02, .94], .020, .06], neck0: -.12, tilt: .12, ...p.x
+    [0, 0, 0, .962, .755, .118, 0, .960, .838, .104, 1.18, .05], [0, 0, .082, .912, .795, .078, .052, .902, .895, .056, 1, .05], [0, 0, 0, .908, .900, .068, 0, .899, 1.018, .057, 1.0, .035],
+    [0, 0, 0, p.brow, .885, .044, 0, .926, 1.030, .031, 1.15, .035], [0, 0, 0, .862, .855, .046, 0, .853, .990, .033, 1.12, .020], [0, 0, .048, .994, .868, .030, .070, .985, .838, .028, 1, .030], [0, 0, 0, .918, 1.045, .033, 0, .914, 1.075, .027, 1.2, .010],
+    [0, 0, 0, .800, -.70, .055, 0, .775, -.765, .034, 1, .05],
+    [1, 0, .125, .930, .245, .110, .168, .760, .385, .148, .84, .11], [1, 1, .172, .745, .395, .145, .190, .520, .275, .112, .92, .08], [1, 2, .188, .530, .230, .068, .186, .420, .262, .070, 1, .08], [1, 2, .188, .505, .275, .112, .174, .175, .320, .081, .98, .05], [1, 3, .172, .150, .322, .080, .168, .080, .360, .074, 1.08, .03],
+    [1, 4, .165, .064, .378, .068, .165, .054, .425, .060, 1.40, .03], ...[-2, -1, 0, 1, 2].map((k) => [1, 4, .165 + k * .038, .043, .450 - Math.abs(k) * .012, .032, .165 + k * .040, .034, .498 - k * k * .008, .027, 1, .012]),
+    [2, 0, .135, .745, -.420, .200, .197, .505, -.312, .145, .84, .12], [2, 0, .130, .700, -.545, .175, .185, .405, -.462, .108, .88, .12], [2, 1, .202, .475, -.312, .124, .176, .190, -.482, .082, .94, .06], [2, 2, .172, .098, -.512, .070, .166, .068, -.385, .066, 1.12, .04],
+    [2, 3, .165, .062, -.365, .064, .165, .052, -.315, .057, 1.38, .03], ...[-2, -1, 0, 1, 2].map((k) => [2, 3, .165 + k * .036, .040, -.292 - Math.abs(k) * .012, .030, .165 + k * .038, .032, -.250 - k * k * .008, .025, 1, .012])],
+  mouth: [.869, .880], lofts: lofts([[0, .790, -.60], [0, .750, -.42], [0, .705, -.10], [0, .720, .14], [0, .775, .32], [0, .835, .48], [0, .885, .61], [0, .925, .75]], [[0, .925, .700], [0, .940, .800], [0, .920, .890], [0, .895, 1.000]], [[0, .800, -.68], [0, .780, -.75]], .40, 1.25, [21, 28]),
+  eyeAt: [[0, .966, .800], [.47, .10, .88], .0118, .0062], eyeF: [.50, .08, .86], ears: [p.ear * .98, p.ear, [.44, .89, -.10], [.38, .02, .92], .022, .04], neck0: -.12, tilt: .12, hang: .16, heavy: 1, ...p.x
 });
-const claws = (len) => () => [-1, 1].flatMap((m) => [-2, -1, 0, 1, 2].flatMap((k) => { const f = [[m * (.165 + k * .039), .040, .505 - k * k * .008, .0085], [m * (.165 + k * .040), .041, .530 - k * k * .008, .0085], [m * (.165 + k * .041), .030, .530 + len * .6 - k * k * .008, .0062], [m * (.165 + k * .041), .010, .530 + len - k * k * .008, .0012]], c = tube({ pts: f, seg: [6, 6] }); c.id = 3; c.bone = (m < 0 ? FL : FL + 5) + 4;
-  const g = f.map((p) => [p[0] * .985, p[1] - .004, p[2] - .742, p[3] * .9]), d = tube({ pts: g, seg: [5, 6] }); d.id = 3; d.bone = (m < 0 ? HL : HL + 4) + 3; return [c, d]; }));
-export const BEAR = bear({ hump: .955, brow: .938, fat: 1, ear: .050, ex: .112, ey: 1.062, x: { id: 0, fur: .085, st: 1.25, extra: claws(.062) } });
+const bite = () => { const T = [-1, 1].flatMap((m) => [[[[.026, .890, 1.004, .0080], [.027, .874, 1.010, .0066], [.027, .855, 1.010, .0012]], HEAD], [[[.022, .850, .988, .0075], [.023, .868, .996, .0062], [.023, .885, .997, .0012]], JAW]].map(([P, b]) => { const c = tube({ pts: P.map((p) => [p[0] * m, p[1], p[2], p[3]]), seg: [4, 5] }); c.id = 3; c.bone = b; for (let k = 0; k < c.q.length; k += 4) { c.q[k] = 0; c.q[k + 1] = 1; } return c; })), t = ball({ sub: 1 }); // four canines and the tongue
+  for (let v = 0, k = 0; v < t.p.length; v += 3, k += 4) { t.p[v] *= .024; t.p[v + 1] = .862 + t.p[v + 1] * .009; t.p[v + 2] = .945 + t.p[v + 2] * .066; t.q[k] = t.q[k + 1] = 0; } t.n = null; t.id = 3; t.bone = JAW; return [...T, t]; };
+// water running off: drops that hang at the lowest hairs of belly, flanks, elbows, throat and chin and fall (V_SKIN moves them); q = moment and pace of each
+const DRIP = [[CH, .10, .47, .22], [CH, -.12, .46, .12], [CH, .02, .44, .30], [CH, .17, .52, .10], [CH, -.19, .55, .18], [LOIN, .04, .42, -.02], [LOIN, -.09, .43, -.08], [LOIN, .16, .47, -.05], [LOIN, -.21, .52, .02], [PEL, .02, .45, -.22], [PEL, .13, .47, -.30], [PEL, -.15, .48, -.26], [NK1, .02, .60, .50], [NK1, -.08, .62, .46], [NK2, .05, .76, .66], [JAW, .008, .828, .955], [JAW, -.014, .832, .93], [FL + 6, .19, .47, .20], [FL + 1, -.19, .47, .20], [FL + 7, .18, .30, .24], [FL + 2, -.18, .32, .24], [HL + 4, .20, .42, -.44], [HL, -.20, .42, -.44], [CH, .26, .70, .12], [CH, -.26, .72, .05], [PEL, .27, .72, -.30], [PEL, -.27, .70, -.36]];
+const drips = () => DRIP.flatMap(([b, x, y, z], i) => [0].map((n) => { const e = ball({ r: 1, sub: 0 }), k0 = (i * .618 + n * .5) % 1, k1 = (i * .37 + n * .21) % 1; for (let v = 0, k = 0; v < e.p.length; v += 3, k += 4) { e.n = null; e.w = e.w || []; e.w.push(e.p[v], e.p[v + 1], e.p[v + 2]); e.p[v] = x + .05 * n * Math.cos(i * 2.4); e.p[v + 1] = y; e.p[v + 2] = z + .05 * n * Math.sin(i * 2.4); e.q[k] = k0; e.q[k + 1] = k1; } e.id = 6; e.bone = b; return e; }));
+const claws = (len) => () => bite().concat(drips(),  [-1, 1].flatMap((m) => [-2, -1, 0, 1, 2].flatMap((k) => { const f = [[m * (.165 + k * .039), .040, .505 - k * k * .008, .0085], [m * (.165 + k * .040), .041, .530 - k * k * .008, .0085], [m * (.165 + k * .041), .030, .530 + len * .6 - k * k * .008, .0062], [m * (.165 + k * .041), .010, .530 + len - k * k * .008, .0012]], c = tube({ pts: f, seg: [6, 6] }); c.id = 3; c.bone = (m < 0 ? FL : FL + 5) + 4;
+  const g = f.map((p) => [p[0] * .985, p[1] - .004, p[2] - .742, p[3] * .9]), d = tube({ pts: g, seg: [5, 6] }); d.id = 3; d.bone = (m < 0 ? HL : HL + 4) + 3; return [c, d]; })));
+export const BEAR = bear({ hump: .985, brow: .938, fat: 1, ear: .047, ex: .122, ey: 1.050, x: { id: 0, fur: .085, st: 1.25, extra: claws(.062) } });
 // the spirit bear is a black bear with a white coat: no hump, straight face, taller ears, shorter claws. In the grizzly's measures; it is drawn at .80
-export const KERM = bear({ hump: .900, brow: .955, fat: .96, ear: .064, ex: .108, ey: 1.080, x: { id: 1, fur: .070, st: 1.25, extra: claws(.030) } });
+export const KERM = bear({ hump: .915, brow: .962, fat: .94, ear: .060, ex: .112, ey: 1.072, x: { id: 1, fur: .070, st: 1.25, extra: claws(.030) } });
 const horn = (P, seg, id, ridge) => [-1, 1].map((m) => { const h = tube({ pts: P.map((p) => [p[0] * m, p[1], p[2], p[3]]), seg, ridge }); h.id = id; h.bone = HEAD; return h; });
 // the wolf, from the table of dogs of The Descent
 const canid = (p) => ({
@@ -65,9 +71,9 @@ const canid = (p) => ({
     [1, 0, .062, .720, .180, .045, .086, .605, .275, .064, .76, .05], [1, 1, .086, .600, .278, .062, .092, .465, .180, .046, .8, .045], [1, 2, .092, .450, .168, .044, .081, .200, .200, .0275 * p.leg, .95, .03], [1, 3, .080, .185, .200, .0275 * p.leg, .080, .062, .218, .0265 * p.leg, 1.05, .02], [1, 4, .080, .040, .224, .031, .080, .033, .254, .028, 1.15, .02], ...paws(1, 4, .080, .019, .272, .0165, .026),
     [2, 0, .070, .630, -.325, .094, .098, .470, -.255, .056, .74, .05], [2, 0, .068, .620, -.415, .076, .090, .400, -.390, .038, .74, .05], [2, 1, .102, .455, -.250, .050, .086, .255, -.450, .030 * p.leg, .85, .035], [2, 2, .085, .235, -.466, .0275 * p.leg, .085, .062, -.432, .0255 * p.leg, 1, .025], [2, 3, .085, .038, -.426, .030, .085, .032, -.396, .027, 1.15, .02], ...paws(2, 3, .085, .018, -.378, .0160, .025)],
   lofts: lofts([[0, .665, -.45], [0, .655, -.28], [0, .615, -.05], [0, .610, .10], [0, .625, .23], [0, .670, .33], [0, .740, .43], [0, .800, .53]], [[0, .790, .490], [0, .822, .560], [0, .812, .630], [0, .799, .740]], [[0, .665, -.46], [0, .665, -.49 - p.tail * .5], [0, .665, -.49 - p.tail * .98]], .19),
-  eyeAt: [[0, .828, .575], [.50, .28, .82], .0125, .0075], eyeF: [.50, .15, .85], ears: [p.earW, p.ear, [.30, .94, -.08], [.36, -.06, .92], .022, .80], muz: [0, .806, .785], neck0: -.12, tilt: .05, ...p.x
+  eyeAt: [[0, .828, .575], [.50, .28, .82], .0125, .0075], eyeF: [.50, .15, .85], ears: [p.earW, p.ear, [.30, .94, -.08], [.36, -.06, .92], .020, .62], muz: [0, .806, .785], neck0: -.12, tilt: .05, ...p.x
 });
-export const WOLF = canid({ tail: .48, ear: .058, earW: .040, muz: 1.38, hd: 1.30, mane: 1.22, brush: .066, leg: 1.12, x: { id: 2, fur: .075 } });
+export const WOLF = canid({ tail: .46, ear: .049, earW: .037, muz: 1.52, hd: 1.36, mane: 1.40, brush: .068, leg: 1.16, x: { id: 2, fur: .080, hang: .20 } });
 // deer in the measures of a red deer (The Descent), drawn at .72 with small antlers or none: the black-tailed deer of the coast
 export const DEER = {
   id: 4, L: 1.0, fur: .042, tau: .024, A: [0, .97, .34], B: [0, .99, -.46],
@@ -97,7 +103,7 @@ export const OTTER = {
   hind: [[.075, .290, -.36], [.110, .165, -.290], [.100, .055, -.400], [.100, .024, -.330], [.100, 0, -.290]],
   flesh: [
     [0, 0, 0, .275, .24, .110, 0, .280, .0, .122, 1.0, .05], [0, 0, 0, .280, 0, .122, 0, .290, -.30, .125, 1.0, .05], [0, 0, 0, .295, -.32, .122, 0, .305, -.50, .098, 1.0, .05], [0, 0, 0, .290, .28, .105, 0, .375, .52, .082, 1.02, .05],
-    [0, 0, 0, .392, .555, .074, 0, .392, .610, .064, 1.18, .03], [0, 0, 0, .380, .640, .052, 0, .376, .695, .041, 1.28, .025], [0, 0, .030, .366, .690, .026, .026, .366, .708, .022, 1, .012], [0, 0, 0, .352, .610, .034, 0, .350, .682, .022, 1.2, .015], [0, 0, 0, .390, .715, .021, 0, .388, .732, .016, 1.25, .008],
+    [0, 0, 0, .390, .545, .072, 0, .390, .610, .061, 1.30, .03], [0, 0, 0, .380, .640, .052, 0, .376, .695, .041, 1.28, .025], [0, 0, .034, .366, .680, .031, .029, .366, .703, .027, 1, .014], [0, 0, 0, .352, .610, .034, 0, .350, .682, .022, 1.2, .015], [0, 0, 0, .390, .715, .021, 0, .388, .732, .016, 1.25, .008],
     [0, 0, 0, .310, -.52, .080, 0, .312, -.80, .058, 1.05, .05], [0, 0, 0, .312, -.80, .058, 0, .314, -1.10, .036, 1.05, .03], [0, 0, 0, .314, -1.10, .036, 0, .316, -1.36, .014, 1, .03],
     [1, 0, .055, .320, .215, .058, .080, .255, .275, .055, .85, .04], [1, 1, .085, .255, .280, .052, .096, .160, .220, .040, .9, .03], [1, 2, .097, .150, .216, .038, .096, .060, .247, .028, 1, .02], [1, 3, .095, .050, .250, .027, .095, .030, .270, .026, 1.1, .015], [1, 4, .095, .022, .278, .024, .095, .016, .310, .017, 1.7, .012],
     [2, 0, .070, .275, -.340, .085, .105, .180, -.295, .056, .85, .05], [2, 1, .110, .165, -.292, .050, .101, .070, -.390, .030, .9, .03], [2, 2, .100, .048, -.398, .029, .100, .028, -.340, .027, 1.2, .015], [2, 3, .100, .024, -.330, .026, .100, .015, -.275, .018, 1.9, .012]],
@@ -118,7 +124,7 @@ function prim(f, x, y, z) {
   const sx = 1 / f[10], ax = f[2] * sx, ay = f[3], az = f[4], bx = f[6] * sx - ax, by = f[7] - ay, bz = f[8] - az, px = x * sx - ax, py = y - ay, pz = z - az, t = cl((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz + 1e-9), 0, 1), dx = px - bx * t, dy = py - by * t, dz = pz - bz * t;
   return (Math.sqrt(dx * dx + dy * dy + dz * dz) - mix(f[5], f[9], t)) * Math.min(1, f[10]);
 }
-function field(F, x, y, z, g) { x = Math.abs(x); let d = 9; for (let i = 0; i < F.length; i++) { const f = F[i]; if (g != null && f[0] != g) continue; const e = prim(f, x, y, z); if (e < d + .06) d = smin(d, e, f[11]); } return d; }
+function field(F, x, y, z, g) { x = Math.abs(x); let d = 9; for (let i = 0; i < F.length; i++) { const f = F[i]; if (g != null && f[0] != g) continue; const e = prim(f, x, y, z); if (e < d + f[11]) d = smin(d, e, f[11]); } return d; }
 function march(F, o, d, g) { let t = 0; for (let i = 0; i < 26; i++) { const e = field(F, o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t, g); t -= e * .9; if (Math.abs(e) < 2e-4 || t < 0) break; } return Math.max(t, 0); }
 
 // ---- one loft: rays from a centre line to the skin. Fills pos, nor, uv, bones; keeps the grid for the coat painter
@@ -126,13 +132,19 @@ function loftOf(S, l) {
   const F = S.flesh, src = typeof l.pts == 'string' ? S[l.pts + '2'].map((p) => [p[0] * l.side, p[1], p[2]]) : l.pts, N = src.length - 1, len = [0]; for (let i = 0; i < N; i++) len.push(len[i] + Math.hypot(src[i + 1][0] - src[i][0], src[i + 1][1] - src[i][1], src[i + 1][2] - src[i][2]));
   const at = (t) => { t = cl(t, 0, 1) * len[N]; let i = 0; while (i < N - 1 && t > len[i + 1]) i++; const x = (t - len[i]) / (len[i + 1] - len[i]), a = src[i], b = src[i + 1], p = src[Math.max(0, i - 1)], q = src[Math.min(N, i + 2)], x2 = x * x, x3 = x2 * x; return a.map((_, c) => (2 * x3 - 3 * x2 + 1) * a[c] + (x3 - 2 * x2 + x) * (b[c] - p[c]) * .5 + (3 * x2 - 2 * x3) * b[c] + (x3 - x2) * (q[c] - a[c]) * .5); };
   const [nr, nc] = l.seg, [c0, c1] = l.cap, R = []; for (let i = 0; i < c0; i++) R.push([0, -(1 - i / c0) * .5 * PI]); for (let i = 0; i <= nr; i++) R.push([i / nr, 0]); for (let i = 1; i <= c1; i++) R.push([1, i / c1 * .5 * PI]);
-  const G = { l, nr: R.length, nc: nc + 1, p: [], n: [], out: [], f: [], ao: [] };
+  const G = { l, nr: R.length, nc: nc + 1, p: [], n: [], out: [], f: [], ao: [], mo: {} };
   return { G, rows: R.length, row(i) {
     const [t, tilt] = R[i], o = at(t), a = at(t - .03), b = at(t + .03); let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2], k = 1 / Math.hypot(tx, ty, tz); tx *= k; ty *= k; tz *= k;
     let ux = 1 - tx * tx, uy = -tx * ty, uz = -tx * tz; k = 1 / Math.hypot(ux, uy, uz); ux *= k; uy *= k; uz *= k; const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux, ct = Math.cos(tilt), st = Math.sin(tilt), d = [0, 0, 0];
+    const dir = (an) => { const c = Math.cos(an) * ct, s = Math.sin(an) * ct; d[0] = ux * c + vx * s + tx * st; d[1] = uy * c + vy * s + ty * st; d[2] = uz * c + vz * s + tz * st; };
+    // a mouth that can open: four columns on each side keep to the lips, two of them are folded inwards and make the hollow of the mouth
+    const mo = l.head && S.mouth && o[2] > S.mouth[1] - .07 && tilt < 1.3 ? S.mouth[0] : 0, JL = 4, open = mo && sm(S.mouth[1] - .005, S.mouth[1] + .04, o[2]); let aL = 0, aU = 0; if (mo) { const lip = (y) => { let a = -.5 * PI, b = .5 * PI; for (let k = 0; k < 14; k++) { const m = (a + b) / 2; dir(m); if (o[1] + d[1] * march(F, o, d) < y) a = m; else b = m; } return (a + b) / 2; }; aL = lip(mo - .0012); aU = lip(mo + .0012); }
+    if (l.head && S.mouth && tilt > 1.3) { dir(0); const r = march(F, o, d), P = [0, o[1] + d[1] * r, o[2] + d[2] * r], y = S.mouth[0], q = [0, y - .0012, o[2]], z = q[2] + march(F, q, [0, 0, 1]); // the tip: upper lip under the nose, lower lip on the jaw
+      for (let j = 0; j <= nc; j++) { const i = j > nc / 2 ? nc - j : j, f = i <= JL ? 0 : i < JL + 3 ? i - JL : 3; if (f == 0) { G.p.push(0, y - .0012, z); G.n.push(0, -.3, .95); } else if (i == JL + 3) { G.p.push(0, y + .0012, z + .004); G.n.push(0, -.2, .97); } else if (f == 3) { G.p.push(...P); G.n.push(0, 0, 1); } else { G.p.push(0, y + (f == 1 ? -.009 : .009), z - .06); G.n.push(0, f == 1 ? 1 : -1, 0); G.mo[G.p.length / 3 - 1] = 1; } G.out.push(1); G.f.push(0); G.ao.push(f % 3 ? .5 : 1); } return; }
     for (let j = 0; j <= nc; j++) {
-      const an = (j % nc / nc - .25) * 2 * PI, c = Math.cos(an) * ct, s = Math.sin(an) * ct; d[0] = ux * c + vx * s + tx * st; d[1] = uy * c + vy * s + ty * st; d[2] = uz * c + vz * s + tz * st;
+      let an = (j % nc / nc - .25) * 2 * PI, fold = 0; if (mo) { const m = j > nc / 2, i = m ? nc - j : j; an = i <= JL ? mix(-.5 * PI, aL, i / JL) : i < JL + 3 ? (fold = i - JL, fold == 1 ? aL : aU) : mix(aU, .5 * PI, (i - JL - 3) / (nc / 2 - JL - 3)); if (m) an = PI - an; } dir(an);
       const own = march(F, o, d, l.g), all = own > 0 ? march(F, o, d) : 0, r = Math.min(all, own + .035, tilt ? l.max || 1 : S.rmax || .34), x = o[0] + d[0] * r, y = o[1] + d[1] * r, z = o[2] + d[2] * r, e = .003;
+      if (fold && open > 0) { const u = fold == 1 ? -1 : 1; G.p.push(x * mix(1, .45, open), mo + u * mix(.0012, .009, open), z - (.014 + .03 * Math.sin(tilt)) * open); G.n.push(0, -u, 0); G.out.push(1); G.f.push(0); G.ao.push(.5); G.mo[G.p.length / 3 - 1] = open; continue; }
       let nx = field(F, x + e, y, z) - field(F, x - e, y, z), ny = field(F, x, y + e, z) - field(F, x, y - e, z), nz = field(F, x, y, z + e) - field(F, x, y, z - e); const q = 1 / (Math.hypot(nx, ny, nz) || 1);
       G.p.push(x, y, z); G.n.push(nx * q, ny * q, nz * q); G.out.push(r < all - .002 ? 0 : 1); G.f.push(field(F, x, y, z)); G.ao.push(cl(field(F, x + nx * q * .07, y + ny * q * .07, z + nz * q * .07) / .07, 0, 1));
     }
@@ -147,7 +159,7 @@ function weigh(S, x, y, z, g, I, W) {
   if (ps < 1) { const q = cl((S.tail.z - z) / S.tail.d - .5, 0, 7), i = Math.floor(q), e = sm(.1, .9, q - i); W0[TAIL + i] += wa * (1 - e) * (1 - ps); W0[TAIL + Math.min(7, i + 1)] += wa * e * (1 - ps); }
   let left = ps; for (let i = 5; i >= 0; i--) { const j = T.joints[i], h = T.hw[i], zc = j[2] + T.lean * (j[1] - T.y0) * sm(.08, .3, j[2]), e = i ? sm(zc - h, zc + h, c) : 1; W0[i] += wa * left * e; left *= 1 - e; }
   for (const f of F) if (f[0]) { const b = f[0] == 1 ? FL + side * 5 + f[1] : HL + side * 4 + f[1]; W0[b] = Math.max(W0[b], Math.exp(-Math.max(prim(f, ax, y, z), 0) / tau) * 1.0); }
-  if (g == 0 && z > S.jaw[2] + .02 && y < S.jaw[1] - .012) { const e = sm(S.jaw[1] - .012, S.jaw[1] - .018, y) * sm(S.jaw[2] + .02, S.jaw[2] + .05, z); W0[JAW] = W0[HEAD] * e; W0[HEAD] *= 1 - e; }
+  const yj = S.mouth ? S.mouth[0] + .001 : S.jaw[1] - .012; if (g == 0 && z > S.jaw[2] + .02 && y < yj) { const e = sm(yj, yj - (S.mouth ? .002 : .006), y) * sm(S.jaw[2] + .02, S.jaw[2] + .05, z); W0[JAW] = W0[HEAD] * e; W0[HEAD] *= 1 - e; }
   let s = 0; for (let k = 0; k < 4; k++) { let b = 0; for (let i = 1; i < NB; i++) if (W0[i] > W0[b]) b = i; I.push(b); W.push(W0[b]); s += W0[b]; W0[b] = -1; }
   for (let k = W.length - 4; k < W.length; k++) W[k] = Math.max(W[k], 0) / s;
 }
@@ -168,8 +180,8 @@ function coatBear(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 130, y * 26, z * 130) : vn(x * 110, y * 110, z * 24), big = vn(x * 4 + 2, y * 4, z * 4), w = big - .5, lock = vn(x * 26, y * 26, z * 8);
   set(.150, .088, .046);
   if (leg) { to(.062, .036, .021, sm(.62, .22, y + w * .1)); if (y < .035) set(.030, .024, .020); }
-  else if (l.head) { to(.215, .138, .076, sm(.88, 1.02, z) * .75); to(.105, .060, .032, sm(.0, .9, ny) * sm(1.0, .85, z) * .45); to(.090, .058, .038, sm(.045, .022, Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2])) * .75);
-    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.016, .012, .010, sm(.0215, .0165, d)); to(.020, .015, .013, sm(1.128, 1.140, z) * sm(.878, .888, y) * sm(.034, .026, ax)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .9); }
+  else if (l.head) { to(.180, .115, .064, sm(.82, .97, z) * .60); to(.105, .060, .032, sm(.0, .9, ny) * sm(1.0, .85, z) * .45); to(.090, .058, .038, sm(.045, .022, Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2])) * .75);
+    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.35, z - S.eye[2]); to(.016, .012, .010, Math.max(sm(.0195, .0140, d), .8 * sm(.007, .003, Math.hypot(ax - S.eye[0] + .013, (y - S.eye[1] + .006) * 1.3, (z - S.eye[2] - .014) * .6)))); to(.020, .015, .013, sm(1.066, 1.075, z) * sm(.892, .901, y) * sm(.034, .027, ax)); to(.030, .020, .016, sm(.006, .002, Math.abs(y - .872 + .006 * sm(.96, .90, z))) * sm(.888, .915, z) * .9); }
   else if (!l.tail) { const tip = sm(-.15, .75, ny + w * .5) * (.25 + .75 * lock) * (.45 + .55 * sm(-.45, .25, z)); to(.36, .245, .135, tip * .62); to(.085, .050, .028, sm(-.35, -.9, ny) * .7); to(.075, .044, .025, sm(.10, .0, Math.abs(z - .02 - (y - .7) * .25)) * sm(.80, .66, y) * .4); }
   for (let c = 0; c < 3; c++) col[c] *= .70 + .46 * st + .42 * w;
 }
@@ -177,21 +189,21 @@ function coatBear(S, o, l) {
 function coatKerm(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 130, y * 26, z * 130) : vn(x * 110, y * 110, z * 24), w = vn(x * 4 + 2, y * 4, z * 4) - .5;
   set(.46, .405, .315); to(.44, .335, .210, sm(.1, .95, ny + w * .5) * .55); if (leg) { to(.38, .31, .225, sm(.35, .05, y) * .6); if (y < .032) set(.10, .085, .075); }
-  else if (l.head) { to(.48, .40, .295, .6); const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.36, .265, .19, sm(.040, .020, d) * .5); to(.030, .022, .019, sm(.0210, .0160, d)); to(.115, .080, .068, sm(1.126, 1.140, z) * sm(.878, .888, y) * sm(.034, .026, ax)); to(.16, .11, .09, sm(.006, .002, Math.abs(y - .873 - .02 * sm(1.0, .92, z))) * sm(.935, .965, z) * .8); }
+  else if (l.head) { to(.48, .40, .295, .6); const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.15, z - S.eye[2]); to(.36, .265, .19, sm(.040, .020, d) * .5); to(.030, .022, .019, sm(.0210, .0160, d)); to(.115, .080, .068, sm(1.062, 1.074, z) * sm(.890, .899, y) * sm(.040, .032, ax)); to(.16, .11, .09, sm(.006, .002, Math.abs(y - .872 + .006 * sm(.96, .90, z))) * sm(.888, .915, z) * .8); }
   for (let c = 0; c < 3; c++) col[c] *= .82 + .26 * st + .26 * w;
 }
 // river otter: rich dark brown, silvery throat and lips
 function coatOtter(S, o, l) {
   const [x, y, z, nx, ny] = o, ax = Math.abs(x), st = vn(x * 170, y * 170, z * 40), w = vn(x * 9, y * 9, z * 9) - .5; set(.085, .050, .030); to(.27, .215, .165, sm(-.1, -.7, ny + w * .3) * sm(.05, .3, z) * .9);
-  if (l.head) { to(.33, .27, .21, sm(.385, .368, y) * .9); const d = Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2]); to(.012, .010, .009, sm(.0150, .0115, d)); to(.018, .014, .013, sm(.722, .732, z)); } for (let c = 0; c < 3; c++) col[c] *= .74 + .4 * st + .36 * w;
+  if (l.head) { to(.33, .27, .21, sm(.385, .368, y) * .9); const d = Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2]); to(.012, .010, .009, sm(.0150, .0115, d)); to(.018, .014, .013, sm(.728, .737, z) * sm(.376, .384, y) * sm(.026, .018, ax)); to(.05, .034, .026, sm(.004, .0015, Math.abs(y - .356)) * sm(.655, .675, z) * .8); } for (let c = 0; c < 3; c++) col[c] *= .74 + .4 * st + .36 * w;
 }
 function coatWolf(S, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 220, y * 40, z * 220) : vn(x * 170, y * 170, z * 34), big = vn(x * 8 + 2, y * 8, z * 6), w = big - .5, lock = vn(x * 40, y * 40, z * 11);
-  set(.27, .235, .19); // timber grey: cream undercoat, black-tipped guard hairs over the back and shoulders
-  if (leg) { to(.40, .335, .255, .7); to(.50, .46, .39, sm(.1, .7, -nx * Math.sign(x)) * .7); to(.16, .13, .11, sm(.02, .008, Math.abs(ax - .080)) * sm(.3, .7, nz) * sm(.40, .25, y) * .5); if (y < .013) set(.03, .027, .025); }
-  else if (l.head) { to(.13, .11, .095, sm(.0, .8, ny) * .85); to(.62, .59, .53, Math.max(sm(.806, .790, y) * sm(.52, .60, z), sm(.016, .006, Math.hypot(ax - .030, y - .866, z - .605) - .010) * .7, sm(.035, .05, ax) * sm(.845, .81, y) * .6)); to(.36, .25, .15, sm(.62, .66, z) * sm(.015, .008, ax) * .5);
-    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.25, z - S.eye[2]); to(.022, .018, .016, sm(.0200, .0150, d)); to(.03, .025, .023, sm(.0035, .001, Math.abs(y - .7905 + .02 * (z - .7))) * sm(.61, .64, z) * .8); to(.015, .013, .013, sm(.757, .761, z) * sm(.798, .802, y)); }
-  else { const top = sm(-.25, .80, ny * .35 + (y - .640) * 5.2 + w * .9), saddle = l.tail ? sm(-.2, .6, ny) : top * sm(-.50, -.3, z + .1); to(.085, .075, .070, cl(saddle, 0, 1) * (.35 + .65 * lock)); to(.56, .52, .45, sm(-.2, -.8, ny + w * .3) * .85); if (!l.tail) to(.60, .56, .50, sm(.30, .40, z) * sm(.70, .62, y) * .7); if (l.tail) { const u = (-.49 - z) / .48; to(.035, .030, .028, sm(.78, .90, u + w * .2) * .9); to(.05, .043, .04, sm(.035, .012, Math.abs(u - .24)) * sm(.5, .9, ny) * .7); } to(.44, .40, .34, sm(.06, .02, Math.abs(z - .11 - (y - .62) * .3)) * sm(.2, .7, nx * Math.sign(x)) * .5); }
+  set(.255, .205, .150); // timber grey: cream undercoat, black-tipped guard hairs over the back and shoulders
+  if (leg) { to(.34, .235, .140, .75); to(.44, .365, .27, sm(.1, .7, -nx * Math.sign(x)) * .7); to(.16, .13, .11, sm(.02, .008, Math.abs(ax - .080)) * sm(.3, .7, nz) * sm(.40, .25, y) * .5); if (y < .013) set(.03, .027, .025); }
+  else if (l.head) { to(.13, .11, .095, sm(.0, .8, ny) * .85); to(.52, .47, .39, Math.max(sm(.806, .790, y) * sm(.52, .60, z), sm(.016, .006, Math.hypot(ax - .030, y - .866, z - .605) - .010) * .7, sm(.035, .05, ax) * sm(.845, .81, y) * .6)); to(.30, .20, .12, sm(.60, .66, z) * sm(.030, .012, ax) * .5);
+    const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.25, z - S.eye[2]); to(.022, .018, .016, sm(.0180, .0140, d)); to(.03, .025, .023, sm(.0035, .001, Math.abs(y - .7905 + .02 * (z - .7))) * sm(.61, .64, z) * .8); to(.015, .013, .013, sm(.757, .761, z) * sm(.798, .802, y)); }
+  else { const top = sm(-.25, .80, ny * .35 + (y - .640) * 5.2 + w * .9), saddle = l.tail ? sm(-.2, .6, ny) : top * sm(-.50, -.3, z + .1); to(.085, .075, .070, cl(saddle, 0, 1) * (.35 + .65 * lock)); to(.48, .42, .335, sm(-.2, -.8, ny + w * .3) * .85); if (!l.tail) to(.46, .39, .30, sm(.30, .40, z) * sm(.70, .62, y) * .7); if (l.tail) { const u = (-.49 - z) / .48; to(.035, .030, .028, sm(.78, .90, u + w * .2) * .9); to(.05, .043, .04, sm(.035, .012, Math.abs(u - .24)) * sm(.5, .9, ny) * .7); } to(.44, .40, .34, sm(.06, .02, Math.abs(z - .11 - (y - .62) * .3)) * sm(.2, .7, nx * Math.sign(x)) * .16); }
   for (let c = 0; c < 3; c++) col[c] *= .72 + .44 * st + .4 * w; col[3] = 0;
 }
 function coatDeer(S, o, l) {
@@ -212,7 +224,7 @@ function addLoft(S, { J, P, N, Q, O, BI, BW, I }, G) {
   {
     const l = G.l, [rx, ry, rw, rh] = l.r, tall = rh > rw * 1.05, v0 = P.length / 3, W = G.nc;
     for (let i = 0; i < G.nr; i++) for (let j = 0; j < W; j++) {
-      const k = i * W + j, x = G.p[k * 3], y = G.p[k * 3 + 1], z = G.p[k * 3 + 2], ny = G.n[k * 3 + 1], a = i / (G.nr - 1), b = j / (W - 1), u = tall ? b : a, v = tall ? a : b; P.push(x, y, z); N.push(G.n[k * 3], ny, G.n[k * 3 + 2], 0); O.push(G.ao[k], 0, 0, 0);
+      const k = i * W + j, x = G.p[k * 3], y = G.p[k * 3 + 1], z = G.p[k * 3 + 2], ny = G.n[k * 3 + 1], a = i / (G.nr - 1), b = j / (W - 1), u = tall ? b : a, v = tall ? a : b; P.push(x, y, z); N.push(G.n[k * 3], ny, G.n[k * 3 + 2], 0); O.push(G.ao[k], G.mo[k] || 0, 0, 0);
       const zh = S.ax.joints[5][2], yl = S.front[1][1], fur = l.g ? mix(S.hoof ? .04 : .14, .62, sm(yl * .35, yl * 1.05, y)) : l.head ? mix(.50, S.hoof ? .06 : .10, sm(zh + .02, mix(zh, S.muz[2], .55), z)) : l.tail ? (S.hoof ? .5 : .95) : .55 + .35 * sm(.1, -.6, ny) + .25 * sm(S.A[2] - .02, S.A[2] + .18, z);
       Q.push((rx + 1.5 + u * (rw - 3)) / AT, (ry + 1.5 + v * (rh - 3)) / AT, l.g ? ID.LEG : ID.FUR, fur); weigh(S, x, y, z, l.g, BI, BW);
     }
@@ -223,7 +235,7 @@ function addLoft(S, { J, P, N, Q, O, BI, BW, I }, G) {
   }
 }
 function pack({ J, P, N, Q, O, BI, BW, I }, extra) {
-  for (const e of extra) { const v0 = P.length / 3, n = normals(e); for (let v = 0; v < e.p.length / 3; v++) { P.push(e.p[v * 3], e.p[v * 3 + 1], e.p[v * 3 + 2]); N.push(n[v * 3], n[v * 3 + 1], n[v * 3 + 2], 0); O.push(1, 0, 0, 0); Q.push(e.q[v * 4], e.q[v * 4 + 1], e.id, 0); BI.push(e.bone, 0, 0, 0); BW.push(1, 0, 0, 0); } for (const i of e.i) I.push(i + v0); }
+  for (const e of extra) { const v0 = P.length / 3, n = e.w || normals(e); for (let v = 0; v < e.p.length / 3; v++) { P.push(e.p[v * 3], e.p[v * 3 + 1], e.p[v * 3 + 2]); N.push(n[v * 3], n[v * 3 + 1], n[v * 3 + 2], 0); O.push(1, 0, 0, 0); Q.push(e.q[v * 4], e.q[v * 4 + 1], e.id, e.fur || 0); BI.push(e.bone, 0, 0, 0); BW.push(1, 0, 0, 0); } for (const i of e.i) (e.fur ? J : I).push(i + v0); }
   const put = (A, a, k) => { for (let i = 0; i < A.length; i++) a[i] = Math.round(A[i] * k(i)); return a; }, g = {};
   g.index = new BufferAttribute(new Uint16Array(I), 1); g.long = new BufferAttribute(new Uint16Array(J), 1); g.position = new BufferAttribute(new Float32Array(P), 3); g.normal = new BufferAttribute(put(N, new Int8Array(N.length), () => 127), 4, true);
   g.part = new BufferAttribute(put(Q, new Int16Array(Q.length), (i) => (i % 4 == 2 ? 1 : 32767)), 4, true); g.color = new BufferAttribute(put(O, new Uint8Array(O.length), () => 255), 4, true); g.bI = new BufferAttribute(new Uint8Array(BI), 4); g.bW = new BufferAttribute(put(BW, new Uint8Array(BW.length), () => 255), 4, true); return g;
@@ -248,7 +260,7 @@ export function build(S, jobs) {
     const k = l.g ? sm(yl * 1.02, yl * .66, o[1]) : l.head ? sm(zh - .02 * S.L, zh + .11 * S.L, o[2]) : 1; if (k < 1) { one(S, o, trunk); for (let c = 0; c < 3; c++) rest[c] = col[c]; one(S, o, l); for (let c = 0; c < 3; c++) col[c] = mix(rest[c], col[c], k); } else one(S, o, l); };
   for (const G of Gs) { const [rx, ry, rw, rh] = G.l.r, tall = rh > rw * 1.05, o = new Array(7), step = 24; for (let r = 0; r < rh; r += step) jobs.push(() => { for (let j = r; j < Math.min(rh, r + step); j++) for (let i = 0; i < rw; i++) { const u = (i + .5 - 1.5) / (rw - 3), v = (j + .5 - 1.5) / (rh - 3); gridAt(G, tall ? v : u, tall ? u : v, o); col[3] = 0; coat(S, o, G.l); const q = ((ry + j) * AT + rx + i) * 4; for (let c = 0; c < 3; c++) px[q + c] = Math.sqrt(cl(col[c], 0, 1)) * 255; px[q + 3] = 255; } }); }
   jobs.push(() => {
-    const [w, h, up, f, cup, tip] = S.ears, A = pack(sink, [-1, 1].flatMap((m) => [ear(S, m, w, h, unit(up), unit(f), cup, tip, m < 0 ? EARL : EARR), eyeball(S, m)]).concat(S.extra ? S.extra() : []));
+    const [w, h, up, f, cup, tip] = S.ears, A = pack(sink, [-1, 1].flatMap((m) => [ear(S, m, w, h, unit(up), unit(f), cup, tip, m < 0 ? EARL : EARR), eyeball(S, m), ...(S.heavy ? [Object.assign(ear(S, m, w, h, unit(up), unit(f), cup, tip, m < 0 ? EARL : EARR, 1), { fur: .30 })] : [])]).concat(S.extra ? S.extra() : []));
     const geo = (long) => { const g = new InstancedBufferGeometry(); g.setIndex(long ? A.long : A.index); for (const k of ['position', 'normal', 'part', 'color', 'bI', 'bW']) g.setAttribute(k, A[k]); g.instanceCount = 0; return g; };
     B.skin = geo(false); B.long = geo(true); B.ready = true;
   });
