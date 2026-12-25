@@ -12,7 +12,7 @@ const fish = (name, spec, rows, { opt = {}, parts, look, skin, hue, tail, env, l
 
 // ---- schooling fish of the reef edge
 // bigeye trevally: by day it rests in dense slowly turning schools of many hundreds
-fish('trevally', { L: .55, U: .62, St: .3, sweep: .2, bank: .3, ease: .25 },
+fish('trevally', { L: .55, glide: 0.45, U: .62, St: .3, sweep: .2, bank: .3, ease: .25 },
   [[0, .015, .004, -.026], [.03, .031, .046, -.048], [.07, .044, .080, -.070], [.12, .054, .106, -.092], [.24, .064, .140, -.134], [.38, .062, .148, -.146], [.54, .046, .120, -.118], [.68, .026, .068, -.068], [.78, .013, .028, -.028], [.87, .009, .018, -.018]], {
     opt: { gill: .235, seg: [34, 18], nose: .045 }, tail: [.155, .91],
     parts(a) {
@@ -26,10 +26,10 @@ fish('trevally', { L: .55, U: .62, St: .3, sweep: .2, bank: .3, ease: .25 },
       float b=smoothstep(.02,.13,y);vec3 back=mix(vec3(.10,.17,.19),vec3(.05,.10,.12),q.y*.5+.5),side=mix(vec3(.70,.76,.78),vec3(.84,.85,.84),smoothstep(.0,-.10,y));c=mix(side,back,b);gMir=.74*(1.-b)+.15*b;gl=.85;
       if(id==0){c*=scales(vec2(s,y),60.,.16);c=mix(c,vec3(.010),(1.-smoothstep(.010,.016,length(vec2(s-.255,y-.052))))*.9);
         float ll=.040*smoothstep(.50,.30,s);c=mix(c,vec3(.04,.05,.055),line(y-ll,.0055)*step(.5,s)*step(s,.86)*.75);gMir*=1.-.6*line(y-ll,.0055)*step(.5,s);}
-      else{c=mix(vec3(.22,.24,.22),vec3(.05,.055,.055),smoothstep(.3,.9,q.w))*rays(90.);gMir=.10;tl=.5;gl=.4;if(id==2)c=mix(c,vec3(.8),smoothstep(.93,.98,q.w)*step(q.y,.25));if(id==3)c=vec3(.42,.40,.30)*rays(60.);}`,
+      else{c=mix(vec3(.22,.24,.22),vec3(.05,.055,.055),smoothstep(.3,.9,q.w))*rays(90.);gMir=.10;tl=.5;gl=.4;if(id==2)c=mix(c,vec3(.8),smoothstep(.93,.98,q.w)*step(q.y,.25));if(id==3)c=vec3(.27,.27,.21)*rays(60.);}`,
     hue: 'gMir=id==1?.1:.74*(1.-smoothstep(.2,.8,up));gl=.85;return id==1?vec3(.08,.09,.09):mix(vec3(.78,.83,.85),vec3(.05,.10,.12),smoothstep(.05,.65,up));' });
 // yellow-tailed fusilier: streams over the reef in long columns
-fish('fusilier', { L: .27, U: .62, St: .3, sweep: .2, bank: .3, ease: .16 },
+fish('fusilier', { L: .27, glide: 0.35, U: .62, St: .3, sweep: .2, bank: .3, ease: .16 },
   [[0, .010, .006, -.012], [.05, .030, .040, -.036], [.14, .050, .080, -.078], [.28, .060, .108, -.110], [.42, .056, .108, -.112], [.58, .042, .082, -.086], [.70, .024, .047, -.049], [.78, .013, .027, -.028], [.86, .008, .028, -.028]], {
     opt: { gill: .215 }, tail: [.16, .915],
     parts(a) {
@@ -43,7 +43,7 @@ fish('fusilier', { L: .27, U: .62, St: .3, sweep: .2, bank: .3, ease: .16 },
       if(id==0){c*=scales(vec2(s,y),62.,.18);c=mix(c,vec3(.35,.80,1.),line(y-.006+.05*(s-.4),.0045)*step(.2,s)*step(s,.72)*.5);}else{c=(id==1?vec3(1.,.66,.03):id==2?vec3(.85,.62,.10):vec3(.7,.66,.7))*rays(75.);tl=.65;gl=.35;gMir=0.;if(id==1)c=mix(c,vec3(.02,.015,.03),smoothstep(.93,.99,q.w));}`,
     hue: 'gMir=0.;gl=.45;return id==1?vec3(1.,.60,.02):mix(mix(vec3(.30,.42,.66),vec3(.03,.25,.80),smoothstep(-.8,-.1,up)),vec3(1.,.60,.02),max(smoothstep(.1,.6,up)*smoothstep(.2,.4,s),smoothstep(.66,.74,s)));' });
 // bluestripe snapper: rests over the coral by day, nose to tail
-fish('snapper', { L: .25, U: .22, St: .3, sweep: .2, bank: .2, ease: .25 },
+fish('snapper', { L: .25, glide: 0.5, U: .22, St: .3, sweep: .2, bank: .2, ease: .25 },
   [[0, .010, -.006, -.030], [.05, .028, .034, -.052], [.13, .050, .096, -.092], [.25, .062, .142, -.126], [.38, .060, .146, -.128], [.54, .046, .114, -.108], [.67, .028, .068, -.066], [.77, .017, .043, -.043], [.85, .011, .044, -.044]], {
     opt: { gill: .255 }, tail: [.12, .95],
     parts(a) {
@@ -75,7 +75,7 @@ fish('sweeper', { L: .075, U: .10, St: .3, sweep: .22, bank: .15, ease: .16 },
     skin: /*glsl*/`c=mix(vec3(.95,.42,.16),vec3(.90,.70,.52),smoothstep(.02,-.10,y));c=mix(c,vec3(.85,.86,.80),(1.-smoothstep(.10,.16,length(vec2(s-.26,(y+.03)*1.1))))*.8);gMir=.45*(1.-smoothstep(.10,.17,length(vec2(s-.26,(y+.03)*1.1))))+.12;gl=.85;tl=.55;if(id!=0){c=vec3(.9,.55,.35)*rays(45.);tl=.85;gMir=0.;}`,
     hue: 'gMir=.3*smoothstep(.45,.2,s);gl=.8;return id==1?vec3(.8,.45,.25):mix(vec3(.9,.62,.42),vec3(.80,.34,.14),smoothstep(-.2,.6,up));' });
 // chevron barracuda: hangs in slow silver walls off the reef
-fish('barracuda', { L: .95, U: .42, St: .3, sweep: .16, bank: .2, ease: .4 },
+fish('barracuda', { L: .95, glide: 0.65, U: .42, St: .3, sweep: .16, bank: .2, ease: .4 },
   [[0, .006, -.002, -.020], [.08, .017, .012, -.028], [.17, .028, .030, -.038], [.30, .038, .046, -.050], [.48, .040, .050, -.052], [.64, .031, .042, -.042], [.78, .016, .024, -.024], [.88, .010, .018, -.018]], {
     opt: { gill: .255, seg: [40, 14], nose: .02 }, tail: [.10, .93], lam: 1.1,
     parts(a) { a.ridge(1, .42, .50, [[0, .004, .005], [.25, .048, .02], [1, .008, .03]], 2, [3, 4]); a.ridge(1, .68, .76, [[0, .004, .01], [.25, .048, .035], [1, .008, .03]], 2, [3, 4]); a.ridge(-1, .67, .75, [[0, .004, .01], [.25, .048, .035], [1, .008, .03]], 5, [3, 4]);
@@ -85,7 +85,7 @@ fish('barracuda', { L: .95, U: .42, St: .3, sweep: .16, bank: .2, ease: .4 },
       if(id==0){float v=fract((s+abs(y-.004)*.9)*21.)-.5;c=mix(c,vec3(.09,.12,.13),(1.-smoothstep(.10,.22,abs(v)))*step(.27,s)*step(s,.86)*smoothstep(-.030,-.006,y)*.65);c*=scales(vec2(s,y),75.,.12);}else{c=mix(vec3(.25,.27,.26),vec3(.05),q.w)*rays(60.);gMir=0.;tl=.5;gl=.35;}`,
     hue: 'gMir=id==1?.1:.7*(1.-smoothstep(.2,.8,up));gl=.88;return id==1?vec3(.10,.11,.11):mix(vec3(.80,.85,.87),vec3(.09,.14,.15),smoothstep(.1,.7,up));' });
 // longfin batfish: tall silver discs that follow divers out of curiosity
-fish('batfish', { L: .42, U: .30, St: .3, sweep: .18, bank: .2, ease: .35 },
+fish('batfish', { L: .42, glide: 0.5, U: .30, St: .3, sweep: .18, bank: .2, ease: .35 },
   [[0, .010, -.02, -.055], [.05, .026, .060, -.105], [.13, .046, .190, -.185], [.26, .058, .292, -.262], [.42, .056, .318, -.288], [.58, .040, .250, -.230], [.70, .022, .130, -.125], [.79, .012, .062, -.062], [.86, .008, .060, -.060]], {
     opt: { gill: .25, seg: [30, 20] }, tail: [.13, .97],
     parts(a) { a.ridge(1, .26, .80, [[0, .01, .02], [.25, .09, .10], [.6, .30, .20], [.80, .36, .26], [.93, .16, .14], [1, .02, .03]], 2, [7, 16]); a.ridge(-1, .42, .80, [[0, .01, .02], [.3, .12, .13], [.62, .33, .24], [.80, .36, .27], [.93, .15, .14], [1, .02, .03]], 5, [7, 14]);
@@ -95,7 +95,7 @@ fish('batfish', { L: .42, U: .30, St: .3, sweep: .18, bank: .2, ease: .35 },
       if(id==0){c*=scales(vec2(s,y),60.,.08);}else{c=mix(vec3(.18,.17,.16),vec3(.02),smoothstep(.45,1.,q.w))*rays(id==1?60.:110.);gMir=.05;tl=.45;gl=.35;if(id==3||id==6)c=vec3(.95,.70,.10)*rays(40.);}`,
     hue: 'gMir=.4;return id==1?vec3(.1):vec3(.55,.58,.60);' });
 // yellowfin tuna: the fastest of the hunters round a bait ball
-fish('tuna', { L: 1.25, U: 3.2, St: .28, sweep: .16, bank: .5, bankMax: 1.0, ease: .22 },
+fish('tuna', { L: 1.25, glide: 0.3, U: 3.2, St: .28, sweep: .16, bank: .5, bankMax: 1.0, ease: .22 },
   [[0, .008, .002, -.012], [.05, .036, .036, -.042], [.14, .064, .080, -.080], [.28, .083, .112, -.110], [.42, .083, .114, -.112], [.58, .062, .088, -.086], [.72, .034, .048, -.047], [.83, .014, .020, -.020], [.93, .007, .008, -.008]], {
     opt: { gill: .235, to: .93, seg: [38, 18] }, tail: [.21, .94], env: 'THUNNI', lam: 1.15,
     parts(a, k) { a.ridge(1, .31, .50, [[0, .004, .01], [.08, .075, .035], [.35, .040, .035], [1, .006, .02]], 2, [4, 8]); a.ridge(1, .52, .62, [[0, .004, .02], [.25, .090, .09], [.42, .130, .135], [.55, .050, .08], [1, .005, .02]], 2, [5, 8]); a.ridge(-1, .57, .67, [[0, .004, .02], [.25, .090, .09], [.42, .130, .135], [.55, .050, .08], [1, .005, .02]], 5, [5, 8]);
@@ -103,19 +103,19 @@ fish('tuna', { L: 1.25, U: 3.2, St: .28, sweep: .16, bank: .5, bankMax: 1.0, eas
       a.tail([[.008, .915], [0, .92], [-.008, .915]], [[.225, 1.0], [.15, .968], [.06, .943], [0, .935], [-.06, .943], [-.15, .968], [-.225, 1.0]], [8, 14]); a.pair(3, [.070, -.004, .27], [[.018, 0], [-.012, .004]], [[-.012, .27], [-.02, .272], [-.03, .12]], [6, 5], .28, .55); a.eye(.0475, .012, .085, .0145, .5); },
     look: { pec: [.070, -.004, .27], fold: .1, eye: [.012, .085, .0145], iris: [.5, .5, .4], pupil: .55, mouth: [-.010, .06, -.2], gill: .225, stiff: .2 },
     skin: /*glsl*/`float b=smoothstep(.022,.040,y);c=mix(mix(vec3(.62,.66,.68),vec3(.80),smoothstep(0.,-.06,y)),vec3(.012,.035,.10),b);c=mix(c,vec3(.95,.62,.08),line(y-.032,.012)*.55*step(.1,s));gMir=.60*(1.-b)+.1;gl=.92;
-      if(id==0){c*=scales(vec2(s,y),110.,.05);c*=.92+.16*smoothstep(.2,.8,fract(s*30.+y*8.))*(1.-b);}else{c=(id==7||id==2||id==5?vec3(1.,.68,.03):vec3(.05,.055,.07));gMir=0.;tl=.15;gl=.6;if(id==2&&s<.52)c=vec3(.12,.13,.12);}`,
+      if(id==0){c*=scales(vec2(s,y),110.,.05);c*=.92+.16*smoothstep(.2,.8,fract(s*30.+y*8.))*(1.-b);}else{c=(id==7||id==2||id==5?vec3(.86,.56,.05):vec3(.05,.055,.07));gMir=0.;tl=.15;gl=.6;if(id==2&&s<.52)c=vec3(.12,.13,.12);}`,
     hue: 'gMir=.55*(1.-smoothstep(.1,.5,up));gl=.9;return id==1?vec3(.04):mix(vec3(.72,.76,.78),vec3(.012,.035,.10),smoothstep(.1,.45,up));' });
 // bumphead parrotfish: more than a metre long, they travel in herds and break the coral loudly
-fish('bumphead', { L: 1.05, U: .55, St: .3, sweep: .18, bank: .2, ease: .45 },
+fish('bumphead', { L: 1.05, glide: 0.45, U: .55, St: .3, sweep: .18, bank: .2, ease: .45 },
   [[0, .030, -.010, -.060], [.025, .046, .060, -.086], [.055, .058, .150, -.104], [.10, .074, .192, -.125], [.18, .092, .196, -.152], [.32, .100, .192, -.178], [.47, .092, .176, -.172], [.61, .068, .138, -.136], [.73, .043, .096, -.096], [.81, .029, .076, -.076], [.87, .016, .076, -.076]], {
     opt: { gill: .245, seg: [44, 24], nose: .035 }, tail: [.15, .98],
     parts(a) { a.ridge(1, .28, .80, [[0, .008, .01], [.05, .036, .02], [.4, .044, .025], [.85, .050, .04], [.96, .044, .045], [1, .012, .02]], 2, [3, 18]); a.ridge(-1, .54, .80, [[0, .008, .01], [.12, .036, .02], [.8, .046, .04], [1, .012, .02]], 5, [3, 10]);
       a.tail([[.070, .845], [0, .855], [-.070, .845]], [[.150, 1.0], [.09, .985], [.03, .978], [-.03, .978], [-.09, .985], [-.150, 1.0]], [5, 12]); a.pair(3, [.092, -.010, .27], [[.036, .0], [0, -.008], [-.036, .0]], [[.060, .17], [.035, .21], [-.02, .185], [-.055, .12], [-.06, .05]], [5, 9], .8, -.35); a.pair(6, [.034, -.165, .30], [[.012, 0], [-.012, .01]], [[-.02, .13], [-.055, .10]], [3, 3], .25, .15); a.eye(.076, .062, .130, .0125, .6); },
     look: { pec: [.092, -.010, .27], eye: [.062, .130, .0125], iris: [.65, .35, .10], pupil: .5, mouth: [-.040, .030, -.2], gill: .245, row: .2 },
-    skin: /*glsl*/`vec4 z=noid(M+t.w,3.,D/LEN),z2=noid(M*1.7+t.w,9.,D/LEN);c=mix(vec3(.11,.25,.21),vec3(.23,.38,.31),z.r);c=mix(c,vec3(.10,.17,.16),smoothstep(.45,.8,s)*.6);
-      if(id==0){float hd=smoothstep(.13,.05,s-.03*z.b);c=mix(c,mix(vec3(.62,.38,.36),vec3(.74,.60,.50),z2.g),hd*smoothstep(-.10,.05,y)*.9);c=mix(c,vec3(.85,.86,.78),smoothstep(.032,.026,s)*smoothstep(-.08,-.05,y)*smoothstep(.01,-.015,y));c*=scales(vec2(s,y),21.,.22)*(.85+.3*z2.r);gl=.5;c=mix(c,c*vec3(1.2,1.1,.9),smoothstep(.2,.5,z.a)*.5);}
+    skin: /*glsl*/`vec4 z=noid(M+t.w,3.,D/LEN),z2=noid(M*1.7+t.w,9.,D/LEN);c=mix(vec3(.105,.170,.140),vec3(.200,.265,.215),z.r);c=mix(c,vec3(.085,.120,.115),smoothstep(.45,.8,s)*.6);
+      if(id==0){float hd=smoothstep(.13,.05,s-.03*z.b);c=mix(c,mix(vec3(.46,.29,.26),vec3(.56,.44,.36),z2.g),hd*smoothstep(-.10,.05,y)*.9);c=mix(c,vec3(.85,.86,.78),smoothstep(.032,.026,s)*smoothstep(-.08,-.05,y)*smoothstep(.01,-.015,y));c*=mix(1.,scales(vec2(s,y),21.,.16),.55)*(.72+.55*z2.r);gl=.42;c=mix(c,c*vec3(1.2,1.1,.9),smoothstep(.2,.5,z.a)*.5);}
       else{c=mix(c,vec3(.09,.16,.17),.5)*rays(70.);tl=.35;gl=.35;}`,
-    hue: 'return mix(vec3(.28,.42,.36),vec3(.12,.24,.20),smoothstep(-.4,.6,up));' });
+    hue: 'return mix(vec3(.23,.30,.25),vec3(.10,.16,.135),smoothstep(-.4,.6,up));' });
 // reef sharks of dive 0 in the coat of school.js: grey reef shark = without the black tips
 SP.shark = { spec: { ...SHARK, ease: .5 }, build: G0.shark, mat: (ctx) => coat(ctx, SHARK, { pec: [.052, -.040, .262], eye: [.006, .072, .0098], iris: [.15, .14, .10], pupil: .22, stiff: .15, lam: .95, env: 'SUBCAR', mouth: [0, 0, 0], gill: -1, fold: 0, eyes: 'c=mix(c,vec3(.004),1.-smoothstep(.12,.2,abs(e.y)));' }, SKIN0.shark) };
 
@@ -144,7 +144,7 @@ SP.whaleshark = { spec: WS,
     const L = WS.L, a = anatomy(L, [[0, .058, .012, -.014, 3.2], [.012, .074, .022, -.026, 3], [.05, .088, .036, -.042, 2.7], [.10, .095, .050, -.056, 2.4], [.18, .100, .070, -.070, 2.2], [.28, .100, .088, -.078], [.40, .088, .086, -.070], [.52, .066, .068, -.054], [.64, .044, .046, -.036], [.74, .028, .030, -.024], [.80, .020, .026, -.020], [.86, .013, .056, .006], [.93, .007, .110, .072], [.985, .003, .152, .138]], k, { to: .985, nose: .015, tail: .02, seg: [72, 40], crowd: 0,
       disp: (s, A) => { const u = Math.sin(A), lim = smooth(.10, .2, s) * (1 - smooth(.72, .84, s)); let d = 0; for (const h of [.42, .68, .93]) d += Math.exp(-(((u - h) / .035) ** 2)) * .05; return (d * lim - (u > -.12 && u < .02 && s < .02 ? .10 : 0)); } });
     a.P.push(veil(L, { id: 1, seg: [n(9, k, 3), n(18, k, 6)], thick: .012, base: [[.016, .78], [.036, .84], [.074, .895], [.112, .945], [.146, .985]], top: [[-.125, .915], [-.050, .872], [.020, .905], [.080, .955], [.120, .985], [.160, 1.0]] }), veil(L, { id: 1, seg: [n(3, k, 1), n(10, k, 3)], thick: .012, base: [[.022, .785], [.056, .85], [.105, .92], [.146, .985]], top: [[.036, .78], [.090, .85], [.150, .925], [.178, 1.0]] }));
-    a.ridge(1, .44, .53, [[0, .004, .01], [.2, .046, .035], [.36, .084, .060], [.5, .070, .062], [.8, .022, .05], [1, .006, .055]], 2, [8, 12]); a.ridge(1, .66, .70, [[0, .003, .01], [.4, .030, .03], [1, .005, .04]], 2, [4, 5]); a.ridge(-1, .66, .70, [[0, .003, .01], [.4, .030, .03], [1, .005, .04]], 5, [4, 5]);
+    a.ridge(1, .44, .555, [[0, .004, .01], [.2, .044, .030], [.42, .092, .060], [.55, .091, .070], [.68, .062, .064], [.85, .024, .052], [1, .006, .050]], 2, [8, 12]); a.ridge(1, .66, .70, [[0, .003, .01], [.4, .030, .03], [1, .005, .04]], 2, [4, 5]); a.ridge(-1, .66, .70, [[0, .003, .01], [.4, .030, .03], [1, .005, .04]], 5, [4, 5]);
     for (const [x, y, s, sp, id, w] of [[.082, -.045, .255, .95, 3, 1], [.044, -.045, .54, .85, 6, .4]]) { const p = place(veil(L, { id, at: s, flex: 1, thick: .014, seg: [n(12, k, 4), n(9, k, 3)], base: [[0, .44], [0, .50], [0, .56]], top: [[-.165 * w, .565], [-.172 * w, .595], [-.150 * w, .61]] }), { rot: [0, 0, sp], move: [x * L, y * L, (.5 - s) * L] }); a.P.push(p, mirror(p)); }
     a.eye(.0860, -.004, .040, .0055, .6);
     // five gill slits stand as folds; remoras under the belly
@@ -152,9 +152,9 @@ SP.whaleshark = { spec: WS,
   },
   mat: (ctx) => coat(ctx, WS, { pec: [.082, -.045, .255], fold: 0, eye: [-.004, .040, .0055], iris: [.10, .10, .10], pupil: .6, stiff: .12, lam: 1.05, mouth: [9, 0, 0], gill: -1 }, /*glsl*/`
     vec4 z=noid(M+t.w,1.3,D/LEN),z2=noid(M,7.,D/LEN);float up=smoothstep(-.046,-.026,y);if(id==1||id==2||id==5)up=1.;if(id==3||id==6)up=smoothstep(-.2,.2,nrm(N).y);
-    vec3 dark=mix(vec3(.050,.068,.080),vec3(.10,.125,.140),z.r);float w=atan(M.x,y+.02);
-    vec2 u=id==0?vec2(s*34.,w*4.4):vec2(M.z*34.,(y+M.x)*34.);float bar=0.,row=0.;
-    if(id==0){float hs=smoothstep(.20,.12,s);u*=mix(1.,1.9,hs);float f=fract(u.x)-.5;row=1.-smoothstep(.05,.10,abs(f));vec2 g=vec2(u.x+.5,u.y);vec2 e=fract(g)-.5+(h31(dot(floor(g),vec2(1.,37.))+3.).xy-.5)*.28;float sp=1.-smoothstep(.15,.21,length(e*vec2(1.,.95)));c=mix(dark,vec3(.70,.74,.70),max(sp*.95,row*.42*(1.-hs))*(.65+.35*z.g));}
+    vec3 dark=mix(vec3(.070,.084,.090),vec3(.135,.152,.156),z.r);float w=atan(M.x,y+.02);
+    vec2 u=id==0?vec2(s*34.,w*4.4):vec2(M.z*46.,(y+M.x)*46.);float bar=0.,row=0.;
+    if(id==0){float hs=smoothstep(.20,.12,s);u*=mix(1.,2.4,hs);float f=fract(u.x)-.5;row=1.-smoothstep(.05,.10,abs(f));vec2 g=vec2(u.x+.5,u.y);vec2 e=fract(g)-.5+(h31(dot(floor(g),vec2(1.,37.))+3.).xy-.5)*.28;float sp=1.-smoothstep(.15,.21,length(e*vec2(1.,.95)));c=mix(dark,vec3(.70,.74,.70),max(sp*.95,row*.42*(1.-hs))*(.65+.35*z.g));}
     else{vec2 e=fract(u)-.5+(h31(dot(floor(u),vec2(1.,37.))+3.).xy-.5)*.4;c=mix(dark,vec3(.66,.70,.67),(1.-smoothstep(.16,.24,length(e)))*.85);}
     c=mix(vec3(.72,.74,.72),c,up);c*=.86+.28*z2.g;gl=.35;
     if(id==0){for(int i=0;i<5;i++){float g=line(s-.175-.015*float(i)-.015*y,.0022)*step(-.040,y)*step(y,.035);c*=1.-.75*g;}c=mix(c,vec3(.008,.010,.012),line(y+.004,.0045)*smoothstep(.030,.012,s));}
@@ -191,13 +191,13 @@ void main(){vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,
   SKIN
   c*=.86+.28*b.g;float nv=1.-sat(dot(n,V)),ov=smoothstep(.35,.9,-V.y);c*=1.-.35*ov*(1.-top);gRim=1.25;gCau=1.3;o=vec4(shade(c*t.rgb,P,n,V,g,tl,wUp*(.20*nv*nv*smoothstep(-.1,.8,n.y)+.6*ov*sq(sq(nv)))),1);}`;
 const ray = (name, spec, model, skin) => { SP[name] = { spec, hz: spec.hz, build: (k) => merge(rayBody(k, model)), mat: (ctx) => ctx.mat({ swarm: true, vs: RAY_V, fs: RAY_F.replace('SKIN', skin), defs: `#define LEN ${model.L.toFixed(3)}\n#define HALF ${model.wing[model.wing.length - 1][0].toFixed(3)}\n#define AMP ${spec.amp.toFixed(3)}` }) }; };
-ray('eagleray', { L: 1.15, U: 1.0, amp: .34, bank: .5, bankMax: .6, ease: .35, hz: (u) => .28 + .16 * u }, { L: 1.15, tail: [-.50, 2.6, .022],
+ray('eagleray', { L: 1.15, glide: 0.75, U: 1.0, amp: .34, bank: .5, bankMax: .6, ease: .35, hz: (u) => .28 + .16 * u }, { L: 1.15, tail: [-.50, 2.6, .022],
   wing: [[0, .44, -.52, .125, .095], [.10, .46, -.50, .120, .090], [.20, .36, -.42, .092, .070], [.32, .285, -.30, .060, .044], [.50, .19, -.21, .035, .025], [.70, .02, -.20, .018, .013], [.86, -.16, -.27, .008, .006], [.95, -.30, -.33, .002, .002]],
   head: (k) => { const h = loft({ len: .42, id: 2, seg: [n(20, k, 7), n(16, k, 7)], nose: .08, tail: .05, keys: [[0, .030, .000, -.022, 2.4], [.15, .060, .030, -.034, 2.4], [.35, .085, .078, -.050], [.6, .110, .105, -.070], [.85, .120, .110, -.080], [1, .10, .09, -.07]] }); for (let v = 0; v < h.p.length; v += 3) h.p[v + 2] += .44; for (let v = 0; v < h.q.length; v += 4) h.q[v] = .1; const e = ball({ r: .018, sub: 1, id: 5, at: [.098, .012, .46], s: .1 }), pl = []; for (const s of [1, -1]) pl.push(place(veil(1.15, { id: 4, at: .9, flex: 0, seg: [3, 4], thick: .01, base: [[0, .0], [0, .09]], top: [[-.01, .05], [-.01, .14]] }), { rot: [0, 0, s * 1.2], move: [s * .05, 0, -.98 + .57] })); return [h, e, mirror(e), ...pl]; } },
   /*glsl*/`{vec3 dark=mix(vec3(.030,.036,.050),vec3(.075,.080,.095),a.r),pale=mix(vec3(.74,.75,.74),vec3(.86),b.r);vec2 u=M.xz*vec2(11.5,11.5)+vec2(.5*mod(floor(M.z*11.5),2.),0.);vec3 h=h31(dot(floor(u),vec2(1.,61.))+t.w*17.);vec2 e=fract(u)-.5+(h.xy-.5)*.42;float r=length(e),w=.14+.12*h.z,ring=1.-smoothstep(.05,.09,abs(r-w*1.25)),dot1=1.-smoothstep(w,w+.05,r),far1=smoothstep(.30,-.1,M.z);
   c=mix(pale,mix(dark,vec3(.80,.82,.80),mix(dot1,ring,far1*step(.45,h.z))*smoothstep(.98,.80,q.w)*(id==1||id==5?0.:1.)*(1.-smoothstep(.10,.30,px*11.5)*.6)),top);if(id==2)c=mix(c,vec3(.45,.42,.38),smoothstep(.60,.72,M.z)*.6);if(id==5){c=vec3(.01);g=1.2;}if(id==1)c=vec3(.02);
   if(id==0){float e2=0.;for(int i=0;i<5;i++){float d=abs(M.z-.20+.055*float(i));e2=max(e2,(1.-smoothstep(.003,.009,d))*step(.07,abs(M.x))*step(abs(M.x),.15));}c=mix(c,vec3(.10),e2*(1.-top)*.8);}}`);
-ray('mobula', { L: 1.05, U: 1.15, amp: .42, bank: .6, bankMax: .7, ease: .3, hz: (u) => .35 + .22 * u }, { L: 1.05, tail: [-.42, .95, .015],
+ray('mobula', { L: 1.05, glide: 0.6, U: 1.15, amp: .42, bank: .6, bankMax: .7, ease: .3, hz: (u) => .35 + .22 * u }, { L: 1.05, tail: [-.42, .95, .015],
   wing: [[0, .40, -.44, .085, .066], [.14, .41, -.42, .080, .062], [.24, .36, -.33, .058, .044], [.42, .29, -.22, .034, .026], [.66, .12, -.19, .018, .013], [.88, -.10, -.27, .007, .005], [1.02, -.33, -.37, .002, .001]],
   head: (k) => { const h = fin({ id: 2, len: 1.05, at: .1, thick: .012, tip: .5, seg: [n(8, k, 3), n(5, k, 2)], flex: 0, lead: [[.155, .03, .34], [.160, .035, .44], [.150, .02, .54]], trail: [[.155, -.03, .33], [.160, -.035, .43], [.150, -.02, .545]] }), e = ball({ r: .015, sub: 1, id: 5, at: [.188, .004, .37], s: .1 }); return [h, mirror(h), e, mirror(e)]; } },
   /*glsl*/`{vec3 dark=mix(vec3(.040,.036,.034),vec3(.085,.075,.066),a.r);float sh=smoothstep(.05,-.02,abs(M.z-.26+.35*abs(M.x))-.05)*smoothstep(.12,.2,abs(M.x))*smoothstep(.62,.4,abs(M.x));c=mix(mix(vec3(.72,.72,.70),vec3(.35),smoothstep(.75,1.,q.w)),mix(dark,vec3(.20,.18,.16),sh*.6),top);if(id==5){c=vec3(.01);g=1.2;}

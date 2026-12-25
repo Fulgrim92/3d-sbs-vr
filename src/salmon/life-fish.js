@@ -60,7 +60,7 @@ float line(float d,float w){float a=px/LL;return 1.-smoothstep(w,w+max(a,w*.5),a
 void main(){
   gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),s=q.x,y=M.y,rip=t.x,gl=.62,tl=.06;px=pix(D);vec3 em=vec3(0);vec3 off=vec3(t.w*7.,t.w*3.,0.);
   vec4 a=noid(M+off,2.2,D/LL),b=noid(M+off,9.,D/LL),g=noid(M*vec3(1.,1.,.6)+off,34.,D/LL);
-  if(id==4){vec2 e=(vec2(y,.5-M.z)-EYE.xy)/EYE.z;float r=length(e);gl=1.;c=mix(vec3(.003),mix(vec3(.55,.52,.40),vec3(.42,.34,.12),rip)*(.6+.5*sat(e.x*.5+.5)),smoothstep(.52,.62,r));c=mix(c,vec3(.03),smoothstep(.84,1.,r));}
+  if(id==4){vec2 e=(vec2(y,.5-M.z)-EYE.xy)/EYE.z;float r=length(e);gl=1.;c=mix(vec3(.003),mix(vec3(.36,.35,.27),vec3(.19,.145,.060),rip)*(.6+.5*sat(e.x*.5+.5)),smoothstep(.56,.66,r));c=mix(c,vec3(.03),smoothstep(.84,1.,r));}
   else{
     // scales in rows; they tilt the light a little and fade before they get finer than a pixel
     vec2 u=vec2(s,y)*62.;u.x+=.5*mod(floor(u.y),2.);vec2 k=fract(u)-.5;float w=(1.-smoothstep(.08,.45,px/LL*62.))*float(id==0)*smoothstep(.19,.24,s),sc=length(k+vec2(.22,0.))*1.5;w*=1.-.72*smoothstep(.3,.9,rip);n=nrm(n+w*.10*(vec3(0.,k.y,-k.x)+(h11(dot(floor(u),vec2(1.,57.)))-.5)*.5));
@@ -76,22 +76,22 @@ void main(){
     vec3 grn=mix(vec3(.115,.130,.066),vec3(.040,.052,.027),smoothstep(-.25,.55,an+(b.r-.5)*.5))*(.65+.7*blot);grn=mix(grn,vec3(.36,.35,.27),smoothstep(-.30,-.75,an)*(BUCK==1?.75:.55));
     float hd=smoothstep(GILL-.012,GILL+.014,s-.030*(1.-2.*an*an)+(b.b-.5)*.022+.02*smoothstep(.4,1.,an));vec3 riv=mix(grn,red,hd);
     // worn skin: pale scars and a little white fungus on the old ones, most on the edges of the back and the tail root
-    float wear=smoothstep(.60,.78,b.a*.6+g.g*.4+.10*old+.10*smoothstep(.6,.9,s)-.05);riv=mix(riv,vec3(.36,.33,.28),wear*step(.45,old)*.55);
-    // half way there: olive bronze with dull red bars, as chum salmon wear it
-    vec3 half1=mix(vec3(.21,.195,.125),vec3(.075,.082,.047),back)*(.7+.6*blot);half1=mix(half1,vec3(.175,.050,.038),smoothstep(.45,.75,.5+.5*sin(s*34.+a.b*7.+t.w*9.)+(a.r-.5)*.8)*smoothstep(.9,.2,abs(an))*smoothstep(.22,.3,s));
+    float wear=smoothstep(.60,.72,a.g*.62+g.g*.26+.09*smoothstep(.62,.9,s)+.05*smoothstep(.5,.9,an));riv=mix(riv,vec3(.30,.26,.21),wear*step(.55,old)*.50);
+    // half way there: the silver has gone dull, rose brown flanks under an olive back
+    vec3 half1=mix(mix(vec3(.235,.150,.115),vec3(.185,.090,.066),smoothstep(-.7,.1,an)),vec3(.072,.076,.048),smoothstep(.0,.62,an+(a.r-.5)*.5))*(.68+.64*blot);half1=mix(half1,mix(vec3(.24,.235,.17),vec3(.070,.082,.048),smoothstep(-.35,.4,an)),1.-hd);
     c=rip<.5?mix(sea,half1,smoothstep(.0,.5,rip+(a.g-.5)*.3*step(.02,rip))):mix(half1,riv,smoothstep(.5,.95,rip));
     float mir=(1.-back)*(1.-smoothstep(.05,.45,rip));
     if(id==0||id==9){
-      vec3 R=reflect(-V,n);em=mirrorOf(P,R)*mir*.50*(.65+.7*b.r)*(1.-smoothstep(-.55,-.95,an)*.6);
+      vec3 R=reflect(-V,n);em=mirrorOf(P,R)*mir*.50*(1.-.8*smoothstep(.86,.905,s))*(.65+.7*b.r)*(1.-smoothstep(-.55,-.95,an)*.6);
       c*=1.-w*.20*smoothstep(.5,.95,sc);
       if(id==0){
         c*=1.-.7*line(y-MOUTH.x-(s-MOUTH.y)*MOUTH.z-.010*sin(s*30.),.0022)*step(s,MOUTH.y)*float(BUCK==0);
         // roof of the mouth in the gap of a hooked jaw
         if(BUCK==1)c=mix(c,vec3(.20,.105,.085),smoothstep(-.62,-.80,an)*smoothstep(.175,.150,s)*.9);
         // edge of the gill cover with its shadow, the plate in front of it, cheek below the eye
-        float gi=s-GILL-.030*(1.-2.*an*an),ga=1.-an*an;c*=1.-.62*line(gi-.002,.0034)*ga;c*=1.+.22*line(gi+.007,.004)*ga;c*=1.-.26*line(gi+.052+.02*an,.0022)*smoothstep(.55,.2,abs(an+.1));
+        float gi=s-GILL-.030*(1.-2.*an*an),ga=1.-an*an;c*=1.-.45*line(gi-.002,.0026)*ga*(.5+.5*b.g);c*=1.+.14*line(gi+.007,.004)*ga;c*=1.-.26*line(gi+.052+.02*an,.0022)*smoothstep(.55,.2,abs(an+.1));
         vec2 e=vec2(y-EYE.x,s-EYE.y)/EYE.z;float re=length(e);c*=1.-.35*smoothstep(1.6,1.0,re);c=mix(c,vec3(.01),smoothstep(.0045,.0025,length(vec2(y-EYE.x-.003,s-EYE.y*.52)))*.8);
-        c*=1.-.35*line(y-.004-.03*smoothstep(.45,.2,s),.0014)*smoothstep(GILL+.03,GILL+.06,s);
+        c*=1.-.18*line(y-.004-.03*smoothstep(.45,.2,s),.0011)*smoothstep(GILL+.03,GILL+.06,s);
         // wrinkles and pores of the skin tilt the light
         float dt=(1.-smoothstep(.004,.016,px/LL))*smoothstep(.3,.9,rip);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.30*dt);c*=1.+(g.a-.5)*.5*dt;
       }
@@ -101,7 +101,7 @@ void main(){
     else{float r=smoothstep(.18,.55,px/(.10*LL)*46.*.16),ry=q.y*46.*(id==1?1.5:1.);c=id==1||id==2||id==7?mix(mix(vec3(.10,.125,.12),vec3(.20,.225,.215),q.w),half1,step(.02,rip)*.8):mix(vec3(.42,.44,.42),vec3(.26,.26,.20),rip);
       // ripe: back, fat, anal and belly fins dusky red, tail and breast fins olive brown; edges worn pale
       vec3 fr=id==1||id==3?vec3(.085,.075,.045):mix(vec3(.170,.040,.030),vec3(.080,.045,.030),q.w*.8);if(id==1)fr=mix(red*.8,fr,smoothstep(.0,.30,q.w));fr*=.6+.8*b.g;
-      c=mix(c,fr,smoothstep(.6,1.,rip));c=mix(c,vec3(.40,.38,.33),smoothstep(.90,.99,q.w+(g.r-.5)*.16)*smoothstep(.7,1.,rip)*(.3+.5*old));
+      c=mix(c,fr,smoothstep(.6,1.,rip));c=mix(c,vec3(.30,.26,.21),smoothstep(.93,1.,q.w+(g.r-.5)*.16)*smoothstep(.7,1.,rip)*.6*old);
       c*=mix(.60+.50*pow(sat(.5+.5*sin(ry)),1.5),.9,r);tl=.45;gl=.35;n=facing(n,V);gRim=.8;em=mirrorOf(P,reflect(-V,n))*mir*.10;}
     c*=t.z;em*=t.z;
   }
