@@ -79,7 +79,7 @@ sub('ocean/core.js',"vec3 rayN(vec2 n){return normalize(uF.xyz+uR.xyz*((n.x-uP.x
 # skies on one big triangle: the direction is worked out in every pixel, not between the corners
 for f in glob.glob(D+'/src/*/*.js'):
     s=open(f).read()
-    if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if 'ocean' not in f else s)
+    if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if '/src/ocean/' not in f else s)
     elif '*uU.w' in s and not f.endswith(('core.js','water.js')): print('look at',f,': it works with uU.w itself')
 sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
 sub('ocean/water.js',"vec3 d=normalize(r),e=eyeP();float dep","vec3 d=rayF(),e=eyeD(d);float dep") # the surface from below: the direction of the pixel itself, a net of directions no longer fits the bent faces
