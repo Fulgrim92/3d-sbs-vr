@@ -43,7 +43,7 @@ void main(){
   else if(id==3){c=mix(vec3(.56,.52,.36),vec3(.36,.41,.37),smoothstep(.29,.25,z));gl=.35;}
   else{
     vec3 br=mix(vec3(.062,.040,.026),vec3(.085,.058,.038),h11(floor(z*60.)));float cut=.118+.010*sin(atan(M.y,abs(M.x))*3.);
-    if(id==0){c=mix(br,vec3(.80,.78,.73),smoothstep(-.004,.004,-(M.y+.012))*smoothstep(cut+.002,cut-.002,z));c=mix(c,vec3(.34,.38,.33),max(smoothstep(.247,.253,z),smoothstep(.0115,.0085,length(vec2(z-.247,M.y-.024)))));}
+    if(id==0){c=mix(br,vec3(.80,.78,.73),smoothstep(-.004,.004,-(M.y+.012))*smoothstep(cut+.002,cut-.002,z));c=mix(c,vec3(.15,.165,.15),max(smoothstep(.247,.253,z),smoothstep(.0115,.0085,length(vec2(z-.247,M.y-.024)))));}
     else if(id==7)c=mix(br,br*.75,under);
     else{c=br;float ax=abs(R.z);if(under>.5){float w=smoothstep(.05,.09,ax)*smoothstep(.43,.36,ax);c=mix(br*1.1,vec3(.72,.70,.65),(id==4||id==9)?w*smoothstep(.150,.118,z-(id==4?0.:.0)):id==5?w*smoothstep(.72,.45,q.x)*.8:0.);}}
   }
@@ -57,7 +57,7 @@ void main(){
   if(feath){c*=1.-.28*smoothstep(.15,1.,abs(q.y))-.10*under;tl=(SP==2?.75:.30)*thin(q.y);n=facing(n,V);n=nrm(n+V*.25);gRim=.35;}
   else if(id==0||id==4){float S=SP==0?1.:SP==1?.8:2.2;vec2 u=id==4?vec2(M.x*70.,q.y*7.)*vec2(S,1.):vec2(atan(M.y,abs(M.x))*6.,(.3-z)*70.*S);vec3 f=plume(u+9.);float k=1.-smoothstep(.0012/S,.005/S,px);c*=1.-k*(SP==2?.07:.17)*smoothstep(.7,1.,f.x);n=roof(n,f,k*(SP==2?.06:.14));n=facing(n,V);gRim=.5;}
   else n=facing(n,V);
-  if(SP==2)c*=mix(vec3(1.),vec3(1.10,1.,.90),smoothstep(.3,-.3,dot(n,L_SUN))); // white in the shade: a little less blue than sea and sky make it
+  c*=mix(vec3(1.),vec3(1.14,1.,.88),smoothstep(.3,-.3,dot(n,L_SUN))*smoothstep(.3,.6,c.b)); // white in the shade: a little less blue than sea and sky make it
   o=vec4(shade(c,P,n,V,gl,tl,vec3(0)),1);
 }`;
 export function flock(ctx, kind, n, jobs, dist, cap = []) {
