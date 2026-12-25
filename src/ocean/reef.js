@@ -965,18 +965,18 @@ export function create(ctx) {
   jobs.push(() => { vox = tg.list = null; for (let c = 0; c < NS; c++) { const o = c * 6; if (box[o] > box[o + 3]) continue; let r = 0; for (let j = 0; j < 3; j++) { ball4[c * 4 + j] = (box[o + j] + box[o + 3 + j]) / 2; r += (box[o + 3 + j] - box[o + j]) ** 2; } ball4[c * 4 + 3] = Math.sqrt(r) / 2 + .1; } });
 
   // ---- every frame: which stretches are in view, at which level, and the runs of the index lists that show them
-  const lev = new Uint8Array(NS), to = new Uint8Array(NS), vis = new Uint8Array(NS), runs = new Int32Array(900); let quality = ctx.quality, snap = true, turn = 1;
+  const lev = new Uint8Array(NS), to = new Uint8Array(NS), vis = new Uint8Array(NS), runs = new Int32Array(900), runAt = new Float32Array(450), eye = new Float32Array(3); let quality = ctx.quality, snap = true, turn = 1;
   // stretches with vis = want, at the level in A, go to the meshes of a pool; gap = how many indices of hidden stretches may be drawn along to save a draw
   function show(pool, at, A, want, gap) {
-    let n = 0; for (let l = 0; l < 3; l++) { const T = at[l]; let s = -1, e = 0; for (let c = 0; c < NS; c++) { const a = T[c], b = T[c + 1]; if (a == b) continue; const v = vis[c];
-      if (v && (!want || v == want) && A[c] == l) { if (s >= 0 && a - e > gap) { runs[n++] = s; runs[n++] = e; s = -1; } if (s < 0) s = a; e = b; } else if (v && s >= 0) { runs[n++] = s; runs[n++] = e; s = -1; } }
-      if (s >= 0) { runs[n++] = s; runs[n++] = e; } }
+    let n = 0; for (let l = 0; l < 3; l++) { const T = at[l]; let s = -1, e = 0, m = 1e9; for (let c = 0; c < NS; c++) { const a = T[c], b = T[c + 1]; if (a == b) continue; const v = vis[c];
+      if (v && (!want || v == want) && A[c] == l) { if (s >= 0 && a - e > gap) { runAt[n >> 1] = m; runs[n++] = s; runs[n++] = e; s = -1; } if (s < 0) { s = a; m = 1e9; } e = b; const k = c * 4; m = Math.min(m, Math.hypot(ball4[k] - eye[0], ball4[k + 1] - eye[1], ball4[k + 2] - eye[2]) - ball4[k + 3] * .5); } else if (v && s >= 0) { runAt[n >> 1] = m; runs[n++] = s; runs[n++] = e; s = -1; } }
+      if (s >= 0) { runAt[n >> 1] = m; runs[n++] = s; runs[n++] = e; } }
     if (n > pool.length * 2 && gap < 1e8) return show(pool, at, A, want, gap * 3 + 900);
-    for (let i = 0; i < pool.length; i++) { const o = pool[i], on = i * 2 < n; o.visible = on; if (on) { const r = o.geometry.drawRange, last = i == pool.length - 1; r.start = runs[i * 2]; r.count = runs[last && n > pool.length * 2 ? n - 1 : i * 2 + 1] - r.start; } }
+    for (let i = 0; i < pool.length; i++) { const o = pool[i], on = i * 2 < n; o.visible = on; if (on) { o.renderOrder = (o.userData.base ??= o.renderOrder) + cl(runAt[i] / 40, 0, .9); const r = o.geometry.drawRange, last = i == pool.length - 1; r.start = runs[i * 2]; r.count = runs[last && n > pool.length * 2 ? n - 1 : i * 2 + 1] - r.start; } }
   }
   const ZERO = new Uint8Array(NS);
   function update(dt, time, cam) {
-    if (!parts[2].ready) return; const d0 = REACH[0] * (quality < .5 ? .3 : quality < .8 ? .65 : 1), d1 = REACH[1] * (quality < .5 ? .45 : quality < .8 ? .75 : 1), idle = turn >= 1 || snap; let any = 0;
+    if (!parts[2].ready) return; eye[0] = cam[0]; eye[1] = cam[1]; eye[2] = cam[2]; const d0 = REACH[0] * (quality < .5 ? .3 : quality < .8 ? .65 : 1), d1 = REACH[1] * (quality < .5 ? .45 : quality < .8 ? .75 : 1), idle = turn >= 1 || snap; let any = 0;
     if (!idle) { turn += dt / 1.1; if (turn >= 1) for (let c = 0; c < NS; c++) lev[c] = to[c]; }
     for (let c = 0; c < NS; c++) {
       const k = c * 4, r = ball4[k + 3]; if (r < 0) { vis[c] = 0; continue; } const v = inView(cam, ball4[k], ball4[k + 1], ball4[k + 2], r) ? 1 : 0;
