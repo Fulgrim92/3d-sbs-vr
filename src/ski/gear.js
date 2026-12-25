@@ -15,7 +15,7 @@ void main(){int k=partId(part)*3;vec4 p=vec4(position,1);P=vec3(dot(B[k],p),dot(
   c=color.rgb;g=color.a;q=position+float(k)*.37;gl_Position=proj(P);}`;
 const F = /*glsl*/`in vec3 P,N,c,q;in float g;
 void main(){vec3 V=normalize(eyeP()-P),n=normalize(N);float cloth=step(g,.3),D=length(eyeP()-P);
-  vec3 w=noid(q,1.3,D).rgb-.5,f=noid(q,9.,D).rgb-.5;n=normalize(n+(w*.55+f*.30)*cloth+f*.05);
+  vec3 w=noid(q,1.3,D).rgb-.5,f=noid(q,9.,D).rgb-.5;n=normalize(n+((w+(noid(q*vec3(1.,1.,2.6),3.4,D).rgb-.5)*.8)*.85+f*.30)*cloth+f*.05);
   // powder that settled on it
   float s=smoothstep(.60,.72,noid(q,3.1,D).r*.70+noid(q,13.,D).g*.42+.22*n.y-.20-.03*cloth)*.8;
   gWrap=.12*cloth+.2*s;gAO=.55+.45*sat(n.y+.6);gRim=.5;

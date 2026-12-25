@@ -26,17 +26,19 @@ void main(){
   vec4 l=L[int(position.y+.5)];vec2 i=position.xz;
   // near its edge every ring takes on the shape of the next one
   float e=max(abs(l.x+i.x*l.z-G.x),abs(l.y+i.y*l.z-G.z))/(l.z*HALF),k=smoothstep(.72,.93,e);i-=fract(i*.5)*2.*k;
-  vec2 p=l.xy+i*l.z;float h=land(p);if(l.z<.2)h+=trackH(p);
+  vec2 p=l.xy+i*l.z;float h=land(p);if(l.z<.3)h+=trackH(p);
   P=vec3(p.x,h,p.y);far=l.z;gl_Position=proj(P);
 }`;
 const F_SNOW = GLSL_TRACK + /*glsl*/`in vec3 P;in float far;uniform sampler2D tNN,tNM,tNF,tD;
+// a map seen at a slant: one or two looks along the long side a of what the pixel covers (in dots), m = its short side
+vec4 two(sampler2D t,vec2 p,vec2 s,vec2 a,float m){float L=length(a),l=log2(max(max(m,L*.45),1e-4));return L<1.2?textureLod(t,p*s,l):(textureLod(t,(p+a*.27)*s,l)+textureLod(t,(p-a*.27)*s,l))*.5;}
 void main(){
   vec2 q=vec2(P.x-midX(P.z),P.z),k=which(q);vec3 e=eyeP()-P;float D=length(e);vec3 V=e/D;
   // what one pixel covers of the ground, from the distance and the slant alone, so that it is the same on both sides of an edge between two faces of the film
   float w0=pix(D),nv0=max(abs(dot(normalize(cross(dFdx(P),dFdy(P))),V)),.05);vec2 hd=normalize(e.xz+vec2(1e-5,0)),dx=vec2(hd.y,-hd.x)*w0,dz=hd*w0/nv0;float mz=.273*cos(P.z*.0105)+.2772*cos(P.z*.0231+1.1);
-  vec2 u=(q-BF.xy)*BF.w+.5,gx=vec2(dx.x-mz*dx.y,dx.y),gz=vec2(dz.x-mz*dz.y,dz.y);vec4 a=vec4(0);
-  if(k.x<1.){vec2 sf=1./vec2(BFS),sm=1./vec2(BMS);if(k.y<1.)a=textureGrad(tNF,u*sf,gx*BF.w*sf,gz*BF.w*sf);if(k.y>0.)a=mix(a,textureGrad(tNM,((q-BM.xy)*BM.w+.5)*sm,gx*BM.w*sm,gz*BM.w*sm),k.y);}
-  if(k.x>0.){vec2 sn=1./vec2(BNS);a=mix(a,textureGrad(tNN,((q-BN.xy)*BN.w+.5)*sn,gx*BN.w*sn,gz*BN.w*sn),k.x);}
+  vec2 u=(q-BF.xy)*BF.w+.5,gz=vec2(dz.x-mz*dz.y,dz.y);vec4 a=vec4(0);
+  if(k.x<1.){vec2 sf=1./vec2(BFS),sm=1./vec2(BMS);if(k.y<1.)a=two(tNF,u,sf,gz*BF.w,w0*BF.w);if(k.y>0.)a=mix(a,two(tNM,(q-BM.xy)*BM.w+.5,sm,gz*BM.w,w0*BM.w),k.y);}
+  if(k.x>0.){vec2 sn=1./vec2(BNS);a=mix(a,two(tNN,(q-BN.xy)*BN.w+.5,sn,gz*BN.w,w0*BN.w),k.x);}
   float up=1.-smoothstep(520.,860.,P.z),steepn=length(a.xy),px=max(length(dx),length(dz));
   // his track
   vec2 sl=a.xy;float tr=0.;
@@ -89,7 +91,7 @@ function tile(ctx, T, jobs) {
 export function create(ctx) {
   ctx.ground = ground; const objects = [], jobs = [], land = ctx.water.land;
   const T = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType); T.wrapS = T.wrapT = RepeatWrapping; T.minFilter = LinearMipmapLinearFilter; T.magFilter = LinearFilter; T.generateMipmaps = true; tile(ctx, T, jobs);
-  const HALF = 128, C = 64, NL = 9, S0 = .04, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
+  const HALF = 84, C = 42, NL = 9, S0 = .06, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
   // ---- the rings: 4 x 4 blocks each, the middle ones only in the finest
   const mat = ctx.mat({ vs: V_SNOW, fs: F_SNOW, uniforms: un, side: 'both', defs: '#define HALF ' + HALF + '.' }), blocks = [], IX = {}, index = (w, h) => { const k = w * 1000 + h; if (!IX[k]) { const I = [], v = w + 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * v + i; I.push(a, a + 1, a + v + 1, a, a + v + 1, a + v); } IX[k] = new BufferAttribute(new Uint16Array(I), 1); } return IX[k]; };
   for (let l = 0; l < NL; l++) for (let b = 0; b < 16; b++) {
