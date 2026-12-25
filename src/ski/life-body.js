@@ -225,8 +225,8 @@ function coatIbex(S, spots, o, l) {
   if (leg) { to(.055, .040, .032, sm(.62, .42, y) * .85); const back = nz * -.8 - nx * Math.sign(x) * .5; to(.42, .36, .28, sm(.40, .30, y) * sm(.1, .6, back) * .8); if (y < .040) set(.030, .026, .024); }
   else if (l.head) { to(.17, .125, .085, .6); to(.055, .042, .035, sm(.70, .80, z) * sm(.2, .8, ny) * .7); to(.33, .27, .20, sm(1.01, .97, y - (z - .72) * -.45) * .55); to(.05, .04, .034, sm(.812, .835, z)); to(.030, .022, .018, sm(.955, .930, y) * .92); const d = Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2]); to(.36, .29, .21, sm(.040, .024, d) * .5); to(.02, .016, .014, sm(.0215, .0175, d)); }
   else if (l.tail) set(.045, .034, .028);
-  else { const sad = Math.max(sm(.18, .30, z - (y - .8) * .35 + w * .2) * sm(.58, .74, y), sm(.15, .62, ny + w * .5) * sm(.30, .05, Math.abs(z + .02)) * .9); to(.40, .325, .235, cl(sad, 0, 1) * .72); to(.040, .030, .025, sm(.022, .010, ax) * sm(.6, .95, ny) * .8); to(.46, .41, .34, sm(-.50, -.88, ny + w * .3) * sm(.28, .1, z)); to(.52, .47, .39, sm(-.50, -.545, z) * sm(.09, .05, ax) * .9); to(.06, .045, .036, sm(.26, .36, z) * sm(.74, .60, y) * .8); }
-  for (let c = 0; c < 3; c++) col[c] *= .74 + .46 * st + .34 * w; col[3] = 0;
+  else { const sad = Math.max(sm(.18, .30, z - (y - .8) * .35 + w * .2) * sm(.58, .74, y), sm(.15, .62, ny + w * .5) * sm(.30, .05, Math.abs(z + .02)) * .9); to(.38, .30, .21, cl(sad, 0, 1) * .62); to(.040, .030, .025, sm(.022, .010, ax) * sm(.6, .95, ny) * .8); to(.46, .41, .34, sm(-.50, -.88, ny + w * .3) * sm(.28, .1, z)); to(.52, .47, .39, sm(-.50, -.545, z) * sm(.09, .05, ax) * .9); to(.06, .045, .036, sm(.26, .36, z) * sm(.74, .60, y) * .8); }
+  for (let c = 0; c < 3; c++) col[c] *= .74 * (.74 + .46 * st + .34 * w); col[3] = 0;
 }
 function coatWolf(S, spots, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 220, y * 40, z * 220) : vn(x * 170, y * 170, z * 34), big = vn(x * 8 + 2, y * 8, z * 6), w = big - .5, lock = vn(x * 40, y * 40, z * 11);
@@ -235,7 +235,7 @@ function coatWolf(S, spots, o, l) {
   else if (l.head) { to(.13, .11, .095, sm(.0, .8, ny) * .85); to(.62, .59, .53, Math.max(sm(.806, .790, y) * sm(.52, .60, z), sm(.016, .006, Math.hypot(ax - .030, y - .866, z - .605) - .010) * .7, sm(.035, .05, ax) * sm(.845, .81, y) * .6)); to(.36, .25, .15, sm(.62, .66, z) * sm(.015, .008, ax) * .5);
     const d = Math.hypot(ax - S.eye[0], (y - S.eye[1]) * 1.25, z - S.eye[2]); to(.022, .018, .016, sm(.0200, .0150, d)); to(.03, .025, .023, sm(.0035, .001, Math.abs(y - .7905 + .02 * (z - .7))) * sm(.61, .64, z) * .8); to(.015, .013, .013, sm(.757, .761, z) * sm(.798, .802, y)); }
   else { const top = sm(-.25, .80, ny * .35 + (y - .640) * 5.2 + w * .9), saddle = l.tail ? sm(-.2, .6, ny) : top * sm(-.50, -.3, z + .1); to(.085, .075, .070, cl(saddle, 0, 1) * (.35 + .65 * lock)); to(.56, .52, .45, sm(-.2, -.8, ny + w * .3) * .85); if (!l.tail) to(.60, .56, .50, sm(.30, .40, z) * sm(.70, .62, y) * .7); if (l.tail) { const u = (-.49 - z) / .48; to(.035, .030, .028, sm(.78, .90, u + w * .2) * .9); to(.05, .043, .04, sm(.035, .012, Math.abs(u - .24)) * sm(.5, .9, ny) * .7); } to(.44, .40, .34, sm(.06, .02, Math.abs(z - .11 - (y - .62) * .3)) * sm(.2, .7, nx * Math.sign(x)) * .5); }
-  for (let c = 0; c < 3; c++) col[c] *= .72 + .44 * st + .4 * w; col[3] = 0;
+  for (let c = 0; c < 3; c++) col[c] *= (l.head ? .80 : .60) * (.72 + .44 * st + .4 * w); col[3] = 0;
 }
 function coatFox(S, spots, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), leg = l.g > 0, st = leg ? vn(x * 200, y * 40, z * 200) : vn(x * 150, y * 150, z * 32), big = vn(x * 7 + 2, y * 7, z * 7), w = big - .5;
@@ -253,7 +253,7 @@ function coatDeer(S, spots, o, l) {
   else if (l.head) { to(.165, .118, .082, .7); to(.36, .29, .21, sm(1.345, 1.315, y - (z - .95) * -.42) * .8); to(.075, .055, .042, sm(.2, .9, ny) * sm(.85, 1.0, z) * .6); const d = Math.hypot(ax - S.eye[0], y - S.eye[1], z - S.eye[2]); to(.38, .30, .21, sm(.048, .030, d) * .55); to(.018, .014, .012, sm(.0255, .021, d)); to(.016, .014, .013, sm(1.050, 1.060, z)); to(.55, .50, .42, sm(1.02, 1.04, z) * sm(1.315, 1.300, y)); }
   else if (l.tail) { set(.44, .31, .185); to(.10, .07, .05, sm(.4, .9, ny) * .7); }
   else { to(.085, .060, .044, sm(.36, .50, z - (y - 1.0) * -.2) * (.65 + w * .5) * .85); to(.055, .040, .032, sm(-.6, -.95, ny) * sm(.32, .2, z) * .6); const r = Math.hypot(x * 1.25, (y - .945) * .75, z + .70); to(.52, .405, .260, sm(.190, .165, r + w * .02) * sm(.1, .4, -nz)); }
-  for (let c = 0; c < 3; c++) col[c] *= .76 + .42 * st + .36 * w; col[3] = 0;
+  for (let c = 0; c < 3; c++) col[c] *= .66 * (.76 + .42 * st + .36 * w); col[3] = 0;
 }
 function coatHare(S, spots, o, l) {
   const [x, y, z, nx, ny, nz] = o, ax = Math.abs(x), st = vn(x * 150, y * 150, z * 40), w = vn(x * 9, y * 9, z * 9) - .5;

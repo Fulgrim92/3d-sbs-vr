@@ -8,9 +8,9 @@ import { cl, sm, mix } from './life-body.js';
 const hs = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
 const V_PUFF = /*glsl*/`in vec4 iP,iS;out vec3 P,C;out vec2 u;out vec4 s;void main(){vec2 c=position.xy;u=c;s=iS;vec3 v=toView(iP.xyz);v.xy+=c*iP.w;P=iP.xyz;
   vec3 V=normalize(eyeP()-P);float m=dot(-V,L_SUN),l=.35+.65*shadow(P);
-  C=(sunAt(P)*l*(.50+.30*m*m+2.1*pow(sat(m*.5+.5),9.))+ambient(vec3(0,1,0))*1.25)*.3183*.92;gl_Position=projV(v);}`;
+  C=(sunAt(P)*l*(.50+.30*m*m+1.15*pow(sat(m*.5+.5),9.))+ambient(vec3(0,1,0))*1.25)*.3183*.92;gl_Position=projV(v);}`;
 const F_PUFF = /*glsl*/`in vec3 P,C;in vec2 u;in vec4 s;void main(){float r=dot(u,u);if(r>1.){o=vec4(0);return;}
-  vec4 z=noi(vec3(u*.17+s.yz,s.w),0.),y=noi(vec3(u*.42+s.zy,s.w*1.7),0.);float f=1.-r,a=s.x*smoothstep(0.,.9,f)*sat((z.r-.36)*2.6+(y.r-.5)*1.3+f*.42);
+  vec4 z=noi(vec3(u*.17+s.yz,s.w),0.),y=noi(vec3(u*.42+s.zy,s.w*1.7),0.);float f=1.-r,a=s.x*f*f*sat((z.r-.40)*3.2+(y.r-.5)*2.2+f*.50);
   a*=smoothstep(.45,1.1,distance(P,eyeP()));o=vec4(haze(C*(.86+.28*sat(dot(u,vec2(.35,.8))+.5)*z.g*1.6),P)*a,a);}`;
 // a lump of snow thrown up: a small bright bead, never thinner than a pixel
 const V_BIT = /*glsl*/`in vec4 iP,iS;out vec4 c;out vec2 u;void main(){u=position.xy;vec3 v=toView(iP.xyz);float r=max(iP.w,pix(v.z)*.8);v.xy+=u*r;vec3 V=normalize(eyeP()-iP.xyz);float m=dot(-V,L_SUN);
@@ -41,7 +41,7 @@ export class Fx {
   // a cloud of powder: age a, from p with speed v; e = size, n = puffs, m = lumps
   burst(a, x, y, z, vx, vy, vz, e, n, m, seed, life = 1.5, thick = .55) {
     if (a < 0 || a > life) return; const k = 3.2, g = (1 - Math.exp(-k * a)) / k, u = a / life, dx = x - this.cam[0], dz = z - this.cam[2], far = Math.hypot(dx, dz); if (far > 90) return; if (far > 35) { n = Math.max(1, n >> 1); m = 0; }
-    for (let i = 0; i < n; i++) { const r = hs(seed, i), r2 = hs(seed + 3, i), r3 = hs(seed + 7, i), r4 = hs(seed + 11, i), sp = .35 + .9 * r, an = r2 * 6.283, w = Math.hypot(vx, vz) * .38 + .5; this.put(this.a, x + (vx * sp + Math.cos(an) * w * r3) * g + this.w[0] * (a - g) * .8, y + vy * (.35 + 1.0 * r4) * g - .35 * a * a * (.4 + r) + e * .2, z + (vz * sp + Math.sin(an) * w * r3) * g + this.w[1] * (a - g) * .8, e * (.30 + .5 * r3) * (1 + 3.2 * Math.sqrt(u)), thick * (.55 + .45 * r) * sm(0, .05, a) * Math.pow(1 - u, 1.6), r2 * 7, r4 * 7, seed + a * .12); }
+    for (let i = 0; i < n; i++) { const r = hs(seed, i), r2 = hs(seed + 3, i), r3 = hs(seed + 7, i), r4 = hs(seed + 11, i), sp = .35 + .9 * r, an = r2 * 6.283, w = Math.hypot(vx, vz) * .38 + .5; this.put(this.a, x + (vx * sp + Math.cos(an) * w * r3) * g + this.w[0] * (a - g) * .8, y + vy * (.35 + 1.0 * r4) * g - .35 * a * a * (.4 + r) + e * .2, z + (vz * sp + Math.sin(an) * w * r3) * g + this.w[1] * (a - g) * .8, e * (.42 + .75 * r3) * (1 + 4.2 * Math.sqrt(u)), thick * .78 * (.5 + .5 * r) * sm(0, .05, a) * Math.pow(1 - u, 1.6), r2 * 7, r4 * 7, seed + a * .12); }
     for (let i = 0; i < m; i++) { const r = hs(seed + 21, i), r2 = hs(seed + 23, i), r3 = hs(seed + 27, i), an = r2 * 6.283, d = .8, q = (1 - Math.exp(-d * a)) / d, w = .4 + Math.hypot(vx, vz) * .30, X = x + (vx * (.5 + r) + Math.cos(an) * w * r3) * q, Z = z + (vz * (.5 + r) + Math.sin(an) * w * r3) * q, Y = y + vy * (.6 + 1.5 * r3) * q - 4.5 * a * a; if (Y < y - .25) continue; this.put(this.b, X, Y, Z, (.003 + .012 * r * r) * (.5 + 2.5 * e), .95 * sm(life * .8, life * .5, a), 0, 0, 0); }
   }
   // tracks and powder of one animal at time t
@@ -49,7 +49,7 @@ export class Fx {
     const S = A.S, h = A.h, r0 = (S.hoof ? .040 : .048) * Math.sqrt(A.scale * S.L / .6) * (S.id == 5 ? .7 : 1), n = this.N;
     for (let i = 0; i < A.steps.length; i++) { const e = A.steps[i], a = t - e[0]; if (a < 0) break; const X = e[1], Y = e[2], Z = e[3], v = e[5], dx = X - this.cam[0], dz = Z - this.cam[2], d2 = dx * dx + dz * dz; if (d2 > 8100) continue; const fast = sm(1.2, 7, v), sx = Math.sin(e[6]), sz = Math.cos(e[6]);
       if (!e[7]) { let q = this.pr.get(e); if (!q) { const y = this.H(X, Z); q = [...this.normal(X, Z, .12, n), y]; this.pr.set(e, q); } if (!(A.over && Y > q[3])) this.flat(X, q[3] + .012, Z, r0 * mix(1.7, 3.4, fast * deep), .9 * sm(0, .06, a), 0, e[6], mix(1.15, 1.6, fast), q); }
-      if (a < 1.6 && v > .8) { const p = fast * deep, sz0 = h * mix(.05, .20, p), sd = (e[4] & 1 ? 1 : -1), seed = i * 1.37 + A.seed * 19; if (e[7]) this.burst(a, X, Y + .03, Z, sx * v * -.10 + sz * sd * .4, 1.2 + 1.7 * p, sz * v * -.10 - sx * sd * .4, sz0 * 1.1, 3 + 4 * p | 0, 3 + 9 * p | 0, seed, 1.5, .5 * mix(.3, 1, p)); else this.burst(a, X, Y + .03, Z, sx * v * .30 + sz * sd * .7, 1.0 + 1.5 * p, sz * v * .30 - sx * sd * .7, sz0, 3 + 3 * p | 0, 2 + 7 * p | 0, seed, 1.3, .55 * mix(.3, 1, p)); }
+      if (a < 1.6 && v > .8) { const p = fast * deep, sz0 = h * mix(.05, .20, p), sd = (e[4] & 1 ? 1 : -1), seed = i * 1.37 + A.seed * 19; if (e[7]) this.burst(a, X, Y + .03, Z, sx * v * -.10 + sz * sd * .4, 1.0 + 1.3 * p, sz * v * -.10 - sx * sd * .4, sz0 * 1.1, 3 + 4 * p | 0, 3 + 9 * p | 0, seed, 1.5, .5 * mix(.3, 1, p)); else this.burst(a, X, Y + .03, Z, sx * v * .12 + sz * sd * .8, .8 + 1.1 * p, sz * v * .12 - sx * sd * .8, sz0, 3 + 4 * p | 0, 2 + 7 * p | 0, seed, 1.2, .55 * mix(.3, 1, p)); }
     }
     const hx = Math.sin(A.yp), hz = Math.cos(A.yp), cx = (A.x + A.px) / 2, cz = (A.z + A.pz) / 2, y = this.H(cx, cz), up = Math.max(0, (A.ya + A.yb) / 2 - y - S.A[1] * A.scale); if (!A.over) this.flat(cx, y + .02, cz, A.LB * .62, .42 / (1 + up * up * 9 / (h * h)), 1, A.yp, 1.7, this.normal(cx, cz, A.LB * .5, n));
     for (let i = 0; i < 4; i++) { const w = A.W, y = this.H(w[i * 4], w[i * 4 + 2]), g = 1 - (w[i * 4 + 1] - y) * 6 / h; if (g > 0 && !A.over) this.flat(w[i * 4] - hx * .0, y + .015, w[i * 4 + 2], r0 * 2.4, .55 * Math.min(1, g), 1, A.yp, 1.2, n); }
