@@ -15,7 +15,7 @@ import { MANTA, MANTA_V, MANTA_F, mantaBody, mantaBits } from './giants.js';
 import { merge, normals } from './mesh.js';
 import { octopus, cuttle, morays, gardenEels } from './critters.js';
 import { field, seabed } from './reef.js';
-import { BufferGeometry, BufferAttribute } from 'three';
+import { BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute } from 'three';
 
 const E = [0, 0, 0];
 export const eye = (k, t, o = E) => { along(k, Math.max(0, t), o); return o; };
@@ -26,12 +26,12 @@ export function school(ctx, objects, jobs, nm, o) {
 }
 // clouds of points with a life of their own: at = [[x, y, z, born], ...]; each drifts from there. Uniform T = seconds of the visit
 export function motes(ctx, objects, { P, size, col, life, vel, spread, order = ORD.ADD - 1, blend = 'mix', fs, wig = .05, grow = 0, fade = .25 }) {
-  const N = P.length, g = new BufferGeometry(), a = new Float32Array(N * 3), b = new Float32Array(N * 4); P.forEach((p, i) => { a.set([p[0], p[1], p[2]], i * 3); b.set([p[3], hash(i, 3), hash(i, 4), hash(i, 5)], i * 4); }); g.setAttribute('position', new BufferAttribute(a, 3)); g.setAttribute('b', new BufferAttribute(b, 4));
-  const T = { value: new Float32Array([0]) }, f = (x) => x.toFixed(4), m = ctx.mesh(g, ctx.mat({ blend, uniforms: { T }, vs: /*glsl*/`uniform float T[1];in vec4 b;out vec4 c;out float k;
-    void main(){float t=T[0]-b.x,u=t/${f(life)};vec3 r=h31(b.y*917.+3.)*2.-1.;float e=1.-exp(-t*1.6);vec3 P=position+r*(${f(spread)}*e+${f(grow)}*t)+vec3(${vel.map(f).join(',')})*t*(.7+.6*b.z)+${f(wig)}*vec3(sin(T[0]*.9+b.y*40.),.5*sin(T[0]*.7+b.w*30.),cos(T[0]*.8+b.z*50.))*min(t,1.);
-      gl_Position=proj(P);float D=distance(P,uC.xyz),s=${f(size)}*(.6+.8*b.w)*(1.+${f(grow * 2)}*t),px=s*2./pix(max(D,.05));k=px;gl_PointSize=clamp(px,1.6,120.);
-      float a=step(0.,u)*step(u,1.)*smoothstep(0.,.04,u)*(1.-smoothstep(${f(fade)},1.,u))*min(1.,px*px/2.56)*smoothstep(.15,.5,D);c=vec4(haze(${col}*(sunAt(P)*.55+wUp*.9),P),a);if(a<=0.)gl_Position=vec4(2,2,2,1);}`,
-    fs: 'in vec4 c;in float k;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q),a=0.;vec3 h=c.rgb;' + (fs || 'a=smoothstep(1.,.45,r);h*=.75+.5*(.5-.5*q.y);') + 'a*=c.a;o=vec4(h*a,a);}' }), order, true); m.visible = false; objects.push(m);
+  const N = P.length, g = new InstancedBufferGeometry(), a = new Float32Array(N * 3), b = new Float32Array(N * 4); P.forEach((p, i) => { a.set([p[0], p[1], p[2]], i * 3); b.set([p[3], hash(i, 3), hash(i, 4), hash(i, 5)], i * 4); }); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('a', new InstancedBufferAttribute(a, 3)); g.setAttribute('b', new InstancedBufferAttribute(b, 4)); g.instanceCount = N;
+  const T = { value: new Float32Array([0]) }, f = (x) => x.toFixed(4), m = ctx.mesh(g, ctx.mat({ blend, uniforms: { T }, vs: /*glsl*/`uniform float T[1];in vec4 b;in vec3 a;out vec4 c;out vec2 qq;out float k;
+    void main(){float t=T[0]-b.x,u=t/${f(life)};vec3 r=h31(b.y*917.+3.)*2.-1.;float e=1.-exp(-t*1.6);vec3 P=a+r*(${f(spread)}*e+${f(grow)}*t)+vec3(${vel.map(f).join(',')})*t*(.7+.6*b.z)+${f(wig)}*vec3(sin(T[0]*.9+b.y*40.),.5*sin(T[0]*.7+b.w*30.),cos(T[0]*.8+b.z*50.))*min(t,1.);
+      float D=distance(P,uC.xyz),s=${f(size)}*(.6+.8*b.w)*(1.+${f(grow * 2)}*t),px=s*2./pix(max(D,.05));k=px;vec3 e2=nrm(uC.xyz-P),X=nrm(cross(vec3(0.,1.,.001),e2)),Y=cross(e2,X);qq=position.xy;gl_Position=proj(P+(X*qq.x-Y*qq.y)*s*max(1.,1.6/px)); // little squares that face the head's place
+      float al=step(0.,u)*step(u,1.)*smoothstep(0.,.04,u)*(1.-smoothstep(${f(fade)},1.,u))*min(1.,px*px/2.56)*smoothstep(.15,.5,D);c=vec4(haze(${col}*(sunAt(P)*.55+wUp*.9),P),al);if(al<=0.)gl_Position=vec4(2,2,2,1);}`,
+    fs: 'in vec4 c;in vec2 qq;in float k;void main(){vec2 q=qq;float r=dot(q,q),a=0.;vec3 h=c.rgb;' + (fs || 'a=smoothstep(1.,.45,r);h*=.75+.5*(.5-.5*q.y);') + 'a*=c.a;o=vec4(h*a,a);}' }), order); m.visible = false; objects.push(m);
   return { set(t) { T.value[0] = t; }, m, show(v) { m.visible = v; } };
 }
 

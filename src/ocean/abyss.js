@@ -935,7 +935,7 @@ void main(){
     vec3 d=h31(v*1.9+show+G*2.)-.5;p=d*vec3(5.,2.5,5.)*(.5+k.y);float w=u-length(d)*4.-h11(v*3.3+G)*2.;e=w>0.?min(w*14.,1.)*exp(-w*4.5):0.;sz=.022;}
   // the last point of each group is the glow that the water itself takes on round the show
   bool halo=vi==${EACH - 1};if(halo){p=vec3(0);sz=kind<.5?.5:kind<1.5?1.1:kind<2.5?.45:1.2;e=u>0.?min(u*3.,1.)*exp(-max(u-(kind<.5?3.:kind<1.5?2.2:.6),0.)*1.3)*.035:0.;}
-  vec3 P=C+p,w=toView(P);float D=length(w),px=sz*2./max(pix(D),1e-5),s=halo?clamp(px,4.,110.):clamp(px*2.6,2.8,24.);
+  vec3 P=C+p,w=toView(P);float D=length(w),px=sz*2./max(pix(D),1e-5),s=halo?clamp(px,4.,20.):clamp(px*2.6,2.8,20.);
   // real absorption would hide most of this beyond 40 m; the loss is eased with distance so that the dark has a far side
   c=vec4(col*e*(halo?1.:9.*min(px*px*5./(s*s),1.))*exp(-wC*D*.55),halo?1.:0.);gl_PointSize=s;gl_Position=max(c.g,c.b)>.0008&&w.z>.05?projV(w):vec4(2,2,2,1);
 }`;
