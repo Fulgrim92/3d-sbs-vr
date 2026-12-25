@@ -63,7 +63,7 @@ export function create(ctx) {
 
   // ---- orcas, last
   { const w = new Way([[26, -3, 40], [17, -2, 34], [9.5, -1, 28.5], [4.4, -.4, 23.8], [-3, -.2, 26.5], [-10, .5, 31], [-20, 2, 38]], false), F = [[0, 0, 0], [2.6, .7, -3.2], [-2.6, -.8, -4.6], [1.6, -1.6, -8.4], [-1.4, 1.2, -10.5], [.4, .5, 1.6, .5]];
-    const c = add('orca', { n: 6, near: 12, K: [.9, .45], off: 3.2, when: [84, 1e9], scale: [1, 1], where: (i, t, o) => { const f = F[i]; off(w, 2.2 * (t - 90) + f[2] + .3 * Math.sin(t * .3 + i), f[0], f[1] + .25 * Math.sin(t * .35 + i * 2), o); } }); [1.05, .88, .84, .92, .80, .45].forEach((s, i) => { c.sc[i] = s; }); }
+    const c = add('orca', { n: 6, near: 12, beat: (i, t) => .30 + .65 * ease(-.55, .1, Math.sin(t * .75 + i * 2.1)), dress: (i, D, k) => { D[k] = i ? 0 : 1; D[k + 3] = .13 + .15 * i; }, K: [.9, .45], off: 3.2, when: [84, 1e9], scale: [1, 1], where: (i, t, o) => { const f = F[i]; off(w, 2.2 * (t - 90) + f[2] + .3 * Math.sin(t * .3 + i), f[0], f[1] + .25 * Math.sin(t * .35 + i * 2), o); } }); [.95, .78, .74, .80, .72, .42].forEach((s, i) => { c.sc[i] = s; }); }
 
   let clock = 0; const start = () => { clock = 0; for (const c of C) c.start(); for (const k of Sw) put(k, 0, -900, 0); };
   return { objects, jobs, dive: 1, crowds: C, focus: new Float32Array(3), start, update(dt, time, cam) {

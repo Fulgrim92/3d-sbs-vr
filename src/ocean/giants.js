@@ -328,13 +328,13 @@ const DOLPH = {
 };
 function dolphin(k, P = []) {
   const L = DOLPH.L, z = (s) => (.5 - s) * L, K = (r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2, r[5] ?? .5];
-  P.push(loft({ len: L, to: .985, seg: [n(60, k, 14), n(28, k, 8)], nose: .012, tail: .02, crowd: .22, id: 0, keys: [[0, .007, .001, -.013], [.02, .0125, .004, -.018], [.05, .0165, .007, -.023], [.068, .022, .013, -.028], [.080, .030, .029, -.034], [.105, .042, .048, -.046], [.15, .056, .064, -.062, 2.1],
+  P.push(loft({ len: L, to: .985, seg: [n(66, k, 14), n(30, k, 8)], nose: .012, tail: .02, crowd: .42, id: 0, keys: [[0, .007, .001, -.013], [.02, .0120, .004, -.018], [.045, .0150, .0065, -.022], [.060, .0185, .0085, -.025], [.067, .0225, .0135, -.028], [.074, .0275, .0255, -.0315], [.084, .0335, .0370, -.0365], [.105, .0435, .0495, -.0460], [.15, .056, .064, -.062, 2.1],
     [.22, .069, .076, -.077, 2.1], [.32, .079, .088, -.088, 2.1], [.42, .080, .092, -.090, 2], [.52, .071, .086, -.081, 2], [.62, .054, .069, -.063, 1.9], [.72, .036, .050, -.044, 1.7], [.82, .021, .033, -.028, 1.5], [.90, .0115, .021, -.017, 1.5], [.95, .008, .012, -.010, 1.8], [.985, .004, .004, -.004, 2]].map(K),
-    disp: (s, a) => { const y = Math.sin(a), l = s < .135 ? -.0045 * g2(y + .10 - s * .3, .09) * smooth(.006, .02, s) * (1 - smooth(.115, .135, s)) : 0; return l - .0035 * g2((s - .152) / .008, 1) * g2(y - .97, .10) + .004 * g2((s - .128) / .014, 1) * g2(y - .02, .20) * (Math.abs(Math.cos(a)) > .3 ? 1 : 0); } }));
+    disp: (s, a) => { const y = Math.sin(a), l = s < .135 ? -.0045 * g2(y + .10 - s * .3, .09) * smooth(.006, .02, s) * (1 - smooth(.115, .135, s)) : 0; return l - .0042 * g2((s - .0665) / .0045, 1) * smooth(-.45, .15, y) - .0032 * g2((s - .128) / .0085, 1) * g2(y - .06, .15) + .0030 * g2((s - .131) / .012, 1) * g2(y - .36, .13) - .0035 * g2((s - .152) / .008, 1) * g2(y - .97, .10) + .004 * g2((s - .128) / .014, 1) * g2(y - .02, .20) * (Math.abs(Math.cos(a)) > .3 ? 1 : 0); } }));
   P.push(fin({ id: 1, len: L, thick: .036, tip: .3, seg: [n(14, k, 4), n(7, k, 3)], flex: .12, lead: [[0, .070 * L, z(.405)], [0, .110 * L, z(.45)], [0, .147 * L, z(.495)], [0, .170 * L, z(.538)], [0, .176 * L, z(.572)]], trail: [[0, .062 * L, z(.565)], [0, .100 * L, z(.543)], [0, .135 * L, z(.543)], [0, .160 * L, z(.560)], [0, .1755 * L, z(.580)]] }));
   const fl = fin({ id: 2, len: L, thick: .026, tip: .25, seg: [n(16, k, 5), n(7, k, 3)], flex: 1, lead: [[0, 0, z(.915)], [.030 * L, 0, z(.931)], [.070 * L, 0, z(.955)], [.104 * L, 0, z(.982)], [.122 * L, 0, z(1.004)]], trail: [[0, 0, z(.982)], [.026 * L, 0, z(.992)], [.066 * L, 0, z(.990)], [.100 * L, 0, z(.997)], [.121 * L, 0, z(1.0075)]] }); P.push(fl, mirror(fl));
   const pc = fin({ id: 3, len: L, at: .245, thick: .026, tip: .3, seg: [n(14, k, 4), n(6, k, 3)], flex: 1, lead: [[.045 * L, 0, z(.205)], [.082 * L, 0, z(.225)], [.118 * L, 0, z(.258)], [.146 * L, 0, z(.300)], [.155 * L, 0, z(.325)]], trail: [[.045 * L, 0, z(.272)], [.080 * L, 0, z(.280)], [.113 * L, 0, z(.300)], [.142 * L, 0, z(.322)], [.1545 * L, 0, z(.331)]] }); P.push(pc, mirror(pc, 4));
-  if (k > .4) { const e = ball({ r: .0135, sub: k > .8 ? 2 : 1, id: 5, at: [.0475 * L, .004 * L, z(.128)], squash: [.6, .8, 1], s: .128 }); P.push(e, mirror(e)); }
+  if (k > .4) { const e = ball({ r: .0150, sub: k > .8 ? 2 : 1, id: 5, at: [.0468 * L, .004 * L, z(.128)], squash: [.75, .8, 1], s: .128 }); P.push(e, mirror(e)); }
   return P;
 }
 const DOLPH_V = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
@@ -346,25 +346,31 @@ void main(){
 }`;
 const DOLPH_F = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 void main(){
-  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,D=distance(P,uC.xyz),y=M.y/2.1,g=.80,tl=0.,px=pix(D);
+  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,D=distance(P,uC.xyz),y=M.y/2.1,g=.80,tl=0.,px=pix(D),sd=M.x>0.?1.:-1.;
   vec4 a=noid(M+t.w*3.,.8,D),b=noid(M+t.w*5.,6.,D);
-  vec3 cape=mix(vec3(.020,.024,.032),vec3(.050,.056,.068),a.r),tan1=mix(vec3(.44,.34,.17),vec3(.60,.49,.27),a.g),grey=mix(vec3(.20,.22,.24),vec3(.32,.34,.36),a.b),white=vec3(.74,.74,.70);
-  float w=.0025+px*.5,j=(a.r-.5)*.010+(b.r-.5)*.004;
+  vec3 cape=mix(vec3(.028,.032,.041),vec3(.066,.073,.087),a.r*.7+b.g*.3),tan1=mix(vec3(.43,.37,.25),vec3(.56,.49,.34),a.g),grey=mix(vec3(.19,.21,.235),vec3(.285,.305,.33),a.b),white=vec3(.72,.715,.685);
+  float w=.0030+px*.5,j=(a.r-.5)*.012+(b.r-.5)*.0055;
   if(id==0){
     // the hourglass of the common dolphin: a dark cape that dips to a point below the back fin, a tan panel in front, a grey one behind
     float dip=s<.50?mix(.026,-.026,pow(sat((s-.13)/.37),1.35)):mix(-.026,.092,pow(sat((s-.50)/.25),.80));if(s<.13)dip=mix(.003,.026,smoothstep(.055,.12,s));dip+=j;
     float bel=-.036-.022*smoothstep(.15,.42,s)+.040*smoothstep(.55,.86,s)+j*.8;
-    vec3 side=mix(tan1,grey,smoothstep(.475,.525,s+(y+.03)*.9+j*2.));
-    side=mix(side,grey*.55,smoothstep(.70,.88,s));c=mix(white,side,smoothstep(-w-.003,w+.003,y-bel));
-    c=mix(c,cape,smoothstep(-w,w,y-dip));
+    // all borders are brushed, not cut: the two panels run into each other under the fin, the belly fades upwards, the cape bleeds a little into the panel in front
+    vec3 side=mix(tan1,grey,smoothstep(.44,.555,s+(y+.03)*.9+j*2.2));side=mix(side,side*1.14+.02,smoothstep(.030,.0,abs(y-dip+.012))*smoothstep(.52,.44,s)*.6);
+    side=mix(side,grey*.55,smoothstep(.68,.90,s));c=mix(white,side,smoothstep(-.011-w,.013+w,y-bel));
+    float sf=w+.0035*smoothstep(.45,.7,s);c=mix(c,mix(side,cape,.45),smoothstep(-.016,.0,y-dip)*.30);c=mix(c,cape,smoothstep(-sf,sf,y-dip));
     // stripe from the jaw to the flipper, dark lips and beak tip, patch round the eye with a line to the beak
-    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,cape*1.2,(1.-smoothstep(.003,.0075+w,abs(y-st)))*smoothstep(.055,.075,s)*smoothstep(.255,.235,s)*.9);
-    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.7,1.-smoothstep(.010,.019,ey));c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.066,.075,s)*smoothstep(.13,.12,s));
-    float lip=1.-smoothstep(.0012,.0034,abs(y+.0062+.02*(s-.05)*step(s,.12)-.0012));c=mix(c,vec3(.02),max(lip*smoothstep(.125,.10,s),smoothstep(.022,.0,s)*.9));gAO=1.-.6*lip*smoothstep(.125,.11,s);
+    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,mix(cape,grey,.35),(1.-smoothstep(.0015,.0085+w,abs(y-st)))*smoothstep(.055,.075,s)*smoothstep(.255,.235,s)*.78);
+    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.75,1.-smoothstep(.0085,.020,ey+(b.r-.5)*.004));c=mix(c,grey*.55,smoothstep(.0022,.0,abs(ey-.0098))*.6);gAO*=1.-.45*smoothstep(.0098,.0070,ey);c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.066,.075,s)*smoothstep(.13,.12,s));
+    float lip=1.-smoothstep(.0012,.0034,abs(y+.0062+.02*(s-.05)*step(s,.12)-.0012));c=mix(c,vec3(.02),max(lip*smoothstep(.125,.10,s),smoothstep(.026,.0,s)*.9));gAO*=1.-.6*lip*smoothstep(.125,.11,s);
     float bh=length(vec2(M.x*1.,(s-.152)*2.1*1.8));gAO*=smoothstep(.010,.024,bh+step(y,0.));
-  }else if(id==5){c=vec3(.006,.005,.006);g=1.3;}
-  else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
-  c*=.90+.2*b.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
+    // the crease where the melon meets the beak: a dark line over the snout that runs out below the eye
+    float cz=abs(s-.0668+.10*sq(max(-y,0.)*10.));gAO*=1.-.62*smoothstep(.0034+px*.4,.0008,cz)*smoothstep(-.020,.0,y);c=mix(c,cape,smoothstep(.007,.0,cz)*smoothstep(-.016,.002,y)*.45);
+  }else if(id==5){
+    // brown iris, a pupil like a lying half moon, the upper lid half over it, and the bright window of the surface mirrored in it
+    vec3 e=nrm((M-vec3(sd*.0983,.0084,.7812))*vec3(1.,1.25,1.));float r=length(vec2(e.y,e.z)),lid=smoothstep(.40,.52,e.y+.10*e.z)+smoothstep(-.55,-.66,e.y),pu=smoothstep(.50,.42,length(vec2(e.z*.80,(e.y+.10)*1.5)));
+    c=mix(vec3(.105,.060,.034)*(1.-.6*smoothstep(.55,.85,r)),vec3(.002,.0025,.004),pu);c=mix(c,cape*.8,min(lid,1.));g=mix(1.3,.7,min(lid,1.));gAO=.9;c+=vec3(.5,.7,.85)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.2,.95,.0)+V*.6)),0.),60.)*(1.-min(lid,1.))*.55;
+  }else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
+  c*=.86+.28*b.g;if(id!=5)n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.07+(vec3(a.r,a.b,a.g)-.5)*.10);
   float ln=1.-smoothstep(.0,.010+px*3.,abs(noid(vec3(M.x*.2,M.y*2.,M.z*.35)+t.w*7.,1.3,D).b-.5));c=mix(c,c*.6+vec3(.10),ln*.22*smoothstep(.5,.7,a.g));
   float nv=1.-sat(dot(n,V));gRim=1.25;gCau=1.35;o=vec4(shade(c*t.rgb,P,n,V,g,tl,wUp*(.26*nv*nv*smoothstep(.0,.8,N.y))),1);
 }`;
