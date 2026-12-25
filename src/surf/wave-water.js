@@ -1,5 +1,5 @@
 // What the water of The Wave looks like: from the air (reflection, light that shines through, foam) and from below.
-import { BufferGeometry, InstancedBufferGeometry, WebGLRenderTarget, RGBAFormat, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
+import { BufferGeometry, InstancedBufferGeometry, WebGLRenderTarget, RGBAFormat, RepeatWrapping, LinearFilter, LinearMipmapLinearFilter, LinearMipmapNearestFilter, Scene, Mesh, Camera, RawShaderMaterial, GLSL3, NoBlending } from 'three';
 import { ORD, fix } from '../ocean/core.js';
 import { TUBE } from './wave-shape.js';
 
@@ -24,7 +24,7 @@ vec2 T(int x,int y){return texelFetch(t,(ivec2(gl_FragCoord.xy)+ivec2(x,y))&1023
 void main(){vec2 x=(T(1,0)-T(-1,0))*512.,y=(T(0,1)-T(0,-1))*512.;o=vec4(x.x,y.x,x.y,y.y)*vec4(1./SR,1./SR,1./SP,1./SP)*.5+.5;}`.replace(/SR/g, '24.').replace(/SP/g, '60.');
 export function bakePatterns(ctx) {
   const rr = ctx.rr, tri = new BufferGeometry(), cam = new Camera(), sc = new Scene(); tri.setDrawRange(0, 3); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = sc.matrixAutoUpdate = sc.matrixWorldAutoUpdate = false;
-  const T = () => new WebGLRenderTarget(1024, 1024, { format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }), f = T(), g = T();
+  const T = () => new WebGLRenderTarget(1024, 1024, { format: RGBAFormat, wrapS: RepeatWrapping, wrapT: RepeatWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }), f = T(), g = T(); f.texture.minFilter = LinearMipmapNearestFilter; // foam needs no more, and it costs half
   const pass = (fs, to, u) => () => { const m = fix(new Mesh(tri, new RawShaderMaterial({ glslVersion: GLSL3, vertexShader: 'precision highp float;void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.,0,1);}', fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: NoBlending, side: 2 })), 0); sc.children = [m]; rr.setRenderTarget(to); rr.render(sc, cam); rr.setRenderTarget(null); m.material.dispose(); };
   const a = pass(F_FOAM, f, { tN: ctx.tN, t: { value: null } }), b = pass(F_SLOPE, g, { tN: ctx.tN, t: { value: f.texture } }); a.heavy = b.heavy = 1;
   return { uniforms: { tF: { value: f.texture }, tG: { value: g.texture } }, jobs: [a, b] };
@@ -63,6 +63,7 @@ void main(){
   vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x),sl=vec2(0);float rough=.07,c0=dot(n0,V),lq=lodOf(7.,D,c0,bl/7.),lf=lodOf(3.,D,c0,bl/3.),f0=0.,fr=0.,cov=b.x;
   float wk=exp(-max(b.z,0.)*.45)*smoothstep(-.02,.22,b.z)*smoothstep(9.,5.,b.z),ww=.16+.22*sqrt(max(b.z,0.)),wv=b.y/ww;
   cov=max(cov,wk*(.75*exp(-wv*wv*.7)+.5*exp(-sq(abs(wv)-1.5)*5.)));
+  float th=mix(1.05,.02,cov),wd=.16+.10*cov+.03*max(lq,0.); // foam shows where the pattern rises above th
   float l1=lq-3.;rough+=.05*smoothstep(0.,5.,l1);
   if(wall<.99){vec2 sw=textureLod(tW,vec2(q.x*.6-q.y*.8,q.y*.6+q.x*.8)/53.,max(l1-2.9,0.)).xy*.24; // each size of wave only where it can still be told apart
     if(l1<7.)sw+=textureLod(tW,vec2(q.x*.8+q.y*.6,q.y*.8-q.x*.6)/19.+.31,max(l1-1.4,0.)).xy*.22;if(l1<5.5)sw+=textureLod(tW,q/7.,max(l1,0.)).xy*.20;
@@ -70,11 +71,11 @@ void main(){
     sl=vec2(-sw.x,sw.y)*(1.-wall);}
   if(wall>.002){
     vec2 r1=(textureLod(tG,f1/vec2(9.,4.6),max(lf-.6,1.)).xy-.5)*48.,r2=(textureLod(tG,f1/vec2(2.9,1.3)+.37,max(lf+1.2,1.)).zw-.5)*120.;
-    float ms=smoothstep(.30,.72,textureLod(tF,f1/vec2(23.,17.)+.2,4.).b+.2);
+    float ms=.5+.5*sin(f1.y*.83+1.3*sin(f1.x*.31+f1.y*.21))*sin(f1.x*.52-f1.y*.17+1.7*sin(f1.y*.37));
     sl+=wall*(r1/vec2(9.,4.6)*vec2(.28,.17)*mix(1.,.3,smoothstep(5.,30.,D))*(.35+.9*ms)+r2/vec2(2.9,1.3)*.05);
-    if(cov>.01){f0=textureLod(tF,f1/vec2(7.,2.6),max(lf+.2,0.)).r*wall;fr=textureLod(tF,f1/vec2(2.2,1.1),max(lf+2.4,0.)).a*wall;} }
+    if(cov>.01){f0=textureLod(tF,f1/vec2(7.,2.6),max(lf+.2,0.)).r*wall;if(f0+.06>th-wd*.3||wk>.01)fr=textureLod(tF,f1/vec2(2.2,1.1),max(lf+2.4,0.)).a*wall;} }
   if(wk>.01)f0=max(f0,textureLod(tF,f1/vec2(1.9,.95)+.4,max(lf+1.,0.)).r*sat(wk*3.));
-  if(cov>.01&&wall<.998){f0+=textureLod(tF,q/5.5,max(lq+.35,0.)).r*(1.-wall);fr+=textureLod(tF,q/1.7,max(lq+3.6,0.)).a*(1.-wall);}
+  if(cov>.01&&wall<.998){f0+=textureLod(tF,q/5.5,max(lq+.35,0.)).r*(1.-wall);if(f0+.06>th-wd*.3)fr+=textureLod(tF,q/1.7,max(lq+3.6,0.)).a*(1.-wall);}
   sl.x+=wk*wv*exp(-wv*wv)*.5;
   vec3 n=normalize(n0-U*sl.x-Zt*sl.y);if(dot(n,V)<.01)n=normalize(n+V*(.02-dot(n,V)));
   float cv=dot(n,V),F=.02+.98*pow(1.-cv,5.)/(1.+3.*rough);
@@ -101,8 +102,8 @@ void main(){
     body=mix(deep+g+thr*Tr,g,down);A=1.-(1.-F)*down;}
   vec3 col=body*(1.-F)+re*F+spec;
   // ---- foam
-  if(cov>.01){
-    float th=mix(1.05,.02,cov),wd=.16+.10*cov+.03*max(lq,0.),fo=smoothstep(th-wd*.3,th+wd,f0+.10*(fr-.5))*smoothstep(0.,.08,cov);fo=max(fo,smoothstep(.86,1.,cov));
+  if(cov>.01&&f0+.06>th-wd*.3){
+    float fo=smoothstep(th-wd*.3,th+wd,f0+.10*(fr-.5))*smoothstep(0.,.08,cov);fo=max(fo,smoothstep(.86,1.,cov));
     float ao=1.-.72*in0*smoothstep(0.,1.,s/Y.x)*(1.-.55*exp(-max(s,0.)*.12));vec3 fn=normalize(n0+(n-n0)*2.+Zt*(fr-.5)*.5+U*(f0-.5)*.35);
     vec3 lit=W[14].rgb*sv*max(dot(fn,L_SUN)*.75+.25,0.)+ambient(fn)*ao+W[14].rgb*vec3(.5,.8,.75)*exp(-kg*a.w*1.2)*on*.55;
     col=mix(col,lit*.3183*vec3(.90,.93,.94)*(.52+.45*fr+.28*f0),fo);A=mix(A,1.,fo);}
@@ -153,7 +154,7 @@ const F_BEAM = /*glsl*/`in vec2 q;in vec3 c;void main(){float x=1.-q.x*q.x;o=vec
 // ---- the moment the wall goes over him: for half a second all is white and turquoise turmoil
 const V_VEIL = /*glsl*/`uniform vec4 K;out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=K.x>.002?vec4(n,-.9999,1):vec4(2,2,2,1);}`;
 const F_VEIL = /*glsl*/`uniform vec4 K;in vec3 r;void main(){vec3 d=normalize(r);float t=K.y;vec4 a=noi(d*.55+vec3(t*.10,-t*.16,0.),1.),b=noi(d*1.3+a.rgb*.5+vec3(-t*.1,-t*.3,t*.1),1.);
-  float f=smoothstep(.30,.80,a.g*.55+b.g*.5),k=K.x;k=sat(k*1.9-(1.-k)*(1.-f)*1.2);vec3 c=mix(vec3(.03,.34,.42),vec3(.62,.93,.98),f*(.45+.4*d.y)+.12)*(.62+.35*d.y);o=vec4(c*k,k);}`;
+  vec4 e=noi(d*3.4+b.rgb*.35+vec3(t*.2,-t*.7,0.),1.);float f=smoothstep(.30,.80,a.g*.48+b.g*.42+(e.g-.45)*.45),k=K.x,su=pow(max(dot(d,L_WATER),0.),5.);k=sat(k*1.9-(1.-k)*(1.-f)*1.2);vec3 c=mix(vec3(.03,.34,.42),vec3(.62,.93,.98),f*(.45+.4*d.y)+.12)*(.55+.38*d.y+.7*su);o=vec4(c*k,k);}`;
 
 export function createWaterSkin(ctx, geo, pat) {
   const Y = { value: new Float32Array(4) }, u = { ...pat.uniforms, Y };
