@@ -122,6 +122,12 @@ void main(){
     c+=mix(vec3(1.,.82,.66),vec3(.72,.84,1.),fract(h.z*37.))*k*exp(-e*e/(s*s))*W[7].w*smoothstep(-.02,.3,d.y);}
   // the sun: its disc, and the glow of the air and the eye round it
   float e=acos(min(m,1.))*57.2958;c+=W[14].rgb*(smoothstep(.30,.24,e)*W[14].w+.5*exp(-e*1.1)+.07*exp(-e*.22)+W[16].x*(.9*exp(-e*.5)+.10*exp(-e*.11)));
+#if DIVE==6
+  // diamond dust in the air: the ring of 22 degrees round the sun, red inside, its two mock suns, and a pillar of light
+  if(W[15].x>.001){vec3 x=vec3(21.6,22.,22.5),k=smoothstep(x-.7,x+.4,vec3(e))*exp(-max(e-x,0.)*.42);float h=(asin(d.y)-asin(L_SUN.y))*57.2958;vec3 y=normalize(vec3(L_SUN.z,0,-L_SUN.x));
+    float a=atan(abs(dot(d,y)),dot(d.xz,normalize(L_SUN.xz)))*57.2958;vec3 g=smoothstep(x-1.1,x+.7,vec3(a))*exp(-max(a-x,0.)*.30)*exp(-h*h*.35);
+    c+=W[14].rgb*W[15].x*(k*.022+g*.10+.05*exp(-a*a*2.2)*exp(-abs(h)*.16));}
+#endif
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)*c*.02,1);
 }`;
 
@@ -208,7 +214,7 @@ export function createAir(ctx, over) {
     const X = SKI ? c[0] : c[0] + c[3] * 6, Y = c[1] - 1.2, Z = SKI ? c[2] + 2 : c[2] + c[5] * 6, sx = sun[0], sy = Math.max(sun[1], .02), sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, w = 1 / 14, h = 1 / 9;
     const A = Math.round((X * rx + Z * rz) * SZ * w / 2) / (SZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * SZ * h / 2) / (SZ * h / 2), D = X * sx + Y * sy + Z * sz; // whole pixels, so edges do not crawl
     W[44] = rx * w; W[45] = 0; W[46] = rz * w; W[47] = -A * w; W[48] = ux * h; W[49] = uy * h; W[50] = uz * h; W[51] = -B * h; W[52] = -sx / 45; W[53] = -sy / 45; W[54] = -sz / 45; W[55] = D / 45;
-    if (SKI) { const w = 1 / 170, h = 1 / 120, A = Math.round((X * rx + Z * rz) * FZ * w / 2) / (FZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * FZ * h / 2) / (FZ * h / 2), D = X * sx + Y * sy + Z * sz;
+    if (SKI) { W[60] = 1 - .85 * sat((a.age - 30) / 25) * (1 - .6 * sat((a.age - 136) / 10)); const w = 1 / 170, h = 1 / 120, A = Math.round((X * rx + Z * rz) * FZ * w / 2) / (FZ * w / 2), B = Math.round((X * ux + Y * uy + Z * uz) * FZ * h / 2) / (FZ * h / 2), D = X * sx + Y * sy + Z * sz;
       W[68] = rx * w; W[69] = 0; W[70] = rz * w; W[71] = -A * w; W[72] = ux * h; W[73] = uy * h; W[74] = uz * h; W[75] = -B * h; W[76] = -sx / 330; W[77] = -sy / 330; W[78] = -sz / 330; W[79] = D / 330; }
     row(14, k, f, 3, x, wb); W[59] = 60; W[64] = Math.exp(-(((e - 1.5) / 1.8) ** 2)); // the burst of light when the sun comes over the edge
   }

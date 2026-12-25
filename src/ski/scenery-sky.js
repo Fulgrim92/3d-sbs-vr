@@ -133,7 +133,7 @@ export function create(ctx, land) {
   let tile, pano, P, E = new Float32Array(24);
   jobs.push(() => { tile = B.target(1024, 1024, RedFormat, HalfFloatType, { mip: 1, wrap: 2 }); }); const pt = B.pass(F_TILE, { K: { value: new Float32Array(4) }, tH: { value: null } }); B.tiles(jobs, () => pt, () => tile, 4, 2);
   jobs.push(() => { pano = B.target(PW, PH, RGBAFormat, HalfFloatType, { linear: 1, count: 2 }); tP.value = pano.textures[0]; tZ.value = pano.textures[1];
-    P = B.pass('#define DIVE 6\n#define CAST 0\n#define SUNLIT 1\n' + F_PANO, { ...ctx.water.uniforms, U: { value: E }, tN: ctx.tN, tW: { value: tile.texture }, tL: land.map, D }); });
+    P = B.pass('#define FRAG 0\n#define DIVE 6\n#define CAST 0\n#define SUNLIT 1\n' + F_PANO, { ...ctx.water.uniforms, U: { value: E }, tN: ctx.tN, tW: { value: tile.texture }, tL: land.map, D }); });
   const full = new BufferGeometry(); full.setDrawRange(0, 3); full.boundingSphere = like.boundingSphere;
   const all = ctx.mesh(full, ctx.mat({ vs: V_ALL, fs: F_ALL, blend: 'mix', side: 'both', uniforms: { tP, tZ } }), ORD.MIX - 6); objects.push(all);
 

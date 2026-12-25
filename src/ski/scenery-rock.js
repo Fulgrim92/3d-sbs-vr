@@ -32,16 +32,16 @@ void main(){
 
 // kind of rock: r = half size, h = height over the ground, n = joints, sharp = 1 tower .. 0 boulder
 function rock(seed, r, h, o = {}) {
-  const R = rng(seed), tall = o.tall || 0, cap = o.cap ?? .35, base = -Math.max(1.2, h * .25), pl = [], s = seed * 7.13, bed = [.23 + (R() - .5) * .2, .94, -.25 + (R() - .5) * .2];
-  for (let i = 0; i < 11; i++) { const a = R() * 6.283, y = i < 6 ? (R() - .6) * .35 : .25 + .75 * R(), l = Math.sqrt(1 - Math.min(.98, y * y)); pl.push([Math.cos(a) * l, y, Math.sin(a) * l, 0]); }
+  const R = rng(seed), tall = o.tall || 0, cap = o.cap ?? .35, base = -Math.max(1.6, h * .5), pl = [], s = seed * 7.13, bed = [.23 + (R() - .5) * .2, .94, -.25 + (R() - .5) * .2];
+  for (let i = 0; i < 11; i++) { const a = R() * 6.283, y = i < 6 ? (R() - .2) * .42 * Math.min(1, 1.2 * r / h) : .25 + .75 * R(), l = Math.sqrt(1 - Math.min(.98, y * y)); pl.push([Math.cos(a) * l, y, Math.sin(a) * l, 0]); }
   // each joint cuts at a distance measured in an egg with the wanted shape
   for (const p of pl) { const w = Math.sqrt((p[0] * p[0] + p[2] * p[2]) * r * r + (Math.max(p[1], 0) * h) ** 2); p[3] = w * (.70 + .34 * R()); }
   const C = [0, 0, 0], step = Math.max(.35, h * .11), bw = Math.min(.5, r * .1);
   const hull = (x, y, z, k) => { let d = -1e9; for (const p of pl) d = smax(d, x * p[0] + y * p[1] + z * p[2] - p[3], k); return d; };
-  const f0 = (x, y, z) => { const wx = x + .22 * r * vn(x / r * .9 + s, y / r * .7, z / r * .9), wz = z + .22 * r * vn(z / r * .9 + s, y / r * .7 + 5, x / r * .9), t = tall ? 1 + .35 * tall * sm(.2, 1, y / h) : 1; let d = hull(wx * t, y, wz * t, .05 * r); if (d > 1.2 + r * .2) return d;
+  const f0 = (x, y, z) => { const wx = x + .13 * r * vn(x / r * .9 + s, y / r * .7, z / r * .9), wz = z + .13 * r * vn(z / r * .9 + s, y / r * .7 + 5, x / r * .9), t = tall ? 1 + .35 * tall * sm(.2, 1, y / h) : 1; let d = hull(wx * t, y, wz * t, .015 * r); if (d > 1.2 + r * .2) return d;
     const u = (x * bed[0] + y * bed[1] + z * bed[2]) / step + .5 * vn(x / r + s, z / r, 2.2), fr = u - Math.floor(u), id = Math.floor(u); d += bw * (.55 * (fr < .82 ? fr / .82 : (1 - fr) / .18) + .5 * (vn(id * 3.7 + s, 1.5, 0))); // beds step back
-    cell(x / (r * .55) + s, y / (h * .42), z / (r * .55), C); d += .10 * r * (Math.max(0, .16 - (C[1] - C[0])) / .16) + .07 * r * (T3(C[2]) - .5); // blocks, and cracks between them
-    return d + .05 * r * fbm(x / r * 3.1, y / r * 3.1 + s, z / r * 3.1, 3); };
+    cell(x / (r * .55) + s, y / (h * .42), z / (r * .55), C); d += .10 * r * (Math.max(0, .16 - (C[1] - C[0])) / .16) + .06 * r * (T3(C[2]) - .5) + .20 * (x * (T3(C[2] + 7) - .5) + z * (T3(C[2] + 3) - .5)) * sm(0, .2, C[1] - C[0]); // blocks, each with its own tilt, and cracks between them
+    return d + .035 * r * fbm(x / r * 3.1, y / r * 3.1 + s, z / r * 3.1, 3); };
   const cy = h * (o.from ?? .34), fc = (x, y, z) => smax(hull(x * 1.02, y - cap * (.7 + .6 * vn(x / r * 1.4 + s, 3.3, z / r * 1.4)), z * 1.02, .45 * r) + .16 * cap, cy + .3 * vn(x / r * 3 + 9, s, z / r * 3) * h * .3 - y, .5);
   const f = (x, y, z) => { const d = f0(x, y, z); return cap ? smin(d, fc(x, y, z), .10) : d; };
   return { f, tag: (x, y, z) => (cap && fc(x, y, z) < f0(x, y, z) + .01 ? 1 : 0), box: [-r * 1.5, base, -r * 1.5, r * 1.5, h + cap * 1.5 + .4, r * 1.5], r, h };
@@ -61,10 +61,10 @@ const F_LINE = /*glsl*/`in vec3 P,N;flat in float k;void main(){vec3 V=normalize
 
 export function create(ctx) {
   const jobs = [], S = new Stands(ctx, ctx.mat({ vs: V_ROCK, fs: F_ROCK, swarm: true, cast: true }), ORD.SOLID + 1, [30, 90]), objects = S.objects;
-  const make = (seed, r, h, o) => { const k = rock(seed, r, h, o), kind = { ball: [0, h * .4, 0, Math.hypot(r * 1.2, h * .75)], r, h, geo: null }, g = []; const m = Math.max(r, h * .5); for (const e of [.036, .075, .16]) jobs.push(carve(k.f, k.box, m * e, (G) => { g.push(G); if (g.length == 3) kind.geo = g; }, { ao: [m * .1, m * .3, m * .9], deep: [m * .2], tag: k.tag })); return kind; };
+  const make = (seed, r, h, o) => { const k = rock(seed, r, h, o), kind = { ball: [0, h * .4, 0, Math.hypot(r * 1.2, h * .75)], r, h, geo: null }, g = []; const m = Math.max(r, h * .5); for (const e of [.036, .075, .16]) jobs.push(carve(k.f, k.box, m * e, (G) => { g.push(G); if (g.length == 3) kind.geo = g; }, { ao: [m * .1, m * .3, m * .9], deep: [m * .2], one: 1, tag: k.tag })); return kind; };
   const kinds = ISLE.map((k) => make(...k));
   for (const o of ROCKS) { const kind = kinds[o.k], { x, z, s } = o; let y = 1e9; for (let i = 0; i < 6; i++) { const a = i * 1.047; y = Math.min(y, ground(x + Math.cos(a) * kind.r * s * .7, z + Math.sin(a) * kind.r * s * .7)); }
-    S.put(kind, [x, Math.min(y, ground(x, z)) - (o.k > 7 ? .06 * kind.h : .1 * kind.r) * s, z], quat(o.yaw, o.lx, o.lz), s, o.id); if (Math.abs(x - mid(z)) < 60) ctx.addSolid(x, y + kind.h * s * .4, z, Math.max(kind.r, kind.h * .5) * s * .8); }
+    S.put(kind, [x, Math.min(y, ground(x, z)) - (o.k > 7 ? .15 * kind.h : .14 * kind.r) * s, z], quat(o.yaw, o.lx, o.lz), s, o.id); if (Math.abs(x - mid(z)) < 60) ctx.addSolid(x, y + kind.h * s * .4, z, Math.max(kind.r, kind.h * .5) * s * .8); }
 
   // the flags
   const fm = ctx.mat({ vs: V_FLAG, fs: F_FLAG, side: 'both', cast: true }), lm = ctx.mat({ vs: V_LINE, fs: F_LINE, side: 'both', cast: true }), fl = thing(ctx, fm, ORD.SOLID), ln = thing(ctx, lm, ORD.SOLID); objects.push(fl, ln);
