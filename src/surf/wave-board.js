@@ -23,7 +23,7 @@ void main(){
   float gl=.62;if(bd>0.){n=normalize(n+(B[0].xyz*f.x+B[2].xyz*f.y)*.75);c*=.80+.55*sat(dot(vec3(f.x,0,f.y),vec3(dot(L_SUN,B[0].xyz),0,dot(L_SUN,B[2].xyz)))*-1.);gl=.85;}
   // a thin film of water runs over the rest
   else{vec2 s=vec2(noi(vec3(q*3.+vec2(0,uTime*.8),.2),1.).r-.5,noi(vec3(q*3.+vec2(3.,uTime*.8),.6),1.).r-.5);n=normalize(n+(B[0].xyz*s.x+B[2].xyz*s.y)*.10*(1.-pad*.6));gl=mix(gl,.35,pad);}
-  gSun=B[0].w;gAO=B[1].w;gWrap=.15;
+  gSun=B[0].w*(P.y<gTop?.35:1.);gAO=B[1].w;gWrap=.15;
   o=vec4(shade(c,P,n,V,gl,0.,vec3(0)),1);
 }`;
 
@@ -45,9 +45,9 @@ export function createBoard(ctx) {
   return { objects: [m], fill(t, S, lit) {
     const w = B.value; board(t, b); if (t > T_IN) { w[15] = 0; return; } w[15] = 1; board(t - .25, a); board(t + .25, c); const up = ease(18.6, 21.5, t); slope(t, S, n0);
     let fx = (c[0] - a[0]) * 2, fy = (c[1] - a[1]) * 2, fz = (c[2] - a[2]) * 2 + 1.5; { const l = 1 / Math.hypot(fx, fy, fz); fx *= l; fy *= l; fz *= l; }
-    fy += (1 - up) * (.17 + .02 * Math.sin(t * 1.1)) + up * .05; const lean = .55 * up; let nx = n0[0] * lean + (1 - up) * .015 * Math.sin(t * .9), ny = lean * n0[1] + 1 - lean, nz = 0;
+    fy += (1 - up) * (.17 + .02 * Math.sin(t * 1.1)) + up * .05; const lean = .85 * up; let nx = n0[0] * lean + (1 - up) * .015 * Math.sin(t * .9), ny = lean * n0[1] + 1 - lean, nz = 0;
     { const l = 1 / Math.hypot(fx, fy, fz); fx *= l; fy *= l; fz *= l; } const d = nx * fx + ny * fy; nx -= d * fx; ny -= d * fy; nz -= d * fz; { const l = 1 / Math.hypot(nx, ny, nz); nx *= l; ny *= l; nz *= l; }
     w[0] = ny * fz - nz * fy; w[1] = nz * fx - nx * fz; w[2] = nx * fy - ny * fx; w[4] = nx; w[5] = ny; w[6] = nz; w[8] = fx; w[9] = fy; w[10] = fz;
-    const o = .40 - .12 * up; w[12] = b[0] + fx * o + nx * .03; w[13] = b[1] + fy * o + ny * (.02 + .03 * up) - (1 - up) * .05; w[14] = b[2] + fz * o; w[3] = lit(b[0], b[1] + .1, b[2], S); w[7] = 1 - .5 * ease(56, 62, t);
+    const o = .40 - .12 * up; w[12] = b[0] + fx * o + nx * .03; w[13] = b[1] + fy * o + ny * (.02 + .05 * up) - (1 - up) * .05; w[14] = b[2] + fz * o; w[3] = lit(b[0], b[1] + .1, b[2], S); w[7] = 1 - .5 * ease(56, 62, t);
   } };
 }

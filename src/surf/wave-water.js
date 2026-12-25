@@ -48,7 +48,7 @@ const V_SKIN = /*glsl*/`in vec4 d0,d1,d2;out vec3 P,N;out vec4 va,vb,vc;void mai
 const COMMON = /*glsl*/`in vec3 P,N;in vec4 va,vb,vc;vec4 a,b,c;uniform sampler2D tF,tG;` + GLSL_TUBE + /*glsl*/`
 // finest detail worth showing: size of a pixel on the surface, or the way the surface moves while the shutter is open, whichever is more
 // at the edge of a corner the smoothed samples may look a little past the end of a triangle: keep the values in their range
-void get(){a=vec4(va.xy,max(va.zw,0.));b=vec4(sat(vb.x),vb.y,max(vb.z,0.),sat(vb.w));c=vec4(vc.xy,max(vc.z,.1),sat(vc.w));}
+void get(){a=vec4(va.xy,max(va.zw,0.));b=vec4(sat(vb.x),vb.y,vb.z,sat(vb.w));c=vec4(vc.xy,max(vc.z,.1),sat(vc.w));}
 float lodOf(vec2 u,float blur){vec2 x=dFdx(u),y=dFdy(u);float p=length(x),q=length(y);return log2(max(sqrt(p*q)*.8+.25*max(p,q),blur)*1024.+1e-6);}
 `;
 const F_AIR = COMMON + /*glsl*/`
@@ -61,7 +61,7 @@ void main(){
   vec3 mv=vec3(0,0,-W[15].x);float bl=length(mv-V*dot(mv,V))*.006;
   // ---- small waves: on the open sea the live ones, on the face ribs and ripples that are drawn up it
   vec2 q=vec2(X,P.z),f1=vec2(a.x-3.0*t,P.z+.16*a.x),sl=vec2(0);float rough=.07,lq=lodOf(q/7.,bl/7.),lf=lodOf(f1/3.,bl/3.),f0=0.,fr=0.,cov=b.x;
-  float wk=exp(-b.z*.45)*step(b.z,9.),ww=.16+.22*sqrt(max(b.z,0.)),wv=b.y/ww;
+  float wk=exp(-max(b.z,0.)*.45)*smoothstep(-.02,.22,b.z)*smoothstep(9.,5.,b.z),ww=.16+.22*sqrt(max(b.z,0.)),wv=b.y/ww;
   cov=max(cov,wk*(.75*exp(-wv*wv*.7)+.5*exp(-sq(abs(wv)-1.5)*5.)));
   float l1=lq-3.;rough+=.05*smoothstep(0.,5.,l1);
   if(wall<.99){vec2 sw=textureLod(tW,vec2(q.x*.6-q.y*.8,q.y*.6+q.x*.8)/53.,max(l1-2.9,0.)).xy*.24; // each size of wave only where it can still be told apart
@@ -111,7 +111,12 @@ void main(){
 }`;
 
 // ---- the same skin seen from under water: the sky in a bright round window, a mirror beyond it, foam as shining cloud
-const F_WET = COMMON + /*glsl*/`
+const GLSL_RAYS = /*glsl*/`
+// sunbeams far off: along a line from the sun one always looks through the same waves, so in the picture they all fan out from it
+float rays(vec3 d){vec3 X=nrm(cross(L_WATER,vec3(.31,.0,.95))),Z=cross(X,L_WATER);vec2 q=vec2(dot(d,X),dot(d,Z));float r=length(q);q/=max(r,1e-3);
+  float a=noi(vec3(q*.62,AGE*.013),1.5).r,b=noi(vec3(q*2.1+.4,AGE*.02),1.).r;return (smoothstep(.42,.78,a*.6+b*.4)-.25)*smoothstep(.02,.35,r)*smoothstep(-1.,.2,dot(d,L_WATER));}
+`;
+const F_WET = COMMON + GLSL_RAYS + /*glsl*/`
 void main(){
   get();vec3 d=P-eyeP();float D=length(d);d/=D;vec3 n0=nrm(N);if(dot(n0,d)<.02)n0=normalize(n0+d*(.03-dot(n0,d)));
   float wall=c.w,s=a.y,X=P.x+SHORE,t=AGE;vec3 U=normalize(vec3(-n0.y,n0.x,0.)+1e-5),Zt=normalize(vec3(0,0,1)-n0*n0.z);
@@ -122,24 +127,19 @@ void main(){
   float ci=min(dot(d,n),1.),k2=1.-1.7769*(1.-ci*ci),ct=sqrt(max(k2,0.));vec3 rs=normalize(1.333*d+(ct-1.333*ci)*n);
   float g=1.-min(ct,1.),F=.02+.98*g*g*sqrt(g),in1=smoothstep(-.05,.18,k2);
   vec3 m=reflect(d,-n),mir=waterLight(normalize(vec3(m.x,-abs(m.y),m.z)))*(.45+.9*sat(.5+dot(n-n0,L_WATER)*3.));
-  float sx=max(dot(rs,L_SUN),0.);vec3 sk=skyB(vec3(rs.x,abs(rs.y),rs.z),2.)*.95+W[14].rgb*(6.*pow(sx,600.)+.9*pow(sx,60.)+.12*pow(sx,8.));
+  float sx=max(dot(rs,L_SUN),0.);vec3 sk=skyB(vec3(rs.x,abs(rs.y),rs.z),2.)*vec3(.50,.84,.92)+W[14].rgb*(6.*pow(sx,600.)+.9*pow(sx,60.)+.12*pow(sx,8.));
   float lens=textureLod(tC,(q-.4*sw)/7.,max(l0+1.,1.2)).r;
   vec3 col=mix(mir,sk*(1.-F)*(.42+.5*min(lens,4.))+mir*F,in1);
   float cov=b.x,lf=max(lodOf(q/5.5,0.),0.),f0=textureLod(tF,mix(q/5.5,f1/vec2(7.,2.6),step(.5,wall)),lf).r,f2=textureLod(tF,q/2.1,lf+1.4).a;
   float th=mix(1.05,.02,cov),fo=smoothstep(th-.1,th+.3,f0+.15*(f2-.5))*smoothstep(0.,.08,cov);
-  vec3 fc=(W[4].rgb*.16*(.35+.65*sat(dot(n0,L_WATER)))+wUp*.8)*vec3(.50,.90,1.)*(.35+1.1*f2);
+  float f3=textureLod(tF,q/13.+.3,lf+.5).b;vec3 fc=(W[4].rgb*.20*(.3+.7*sat(dot(n0,L_WATER)))+wUp*.55)*vec3(.40,.86,1.)*(.10+1.3*f2)*(.45+1.1*smoothstep(.25,.75,f3));
   col=mix(col,fc,fo*.92);
-  o=vec4(veil(col,d,D)*(1.+(ign(gl_FragCoord.xy)-.5)*.03),1);
+  col=col*exp(-wC*D)+waterLight(d)*(1.+.9*rays(d)*vec3(.7,1.05,1.))*(1.-exp(-rate(d)*D));o=vec4(col*(1.+(ign(gl_FragCoord.xy)-.5)*.03),1);
 }`;
 // ---- a floor far down, so that open water has a colour everywhere when it is seen from the air; and the water all round when he is in it
 const V_DEEP = /*glsl*/`out vec3 P;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;P=vec3(q.x*9000.,-30.,q.y*9000.);gl_Position=WET>.5?vec4(2,2,2,1):proj(P);}`;
 const F_DEEP = /*glsl*/`in vec3 P;void main(){o=vec4(haze(vec3(0),P),1);}`;
 const V_SEA = /*glsl*/`out vec3 r;void main(){vec2 n=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=WET<.5?vec4(2,2,2,1):vec4(n,.9999998,1);}`;
-const GLSL_RAYS = /*glsl*/`
-// sunbeams far off: along a line from the sun one always looks through the same waves, so in the picture they all fan out from it
-float rays(vec3 d){vec3 X=nrm(cross(L_WATER,vec3(.31,.0,.95))),Z=cross(X,L_WATER);vec2 q=vec2(dot(d,X),dot(d,Z));float r=length(q);q/=max(r,1e-3);
-  float a=noi(vec3(q*.62,AGE*.013),1.5).r,b=noi(vec3(q*2.1+.4,AGE*.02),1.).r;return (smoothstep(.42,.78,a*.6+b*.4)-.25)*smoothstep(.02,.35,r)*smoothstep(-1.,.2,dot(d,L_WATER));}
-`;
 const F_SEA = GLSL_RAYS + /*glsl*/`in vec3 r;void main(){vec3 d=normalize(r);o=vec4(waterLight(d)*(1.+.9*rays(d)*vec3(.7,1.05,1.))*(1.+(ign(gl_FragCoord.xy)-.5)*.045),1);}`;
 // near beams with real depth, as in ocean/water.js
 const V_BEAM = /*glsl*/`out vec2 q;out vec3 c;
