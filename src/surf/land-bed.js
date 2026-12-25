@@ -5,6 +5,7 @@
 import { ORD, rng } from '../ocean/core.js';
 import { ball, merge, place, paint, sheet, branch, revolve } from '../ocean/mesh.js';
 import { shore, ride, END, LEN } from './ride.js';
+import { Parts } from './land-parts.js';
 import { fbm, vn } from './land-isle.js';
 
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -18,14 +19,18 @@ export function bed(x, z) {
 }
 const V = /*glsl*/`uniform vec4 G;out vec3 P,N;void main(){P=position-vec3(G.x,0,0);N=normal;gl_Position=proj(P);}`;
 const F = /*glsl*/`uniform vec4 G;in vec3 P,N;
-void main(){vec3 X=P+vec3(G.x,0,0),E=nrm(eyeP()-P),n=nrm(N);float D=distance(P,eyeP());
-  vec4 a=noid(X,.043,D),b=noid(X,.21,D),c=noid(X,.9,D),e=noid(X,2.7,D);
-  float reef=smoothstep(.47,.60,a.r*.6+b.g*.42+(.5-n.y)*.0),rp=X.x*5.2+X.z*2.1+(a.b-.5)*22.+(b.r-.5)*5.,f=1.-smoothstep(.05,.3,pix(D)*6.);
-  vec3 sand=mix(vec3(.60,.55,.43),vec3(.78,.73,.60),a.b*.6+b.b*.4)*(.90+.16*sin(rp)*f*(1.-reef));n=nrm(n+vec3(.93,0,.37)*cos(rp)*.16*f*(1.-reef));
+void main(){vec3 X=P+vec3(G.x,0,0),n=nrm(N);float D=distance(P,eyeP()),px=pix(D);
+  // what is finer than the picture is left out before it is worked out: most of the floor is far away and seen at a slant
+  vec4 a=noid(X,.043,D),b=noid(X,.21,D),c=vec4(.5),e=c;float reef=smoothstep(.47,.60,a.r*.6+b.g*.42),f=1.-smoothstep(.05,.3,px*6.);
+  if(reef>0.&&px<.09){c=noid(X,.9,D);if(px<.03)e=noid(X,2.7,D);}
+  vec3 k=mix(vec3(.60,.55,.43),vec3(.78,.73,.60),a.b*.6+b.b*.4)*.90;
+  if(f>0.&&reef<1.){float rp=X.x*5.2+X.z*2.1+(a.b-.5)*22.+(b.r-.5)*5.;f*=1.-reef;k*=1.+.18*sin(rp)*f;n+=vec3(.93,0,.37)*cos(rp)*.16*f;}
   // low growth: heads and crusts of ochre, olive, violet and pale blue
-  float k=c.r+.4*b.b;vec3 g=mix(vec3(.16,.115,.050),vec3(.24,.21,.075),b.r);g=mix(g,vec3(.18,.095,.15),smoothstep(.58,.66,k-.15*b.g));g=mix(g,vec3(.12,.20,.19),smoothstep(.60,.72,a.g*.5+c.b*.5));g=mix(g,vec3(.42,.38,.24),smoothstep(.62,.70,c.g)*.6);
-  g*=.45+.9*c.g*(.6+.6*e.g);n=nrm(n+((c.rbr-.5)*1.5+(e.rbr-.5)*.8+(b.rbr-.5)*.9)*reef);
-  gAO=mix(1.,.45+.6*c.g,reef);o=vec4(shade(mix(sand,g,reef),P,n,E,.1,0.,vec3(0)),1);}`;
+  if(reef>0.){float h=c.r+.4*b.b;vec3 g=mix(vec3(.16,.115,.050),vec3(.24,.21,.075),b.r);g=mix(g,vec3(.18,.095,.15),smoothstep(.58,.66,h-.15*b.g));g=mix(g,vec3(.12,.20,.19),smoothstep(.60,.72,a.g*.5+c.b*.5));g=mix(g,vec3(.42,.38,.24),smoothstep(.62,.70,c.g)*.6);
+    g*=.45+.9*c.g*(.6+.6*e.g);n+=((c.rbr-.5)*1.5+(e.rbr-.5)*.8+(b.rbr-.5)*.9)*reef;k=mix(k,g,reef);}
+  // matt ground: the light of shade() without its highlights
+  n=nrm(n);float ao=mix(1.,.45+.6*c.g,reef),nl=dot(n,wL),u=n.y*.5+.5;vec3 S=sunAt(P)*caustic(P,0.)*(.35+.65*smoothstep(-.1,.6,nl));
+  o=vec4(haze(k*mix(wDown,wUp,u*u*(3.-2.*u))*exp(wK*(P.y-gTop+8.)*.8)*ao+S*k*max(nl,0.)*.55*(.4+.6*ao),P),1);}`;
 const VI = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
 void main(){vec3 p=position;M=p*iA.w+iD.w*7.;P=toWorld(p);N=qrot(iB,normal);q=vec4(color.rgb,p.y);t=vec4(0,iD.w,0,0);gl_Position=proj(P);}`;
 const FI = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
@@ -34,7 +39,7 @@ void main(){vec3 E=nrm(eyeP()-P),n=nrm(N);float D=distance(P,eyeP());vec4 b=noid
   vec3 k=h*q.r*(.55+.75*b.g)*(.65+.7*c.g);n=nrm(n+(c.rbr-.5)*.9+(e.rbr-.5)*.7);gAO=q.g*(.5+.6*c.g);gRim=.8;o=vec4(shade(k,P,facing(n,E),E,.15,.1,vec3(0)),1);}`;
 
 export function createBed(ctx, G) {
-  const objects = [], jobs = [], rnd = rng(5), S = 24, R = 60, parts = [], m = ctx.mat({ vs: V, fs: F, uniforms: { G } }), mi = ctx.mat({ vs: VI, fs: FI, side: 'both', swarm: true }), way = [], q = [0, 0, 0];
+  const objects = [], jobs = [], rnd = rng(5), S = 24, R = 60, pieces = new Parts(G), m = ctx.mat({ vs: V, fs: F, uniforms: { G } }), mi = ctx.mat({ vs: VI, fs: FI, side: 'both', swarm: true }), way = [], q = [0, 0, 0];
   for (let t = 0; t <= LEN; t += .5) { ride(t, q); way.push([shore(t) + q[0], q[2]]); }
   const off = (x, z) => { let m = 1e9; for (const p of way) m = Math.min(m, Math.hypot(p[0] - x, p[1] - z)); return m; };
   const up = (g) => { for (let k = 0; k < g.i.length; k += 3) { const a = g.i[k] * 3, b = g.i[k + 1] * 3, c = g.i[k + 2] * 3, p = g.p; if ((p[b + 2] - p[a + 2]) * (p[c] - p[a]) - (p[b] - p[a]) * (p[c + 2] - p[a + 2]) < 0) { const s = g.i[k + 1]; g.i[k + 1] = g.i[k + 2]; g.i[k + 2] = s; } } return g; };
@@ -53,13 +58,13 @@ export function createBed(ctx, G) {
   const list = new Map(), key = (i, j) => i + ',' + j; for (const [x, z] of way) for (let i = Math.floor((x - R) / S); i <= Math.floor((x + R) / S); i++) for (let j = Math.floor((z - R) / S); j <= Math.floor((z + R) / S); j++) list.set(key(i, j), [i, j]);
   const heads = [[], [], [], [], []];
   for (const [i, j] of list.values()) { const o = ctx.mesh(ctx.empty(), m, ORD.SOLID + 6); o.visible = false; objects.push(o); jobs.push(() => {
-    const cx = (i + .5) * S, cz = (j + .5) * S, d = off(cx, cz), n = d < 22 ? 64 : d < 42 ? 32 : 16, g = merge([up(sheet(n, n, false, (u, v) => { const x = (i + u) * S, z = (j + v) * S, e = Math.max(Math.abs(u - .5), Math.abs(v - .5)) > .4999; const y = bed(x, z) + (n > 32 ? .16 * vn(x * 1.1, z * 1.1) * ss(.0, .1, .5 - Math.max(Math.abs(u - .5), Math.abs(v - .5))) : 0); return [x, y - (e && n < 64 ? .05 : 0), z]; }))]); o.geometry = g; parts.push([o, cx, cz, S * .71]);
+    const cx = (i + .5) * S, cz = (j + .5) * S, d = off(cx, cz), n = d < 22 ? 64 : d < 42 ? 32 : 16, g = merge([up(sheet(n, n, false, (u, v) => { const x = (i + u) * S, z = (j + v) * S, e = Math.max(Math.abs(u - .5), Math.abs(v - .5)) > .4999; const y = bed(x, z) + (n > 32 ? .16 * vn(x * 1.1, z * 1.1) * ss(.0, .1, .5 - Math.max(Math.abs(u - .5), Math.abs(v - .5))) : 0); return [x, y - (e && n < 64 ? .05 : 0), z]; }))]); o.geometry = g; pieces.add(o, cx, bed(cx, cz), cz, S * .71 + 1);
     if (d < 48) for (let k = 0; k < 46; k++) { const x = (i + rnd()) * S, z = (j + rnd()) * S; if (fbm(x / 17 + 60, z / 17, 2) < -.05 + .5 * rnd() - .1) continue; const y = bed(x, z), t = rnd(), kd = t < .3 ? 0 : t < .5 ? 1 : t < .68 ? 2 : t < .88 ? 3 : 4; let s = kd == 3 ? .5 + .9 * rnd() : .3 + 1.1 * rnd() ** 2; s = Math.min(s, (-3.75 - y) / .9); if (s < .2) continue; if (Math.hypot(x - XE, z - ZE) < 34) continue; heads[kd].push([x, y - .06, z, s, rnd() * 6.283, rnd()]); }
   }); }
   // everything farther out, down to the horizon: one coarse sheet
   const wide = ctx.mesh(ctx.empty(), m, ORD.SOLID + 6); objects.push(wide); jobs.push(() => { wide.geometry = merge([up(sheet(70, 70, false, (u, v) => { const a = (u * 2 - 1), b = (v * 2 - 1), x = 360 + Math.sign(a) * Math.abs(a) ** 2.2 * 4000, z = 320 + Math.sign(b) * Math.abs(b) ** 2.2 * 6000, d = off(x, z); return [x, Math.min(bed(x, z), -5) - .6 - (d < 60 ? 4 : 0), z]; }))]); });
   return { objects, jobs, update(X, Z, sh, cam, hide) { // X, Z = his place in the world
-    for (const [o, cx, cz, r] of parts) o.visible = !hide && Math.hypot(cx - X, cz - Z) < R + r; wide.visible = !hide;
+    pieces.G.value[0] = sh; for (const p of pieces.list) p.near = Math.hypot(p.x - X, p.z - Z) < R + p.r; pieces.show(!hide, cam); for (const p of pieces.list) p.o.visible = p.on = p.on && p.near; wide.visible = !hide;
     for (let k = 0; k < 5; k++) { const s = sw[k]; let n = 0; if (!hide) for (const h of heads[k]) { const d = Math.hypot(h[0] - X, h[2] - Z); if (d > 40 || n >= CAP[k]) continue; const o = n++ * 4; s.A[o] = h[0] - sh; s.A[o + 1] = h[1]; s.A[o + 2] = h[2]; s.A[o + 3] = h[3] * ss(40, 34, d); s.Q[o] = s.Q[o + 2] = 0; s.Q[o + 1] = Math.sin(h[4] / 2); s.Q[o + 3] = Math.cos(h[4] / 2); s.D[o + 3] = h[5]; } for (; n < CAP[k]; n++) s.A[n * 4 + 3] = 0; s.commit(cam); }
   } };
 }

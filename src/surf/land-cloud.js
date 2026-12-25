@@ -31,7 +31,7 @@ void main(){
   float e=smoothstep(1.,.86,abs(v.x))*smoothstep(1.,.88,v.y)*smoothstep(-1.,-.97,v.y);o=vec4(s,1.-T)*e;
 }`;
 const V_CLOUD = /*glsl*/`uniform vec4 G;in vec4 aP,aS;out vec2 u;out vec3 P;flat out vec4 t; // aP = world place of the foot's middle, width; aS = height, tile, drift, haze
-void main(){int i=gl_VertexID;vec2 q=vec2(i&1,i>>1);vec3 c=aP.xyz-vec3(G.x*(aS.w>0.?1.:0.),0,0);c.z+=aS.z*(G.y-50.);
+void main(){int i=gl_VertexID;vec2 q=vec2(i%7,i/7)/vec2(6.,5.);vec3 c=aP.xyz-vec3(G.x*(aS.w>0.?1.:0.),0,0);c.z+=aS.z*(G.y-50.);
   vec2 f=normalize(aP.xz-vec2(300.,300.));vec3 r=vec3(f.y,0,-f.x);P=c+r*(q.x-.5)*aP.w+vec3(0,q.y*aS.x,0);u=q;t=vec4(aS.yzw,aP.w);gl_Position=proj(P);}`;
 const F_CLOUD = GLSL_MIST + /*glsl*/`uniform sampler2D tA;uniform vec4 G,uG;in vec2 u;in vec3 P;flat in vec4 t;
 void main(){
@@ -62,7 +62,7 @@ export function createClouds(ctx, G) {
   const n = list.length, ROWS = Math.ceil(n / COLS), rt = new WebGLRenderTarget(COLS * TILE, ROWS * TILE, { format: RGBAFormat, type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
   const Q = { value: new Float32Array(56) }, bake = ctx.mat({ vs: V_BAKE, fs: F_BAKE, uniforms: { Q }, side: 'both' }); bake.depthTest = bake.depthWrite = false;
   const tri = new BufferGeometry(); tri.setDrawRange(0, 3); const quad = fix(new Mesh(tri, bake), 0), cam = new Camera(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
-  const g = new InstancedBufferGeometry(); g.setIndex(new BufferAttribute(new Uint16Array([0, 1, 2, 1, 3, 2]), 1)); const aP = new Float32Array(n * 4), aS = new Float32Array(n * 4);
+  const g = new InstancedBufferGeometry(); const I = []; for (let y = 0; y < 5; y++) for (let x = 0; x < 6; x++) { const k = y * 7 + x; I.push(k, k + 1, k + 7, k + 1, k + 8, k + 7); } g.setIndex(I); const aP = new Float32Array(n * 4), aS = new Float32Array(n * 4);
   // far ones first
   list.map((c, i) => [c, i]).sort((a, b) => Math.hypot(b[0].x, b[0].z) - Math.hypot(a[0].x, a[0].z)).forEach(([c, i], k) => { aP.set([c.x, c.y - c.h * .10, c.z, c.w], k * 4); aS.set([c.h, i, c.drift, c.near], k * 4); });
   g.setAttribute('aP', new InstancedBufferAttribute(aP, 4)); g.setAttribute('aS', new InstancedBufferAttribute(aS, 4)); g.instanceCount = n;

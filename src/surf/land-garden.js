@@ -18,12 +18,14 @@ export function createGarden(ctx, { back = false } = {}) {
   const mods = [reef, school].map((m) => m.create(sub));
   if (back) objects.push(...sub.water.objects.filter((o) => o.renderOrder != -100 && o.renderOrder != 20)); // without the headset's ring
   for (const m of mods) { objects.push(...m.objects); jobs.push(...(m.jobs || [])); } jobs.unshift(...sub.water.jobs);
-  const kept = objects.map(() => true); let on = null;
+  const kept = objects.map(() => true); let on = null; const mine = new Set(), fc = new Float32Array(16), proxy = { face(c) { if (!on) return; if (c) { fc.set(c); for (let i = 0; i < 3; i++) fc[i] -= at[i]; } for (const p of mine) p.face(c ? fc : null); } };
   return { objects, jobs, sub, mods, end, start() { on = null; }, update(dt, time, t, c) {
     const now = t > FROM; at[0] = end[0] - shore(t); at[1] = end[1]; at[2] = end[2];
     if (!now) { if (on !== false) { objects.forEach((o, i) => { kept[i] = o.visible; o.visible = false; }); on = false; } return; }
     if (!on) { objects.forEach((o, i) => { o.visible = kept[i]; }); for (const m of mods) if (m.start) m.start(); on = true; }
     for (let i = 0; i < 6; i++) cam[i] = c[i] - (i < 3 ? at[i] : 0);
+    const F = globalThis.filmParts, had = F && new Set(F);
     sub.water.update(dt, time, cam); for (const m of mods) if (m.update) m.update(dt, time, cam);
+    if (F) { for (const p of F) if (!had.has(p)) { F.delete(p); mine.add(p); } F.add(proxy); } // the recorder's faces are asked in the garden's own frame
   }, pre(rr, time) { if (on) sub.water.pre(rr, time); } };
 }
