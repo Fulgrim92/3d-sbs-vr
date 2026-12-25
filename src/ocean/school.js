@@ -238,12 +238,12 @@ const FS_HEAD = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 float D,px,gl=.55,tl=.10;vec3 em=vec3(0),n;
 float line(float d,float w){float a=px/LEN;return 1.-smoothstep(w,w+max(a,w*.5),abs(d));}
 float edge(float d,float w){return smoothstep(-max(w,px/LEN),max(w,px/LEN),d);}
-// overlapping scales in rows, f per length; tilts the normal, returns the shade of each plate
+// overlapping scales in offset rows: a net of rhombs, f per length, each with a slightly darker rear edge; tilts the normal, returns the shade of each plate
 float scales(vec2 u,float f,float bump){
-  u*=f;u.x+=.5*mod(floor(u.y),2.);vec2 k=fract(u)-.5;float a=px/LEN*f,s=(1.-smoothstep(.08,.45,a)),e=length(k+vec2(.22,0.))*1.5;
-  n=nrm(N+s*bump*(vec3(0.,k.y,-k.x)+(h11(dot(floor(u),vec2(1.,57.)))-.5)*.5));return 1.+s*(.24*smoothstep(.95,.4,e)-.12);}
+  u*=f*vec2(.8,.64);vec2 d=vec2(u.x+u.y,u.x-u.y),k=fract(d);float a=px/LEN*f,s=1.-smoothstep(.08,.45,a);
+  n=nrm(N+s*bump*(vec3(0.,k.x-k.y,1.-k.x-k.y)*.7+(h11(dot(floor(d),vec2(1.,57.)))-.5)*.3));return 1.+s*(.04-.15*smoothstep(.70,1.,max(k.x,k.y)));}
 // fin rays: fine spokes with thin skin between
-float rays(float f){float a=smoothstep(.18,.55,fwidth(q.y)*f*.16);return mix(.72+.36*pow(sat(.5+.5*sin(q.y*f)),1.5),.9,a);}
+float rays(float f){f*=2.;float a=smoothstep(.18,.55,fwidth(q.y)*f*.16);return mix(.84+.14*pow(sat(.5+.5*sin(q.y*f)),1.5),.9,a);}
 `;
 const FS_MAIN = /*glsl*/`
 void main(){

@@ -111,10 +111,13 @@ fish('bumphead', { L: 1.05, glide: 0.45, U: .55, St: .3, sweep: .18, bank: .2, e
     opt: { gill: .245, seg: [44, 24], nose: .035 }, tail: [.15, .98],
     parts(a) { a.ridge(1, .28, .80, [[0, .008, .01], [.05, .036, .02], [.4, .044, .025], [.85, .050, .04], [.96, .044, .045], [1, .012, .02]], 2, [3, 18]); a.ridge(-1, .54, .80, [[0, .008, .01], [.12, .036, .02], [.8, .046, .04], [1, .012, .02]], 5, [3, 10]);
       a.tail([[.070, .845], [0, .855], [-.070, .845]], [[.150, 1.0], [.09, .985], [.03, .978], [-.03, .978], [-.09, .985], [-.150, 1.0]], [5, 12]); a.pair(3, [.092, -.010, .27], [[.036, .0], [0, -.008], [-.036, .0]], [[.060, .17], [.035, .21], [-.02, .185], [-.055, .12], [-.06, .05]], [5, 9], .8, -.35); a.pair(6, [.034, -.180, .30], [[.012, 0], [-.012, .01]], [[-.02, .13], [-.055, .10]], [3, 3], .25, .15); a.eye(.0830, .056, .158, .0125, .6); },
-    look: { pec: [.092, -.010, .27], eye: [.056, .158, .0125], iris: [.42, .27, .12], pupil: .5, mouth: [-.058, .050, -.35], gill: .255, row: .2 },
-    skin: /*glsl*/`vec4 z=noid(M+t.w,3.,D/LEN),z2=noid(M*1.7+t.w,9.,D/LEN);c=mix(vec3(.105,.170,.140),vec3(.200,.265,.215),z.r);c=mix(c,vec3(.085,.120,.115),smoothstep(.45,.8,s)*.6);
-      if(id==0){float hd=smoothstep(.040,.012,s-.060*smoothstep(-.03,.17,y)-.014*(z2.b-.4));c=mix(c,mix(vec3(.46,.29,.26),vec3(.56,.44,.36),z2.g),hd*smoothstep(-.10,.05,y)*.9);c=mix(c,vec3(.85,.86,.78),smoothstep(.034,.028,s)*smoothstep(-.092,-.075,y)*smoothstep(-.012,-.030,y));c*=mix(1.,scales(vec2(s,y),21.,.09),.6)*(.72+.55*z2.r);gl=.42;c=mix(c,c*vec3(1.2,1.1,.9),smoothstep(.2,.5,z.a)*.5);}
-      else{c=mix(c,vec3(.09,.16,.17),.5)*rays(70.);tl=.35;gl=.35;}`,
+    look: { pec: [.092, -.010, .27], eye: [.056, .158, .0125], iris: [.34, .24, .13], pupil: .5, mouth: [-.058, .050, -.35], gill: .255, row: .2 },
+    skin: /*glsl*/`vec4 z=noid(M+t.w,3.,D/LEN),z2=noid(M*1.7+t.w,9.,D/LEN);c=mix(vec3(.090,.165,.155),vec3(.160,.245,.220),z.r);c=mix(c,vec3(.070,.120,.125),smoothstep(.45,.85,s)*.6);
+      // body in a low net of scales; the head bare, blue-green to grey, its ram pinkish white; white plates of teeth in the beak
+      if(id==0){float hs=smoothstep(.30,.23,s);c*=mix(scales(vec2(s,y),21.,.07),1.,hs);c=mix(c,vec3(.155,.215,.205),hs*.7);c*=.82+.36*z2.r;
+        float fr=s-.060*smoothstep(-.03,.17,y)-.020*(z2.b-.5);c=mix(c,vec3(.52,.40,.37),smoothstep(.055,.005,fr)*.85*smoothstep(-.14,-.05,y));
+        float bk=smoothstep(.034,.028,s)*smoothstep(-.092,-.082,y)*smoothstep(-.020,-.030,y);c=mix(c,vec3(.84,.83,.76),bk);c*=1.-.8*bk*line(y+.057,.004);gl=mix(.42,.6,bk);}
+      else{c=vec3(.045,.105,.115)*(.8+.4*z2.r)*rays(70.);tl=.35;gl=.35;}`,
     hue: 'return mix(vec3(.23,.30,.25),vec3(.10,.16,.135),smoothstep(-.4,.6,up));' });
 // reef sharks of dive 0 in the coat of school.js: grey reef shark = without the black tips
 SP.shark = { spec: { ...SHARK, ease: .5 }, build: G0.shark, mat: (ctx) => coat(ctx, SHARK, { pec: [.052, -.040, .262], eye: [.006, .072, .0098], iris: [.15, .14, .10], pupil: .22, stiff: .15, lam: .95, env: 'SUBCAR', mouth: [0, 0, 0], gill: -1, fold: 0, eyes: 'c=mix(c,vec3(.004),1.-smoothstep(.12,.2,abs(e.y)));' }, SKIN0.shark) };
