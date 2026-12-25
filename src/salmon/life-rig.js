@@ -128,7 +128,7 @@ export class Actor {
     const nod = (.02 + .025 * (S.heavy || 0)) * wk * Math.cos(ph * 2 + 1) + .07 * k * Math.cos(ph - .45 * TAU), np = base - hg * (1 - lw * .6) + this.el * .35 + nod, up = this.hopW;
     R[0] = this.yaw + yl * .28; R[1] = mix(this.el, np, .55); R[2] = 0; qyp(D, NK1 * 8); this.at(CH, J[3], 1); this.pin(NK1, J[3], 1); R[0] = this.yaw + yl * .62; R[1] = np; qyp(D, NK2 * 8); this.at(NK1, J[4], 1); this.pin(NK2, J[4], 1);
     R[0] = this.yaw + yl; R[1] = pl - nod * .6 + up * .04; R[2] = (this.tiltAt ? this.tiltAt(t) : 0) - this.shk * 1.5; qyp(D, HEAD * 8); this.at(NK2, J[5], 1); const s0 = this.scale; this.scale = s0 * this.hs; this.pin(HEAD, J[5], 1); this.hy = R[0]; this.hq = R[1];
-    R[0] = R[2] = 0; R[1] = -(this.jaw ? this.jaw(t) : k * (S.hoof ? .03 : .14)); qyp(T, 0); mul(D, JAW * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.jaw, 1); this.pin(JAW, S.jaw, 1);
+    R[0] = R[2] = 0; R[1] = -(this.jaw ? this.jaw(t) : k * (S.hoof ? .03 : S.mouth ? .06 : .14)); qyp(T, 0); mul(D, JAW * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.jaw, 1); this.pin(JAW, S.jaw, 1);
     const back = k * .55 + up * .4; for (let i = 0; i < 2; i++) { const sd = i ? 1 : -1, b = EARL + i, fk = Math.max(0, Math.sin(t * 1.3 + this.seed * 5 + i * 2) - .9) * 5; R[0] = sd * (-.55 * back + .35 * fk); R[1] = back * .75 + .06 * Math.sin(ph) * k; qyp(T, 0); mul(D, b * 8, D, HEAD * 8, T, 0); this.at(HEAD, S.earJ, sd); this.pin(b, S.earJ, sd); }
     this.at(HEAD, S.muz, 1); this.nose[0] = O[0]; this.nose[1] = O[1]; this.nose[2] = O[2]; this.at(HEAD, J[5], 1); this.head[0] = O[0]; this.head[1] = O[1]; this.head[2] = O[2]; this.scale = s0;
   }
