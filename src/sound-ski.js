@@ -96,7 +96,7 @@ const survey = () => { // times in the air [from, to, height], and the accelerat
 
 export const ski = (K) => {
   const S = stage(K), { cue, auto, within, tone, hit, pluck, sweep, pan, room, bus } = S, { on, to, gain, filt, link, bed, run, call, drift, bell } = K, A = ACTS, { fly, strong } = survey();
-  const fx = bus('fx'), mu = bus('music'), cave = room('cave', fx, .5), valley = room('valley', fx, .8), wood = room('wood', fx, .7);
+  const fx = bus('fx'), mu = bus('music', .5), cave = room('cave', fx, .5), valley = room('valley', fx, .8), wood = room('wood', fx, .7);
   // the great jump: the longest flight near the act of that name
   const J = fly.filter((f) => f[1] > A.jump[0] - 4 && f[0] < A.jump[1] + 4).sort((a, b) => b[1] - b[0] - a[1] + a[0])[0] || [A.jump[0] + 1, A.jump[1] - 1.5, 5];
 
@@ -107,17 +107,17 @@ export const ski = (K) => {
     inn = within(A.cave, .7, .7); trees = within(A.forest, 1, 1.5); lake = within([A.lake[0] + 2, LEN], 3, 1); slab = within(A.seracs, 1.2, 1); if (air) load = 0;
   });
   const go = () => smooth(v / 11), touch = () => (air ? 0 : 1), snow = run('snow'), snow2 = run('snow', .71), lumps = run('crumbs'), wind = K.noise, wind2 = run('p', .81);
-  const feet = pan(0, fx), spray = pan(0, fx), l = pan(-.75, fx), r = pan(.75, fx), hood = filt(9000); link(hood, fx);
+  const own = gain(.4), silk = filt(8200), feet = pan(0, own), spray = pan(0, own), l = pan(-.75, own), r = pan(.75, own), hood = filt(9000); link(hood, own); link(own, silk, fx); // skis and wind together: they carry, they do not shout
   on(() => { const s = turn > 0 ? -1 : 1; to(feet.pan, s * .22 * min(1, load), .2); to(spray.pan, s * .55 * min(1, load), .3); });
   bed(snow, 3600, .45, feet, () => touch() * go() * (.55 - .2 * trees) * (1 - .35 * lake), .05);                                            // gliding
   bed(snow, 1500, .6, feet, () => touch() * go() * 1.9 * load ** 1.4 * (1 - .5 * lake), .1, () => 1050 + 1150 * min(1, load));                   // the edge cuts: the pitch climbs with the load
   bed(snow2, 480, -3, feet, () => touch() * go() * (.7 + 1.6 * load) * (1 - .6 * inn) * (1 - .5 * lake), .12);                                   // deep snow against the boots, dull
   bed(snow2, 5600, .5, spray, () => touch() * go() * 1.5 * load ** 2 * (1 - .8 * lake), .35);                                                    // what the turn throws up, a moment later
   bed(lumps, 1900, .4, feet, () => touch() * go() * (.35 + .6 * slab + .5 * lake + .9 * inn) * (.4 + load), .08);
-  link(feet, cave); const toCave = cave.level; on(() => to(toCave, .55 * inn, .25));
+  { const g = gain(0); link(feet, g, cave); on(() => to(g.gain, .5 * inn, .25)); }
   // wind of his own speed: low flutter at both ears, a breath of air above, and what the mountain itself blows
   const rush = () => (v / 15) ** 2 * (1 - .8 * inn) * (1 - .35 * trees), gust = () => smooth(drift(1.1) * 1.5 - .25), top = () => 1 - smooth((K.age - A.dropIn[1] * .6) / 8);
-  bed(wind, 210, -2, l, () => 1.5 * rush() * (.7 + .5 * drift(2.1)) * (air ? .35 : 1), .25, () => 150 + 14 * v); bed(wind2, 210, -2, r, () => 1.5 * rush() * (.7 + .5 * drift(2.4)) * (air ? .35 : 1), .25, () => 140 + 15 * v);
+  bed(wind, 210, -2, l, () => .95 * rush() * (.7 + .5 * drift(2.1)) * (air ? .35 : 1), .25, () => 150 + 14 * v); bed(wind2, 210, -2, r, () => .95 * rush() * (.7 + .5 * drift(2.4)) * (air ? .35 : 1), .25, () => 140 + 15 * v);
   bed(wind, 900, .45, r, () => .42 * rush() * (air ? .6 : 1), .25, () => (air ? 1500 : 500 + 50 * v)); bed(wind2, 900, .45, l, () => .42 * rush() * (air ? .6 : 1), .25, () => (air ? 1400 : 480 + 52 * v));
   bed(wind, 330, 1.1, l, () => (.12 + .75 * gust()) * (top() + .35 * lake), .5, () => 240 + 260 * gust()); bed(wind2, 520, 1.6, r, () => (.06 + .4 * gust()) * (top() + .3 * lake), .6, () => 380 + 420 * gust());
   bed(wind, 730, 16, hood, () => (1.1 * top() * gust() ** 2 + .9 * slab * drift(1.7) ** 2) * (1 - inn), .5, () => 640 + 240 * gust()); // it sings at an edge
@@ -154,14 +154,14 @@ export const ski = (K) => {
     const songs = [[le, .02, [[62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57]], .1, .17], [ri, .017, [[66, 64], [66, 64], [63, 60, 63, 60, 62]], .16, .22], [mi, .015, [[64, 63.8], [64, 63.8], [64, 63.8], [59, 60, 58]], .12, .2]];
     [.1, .19, .27, .36, .46, .66, .76, .86].forEach((u, i) => { const [p, g, ...s] = songs[(i * 2 + (i > 3 ? 1 : 0)) % 3]; cue(a + u * L, tit(p, g * R(.8, 1.2), ...s)); });
     cue(a + .15 * L, (d) => hit('pecker', d, .3, 1, ri)); cue(a + .4 * L, (d) => hit('pecker', d, .22, 1.08, le)); cue(a + .32 * L, (d) => { hit('raven', d, .16, 1, mi); hit('raven', d + .62, .13, .97, mi); }); cue(a + .72 * L, (d) => hit('raven', d, .12, .93, le));
-    cue(a + .5 * L, (d) => hit('howl0', d, .5, 1, thin)); cue(a + .5 * L + 3.4, (d) => hit('howl2', d, .36, 1, thin)); cue(a + .5 * L + 5, (d) => hit('howl1', d, .3, 1, thin));
+    cue(a + .5 * L, (d) => hit('howl0', d, .13, 1, thin)); cue(a + .5 * L + 3.4, (d) => hit('howl2', d, .1, 1, thin)); cue(a + .5 * L + 5, (d) => hit('howl1', d, .085, 1, thin));
     [.12, .3, .53, .8].forEach((u, i) => cue(a + u * L, (d) => hit('drop', d, .22, 1.25 + .1 * i, i % 2 ? le : ri)));  // snow slides from a branch
     const n = L / 1.45 | 0; for (let i = 1; i < n; i++) { const p = i % 2 ? le : ri, g = R(.14, .4), q = R(420, 800), e = R(.4, .7); cue(a + (i + R(-.3, .3)) * L / n, (d) => sweep(d, e, q * 1.5, q * .7, .8, g, p, .5)); } } // trunks go by
   // ---- the avalanche: a dull collapse, the crack, silence for a breath, then it comes, passes at the side, and its dust falls hissing
-  { const [a, b] = A.avalanche, L = b - a, way = [[a, -.15], [a + .35 * L, -.3], [a + .62 * L, -.62], [b, -.45], [b + 5, -.2]], near = [[a + .8, 0], [a + .2 * L, .16], [a + .45 * L, .5], [a + .64 * L, 1], [a + .8 * L, .72], [b, .3], [b + 3, .1], [b + 8, 0]];
+  { const [a, b] = A.avalanche, L = b - a, way = [[a, -.3], [a + .35 * L, -.5], [a + .62 * L, -.85], [b, -.7], [b + 5, -.4]], near = [[a + .8, 0], [a + .2 * L, .16], [a + .45 * L, .5], [a + .64 * L, 1], [a + .8 * L, .72], [b, .3], [b + 3, .1], [b + 8, 0]];
     const w = pan(0, fx), sub = gain(1); link(sub, fx); auto(w.pan, way); const D = () => lin(near, K.age), low = run('rumble'), low2 = run('rumble', .63);
     cue(a + .25, (d) => { hit('whumpf', d, .95, 1, fx); hit('snap', d + .07, .55, 1, fx); hit('snap', d + .07, .5, .8, valley); });
-    bed(low2, 90, 0, sub, () => 1.5 * D() ** 1.1, .3); bed(low, 260, -2, w, () => 2.1 * D() ** 1.2, .25, () => 120 + 260 * D());
+    bed(low2, 90, 0, sub, () => 1.1 * D() ** 1.1, .3); bed(low, 260, -2, w, () => 2.1 * D() ** 1.2, .25, () => 120 + 260 * D());
     bed(wind2, 380, .5, w, () => 2 * D() ** 1.7 * (.75 + .5 * drift(6)), .2, () => 260 + 380 * D());                                               // the roar
     bed(snow2, 2600, .4, w, () => 1.3 * D() ** 2.4, .3); bed(snow, 5200, .4, fx, () => .5 * within([a + .6 * L, b - 1], 2.5, 4) * (.6 + .5 * drift(1.3)), .5);
     [.42, .55, .61, .7, .78].forEach((u, i) => cue(a + u * L, (d) => hit('whumpf', d, .3 + .1 * (i % 3), 1.5 - .1 * i, w))); }                       // blocks strike
@@ -170,11 +170,11 @@ export const ski = (K) => {
     [[.13, 'pew0', .34, 0], [.3, 'pew1', .4, 1], [.335, 'pew2', .16, 2], [.5, 'pew0', .26, 2, .8], [.66, 'pew1', .3, 0, 1.2], [.7, 'pew2', .14, 1, .9], [.86, 'pew1', .22, 2, .8]].forEach(([u, n, g, p, q = 1]) => cue(a + u * L, (d) => hit(n, d, g, q, w[p]))); }
 
   // ---- the score. D major all the way, its shadow B minor between the ice towers, D minor under the avalanche; the motif A D E F# grows from one voice to all.
-  const warm = filt(2600), hall = gain(.55), high = pan(.25, mu), low = pan(-.2, mu), M = gain(1), G = gain(.5); link(warm, M); link(M, mu); link(M, hall, K.wet); link(high, hall); link(low, hall); link(G, cave);
+  const warm = filt(2600), high = pan(.25, mu), low = pan(-.2, mu), M = gain(1), G = gain(.5); link(warm, M); link(M, mu); link(G, cave);
   auto(warm.frequency, [[0, 700], [A.dropIn[1], 1500], [A.powder[0] + 8, 2600], [A.powder[1], 3400], [A.seracs[0] + 2, 1100], [A.seracs[1], 1500], [A.cave[1], 2600], [A.forest[0] + 5, 2200], [A.forest[1], 700], [A.avalanche[0] + 6, 1800], [A.avalanche[1], 3600], [A.lake[0] + 6, 2400], [LEN, 900]], .5);
   // chords: [bass, notes]; bars(act, about how long a bar should be): as many whole bars as fit
   const bars = ([a, b], T, f) => { const n = max(1, round((b - a) / T)), t = (b - a) / n; for (let i = 0; i < n; i++) f(i, a + i * t, t, n); };
-  const D = [-12, [0, 7, 12, 16]], AC = [-13, [-1, 7, 14, 19]], Bm = [-15, [2, 9, 14, 18]], Gg = [-19, [5, 9, 14, 17]], Fm = [-8, [4, 9, 13, 16]], Em = [-10, [2, 5, 9, 14]], Aa = [-17, [2, 7, 11, 16]], AA = [-17, [7, 11, 14, 19]];
+  const D = [-12, [0, 7, 12, 16]], AC = [-13, [-1, 7, 14, 19]], Bm = [-15, [4, 9, 12, 16]], Gg = [-19, [5, 9, 12, 17]], Fm = [-8, [4, 7, 11, 16]], Em = [-10, [2, 5, 9, 14]], AA = [-17, [7, 11, 14, 19]];
   const Dm = [-12, [0, 7, 12, 15]], Bb = [-16, [3, 8, 12, 15]], Gm = [-19, [5, 8, 12, 17]], C = [-14, [2, 5, 10, 14]];
   const pads = (t, T, [b, N], g, names, rise = .25) => cue(t, (d) => { names.forEach((nm) => N.forEach((n) => tone(nm, n, d + R(0, .03), T * .96, g * (nm == 'c' ? .6 : nm == 'brass' ? .4 : .42) * up(-n * .2), warm, rise, .5))); tone('w', b + 12, d, T * .96, g * .5, warm, .12, .4); tone('strings', b, d, T * .96, g * .55, warm, .12, .4); });
   const beat = (t, T, [, N], steps, pat, g, inst = 'spic') => pat.forEach((k, i) => { if (k >= 0) cue(t + i * T / steps, (d) => pluck(inst, N[k % N.length] + 12 * (k / N.length | 0), d, g * (i % 4 ? .62 : 1) * R(.85, 1.1), i % 2 ? high : low)); });
@@ -191,7 +191,7 @@ export const ski = (K) => {
     beat(t, T, X, 8 + 8 * (u > .15), u > .15 ? [0, 2, 1, 2, 3, 2, 1, 2, 0, 2, 1, 2, 3, 4, 3, 2] : [0, 2, 1, 2, 3, 2, 1, 2], .3 + .12 * u); if (u > .5) beat(t, T, X, 8, [4, -1, 6, 5, 4, -1, 6, 7], .16, 'spic2');
     drum(t, .5 + .15 * u); drum(t + T * .5, .3 + .1 * u, 1.18); if (u > .3) { drum(t + T * .375, .2, 1.3); drum(t + T * .875, .24, 1.3); } });
   { const [a, b] = A.powder, L = b - a, T = L / round(L / 2.17); tune([[a + 4 * T, 7, T], [a + 5 * T, 12, T], [a + 5.75 * T, 14, T * .7], [a + 6 * T, 16, T * 1.9], [a + 8 * T, 19, T], [a + 9 * T, 24, T], [a + 9.75 * T, 26, T * .7], [a + 10 * T, 28, T * 1.9]], .34, ['brass', 'c']); }
-  bars(A.seracs, 2.28, (i, t, T, n) => { const X = [Bm, Fm, Gg, Em][i % 4]; pads(t, T, X, .24, ['strings'], .5); beat(t, T, [0, X[1].map((x) => x - 12)], 8, [0, -1, 0, 1, 0, -1, 2, 1], .24); drum(t, .5, .84); if (i % 2) drum(t + T * .75, .3, .95); cue(t, (d) => { if (i % 2 == 0) bell([23, 25, 21, 26][i / 2 % 4], .1, high); }); });
+  bars(A.seracs, 2.28, (i, t, T, n) => { const X = [Bm, Fm, Gg, Em][i % 4]; pads(t, T, X, .24, ['strings'], .5); beat(t, T, [0, X[1].map((x) => x - 12)], 8, [0, -1, 0, 1, 0, -1, 2, 1], .24); drum(t, .5, .84); if (i % 2) drum(t + T * .75, .3, .95); cue(t, (d) => { if (i % 2 == 0) bell([23, 24, 21, 26][i / 2 % 4], .1, high); }); });
   { const [a, b] = A.seracs; [0, .33, .66].forEach((u) => cue(a + u * (b - a), (d) => hit('taiko', d, .3, .7, valley))); }
   bars(A.cave, 3.5, (i, t, T) => { // wonder: no ground under the music, a raised fourth, glass everywhere
     const N = [[0, 14, 19, 21], [-3, 14, 18, 21], [2, 14, 18, 23], [-5, 14, 19, 23]][i % 4]; cue(t, (d) => { N.forEach((n, k) => tone('c', n, d + k * .12, T * 1.05, .17, warm, 1.2, 1.6)); tone('w', N[0] - 12, d, T, .16, warm, 1, 1.2); });
@@ -211,5 +211,5 @@ export const ski = (K) => {
     cue(a, (d) => hit('boom', d, .85, .9, mu)); drum(a, .5, .8); [D, Gg, Bm, Gg, D].forEach((X, i) => pads(a + i * T, T * (i == 4 ? 1.7 : 1), X, [.44, .32, .26, .22, .24][i], i < 2 ? ['c', 'strings', 'brass'] : ['c', 'strings'], i ? .9 : .08));
     tune([[a, 28, 4], [a + T, 7, 3], [a + 1.5 * T, 12, 3], [a + 2 * T, 14, 3], [a + 2.5 * T, 16, 5], [a + 3.5 * T, 19, 3], [a + 4 * T, 24, 3], [a + 4.4 * T, 26, 3], [a + 4.8 * T, 28, 7]], .4, ['felt']); [[0, 28], [2.5, 28], [4.8, 28], [5.2, 24]].forEach(([k, n]) => cue(a + k * T, () => bell(n, .16, high))); }
   // the music steps back where the place speaks
-  auto(mu.gain, [[0, .8], [A.dropIn[1] - .3, .9], [A.dropIn[1], 1], [A.powder[1], 1], [A.seracs[0] + 2, .8], [A.cave[0], .8], [A.cave[1], 1], [A.forest[0] + .44 * (A.forest[1] - A.forest[0]), .9], [A.forest[0] + .5 * (A.forest[1] - A.forest[0]), .55], [A.forest[0] + .72 * (A.forest[1] - A.forest[0]), .6], [A.forest[1] - 1, .9], [A.avalanche[1], 1.05], [LEN - 3, .95], [LEN, .4]], .2);
+  auto(mu.gain, [[0, .8], [A.dropIn[1] - .3, .9], [A.dropIn[1], 1], [A.powder[1], 1], [A.seracs[0] + 2, .8], [A.cave[0], .8], [A.cave[1], 1], [A.forest[0] + .44 * (A.forest[1] - A.forest[0]), .9], [A.forest[0] + .5 * (A.forest[1] - A.forest[0]), .55], [A.forest[0] + .72 * (A.forest[1] - A.forest[0]), .6], [A.forest[1] - 1, .9], [A.avalanche[1], 1.05], [LEN - 3, .95], [LEN, .4]].map(([t, g]) => [t, 1.7 * g]), .2);
 };

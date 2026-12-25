@@ -108,10 +108,11 @@ export const stage = (K) => {
     sweep: (t, d, f0, f1, q, g, dest, peak = .5) => { const b = filt(f0, q), e = gain(), s = K.source('p', 1, true, b, e, dest), a = K.now + max(0, t); K.curve(b.frequency, a, d, (u) => f0 * (f1 / f0) ** u); K.curve(e.gain, a, d, (u) => g * smooth(u < peak ? u / peak : (1 - u) / (1 - peak))); s.start(a, R(0, 4)); s.stop(a + d); },
     pan: (v = 0, dest = K.out) => { const p = c.createStereoPanner(); p.pan.value = v; link(p, dest); return p; },
     room: (name, dest = K.out, g = 1) => { const v = c.createConvolver(), i = gain(1), o = gain(g); v.buffer = K.B[name]; link(i, v, o, dest); i.level = o.gain; i.end = v; K.S.rooms.push(i, o); return i; },
-    bus: (name, dest = K.out) => {
-      const g = gain(1); link(g, dest);
+    // a group of the mix; send = how much of it also goes to the great hall
+    bus: (name, send = 0, dest = K.out) => {
+      const g = gain(1), o = gain(1); link(g, o, dest); if (send) link(o, gain(send), K.wet);
       //DBG
-      if (globalThis.SOLO && globalThis.SOLO != name) { const z = gain(0); g.disconnect(); link(g, z, dest); }
+      if (globalThis.SOLO && globalThis.SOLO != name) o.gain.value = 0;
       //DBG
       return g;
     }
