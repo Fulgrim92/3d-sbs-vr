@@ -29,7 +29,8 @@ void main(){
   float nv=sat(dot(n,V)),fr=.018+.982*pow(1.-nv,5.);
   // down into the ice
   vec3 T=refract(-V,vec3(0,1,0),1./1.31);vec2 g=T.xz/max(-T.y,.3);float w=max(.012,px*.9),wt=0.;vec3 deep=vec3(0);
-  float up1=1.;for(int i=0;i<6;i++){float dep=float(i)*.055;float k=crackAt(p+g*dep,w*(1.+float(i)*.15),dep);wt+=k*exp(-dep*5.)*(i==0?.9:.30);}
+  float far=smoothstep(.10,.55,px);if(far<1.)for(int i=0;i<6;i++){float dep=float(i)*.055;float k=crackAt(p+g*dep,w*(1.+float(i)*.15),dep);wt+=k*exp(-dep*5.)*(i==0?.9:.30);}
+  wt=mix(wt,.13+.5*smoothstep(.45,.75,a.r*.6+a.b*.4),far); // from afar the net of cracks is finer than a pixel: its mean, or it would sparkle
   float bu=0.;if(d<26.){float fade=smoothstep(26.,12.,d)*smoothstep(.50,.62,a.g*.4+b.g*.6+.10);if(fade>0.)for(int i=0;i<4;i++){float dep=.10+float(i)*.13;bu=max(bu,bubbles((p+g*dep)*1.35,float(i),px*1.4*1.35)*(1.-.19*float(i))*fade);}}
   float fine=smoothstep(.70,.86,noid(vec3(p+g*.05,1.),7.,d).r)*.10;
   gVal=1.;float sh=shadow(P+vec3(0,.05,0))*valley(P);vec3 S=sunAt(P)*sh*max(L_SUN.y,.0),amb=ambient(vec3(0,1,0)),L=(S*1.6+amb)*.3183;

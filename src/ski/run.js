@@ -93,7 +93,7 @@ function tile(ctx, T, jobs) {
 export function create(ctx) {
   ctx.ground = ground; const objects = [], jobs = [], land = ctx.water.land;
   const T = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat, UnsignedByteType); T.wrapS = T.wrapT = RepeatWrapping; T.minFilter = LinearMipmapLinearFilter; T.magFilter = LinearFilter; T.generateMipmaps = true; tile(ctx, T, jobs);
-  const HALF = 84, C = 42, NL = 9, S0 = .06, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
+  const HALF = 84, C = 42, NL = 10, S0 = .06, L = new Float32Array(48), G = new Float32Array(4), M = new Float32Array(4), un = { G: { value: G }, M: { value: M }, L: { value: L }, tD: { value: T } };
   // ---- the rings: 4 x 4 blocks each, the middle ones only in the finest
   const mat = ctx.mat({ vs: V_SNOW, fs: F_SNOW, uniforms: un, side: 'both', defs: '#define HALF ' + HALF + '.' }), blocks = [], IX = {}, index = (w, h) => { const k = w * 1000 + h; if (!IX[k]) { const I = [], v = w + 1; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = j * v + i; I.push(a, a + 1, a + v + 1, a, a + v + 1, a + v); } IX[k] = new BufferAttribute(new Uint16Array(I), 1); } return IX[k]; };
   for (let l = 0; l < NL; l++) for (let b = 0; b < 16; b++) {
