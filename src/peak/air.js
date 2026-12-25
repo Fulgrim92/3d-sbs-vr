@@ -82,7 +82,7 @@ float shadow(vec3 P){
     for(int i=0;i<8;i++){vec2 c=r.xy+o[i]*.72;F.y+=textureLod(tSf,vec3(c,r.z-Z.y),0.);F.z+=textureLod(tSf,vec3(c,r.z-Z.z),0.);}
     float v=clamp((16.-F.y-F.z)/max(8.-F.x,.01),0.,2.),R=v<1.?mix(.14,.36,v):mix(.36,.72,v-1.),s=0.;
     for(int i=0;i<8;i++)s+=textureLod(tSf,vec3(r.xy+o[i]*R,r.z-Z.x),0.)+textureLod(tSf,vec3(r.xy-o[i].yx*vec2(M.x/M.y,-M.y/M.x)*R*.96,r.z-Z.x),0.);
-    n*=s*.0625;}
+    n*=mix(s*.0625*smoothstep(0.,1.5,F.x),1.,smoothstep(6.6,8.,F.x));} // fades into both short cuts, so that these show no edge
   return mix(clamp(n,0.,1.),1.,smoothstep(.85,.99,g));
 }
 #else
