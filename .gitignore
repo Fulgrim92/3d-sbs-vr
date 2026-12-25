@@ -8,3 +8,4 @@ backup/
 filmed/
 Skywalk3D-film-test.apk
 Skywalk3D-v1[1-9]*.apk
+__pycache__/
