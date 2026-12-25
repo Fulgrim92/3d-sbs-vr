@@ -199,7 +199,7 @@ function addLoft(S, { J, P, N, Q, O, BI, BW, I }, G) {
     for (let i = 0; i < G.nr; i++) for (let j = 0; j < W; j++) {
       const k = i * W + j, x = G.p[k * 3], y = G.p[k * 3 + 1], z = G.p[k * 3 + 2], ny = G.n[k * 3 + 1], a = i / (G.nr - 1), b = j / (W - 1), u = tall ? b : a, v = tall ? a : b; P.push(x, y, z); N.push(G.n[k * 3], ny, G.n[k * 3 + 2], 0); O.push(G.ao[k], 0, 0, 0);
       const fur = l.g ? mix(.16, .62, sm(.12, S.L * .75, y)) : l.head ? mix(.50, .10, sm(.52, .62, z)) * mix(.12, 1, sm(S.eye[3] * 1.2, S.eye[3] * 3.6, Math.hypot(Math.abs(x) - S.eye[0], y - S.eye[1], z - S.eye[2]))) : l.tail ? .85 : mix(.55 + .45 * sm(.1, -.6, ny) + .25 * sm(.2, .4, z), .50, sm(.50, .95, a));
-      Q.push((rx + 1.5 + u * (rw - 3)) / AT, (ry + 1.5 + v * (rh - 3)) / AT, l.g ? ID.LEG : ID.FUR, fur); weigh(S, x, y, z, l.g, BI, BW);
+      Q.push((rx + 1.5 + u * (rw - 3)) / AT, (ry + 1.5 + v * (rh - 3)) / AT, l.g ? ID.LEG : ID.FUR, Math.min(fur, 1)); weigh(S, x, y, z, l.g, BI, BW);
     }
     const tri = (a, b, c) => { if (G.f[a] < -.03 && G.f[b] < -.03 && G.f[c] < -.03) return; const p = G.p, e = [0, 1, 2].map((q) => p[b * 3 + q] - p[a * 3 + q]), f = [0, 1, 2].map((q) => p[c * 3 + q] - p[a * 3 + q]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; if (Math.hypot(...n) < 1e-9) return;
       const A = a + v0, B = b + v0, C = c + v0; if (flip) I.push(A, C, B); else I.push(A, B, C); if (Q[A * 4 + 3] + Q[B * 4 + 3] + Q[C * 4 + 3] > .72) { if (flip) J.push(A, C, B); else J.push(A, B, C); } }; let flip = 0, vote = 0;
