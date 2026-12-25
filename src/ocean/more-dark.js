@@ -39,7 +39,8 @@ export function create(ctx) {
       vec3 H=haze(c*L,P);o=vec4(H*a+glow(e,P),a);}`, VS = SP.jelly.mat(ctx), src = VS.vertexShader;
     const mat = ctx.mat({ swarm: true, blend: 'mix', side: 'both', uniforms: U, vs: src.slice(src.indexOf('out vec3 P,N,M;out vec4 q;flat out vec4 t;')), fs: FS });
     C.push(new Crowd(ctx, objects, jobs, { spec: SP.jelly.spec, n: 360, mat, dist: [1.6, 4], geos: [() => SP.jelly.build(1), () => SP.jelly.build(.5), () => SP.jelly.build(.2)], order: ORD.MIX, hz: (u, i) => .3 + .25 * hash(i, 3), scale: [.22, 1.0], off: .95,
-      where: (i, t, o) => { const a = hash(i, 1) * TAU, r = 1.3 + 7.5 * Math.pow(hash(i, 2), .8), p = hash(i, 5) * 50; o[0] = Math.sin(a) * r + .2 * Math.sin(t * .11 + p); o[1] = -5.4 + 10 * hash(i, 4) + .25 * Math.sin(t * .13 + p * 2); o[2] = .8 + Math.cos(a) * r + .2 * Math.cos(t * .09 + p); },
+      // (none may hang in front of the giant squid)
+      where: (i, t, o) => { const a = hash(i, 1) * TAU, r = 1.3 + 7.5 * Math.pow(hash(i, 2), .8), p = hash(i, 5) * 50; o[0] = Math.sin(a) * r + .2 * Math.sin(t * .11 + p); const y0 = -5.4 + 10 * hash(i, 4), z0 = .8 + Math.cos(a) * r, x0 = Math.sin(a) * r; o[1] = y0 + .25 * Math.sin(t * .13 + p * 2) - (z0 > 2.9 && z0 < 6.4 && x0 > -1.6 && x0 < 4.2 && y0 > -1 && y0 < 1.7 ? 2.7 : 0); o[2] = z0 + .2 * Math.cos(t * .09 + p); },
       aim: (i, t, o) => { const p = hash(i, 6) * 60; o[0] = .8 * Math.sin(p + t * .06); o[1] = .85; o[2] = .8 * Math.cos(p * 1.7 + t * .05); }, dress: (i, D, k) => { const h = hash(i, 7); D[k] = h < .34 ? 2 : 1; D[k + 1] = D[k + 2] = 1; } })); }
 
   // ---- lanternfish: two shoals that circle him; their lights go up when the lamp steps back, and with every front
@@ -111,9 +112,9 @@ void main(){int id=partId(part);q=part;vec3 F=B[1].xyz,Y=B[2].xyz,R=B[3].xyz;
     P=B[0].xyz+R*p.x+Y*p.y+F*p.z;N=nrm(R*n.x+Y*n.y+F*n.z);}
   gl_Position=proj(P);}`, fs: /*glsl*/`in vec3 P,N,M;in vec4 q;
 void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=distance(P,uC.xyz),g=.75;vec4 a=noid(M,.9,D),b=noid(M*vec3(1.,1.,.5),6.,D),e=noid(M,30.,D);
-  c=mix(vec3(.40,.075,.045),vec3(.72,.24,.16),a.r);c=mix(c,vec3(.80,.72,.66),smoothstep(.50,.80,b.r*.6+a.g*.45)*.42);c*=.75+.5*e.r;gMir=.12*b.g;
+  vec4 h=noid(M*vec3(1.,1.,.3),17.,D);c=mix(vec3(.23,.040,.026),vec3(.50,.135,.078),a.r*.6+b.g*.4);c=mix(c,vec3(.46,.34,.24),smoothstep(.46,.72,h.r*.55+a.g*.5)*.55);c=mix(c,vec3(.12,.018,.015),smoothstep(.55,.72,h.g)*.5);if(id>0)c=mix(c*1.05,c*.62,smoothstep(.2,1.,q.y)*.6);c*=.70+.6*e.r;gMir=.10+.32*smoothstep(.45,.70,h.b);n=nrm(n+(h.rgb-.5)*.16+(e.rgb-.5)*.14); // a coppery sheen where the skin is worn thin
   if(id==0){float s=q.w*6.2832;if(q.x<.75?sin(s)<-.35:q.y>.84&&sin(s)<.2){vec2 k=vec2(fract(q.y*(q.x<.75?46.:150.))-.5,cos(s)*1.2);float r=min(length(k-vec2(0,.45)),length(k+vec2(0,.45)));c=mix(vec3(.80,.55,.48),vec3(.95,.90,.85),smoothstep(.36,.30,r)*smoothstep(.10,.18,r));}}
-  if(id==4){vec3 l=nrm(M-vec3(sign(M.x)*.115,.02,-.98));float r=length(l.yz);c=mix(vec3(.75,.80,.82),vec3(.16,.18,.20),0.);c=r<.52?vec3(.003):r<.60?vec3(.30,.33,.34):vec3(.82,.80,.76);g=1.3;gMir=0.;}
+  if(id==4){vec3 l=nrm(M-vec3(sign(M.x)*.115,.02,-.98));float r=length(l.yz);vec3 sk=c*.85;float ld=smoothstep(.72,.80,r+.10*l.y);c=mix(vec3(.003),mix(vec3(.20,.21,.19),vec3(.40,.40,.35),b.r)*(1.-.5*smoothstep(.62,.76,r)),smoothstep(.50,.545,r));c=mix(c,sk,ld);g=mix(1.3,.5,ld);gMir=.15*ld;gAO=1.-.5*smoothstep(.10,.0,abs(r-.74));}
   gRim=1.5;o=vec4(shade(c,P,n,V,g,.12,vec3(0)),1);}` }), m = ctx.mesh(ctx.empty(), mat, ORD.SOLID); m.visible = false; objects.push(m); let ok = 0;
   jobs.push(() => { const P = []; for (let a = 0; a < NA; a++) P.push(sheet(a < 8 ? 44 : 90, 10, true, (u, v) => [a / 10, u, v, a / 10, u, v], 0));
     const z = (s) => (.5 - s) * L; P.push(loft({ len: L, id: 1, seg: [60, 28], nose: .01, tail: .02, keys: [[0, .004, .004, -.004], [.06, .030, .030, -.030], [.2, .085, .085, -.085], [.45, .140, .140, -.140], [.75, .158, .158, -.158], [.95, .148, .148, -.148], [1, .135, .135, -.135]] }));
@@ -131,13 +132,16 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
 function vampire(ctx, objects, jobs, U) {
   const c = new Crowd(ctx, objects, jobs, { spec: { L: .30, U: .05, bank: .2, ease: .5 }, n: 1, order: ORD.SOLID, details: [1], hz: () => .8, when: [24, 60], scale: [1.15, 1.15], off: 1.0, mat: ctx.mat({ swarm: true, side: 'both', uniforms: U, vs: FR + /*glsl*/`out vec3 P,N,M;out vec4 q;
 void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);float op=iC.y;
-  if(id==1){float u=part.x,a=part.y*6.2832,rib=cos(a*8.),r=.030+(.05+.085*op)*pow(u,.8)+.010*rib*u*(1.-op*.5)+.006*sin(uTime*1.3+a*2.)*u,z=-.050-.155*u*(1.-.45*op*u)+.012*rib*u;float R2=r,s=-(.155*(1.-.9*op*u))/(.05+.085*op);p=vec3(cos(a)*r,sin(a)*r,z);n=nrm(vec3(cos(a),sin(a),.45+.5*op));}
+  if(id==1){float u=part.x,a=part.y*6.2832,ab=pow(.5+.5*cos(a*8.),5.),sg=.5-.5*cos(a*8.),wv=sin(uTime*1.3+a*2.)+.6*sin(uTime*.9-u*4.+a*3.);
+    // eight arms carry the cloak; between them the skin sags inwards and its hem is hollowed, the thin tips of the arms stand out and curl
+    float r=.030+(.05+.085*op)*pow(u,.8)-(.020+.012*op)*sg*u*u+.0055*ab*(1.-.6*u)+.004*wv*u,z=-.050-.150*u*(1.-.45*op*u)+.034*sg*u*u*u-.012*ab*u*u*u;
+    p=vec3(cos(a)*r,sin(a)*r,z);p.xy+=vec2(cos(a),sin(a))*.012*ab*pow(u,6.)*sin(uTime*.7+a*3.);float da=(.020+.012*op)*4.*sin(a*8.)*u*u/max(r,.02);vec3 er=vec3(cos(a),sin(a),0.),et=vec3(-sin(a),cos(a),0.);n=nrm(er+vec3(0,0,.45+.5*op)+et*da);M=p;}
   if(id==3){float w=part.w;p.y+=.028*w*sin(iC.x)*1.2;p.z-=.010*w*cos(iC.x);}
-  P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: FR + /*glsl*/`in vec3 P,N,M;in vec4 q;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.7;vec4 a=noid(M,14.,D);c=mix(vec3(.16,.018,.022),vec3(.42,.06,.045),a.r);
-  if(id==1){float rib=cos(q.y*50.265);c=mix(c*.6,c*1.35,smoothstep(.2,.95,rib));if(in1)c=vec3(.035,.012,.02);float tip=smoothstep(.93,.985,q.x)*smoothstep(.75,.95,rib);float al=smoothstep(36.2,36.8,T[0])*smoothstep(43.,40.,T[0]);e=vec3(.05,.55,1.)*tip*(.6+5.*al*(.6+.4*sin(T[0]*17.+q.y*9.)));}
-  if(id==2){float r=length(cross(nrm(M-vec3(sign(M.x)*.034,.012,-.020)),vec3(sign(M.x),.0,.12)));c=r<.42?vec3(.004,.006,.01):mix(vec3(.10,.42,.85),vec3(.55,.80,.95),smoothstep(.42,.8,r));e=vec3(.02,.15,.35)*step(.42,r)*.35;g=1.3;}
+  P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: FR + /*glsl*/`in vec3 P,N,M;in vec4 q;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.7;vec4 a=noid(M,14.,D);vec4 a2=noid(M,45.,D);c=mix(vec3(.085,.016,.018),vec3(.235,.050,.036),a.r*.7+a2.g*.4);n=nrm(n+(a.rgb-.5)*.22+(a2.rgb-.5)*.12);
+  if(id==1){float rib=cos(q.y*50.265),ab=pow(.5+.5*rib,5.);c=mix(c*1.12,c*.80,ab);c*=1.+.10*sin(q.x*60.+a.g*7.)*(1.-ab)*q.x;if(in1){c=vec3(.030,.012,.016);float ci=abs(fract(q.x*13.)-.5);c=mix(c,vec3(.36,.16,.13),smoothstep(.22,.10,ci)*smoothstep(.12,.02,abs(rib-.80))*smoothstep(.15,.3,q.x)*.8);}float tip=smoothstep(.93,.985,q.x)*smoothstep(.75,.95,rib);float al=smoothstep(36.2,36.8,T[0])*smoothstep(43.,40.,T[0]);e=vec3(.05,.55,1.)*tip*(.6+5.*al*(.6+.4*sin(T[0]*17.+q.y*9.)));}
+  if(id==2){float r=length(cross(nrm(M-vec3(sign(M.x)*.034,.012,-.020)),vec3(sign(M.x),.0,.12)));float ey=smoothstep(.52,.58,r);vec3 sk=c*.9;c=mix(vec3(.004,.006,.012),mix(vec3(.10,.26,.42),vec3(.13,.22,.28),smoothstep(.58,.78,r)),ey);e=vec3(.01,.07,.16)*ey*.30*smoothstep(.95,.7,r);float ld=smoothstep(.80,.90,r);c=mix(c,sk,ld);e*=1.-ld;g=mix(1.3,.5,ld);}
   if(id==0){float d=length(M-vec3(sign(M.x)*.026,.028,.055));e=vec3(.08,.7,1.)*smoothstep(.0065,.003,d)*2.5;}
-  o=vec4(shade(c,P,n,V,g,.2,e),1);}` }),
+  o=vec4(shade(c,P,n,V,g,id==1?.45:.2,e),1);}` }),
     build: () => { const P = [loft({ len: .16, id: 0, seg: [30, 22], nose: .14, tail: .05, keys: [[0, .022, .022, -.022], [.2, .040, .040, -.040], [.5, .045, .045, -.045], [.8, .038, .038, -.038], [1, .032, .032, -.032]] })]; for (let v = 2; v < P[0].p.length; v += 3) P[0].p[v] += .025; P.push(sheet(26, 96, true, (u, v) => [0, u, v, u, v, u], 1)); const f = fin({ id: 3, len: .3, thick: .06, tip: .6, seg: [8, 6], flex: 1, at: .3, lead: [[.034, .010, .070], [.060, .014, .085], [.086, .012, .070]], trail: [[.036, .010, .035], [.064, .014, .038], [.088, .012, .052]] }); P.push(f, mirror(f)); const e = ball({ r: .0145, sub: 3, id: 2, at: [.034, .012, -.020] }); P.push(e, mirror(e)); return merge(P); },
     where: (i, t, o) => { const k = kv(t); o[0] = k[0]; o[1] = k[1] + .03 * Math.sin(t * .8); o[2] = k[2]; }, aim: (i, t, o) => { const a = 2.2 + .25 * Math.sin(t * .2) + 2.2 * ease(41, 44, t); o[0] = Math.sin(a) * .9; o[1] = .55 - .5 * ease(41, 44, t); o[2] = Math.cos(a) * .9; }, beat: (i, t) => .35 + .1 * Math.sin(t * 1.1) + .55 * ease(35.2, 36.4, t) * (1 - ease(41, 42.5, t)) });
   const kv = keys([[24, 2.9, -.5, 1.2], [31, 1.55, .0, 1.15], [40, 1.35, .10, 1.35], [44, 1.6, .2, 1.3], [50, 3.4, -.1, 1.0], [60, 7, -1, .5]]);
@@ -147,17 +151,44 @@ void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);float op=iC.
   return (t, dt, cam) => { c.update(dt, t, cam); m.visible = t > 37 && t < 64; };
 }
 
-// gulper eel: a black ribbon with a mouth that opens into a balloon, a pink light at the end of its tail
+// gulper eel (Eurypharynx): jaws a fifth of the body long, hinged far behind the tiny eyes; between the rods of the lower jaw hangs a bag of skin. It gapes to nearly a right angle, the bag
+// fills like a balloon and closes again slowly while the water runs out. A whip of a tail with a pink light at its end. Lengths after photographs (estimates)
 function gulper(ctx, objects, jobs, U) {
   const L = .85, kg = keys([[52, -4.8, -.7, 7.6], [60, -2.3, -.40, 5.9], [67, -1.05, -.22, 4.9], [72, -1.25, -.05, 3.9], [80, -2.4, .1, 2.0], [92, -5, -.3, -2]]), c = new Crowd(ctx, objects, jobs, { spec: { L, U: .2, bank: .2, ease: .4 }, n: 1, details: [1], when: [52, 1e9], off: 1.0, scale: [1.1, 1.1], hz: () => .7, mat: ctx.mat({ swarm: true, side: 'both', defs: '#define LEN .85', vs: /*glsl*/`out vec3 P,N,M;out vec4 q;out float op;
+const float ZH=.215,HY=-.030,JL=.205; // the hinge of the jaws, length of the jaw
+// the bag: r = 0 at the rim (the lower jaw, from hinge to chin to hinge, a = -1..1), 1 at the throat
+vec3 bag(float r,float a){
+  float o1=smoothstep(0.,1.,op),be=.12-1.12*o1,th=a*1.5708,A=abs(a),wide=mix(.022,.062,sqrt(o1)),l=JL*(1.-pow(A,1.15));
+  vec3 h=vec3(sign(a)*wide*pow(A,.75),HY+sin(be)*l,ZH+cos(be)*l);
+  vec3 T=vec3(0.,-.030,ZH-.055),d=nrm(vec3(sin(th)*1.05,-.80-.25*cos(th),.18*cos(th)-.35*o1));
+  float s=r*r*(3.-2.*r),f=sin(r*3.14159),pl=sin(a*21.+r*3.)*(1.-.75*o1)*f; // pleats, pulled smooth when it is full
+  return mix(h,T,mix(r,s,.4))+d*pow(f,.72)*mix(.010,.092,o1)+d*pl*.0035;}
+// the skin of the cheeks, from the lower jaw (v = 0) up to the side of the head (1): in front of the hinge (u > 0) its free edge is hollowed, behind it (u < 0) it closes the throat
+vec3 cheek(float u,float v,float sd){float o1=smoothstep(0.,1.,op),l=max(u,0.)*(.30+.62*sq(2.*v-1.)),bk=max(-u,0.);vec3 A=bag(bk,sd*max(pow(1.-l,1./1.15),.02)*.99),B=vec3(sd*mix(mix(.023,.036,o1),mix(.010,.014,o1),l),mix(-.008,-.002,l),ZH+JL*l),n=vec3(0);
+  hinge(B,n,vec3(0,.012,ZH-.01),vec3(1,0,0),-.46*o1);B=mix(B,vec3(sd*.012,-.012,ZH-.075),bk);vec3 C=mix(A,B,v);C.x+=sd*.026*o1*sin(v*3.1416)*(1.-l)*(1.-bk);return C;}
 void main(){vec3 p=position,n=normal;q=part;op=iC.y;int id=partId(part);M=p;float s=part.x;
-  if(id==1){ // the pouch: thin and folded, or blown up
-    float u=part.x,a=part.y*3.14159,e=sin(min(u*1.05,1.)*3.14159);float w=(.016+.075*op*e),h=(.014+.13*op*e);p=vec3(cos(a)*w,-.006-sin(a)*h,(.5-u*.27)*LEN+.02*op);n=nrm(vec3(cos(a)/w,-sin(a)/h,0.));s=u*.2;}
-  else if(id==0||id==3){float k=smoothstep(.20,.0,s);hinge(p,n,vec3(0,.0,(.5-.2)*LEN),vec3(1,0,0),-.55*op*k);}
-  float b=smoothstep(.16,1.,s),ph=s*9.-iC.x;p.x+=LEN*.10*b*sin(ph);p.y+=LEN*.05*b*b*sin(s*6.-iC.x*.6);n=nrm(vec3(n.x,n.y,n.z+LEN*0.+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
-    fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c=vec3(.085,.070,.095),e=vec3(0);float D=distance(P,uC.xyz),g=.8,tl=0.;vec4 a=noid(M,30.,D);c*=.7+.8*a.r;
-    if(id==1){float f=abs(sin(q.y*40.));c=mix(vec3(.10,.06,.09),vec3(.42,.20,.30),op*(.4+.6*f));tl=.7*op;e=vec3(.010,.030,.060)*op*pow(1.-sat(dot(n,V)),2.)*3.;gRim=1.6;}if(id==0)e=vec3(1.,.10,.35)*smoothstep(.975,.99,q.x)*(1.5+1.5*sin(uTime*3.))+vec3(.04,.4,.9)*.6*smoothstep(.004,.0,abs(M.y-.004))*step(.25,q.x)*smoothstep(.3,.0,abs(fract(q.x*60.)-.5));if(id==3){c=vec3(.5);g=1.3;e=vec3(.02,.1,.12);}o=vec4(shade(c,P,n,V,g,tl,e),1);}` }),
-    build: () => { const P = [loft({ len: L, id: 0, seg: [90, 14], nose: .02, tail: .01, keys: [[0, .006, .005, -.003], [.04, .016, .010, -.005], [.12, .020, .016, -.006], [.22, .022, .022, -.016], [.35, .015, .018, -.015], [.6, .007, .010, -.009], [.9, .003, .004, -.004], [.98, .004, .004, -.004], [1, .002, .002, -.002]] }), sheet(18, 14, false, (u, v) => [0, u, v, u, v, u], 1)], e = ball({ r: .0032, sub: 1, id: 3, at: [.010, .007, .482 * L], s: .02 }); P.push(e, mirror(e)); return merge(P); },
+  if(id==4){float sd=part.w>.5?1.:-1.,u=part.x*2.-1.,v=part.y;p=cheek(u,v,sd);n=nrm(cross(cheek(u+.03,v,sd)-p,cheek(u,v+.03,sd)-p)+vec3(1e-7));M=p;s=.24;}
+  else if(id==1){float a=part.y*1.98-.99,r=part.x;p=bag(r,a);vec3 u=bag(min(r+.02,1.),a)-bag(max(r-.02,0.),a),v=bag(r,a+.02)-bag(r,a-.02);n=nrm(cross(u,v)+vec3(0,-1e-6,0));M=p;s=.24;}
+  else if(id<4){float k=smoothstep(.29,.21,s)*smoothstep(0.,1.,op);p.x*=1.+.55*k*smoothstep(.0,.07,s);hinge(p,n,vec3(0,.012,ZH-.01),vec3(1,0,0),-.46*k);}
+  // the wave of the body grows towards the tail, which trails in loose loops
+  float b=smoothstep(.24,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.075*b+.07*b*b)*sin(ph);p.y+=LEN*(.11*b*b*sin(s*7.-iC.x*.6)-.05*b*b);p.z+=LEN*.10*b*b*b;n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
+    fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.62,tl=0.,px=pix(D);vec4 a=noid(M,30.,D),b=noid(M*vec3(1.,1.,.35),9.,D);
+    c=mix(vec3(.040,.034,.040),vec3(.092,.074,.076),a.r*.6+b.g*.4);gRim=1.3;
+    if(id==0){float y=q.y;c=mix(c,vec3(.20,.18,.18),smoothstep(.93,.985,y)*step(.27,q.x)*.6); // the pale groove along the back, small pale knobs of the side line
+      float dt=length(vec2(fract(q.x*52.)-.5,(M.y-.002)*62.));c=mix(c,vec3(.34,.32,.33),smoothstep(.26,.12,dt)*step(.30,q.x)*step(q.x,.80)*(1.-smoothstep(.001,.004,px))*.38);
+      float mr=smoothstep(.0035,.0,abs(M.y+.004+.026*smoothstep(0.,.24,q.x)))*step(q.x,.25);c*=1.-.7*mr*(1.-op);if(q.x<.23&&q.y<-.55)c=mix(c,vec3(.15,.10,.105)*(.7+.5*a.r),op*.7);
+      e=vec3(1.,.10,.32)*smoothstep(.972,.988,q.x)*(1.4+1.3*sin(uTime*3.))+vec3(1.,.10,.32)*.03*smoothstep(.90,.98,q.x);}
+    else if(id==1){float th=q.y*1.98-.99,rim=1.-smoothstep(.0,.045,q.x),fold=.5+.5*sin(th*42.+q.x*4.+b.r*3.),vein=smoothstep(.55,.72,b.b*.6+a.g*.4),st=op*sin(min(q.x*1.1,1.)*3.1416);
+      c=mix(c,vec3(.074,.055,.060),st*.7);c*=mix(.62+.55*fold,.86+.22*fold,op);c=mix(c,c*.55,vein*.6*st);if(in1)c=mix(vec3(.105,.066,.070),vec3(.024,.017,.021),smoothstep(.0,.75,q.x))*(.7+.6*a.r);
+      c=mix(c,vec3(.17,.14,.14),rim*.7);tl=.40*st;gAO=in1?mix(1.,.45,q.x):1.;n=nrm(n+(b.rgb-.5)*.35*(1.-.5*op)+(a.rgb-.5)*.18);g=.72;}
+    else if(id==4){c=mix(c,vec3(.070,.054,.058),op*.7)*(.80+.3*sin(q.x*40.+b.r*4.)*(1.-.6*op));c=mix(c,vec3(.21,.17,.17),smoothstep(.95,.99,q.x)*.6);if(in1)c*=.6;tl=.35;g=.7;n=nrm(n+(b.rgb-.5)*.3);}
+    else if(id==2){c=vec3(.10,.085,.09)*(.6+.5*step(.5,fract(q.x*150.)));tl=.5;g=.3;}
+    else{float r=length(cross(nrm(M-vec3(sign(M.x)*.0105,.0068,.482*LEN)),vec3(sign(M.x),0.,0.)));c=r<.55?vec3(.004,.006,.010):vec3(.10,.12,.14);g=1.3;e=vec3(.004,.016,.022);}
+    o=vec4(shade(c,P,n,V,g,tl,e),1);}`.replaceAll('LEN)', '.85)') }),
+    build: () => { const P = [loft({ len: L, id: 0, seg: [84, 12], nose: .02, tail: .01, keys: [[0, .005, .004, -.003], [.04, .011, .012, -.006], [.10, .017, .018, -.013], [.17, .022, .023, -.022], [.24, .025, .026, -.031], [.30, .022, .025, -.030], [.38, .015, .020, -.020], [.48, .010, .014, -.013], [.65, .0055, .008, -.0075], [.88, .0026, .0035, -.0035], [.975, .0040, .0060, -.0060], [1, .0012, .0016, -.0016]] }), sheet(20, 26, false, (u, v) => [0, u, v, u, v, 0], 1)];
+      for (const w of [0, 1]) P.push(sheet(12, 8, false, (u, v) => [w, u, v, u, v, w], 4));
+      for (const y of [1, -1]) P.push(sheet(64, 1, false, (u, v) => { const s = (y > 0 ? .27 : .40) + (y > 0 ? .64 : .52) * u, h = .022 * (1 - s) ** .9 + .003; return [0, y * (h * .6 + v * .013 * Math.sin(Math.min(1, u * 5) * Math.PI / 2) * (1 - .5 * u)), (.5 - s) * L, s, v, 0]; }, 2));
+      const e = ball({ r: .0034, sub: 1, id: 3, at: [.0105, .0068, .482 * L], s: .02 }); P.push(e, mirror(e)); return merge(P); },
     where: (i, t, o) => { const k = kg(t); o[0] = k[0]; o[1] = k[1]; o[2] = k[2]; }, beat: (i, t) => ease(63.5, 65.5, t) * (1 - .9 * ease(67.5, 71, t)) + .04 });
   return (t, dt, cam) => { c.update(dt, t, cam); if (t > 58) { const k = kg(t), g = 1.5 * ease(58, 62, t) * (1 - ease(78, 86, t)); ctx.water.light(3, k[0] + .5, k[1] + .7, k[2] - .5, 3, .9 * g, .9 * g, 1.1 * g); } };
 }

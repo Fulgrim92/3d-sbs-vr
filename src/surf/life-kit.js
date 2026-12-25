@@ -71,7 +71,7 @@ const p0 = [0, 0, 0], p1 = [0, 0, 0], p2 = [0, 0, 0];
 export class Swimmer {
   constructor(swarm, i, o) {
     Object.assign(this, { swarm, i, L: 2, scale: 1, bank: .25, drift: .3, on: () => 1, f: 1.3, arch: 1, spin: [], off: 0 }, o); this.d = 99;
-    const w = this.way, n = this.n = w.n, F = this.F = new Float32Array(n); let s = this.off * TAU; for (let k = 0; k < n; k++) { const t = w.a + k / HZ, v = this.speed(t); F[k] = s; s += TAU * Math.max(.35, this.f * v / this.L) / HZ * (.25 + .75 * this.on(t)); }
+    const w = this.way, n = this.n = w.n, F = this.F = new Float32Array(n); let s = this.off * TAU; for (let k = 0; k < n; k++) { const t = w.a + k / HZ, v = this.speed(t); F[k] = s; s += TAU * Math.max(this.fmin ?? .35, this.f * v / this.L) / HZ * (.25 + .75 * this.on(t)); }
   }
   speed(t) { this.way.at(t - .1, p0); this.way.at(t + .1, p1); return Math.hypot((p1[0] - p0[0]) * 5 + this.drift * drift(t), (p1[1] - p0[1]) * 5, (p1[2] - p0[2]) * 5); }
   hide() { this.swarm.A[this.i * 4 + 3] = 0; this.d = 99; }
@@ -80,6 +80,7 @@ export class Swimmer {
     const h = .07, dr = (this.lean ? this.lean(t) : this.drift) * drift(t); w.at(t - h * 2, p0); w.at(t, p1); w.at(t + h * 2, p2); const x = p1[0], y = p1[1], z = p1[2], e = 1 / (2 * h);
     let vx = (p1[0] - p0[0]) * e + dr, vy = (p1[1] - p0[1]) * e, vz = (p1[2] - p0[2]) * e, wx = (p2[0] - p1[0]) * e + dr, wy = (p2[1] - p1[1]) * e, wz = (p2[2] - p1[2]) * e; const a = Math.hypot(vx, vy, vz) + 1e-4, b = Math.hypot(wx, wy, wz) + 1e-4; let fx = vx / a + wx / b, fy = vy / a + wy / b, fz = vz / a + wz / b; const l = 1 / (Math.hypot(fx, fy, fz) + 1e-6); fx *= l; fy *= l; fz *= l;
     let sx = (wx / b - vx / a) * e, sy = (wy / b - vy / a) * e, sz = (wz / b - vz / a) * e; // how the heading turns, per second
+    if (this.level) { const q = this.level(t), n0 = 1 / Math.hypot(fx, fy, fz), y1 = fy * n0 * q, l = Math.sqrt(1 - y1 * y1) / (Math.hypot(fx, fz) + 1e-6); fx *= l; fy = y1; fz *= l; sy *= q; } // 0 = the body stays level however it is lifted
     if (this.aim) { const r = this.aim(t); fx = r[0]; fy = r[1]; fz = r[2]; sx = sy = sz = 0; }
     const hl = 1 / Math.hypot(fx, fz + 1e-6), rx = fz * hl, rz = -fx * hl, turn = sx * rx + sz * rz, lift = sy * Math.hypot(fx, fz) - (sx * fx + sz * fz) * fy; let roll = cl(turn * this.bank * b / GR * 4, -1.1, 1.1) + (this.roll ? this.roll(t) : 0); for (const s of this.spin) roll += TAU * s[2] * ease(s[0], s[1], t);
     const c = Math.cos(roll), s = Math.sin(roll), vx1 = -fy * fx * hl, vy1 = 1 / hl, vz1 = -fy * fz * hl; face(R, k, fx, fy, fz, vx1 * c + rx * s, vy1 * c, vz1 * c + rz * s);

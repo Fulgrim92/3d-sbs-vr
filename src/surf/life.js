@@ -7,6 +7,7 @@
 import { rng } from '../ocean/core.js';
 import { ride, shore, surface, T_IN } from './ride.js';
 import { TAU, GR, cl, ease, keys, eye, drift, wall, lip, skin, Way, leaping, face, Swimmer, borrow, deepen, AFTER } from './life-kit.js';
+import { TURT } from '../ocean/giants.js';
 import { createSplash } from './life-splash.js';
 import { flock, Flyer } from './life-birds.js';
 import { scad, flying, V_SCAD, F_SCAD, V_FLY, F_FLY } from './life-fish.js';
@@ -48,8 +49,8 @@ export function create(ctx) {
   dolphin('dolphins greet him under water', 90, 104.5, sea([[90, -2, -1.4, 19], [92.5, .6, -1.6, 11], [95, 2.4, -1.9, 3.6], [97, 1.8, -1.6, -2.6], [99.5, -2.8, -1.5, -4], [102, -4.6, -1.9, 3], [104.5, -2.6, -2.2, 12]]), [], { drift: 0, scale: .97 });
 
   // ================ turtles
-  const turtle = (name, i, w, o) => add(name, () => { const s = new Swimmer(B.turtle, i, { L: 1.25, f: .55, bank: .1, drift: .2, off: i * .4, way: w(), ...o }); s.pose = o.pose; return s; });
-  turtle('green turtle comes up for breath', 0, () => { const f = keys([[-.5, 2.9, -.55, 2.0], [1.2, 2.3, -.38, 1.8], [2.4, 2.02, -.25, 1.55], [4.2, 1.80, -.25, 1.05], [5.6, 1.78, -.42, .45], [7.4, 2.0, -1.3, -.6], [10, 2.7, -3.2, -2.6], [12.5, 3.6, -4.3, -5]]), q = []; return new Way(-.5, 12.5, (t, o) => { f(t, q); o[0] = q[0]; o[2] = q[2]; o[1] = surface(q[0], q[2], t) + q[1]; }); }, { drift: 0, breath: (t) => ease(1.3, 2.3, t) * (1 - ease(4.3, 5.2, t)) });
+  const turtle = (name, i, w, o) => add(name, () => { const s = new Swimmer(B.turtle, i, { L: 1.25, f: .38, fmin: .22, bank: .1, drift: .2, off: i * .4, way: w(), ...o }); s.pose = o.pose; return s; });
+  turtle('green turtle comes up for breath', 0, () => { const f = keys([[-.5, 2.9, -.55, 2.0], [1.2, 2.3, -.38, 1.8], [2.4, 2.02, -.25, 1.55], [4.2, 1.80, -.25, 1.05], [5.6, 1.78, -.42, .45], [7.4, 2.0, -1.3, -.6], [10, 2.7, -3.2, -2.6], [12.5, 3.6, -4.3, -5]]), q = []; return new Way(-.5, 12.5, (t, o) => { f(t, q); o[0] = q[0]; o[2] = q[2]; o[1] = surface(q[0], q[2], t) + q[1]; }); }, { drift: 0, level: (t) => 1 - .72 * ease(.6, 1.6, t) * (1 - ease(5, 6.2, t)), breath: (t) => ease(1.3, 2.3, t) * (1 - ease(4.3, 5.2, t)) });
   turtle('green turtle under water', 1, () => new Way(89.6, 105, sea([[89.6, -4.6, -5.4, 11.5], [93, -3.5, -5.5, 8.0], [97, -2.4, -5.4, 4.4], [100, -2.1, -5.2, 2.0], [102.5, -2.5, -4.9, .2], [105, -3.6, -4.4, -1.4]])), { drift: 0, breath: () => 0 });
   // ================ manta behind the glass of the wave
   add('manta ray in the wave', () => new Swimmer(B.manta, 0, { L: 1.85, scale: .85, f: .62, bank: .16, drift: .15, way: new Way(46.8, 57.4, inside([[46.8, 26, 1.0, 2.4], [48.6, 10, 1.3, 1.15], [50, 4.6, 1.75, .55], [51.6, 3.1, 1.85, .45], [53.2, 4.4, 1.6, .55], [54.8, 11, 1.3, 1.1], [57.4, 28, 1.0, 2.6]])), on: () => .62, glass: () => true, roll: (t) => 1.2 * ease(48.4, 49.8, t) * (1 - ease(53.6, 55.2, t)) }));
@@ -114,7 +115,7 @@ export function create(ctx) {
   jobs.push(() => { for (const e of events) { e.life = 1.8 + 1.9 * Math.sqrt(e.size); } events.sort((a, b) => a.t - b.t); events.forEach((e, i) => { e.seed = i * 1.7 % 6.28; }); });
   B.dolphin.D.fill(1); [.15, .48, .81, .33, .66, .05, .92, .57, .24].forEach((s, i) => { B.dolphin.D[i * 4 + 3] = s; }); B.manta.D[3] = .37; B.turtle.D[3] = .43; B.turtle.D[7] = .71;
   objects.push(...swarms.flatMap((s) => s.objects), ...fish.objects, ...S.objects);
-  let t0 = 0, fresh = true; const TG = B.turtle.G, MG = B.manta.G, stroke = keys([[0, .72, -.12, 1.25], [.197, -.34, .30, 1.10], [.387, -.62, 1.12, 0], [.577, -.36, .78, -.49], [.857, .60, .06, -.49], [1, .72, -.12, 1.25]]), g3 = [0, 0, 0], g4 = [0, 0, 0];
+  let t0 = 0, fresh = true; const TG = B.turtle.G, MG = B.manta.G, stroke = keys(TURT.stroke), g3 = [0, 0, 0], g4 = [0, 0, 0];
   // the flippers of the turtle: strokes and glides; her head comes up to breathe
   function paddle(s, t) { const k = s.i * 4, ph = (B.turtle.C[k] / TAU) % 1, r = Math.min(1, s.breath(t) * 1.2), on = .25 + .75 * (1 - r) * (.6 + .4 * Math.sin(t * .4)); stroke(ph, g3); stroke((ph + .925) % 1, g4); const gl = [.02, .42, .12]; for (let j = 0; j < 2; j++) { TG[j * 4] = gl[0] + (g3[0] - gl[0]) * on - .42 * r; TG[j * 4 + 1] = gl[1] + (g3[1] - gl[1]) * on; TG[j * 4 + 2] = gl[2] + (g3[2] - gl[2]) * on; TG[j * 4 + 3] = (g4[0] - g3[0]) * on * .9 - .1; } TG[8] = .25 * Math.sin(t * .5) - .35 * r; TG[9] = .62 * r; TG[10] = .08 * Math.sin(t); TG[11] = .5 + .5 * Math.sin(t * .5); const w = (t + 2) % 7.1; TG[12] = 1 - .97 * (ease(0, .2, w) - ease(.3, .65, w)); B.turtle.C[k + 1] = 1; }
   return {
