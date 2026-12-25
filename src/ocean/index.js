@@ -16,6 +16,7 @@ import { createCtx, ORD } from './core.js';
 import * as reef from './reef.js';
 import * as school from './school.js';
 import * as giants from './giants.js';
+import * as moreReef from './more-reef.js';
 import * as glow from './glow.js';
 import * as abyss from './abyss.js';
 import * as terrain from '../peak/terrain.js';
@@ -44,7 +45,7 @@ const spots = (list, r, far) => ({ n: list.length, r, far, at(i, o) { const s = 
 // name, scientific name, one line. len = seconds of film, yaw = heading in degrees round from +z, sink = metres the viewer comes down at first,
 // says = later captions [second, title, text]; pan = slow look round for flat screens without head tracking [second, yaw, pitch in degrees]
 export const SCENES = [
-  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 93, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
+  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 110, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants, moreReef],
     says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.'],
       [62, 'Soft Corals', 'In the shade of the arch they need no sunlight: they live on what the current brings.'], [82, 'The Drop-off', 'Here the reef ends. Sea fans grow across the current and comb it for food, and the wall falls away into the blue.']],
     pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [46, 14, 34], [51, -34, 9], [57, -30, 3], [62, -8, 2], [65, 2, 8], [69, 5, 26], [75, -4, 12], [80, 2, -1], [86, 32, -12], [93, 24, -7]],

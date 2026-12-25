@@ -1,0 +1,104 @@
+// Coral Garden, the crowds. What happens, in seconds since the viewer arrived (compass: 0 = ahead, 90 = right, 180 = behind, all seen from where he is then):
+//   0-14  thousands of silversides part round him as he sinks in, then hang as a glittering cloud behind him for the rest of the dive
+//  always two rivers of fusiliers round the garden, clouds of anthias and chromis over every coral head, a snapper school at rest on the left, batfish that follow him
+//  20-34  a squadron of eagle rays over his head, from behind to ahead right;  30-60 reef mantas at the cleaning station on the left, besides the one that loops
+//  44-62  a herd of bumphead parrotfish grazes along the right flank, bites and sheds clouds of sand;  55-80 golden sweepers under the arch
+//  82-110 corals let go pink bundles;  barracuda and grey reef sharks at the wall;  92-110 a tornado of bigeye trevally closes round him
+// Sources: school shapes and places after field guides and film (estimates); trevally milling by day: common at Sipadan and Cabo Pulmo; daytime spawning is known
+// from Pocillopora, shortly after sunrise (Hirose et al. 2000), most other corals spawn at night: shown here for its beauty.
+import { ORD } from './core.js';
+import { along, PATHS } from './path.js';
+import { Crowd, Way, stream, swirl, hover, cl, mix, ease, hash, keys, far, slim, TAU } from './crowd.js';
+import { SP } from './species.js';
+import { ANTHIAS, coat, G, SKIN } from './school.js';
+import { MANTA, MANTA_V, MANTA_F, mantaBody, mantaBits } from './giants.js';
+import { merge, normals } from './mesh.js';
+import { BufferGeometry, BufferAttribute } from 'three';
+
+const E = [0, 0, 0];
+export const eye = (k, t, o = E) => { along(k, Math.max(0, t), o); return o; };
+// a crowd of species nm from species.js: scales within near metres, the plain far coat beyond; K = detail of the two nearer models
+export function school(ctx, objects, jobs, nm, o) {
+  const s = SP[nm], near = o.near || s.spec.L * 7, m = s.mat(ctx), K = o.K || [.75, .32], three = !!s.slim, spec = { ...s.spec, ...o.spec };
+  return new Crowd(ctx, objects, jobs, three ? { ...o, spec, hz: o.hz || s.hz, mat: [m, m, s.far(ctx)], dist: [near, o.mid || near * 2.4], geos: [() => s.build(K[0]), () => s.build(K[1]), s.slim] } : { ...o, spec, hz: o.hz || s.hz, mat: m, dist: [near, near * 2.6], geos: [() => s.build(K[0] * 1.2), () => s.build(K[1] * 1.4), () => s.build(.22)] });
+}
+// clouds of points with a life of their own: at = [[x, y, z, born], ...]; each drifts from there. Uniform T = seconds of the visit
+export function motes(ctx, objects, { P, size, col, life, vel, spread, order = ORD.ADD - 1, blend = 'mix', fs, wig = .05, grow = 0, fade = .25 }) {
+  const N = P.length, g = new BufferGeometry(), a = new Float32Array(N * 3), b = new Float32Array(N * 4); P.forEach((p, i) => { a.set([p[0], p[1], p[2]], i * 3); b.set([p[3], hash(i, 3), hash(i, 4), hash(i, 5)], i * 4); }); g.setAttribute('position', new BufferAttribute(a, 3)); g.setAttribute('b', new BufferAttribute(b, 4));
+  const T = { value: new Float32Array([0]) }, f = (x) => x.toFixed(4), m = ctx.mesh(g, ctx.mat({ blend, uniforms: { T }, vs: /*glsl*/`uniform float T[1];in vec4 b;out vec4 c;out float k;
+    void main(){float t=T[0]-b.x,u=t/${f(life)};vec3 r=h31(b.y*917.+3.)*2.-1.;float e=1.-exp(-t*1.6);vec3 P=position+r*(${f(spread)}*e+${f(grow)}*t)+vec3(${vel.map(f).join(',')})*t*(.7+.6*b.z)+${f(wig)}*vec3(sin(T[0]*.9+b.y*40.),.5*sin(T[0]*.7+b.w*30.),cos(T[0]*.8+b.z*50.))*min(t,1.);
+      gl_Position=proj(P);float D=distance(P,uC.xyz),s=${f(size)}*(.6+.8*b.w)*(1.+${f(grow * 2)}*t),px=s*2./pix(max(D,.05));k=px;gl_PointSize=clamp(px,1.6,120.);
+      float a=step(0.,u)*step(u,1.)*smoothstep(0.,.04,u)*(1.-smoothstep(${f(fade)},1.,u))*min(1.,px*px/2.56)*smoothstep(.15,.5,D);c=vec4(haze(${col}*(sunAt(P)*.55+wUp*.9),P),a);if(a<=0.)gl_Position=vec4(2,2,2,1);}`,
+    fs: 'in vec4 c;in float k;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q),a=0.;vec3 h=c.rgb;' + (fs || 'a=smoothstep(1.,.45,r);h*=.75+.5*(.5-.5*q.y);') + 'a*=c.a;o=vec4(h*a,a);}' }), order, true); m.visible = false; objects.push(m);
+  return { set(t) { T.value[0] = t; }, m, show(v) { m.visible = v; } };
+}
+
+export function create(ctx) {
+  const objects = [], jobs = [], C = [], add = (nm, o) => { const c = school(ctx, objects, jobs, nm, o); C.push(c); return c; }, q = [0, 0, 0], end = PATHS[0][PATHS[0].length - 1][0];
+
+  // ---- silversides: first all round him, then behind
+  { const mid = keys([[0, 0, .65, -2.0], [6, 0, .45, -2.2], [12, .1, .45, -2.6], [20, .1, .7, -5.0], [32, -.4, .9, -7.6], [60, -.8, 1.0, -7.4], [84, -.4, .9, -3.6], [120, .2, 1.1, 3.6]]), R = keys([[0, 3.3], [10, 3.2], [24, 2.5], [60, 2.3], [120, 2.3]]), H = keys([[0, 1.75], [12, 1.45], [24, 1.05], [120, 1.0]]);
+    add('silverside', { n: 5200, near: 1.7, mid: 2.6, off: 1.0, floor: .3, where: swirl({ mid: (t, o) => { const m = mid(t); o[0] = m[0]; o[1] = m[1]; o[2] = m[2]; }, R: (t) => R(t)[0], H: (t) => H(t)[0], hole: (t) => mix(1.25, .3, ease(8, 22, t)), U: .20, lean: .2, lobes: .34 }), tint: [.9, 1.1] }); }
+
+  // ---- fusiliers: one river round the garden at the height of his eyes and above, one that comes over the arch and turns back over the left flank
+  const w1 = new Way([[-5.6, 1.5, -1], [-5, 1.8, 3.6], [-2.6, 2.3, 6.8], [1.6, 2.9, 8.2], [5, 2.6, 6.4], [6.2, 2.1, 2.2], [5.6, 2.0, -2.4], [3.2, 1.6, -5.8], [-.6, 1.4, -6.6], [-4, 1.4, -4.6]]), w2 = new Way([[-7.5, 3.4, 2], [-5, 3.2, 9], [-1.5, 3.4, 13], [3.5, 3.2, 15.5], [8, 3.2, 12], [9.5, 3.6, 5], [8.4, 3.9, -3], [3, 4.0, -9.5], [-4, 3.8, -8.5]]);
+  add('fusilier', { n: 620, near: 1.9, mid: 4.2, off: 1.5, floor: .7, where: stream(w1, { U: .60, wide: 1.0, tall: .55, weave: .3 }) });
+  add('fusilier', { n: 760, near: 1.9, mid: 4.2, off: 1.5, floor: .9, where: stream(w2, { U: -.66, wide: 1.5, tall: .8, weave: .4 }), scale: [.8, 1.05] });
+
+  // ---- anthias and chromis over the coral heads all round. The places are found once the reef stands
+  { const L = ANTHIAS.L, rows = [[0, .02, .02, -.05], [.12, .06, .11, -.12], [.32, .075, .17, -.16], [.6, .045, .12, -.11], [.82, .012, .04, -.04]], sp = { ...ANTHIAS, ease: .2 }, m = coat(ctx, ANTHIAS, { pec: [.05, -.03, .27], eye: [.045, .12, .026], iris: [.95, .55, .6], pupil: .5, mouth: [0, .04, 0], gill: .24, fold: 0 }, SKIN.anthias), ml = far(ctx, ANTHIAS, 'gl=.5;return iD.x<.5?(id==1?vec3(1.,.45,.12):mix(vec3(1.,.62,.20),vec3(1.,.27,.06),smoothstep(-.4,.5,up))):iD.x<1.5?vec3(.80,.08,.36):mix(vec3(.45,.95,.85),vec3(.05,.55,.66),smoothstep(-.4,.5,up));');
+    const c = new Crowd(ctx, objects, jobs, { spec: sp, n: 2600, mat: [m, m, ml], dist: [1.3, 2.9], geos: [() => G.anthias(.7), () => G.anthias(.3), () => slim(L, rows, { tail: [.17, .9] })], where: (i, t, o) => { o[0] = 0; o[1] = -50; o[2] = 0; }, flow: [.10, 0, -.05], off: 1.05, scale: [.62, 1.1], level: .5,
+      dress: (i, D, k) => { const h = hash(i, 9); D[k] = h < .62 ? (hash(i, 40) < .16 ? 1 : 0) : 2; D[k + 1] = .85 + .3 * hash(i, 41); D[k + 2] = .9 + .2 * hash(i, 42); } }); C.push(c); c.cost = 1;
+    jobs.push(() => { const S = []; for (const [x, z, s, h] of [[-3.2, -3.0, 1.5, 1.2], [3.0, -5.2, 1.4, 1.3], [-3.7, 5.2, 1.3, 1.3], [4.4, 2.9, 1.7, 1.1], [-6.2, -1.2, 1.7, 1.4], [2.5, 1.6, 1.0, .9], [-2.2, .4, 1.1, .9], [-1.6, 4.4, .9, .8], [.4, 9.4, 2.2, 1.0], [2.2, 6.4, 1.2, .9], [0, -5.0, 1.8, 1.1], [5.6, -1.4, 1.6, 1.2], [-1.7, 12.2, 1.2, 1.4], [3.6, 13.2, 1.8, 1.4], [-6.6, 3.4, 1.8, 1.3], [-5.2, -6.4, 2.0, 1.5], [6.8, -5.6, 2.0, 1.5], [1.6, -9.2, 2.2, 1.6], [6.8, 6.0, 2.0, 1.4]]) S.push([x, ctx.ground(x, z) + .22, z, s, h]);
+      const at = hover(S, .11); c.where = (i, t, o) => { at(i, t, o); const g = ctx.ground(o[0], o[2]) + .12; if (o[1] < g) o[1] = g + .05 * hash(i, 6); }; }); }
+
+  // ---- bluestripe snappers rest in a tight school over the slope on the left, then hang by the way out
+  { const g = keys([[0, -3.4, .15, 1.6], [28, -3.3, .1, 2.2], [46, -3.0, .2, 3.2], [60, -2.6, 1.0, 5.0], [76, -2.4, 1.2, 11.2], [110, -2.8, .4, 13.6]]);
+    add('snapper', { n: 340, near: 1.9, mid: 4, off: 1.3, floor: .35, flow: [.16, 0, .10], level: .6, where: (i, t, o) => { const m = g(t), a = hash(i, 1) * TAU, r = Math.sqrt(hash(i, 2)), p = hash(i, 3) * 50, y = hash(i, 4) * 2 - 1; o[0] = m[0] + Math.cos(a) * r * .75 + .07 * Math.sin(t * .5 + p); o[1] = m[1] + y * .55 * Math.sqrt(1.05 - r * r) + .04 * Math.sin(t * .63 + p * 2); o[2] = m[2] + Math.sin(a) * r * 1.7 + .10 * Math.sin(t * .41 + p * 3); } }); }
+
+  // ---- golden sweepers in the shade of the arch
+  { const S = [[-1.0, -.55, 9.5, .75, 1.3], [1.75, -.7, 9.7, .75, 1.3], [.3, .05, 9.8, 1.1, .6], [2.0, -.9, 8.6, .5, .8]], at = hover(S, .05); add('sweeper', { n: 1100, near: .9, mid: 1.6, off: .85, floor: .12, flow: [.05, 0, .08], level: .5, where: at }); }
+
+  // ---- batfish keep him company, curious, two metres behind and beside him
+  add('batfish', { n: 7, near: 3.2, off: 1.35, floor: .5, spec: { ease: .5 }, where: (i, t, o) => { eye(0, t - 2.5 - i * .5, q); const a = 2.2 + i * .9 + .5 * Math.sin(t * .07 + i * 2), r = 2.0 + .7 * hash(i, 3) + .4 * Math.sin(t * .13 + i), up = ease(4, 16, t); o[0] = q[0] + Math.sin(a) * r; o[1] = q[1] + .35 + .8 * hash(i, 5) + .15 * Math.sin(t * .3 + i * 3) + 1.5 * (1 - up); o[2] = q[2] - .4 + Math.cos(a) * r * .9; }, flow: [.02, 0, -.12], level: .5 });
+
+  // ---- eagle rays over his head
+  { const w = new Way([[-9, 3.4, -14], [-5, 3.2, -9], [-1.6, 3.0, -4], [.8, 2.9, .5], [2.4, 3.2, 5], [3.4, 4.0, 10], [2.5, 4.6, 16], [-2, 4.8, 23], [-10, 4.4, 30]], false), o6 = [0, 0, 0, 0, 0, 0], F = [[0, 0, 0], [1.9, .1, -1.3], [-1.9, .15, -1.5], [3.7, .35, -2.9], [-3.6, .3, -3.1], [.2, .6, -3.2], [5.4, .6, -4.6], [-5.2, .5, -4.8], [1.9, .8, -5.2]];
+    add('eagleray', { n: 9, near: 5, off: 1.5, when: [12, 52], spec: { ease: .5 }, scale: [.85, 1.1], where: (i, t, o) => { const f = F[i]; w.at(1.02 * (t - 13) + f[2] + .25 * Math.sin(t * .31 + i), o6); const h = 1 / Math.hypot(o6[3], o6[5]); o[0] = o6[0] + o6[5] * h * f[0]; o[1] = Math.max(o6[1] + f[1] + .12 * Math.sin(t * .4 + i * 2), ctx.ground(o6[0], o6[2]) + 1); o[2] = o6[2] - o6[3] * h * f[0]; } }); }
+
+  // ---- mantas that wait their turn over the coral head on the left flank
+  { const GU = new Float32Array([.12, 0, 0, 0, 0, 0, 0, 0]), m = ctx.mat({ vs: MANTA_V, fs: MANTA_F, swarm: true, uniforms: { G: { value: GU } } }), w = new Way([[-5.2, 1.6, -2.4], [-6.4, 1.8, 1.0], [-5.8, 1.7, 4.6], [-3.6, 2.2, 6.4], [-2.6, 2.6, 3.8], [-2.8, 2.4, .2], [-3.4, 1.9, -3.2]]), o6 = [0, 0, 0, 0, 0, 0], build = (k) => { const b = mantaBody(k); normals(b); return merge([b, ...mantaBits(k)]); };
+    C.push(new Crowd(ctx, objects, jobs, { spec: { L: MANTA.L, bank: .9, bankMax: .8, ease: .55, bendMax: .6 }, n: 2, mat: m, dist: [8], geos: [() => build(.8), () => build(.35)], reach: 1.2, off: 2.6, hz: (u) => .19 + .1 * u, beat: (i, t) => .62 + .25 * Math.sin(t * .2 + i * 2), scale: [.88, 1.05], where: (i, t, o) => { w.at(.82 * t + i * w.len * .5 + .6 * Math.sin(t * .1 + i), o6); o[0] = o6[0] - 1.2 * i; o[1] = o6[1] + .5 * i + .2 * Math.sin(t * .15 + i); o[2] = o6[2]; } })); }
+
+  // ---- bumphead parrotfish: along the right flank, from ahead to beside him, stopping to bite
+  const bites = [];
+  { const w = new Way([[7.6, .5, 13.4], [6.4, .5, 10.8], [5.4, .3, 8.0], [4.3, .1, 6.2], [3.5, -.1, 4.4], [3.1, -.1, 2.4], [3.4, .1, .2], [4.4, .3, -2.4], [5.8, .6, -5], [7.4, .9, -9], [8, 1.2, -15]], false), o6 = [0, 0, 0, 0, 0, 0], n = 16;
+    // each swims its slot in the herd, halts at a coral at its own moments and strikes at it, head down
+    const s = (i, t) => { const p = hash(i, 7) * 11, x = t - 34 + p, c = Math.floor(x / 11), f = x / 11 - c, go = f < .72 ? f / .72 : 1; return .62 * 11 * (c + go * go * (3 - 2 * go) * .75 + go * .25) - .62 * p - (i >> 1) * .85 - .5 * hash(i, 8); }, halt = (i, t) => { const f = ((t - 34 + hash(i, 7) * 11) / 11) % 1; return ease(.70, .76, f) * (1 - ease(.96, 1.0, f)); };
+    const place = (i, t, o) => { w.at(s(i, t) + 1.5, o6); const h = 1 / Math.hypot(o6[3], o6[5]), a = ((i & 1) ? 1 : -1) * (.35 + .55 * hash(i, 9)) + .1 * Math.sin(t * .3 + i), k = halt(i, t); o[0] = o6[0] + o6[5] * h * a; o[2] = o6[2] - o6[3] * h * a; const g = ctx.ground(o[0], o[2]); o[1] = mix(Math.max(o6[1] + .4 * hash(i, 10), g + .55), g + .34, k) + .03 * k * Math.sin(t * 5 + i); };
+    const c = add('bumphead', { n, near: 4.5, off: 1.45, when: [30, 100], scale: [.78, 1.08], where: place, beat: (i, t, u) => cl(.3 + .5 * u, .3, 1) }); c.pitch = halt;
+    jobs.push(() => { for (let i = 0; i < n; i++) for (let k = 0; k < 7; k++) { const f0 = 34 - hash(i, 7) * 11 + 11 * (k + .80); if (f0 < 31 || f0 > 96) continue; place(i, f0, q); const P = [q[0], q[1], q[2]]; place(i, f0 - 3, q); const dx = P[0] - q[0], dz = P[2] - q[2], l = Math.hypot(dx, dz) + 1e-3; for (let m = 0; m < 60; m++) bites.push([P[0] + dx / l * .52 + .1 * (hash(m, i) - .5), P[1] - .16, P[2] + dz / l * .52 + .1 * (hash(m, i + 50) - .5), f0 + (m % 3) * .7 + .25 * hash(m, k)]);
+        for (let m = 0; m < 70; m++) bites.push([P[0] - dx / l * .45, P[1] - .05, P[2] - dz / l * .45, f0 + 4 + 1.6 * hash(m, k + 3)]); } sand = motes(ctx, objects2, { P: bites, size: .011, col: 'vec3(.95,.90,.78)', life: 7, vel: [.03, -.035, -.02], spread: .16, wig: .02, grow: .012 }); }); }
+  let sand = null, spawn = null; const objects2 = { push(m) { box.add(m); } }, box = { list: [], add(m) { this.list.push(m); } };
+
+  // ---- hunters at the wall: a slow silver ring of barracuda, grey reef sharks below and behind them
+  add('barracuda', { n: 110, near: 5, off: 2.0, floor: 1, spec: { ease: .7 }, where: swirl({ mid: (t, o) => { const e = ease(70, 104, t); o[0] = mix(9, 6.4, e); o[1] = mix(2.6, 1.6, e) + .2 * Math.sin(t * .1); o[2] = mix(9, 16.5, e); }, R: 3.0, H: 1.1, hole: 1.5, U: .42, dir: -1, lobes: .2 }) });
+  { const w = [new Way([[-9, -1.6, 13], [-4, -2.2, 16.6], [1.6, -2.4, 17.4], [6.5, -1.8, 19.6], [8, -.6, 25], [2, -.4, 28], [-6, -.8, 25], [-11, -1.2, 19]]), new Way([[-12, 1.6, -12], [-6.4, 1.9, -8.6], [0, 2.2, -9.6], [6.4, 2.4, -7.6], [9.6, 2.4, -1], [12, 2.8, 5], [6, 5.0, 12], [-4, 4.6, 11.5], [-9.4, 2.4, 6.6], [-11, 1.8, -2]])], o6 = [0, 0, 0, 0, 0, 0];
+    add('shark', { n: 9, near: 6, off: 2.2, floor: .7, scale: [1.0, 1.35], where: (i, t, o) => { const k = i < 6 ? 0 : 1, W = w[k]; W.at((k ? .62 : .68) * t + (k ? i * 13.7 : i * 7.3 + 2), o6); o[0] = o6[0] + .8 * Math.sin(i * 2.2 + t * .05); o[1] = o6[1] + (k ? 0 : .9 * Math.sin(i * 1.7)) + .15 * Math.sin(t * .17 + i); o[2] = o6[2] + .8 * Math.cos(i * 3.1); } }); }
+
+  // ---- the tornado of bigeye trevally: a tower in the blue that opens and takes him in
+  { const mid = keys([[0, -1.0, 1.6, 27], [70, -1.0, 1.4, 25], [84, -.6, .9, 21.5], [94, .1, .5, 18.4], [103, .8, .45, 16.6], [120, .85, .7, 16.6]]), hole = (t) => mix(.7, 2.0, ease(90, 102, t)), R = (t) => mix(3.0, 4.6, ease(88, 104, t)), H = (t) => mix(4.2, 3.7, ease(88, 104, t));
+    add('trevally', { n: 1500, near: 2.6, mid: 5.2, off: 1.75, floor: .5, when: [50, 1e9], where: swirl({ mid: (t, o) => { const m = mid(t); o[0] = m[0]; o[1] = m[1]; o[2] = m[2]; }, R, H, hole, U: .78, lean: .22, lobes: .16 }) }); }
+
+  // ---- pink bundles rise from the corals
+  jobs.push(() => { const P = []; for (let i = 0; i < 5200; i++) { const a = hash(i, 1) * TAU, r = 1.0 + 7.5 * Math.pow(hash(i, 2), .8), k = hash(i, 6), z0 = mix(8.5, 15.0, k), x = .7 + Math.cos(a) * r, z = z0 + Math.sin(a) * r * .7, g = ctx.ground(x, z); if (g < -2.6 || g > 2.4) continue; P.push([x, g + .12, z, 78 + 27 * hash(i, 7)]); } spawn = motes(ctx, objects2, { P, size: .0055, col: 'vec3(1.25,.42,.55)', life: 34, vel: [.018, .135, -.012], spread: .10, wig: .05, fade: .75, fs: 'a=smoothstep(1.,.8,r);h*=.55+.75*smoothstep(1.,.0,length(q-vec2(-.25,-.35)));' }); });
+
+  // objects made in a job join the scene through this holder: the app has taken the list by then
+  const root = ctx.mesh(new BufferGeometry(), ctx.mat({ vs: 'void main(){gl_Position=vec4(2,2,2,1);}', fs: 'void main(){o=vec4(0);}' }), 0); root.geometry.setDrawRange(0, 0); objects.push(root); box.add = (m) => { root.parent.add(m); };
+  let clock = 0; const start = () => { clock = 0; for (const c of C) c.start(); };
+  const focus = new Float32Array(3);
+  return { objects, jobs, dive: 0, crowds: C, focus, start, update(dt, time, cam) {
+    dt = Math.min(dt, .1); clock += dt; for (const c of C) c.update(dt, clock, cam);
+    if (sand) { sand.set(clock); sand.show(clock > 31 && clock < 108); } if (spawn) { spawn.set(clock); spawn.show(clock > 78); }
+  } };
+}
