@@ -120,17 +120,20 @@ function filmSize(w) {
   if (FMT == 'cube') rr.setSize(R * 6, R * 2, false); else rr.setSize(w * 2, h, false);
   rr.setPixelRatio(1); setSea(1);
 }
+// where the time goes (SYNC=1): waits for the drawing and notes the time since the last call
+let lapT = 0; function lap(n) { const g = rr.getContext(), f = globalThis.FILM; g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); const t = performance.now(); if (n) (f.laps[n] = f.laps[n] || []).push(Math.round(t - lapT)); lapT = t; }
 function filmTarget(dive, c) { // one target per kind and size, made when first needed
   const k = (dive ? 'd' : 's') + c, n = fc.N[c]; return fc[k] || (fc[k] = dive ? deepT(n, n, DT) : new WebGLRenderTarget(n, n, HDR));
 }
 function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex) {
   const fl = globalThis.FILM; if (fl.dry) { if (fl.dry < 4 && dv >= 0) { UL[3] = sea.time(dv); U.value = UL; sea.pre(dv); } return; }
+  if (fl.yaw) { const c = Math.cos(fl.yaw / 57.29578), s = Math.sin(fl.yaw / 57.29578), a = [rx, ry, rz], b = [gx, gy, gz]; rx = a[0] * c - b[0] * s; ry = a[1] * c - b[1] * s; rz = a[2] * c - b[2] * s; gx = b[0] * c + a[0] * s; gy = b[1] * c + a[1] * s; gz = b[2] * c + a[2] * s; } // turned round, for the stereo test
   if (FMT == '180') return filmShot180(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ring, ex);
   const A = UL, near = [], W3 = (v) => [v[0] * rx + v[1] * ux + v[2] * gx, v[0] * ry + v[1] * uy + v[2] * gy, v[0] * rz + v[1] * uz + v[2] * gz];
   A[0] = px; A[1] = py; A[2] = pz; A[3] = dv >= 0 ? sea.time(dv) : time; A[7] = 0; A[11] = A[15] = FTT; A[16] = 0; A[17] = D; A[18] = A[19] = 2 / fc.R; A[20] = cur == SKY ? ov : 0; A[21] = 0;
   A[24] = ux; A[25] = uy; A[26] = uz; A[27] = 0; U.value = UL;
   const aim = (i) => { const f = F6[i], R = W3(f[0]), V = W3(f[1]), F = W3(f[2]); for (let k = 0; k < 3; k++) { A[4 + k] = R[k]; A[8 + k] = V[k]; A[12 + k] = F[k]; } A[22] = fc.N[f[3]] / fc.R; return F; };
-  aim(0); if (dv >= 0) sea.pre(dv);
+  if (fl.sync) lap('update'); aim(0); if (dv >= 0) sea.pre(dv); if (fl.sync) { rr.setRenderTarget(filmTarget(false, 0)); lap('light'); }
   fc.C.value.set([ex, 1, 0, BLOOM]);
   for (let e = 0; e < 2; e++) {
     A[27] = (e * 2 - 1) * sep * .5 * swap;
@@ -145,18 +148,17 @@ function filmShot(px, py, pz, rx, ry, rz, ux, uy, uz, gx, gy, gz, D, sep, dv, ri
         if (mNebC.visible) { const nw = Math.ceil(n / VD); Z.value[1] = nw; Z.value[2] = nw; view(volT, 0, 0, nw, nw, true); rr.render(mNeb, cam); }
       }
       t.scissorTest = false; t.viewport.set(0, 0, n, n); rr.setRenderTarget(t); rr.clear(true, true, false); rr.render(dv >= 0 ? sea.scene(dv) : world, cam);
-      if (fl.sync) { const g = rr.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); }
       fc.t.value = t.texture;
       if (FMT == 'cube') { fc.H.value.set([i * fc.R, fc.R, 1, (1 - e) * fc.R]); rr.setRenderTarget(null); rr.setViewport(i * fc.R, (1 - e) * fc.R, fc.R, fc.R); rr.render(fc.flat, cam); rr.setViewport(0, 0, fc.R * 6, fc.R * 2); continue; }
       const r = RECT[i], s = fc.s; fc.F.value.set([i, s, fc.h, 0]); view(fc.col, r[0] * s, fc.h - (r[1] + r[3]) * s, r[2] * s, r[3] * s, false); rr.render(fc.put, cam);
       // into the glow's cube: the face that lies the same way
-      const c = i == 0 ? 4 : i == 1 ? 0 : i == 2 ? 5 : i == 3 ? 1 : i == 4 ? 2 : 3; fc.F.value.set([c, FCUB, 0, 0]); fc.X.value.set(f[0]); fc.Y.value.set(f[1]); rr.setRenderTarget(fc.cube[0], c); rr.render(fc.bright, cam);
+      const c = i == 0 ? 4 : i == 1 ? 0 : i == 2 ? 5 : i == 3 ? 1 : i == 4 ? 2 : 3; fc.F.value.set([c, FCUB, 0, 0]); fc.X.value.set(f[0]); fc.Y.value.set(f[1]); rr.setRenderTarget(fc.cube[0], c); rr.render(fc.bright, cam); if (fl.sync) lap(e + ' face ' + i);
     }
     if (FMT == 'cube') continue;
     const px1 = Math.PI / 480; // the glow's finest step: 1/480 of half a turn
     for (let i = 1; i < NBL; i++) for (let c = 0; c < 6; c++) { const u = fc.down.material.uniforms; u.t.value = fc.cube[i - 1].texture; u.F.value.set([c, FCUB >> i, px1 * (1 << (i - 1)), 0]); rr.setRenderTarget(fc.cube[i], c); rr.render(fc.down, cam); }
     for (let i = NBL - 1; i > 0; i--) for (let c = 0; c < 6; c++) { const u = fc.up.material.uniforms; u.t.value = fc.cube[i].texture; u.F.value.set([c, FCUB >> (i - 1), px1 * (1 << i), 0]); rr.setRenderTarget(fc.cube[i - 1], c); rr.render(fc.up, cam); }
-    fc.G.value[0] = e * fc.w; rr.setRenderTarget(null); rr.setViewport(e * fc.w, 0, fc.w, fc.h); rr.render(fc.fin, cam); rr.setViewport(0, 0, fc.w * 2, fc.h);
+    fc.G.value[0] = e * fc.w; rr.setRenderTarget(null); rr.setViewport(e * fc.w, 0, fc.w, fc.h); rr.render(fc.fin, cam); rr.setViewport(0, 0, fc.w * 2, fc.h); if (fl.sync) { rr.setRenderTarget(fc.cube[0], 0); lap(e + ' glow'); }
   }
 }
 // a scene always runs from its first moment, so that pieces filmed one by one fit together
@@ -166,12 +168,12 @@ async function filmStart(stop) {
 }
 // W = width of one eye. o: fmt '360' (default), '180', 'cube' (seam test); size = faces of the 180 format; sharp = size of the 360 faces, 1 = as in FSZ
 window.__film = async (stop, from, n, fps, W, o = {}) => {
-  FMT = o.fmt || '360'; globalThis.FILM = { dry: 9, ...o }; let H = W; if (FMT == '180') filmSize180(o.size || W * 2 / 3, W, W); else { filmSize(W); H = W * 9 / 8; if (FMT == 'cube') { W = fc.R * 3; H = fc.R * 2; } }
+  FMT = o.fmt || '360'; globalThis.FILM = { dry: 9, laps: {}, ...o }; let H = W; if (FMT == '180') filmSize180(o.size || W * 2 / 3, W, W); else { filmSize(W); H = W * 9 / 8; if (FMT == 'cube') { W = fc.R * 3; H = fc.R * 2; } }
   await filmStart(stop);
   for (let i = 0; i < from; i++) { FILM.dry = Math.min(9, from - i); __step(1 / fps); } FILM.dry = 0;
   const g = rr.getContext(), px = new Uint8Array(W * 2 * H * 4); let T0 = performance.now();
   for (let i = 0; i < n; i++) { __step(1 / fps); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, W * 2, H, g.RGBA, g.UNSIGNED_BYTE, px); const e = g.getError(); if (e) console.log('gl error', e); const r = await fetch('/frame?' + i, { method: 'POST', body: px }); await r.text(); if (window.gc) gc(); if (!i && n > 1) T0 = performance.now(); }
-  return (performance.now() - T0) / Math.max(1, n - 1);
+  const ms = (performance.now() - T0) / Math.max(1, n - 1); return o.sync ? Math.round(ms) + ' ' + Object.entries(FILM.laps).map(([k, v]) => k + ' ' + v.slice(n > 1 ? 1 : 0).join('/')).join(', ') : ms;
 };
 // everything but the picture: the sound of a scene, and which named animal is where (twice a second: kind, degrees to the right, degrees up)
 window.__track = async (stop, fps) => {
