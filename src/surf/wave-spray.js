@@ -43,7 +43,7 @@ void main(){
   if(WET<.5){cM=W[14].rgb*iC.y*fw*.30;if(D>60.){cT=exp(-D*W[12].rgb);cF=skyB(vec3(d.x,.012,d.z),4.5)*(1.-cT);}if(k==2.||k==7.){vec3 n=nrm(Zz+vec3(0,.6,0));cM+=(W[14].rgb*iC.y*.42+ambient(n)*iC.z*1.15)*.3183*vec3(.90,.96,1.);}}
   else{cM=vec3(1);cT=exp(-wC*D);cF=waterLight(d)*(1.-exp(-rate(d)*D));}
   // drawn as if a little nearer, so that it does not end in a hard line where it touches the water
-  vec4 g=proj(P),h=proj(P-d*min(iA.w*(k==7.?.08:.6),D*.3));g.z=h.z/h.w*g.w;gl_Position=g;
+  vec4 g=proj(P),h=proj(P-d*min(iA.w*(k==7.?.08:.2),D*.3));g.z=h.z/h.w*g.w;gl_Position=g;
 }`;
 const F_SPRAY = /*glsl*/`in vec3 X,Yy,Zz,P;in vec2 uv;flat in vec4 c;flat in float k;flat in vec3 cM,cF,cT;uniform sampler2D tA;
 void main(){
@@ -133,9 +133,9 @@ export function createSpray(ctx) {
       for (let k = Math.floor((z1 - 15) / .10); k * .10 < z1; k++) { const z = (k + h(k, 71)) * .10, c = cut(z, S), de = ease(0, 6, z1 - z), an = h(k, 72) * 6.283 - t * (2.2 + h(k, 73)), r = Math.sqrt(h(k, 74)) * (1.0 - .1 * de), low = h(k, 75) < .4;
         const rx = Math.cos(an) * r * 2.3 * c.k, ry = Math.sin(an) * r * 2.3 * c.k; put(c.cx + rx, c.cy + (low ? -Math.abs(ry) : ry) + c.r - .15, z, .5 + .7 * h(k, 76) + .5 * de, h(k, 78) < .75 ? k & 1 : 2, (low ? .85 : .75) * de ** (low ? .6 : 1.3), .13, .95 - .25 * de, 0, 0, 0, 1, h(k, 77) - t * .1); }
       const puff = (t0) => { const q = t - t0; return q > 0 && q < 5 ? q : -1; };
-      for (const t0 of [63.4, 72.6, 82.2]) { const q = puff(t0); if (q < 0) continue; for (let k = 0; k < 150; k++) { const v = 9 + 9 * h(k, 81), z = ez - 11 + (v - 1.5 * q) * q * .72 - 4 * h(k, 82), an = h(k, 83) * 6.283, r = Math.sqrt(h(k, 84)) * Math.min(1.6, 1.2 + .15 * q), c = cut(z, S), out = ease(-2, 6, z - bz + 5);
-          put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, .7 + .8 * h(k, 85) + .35 * q, 2, .09 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
-      for (let k = Math.floor((ez - 9) / .6); k * .6 < bz + 3; k++) { const z = (k + h(k, 91)) * .6, c = cut(z, S), an = h(k, 92) * 6.283 + t * .5 * (h(k, 93) - .5), r = Math.sqrt(h(k, 94)) * 1.7, o = ease(-1, 7, bz - z); put(c.cx + Math.cos(an) * r, c.cy + Math.sin(an) * r + c.r, z, .7 + .7 * h(k, 95), 2, .11 * o, .4 + .6 * (1 - ease(0, op, bz - z)), .7, 0, 0, 0, 1, h(k, 96) + t * .02, 1.2); }
+      for (const t0 of [63.4, 72.6, 82.2]) { const q = puff(t0); if (q < 0) continue; for (let k = 0; k < 150; k++) { const v = 9 + 9 * h(k, 81), z = ez - 11 + (v - 1.5 * q) * q * .72 - 4 * h(k, 82), an = h(k, 83) * 6.283, c = cut(z, S), sz = .6 + .6 * h(k, 85) + .3 * q, r = Math.sqrt(h(k, 84)) * Math.max(.25, 2.1 * c.k - sz), out = ease(-2, 6, z - bz + 5);
+          put(c.cx + Math.cos(an) * r + out * 1.2, Math.max(-.6, c.cy + Math.sin(an) * r * .9 + c.r), z, sz, 2, .09 * ease(0, .5, q) * (1 - ease(1.6, 4.5, q)), .35 + .65 * out, .6 + .4 * out, 0, 0, 0, 1, h(k, 86) + t * .03, 1.1); } }
+      for (let k = Math.floor((ez - 9) / .6); k * .6 < bz + 3; k++) { const z = (k + h(k, 91)) * .6, c = cut(z, S), an = h(k, 92) * 6.283 + t * .5 * (h(k, 93) - .5), sz = .6 + .6 * h(k, 95), r = Math.sqrt(h(k, 94)) * Math.max(.25, 2.1 * c.k - sz), o = ease(-1, 7, bz - z); put(c.cx + Math.cos(an) * r, c.cy + Math.sin(an) * r + c.r, z, sz, 2, .11 * o, .4 + .6 * (1 - ease(0, op, bz - z)), .7, 0, 0, 0, 1, h(k, 96) + t * .02, 1.2); }
     }
   }
   function wet(t, S) {

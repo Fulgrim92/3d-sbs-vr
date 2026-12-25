@@ -70,14 +70,14 @@ export function createSheet() {
       // softened, because a ray that just misses the back would make a hard step
       for (let i = 0; i < NW; i++) { const x = Math.min(K - 1.001, i / ST); let p1 = 0, p2 = 0, w = 0; const f = x - (x | 0), rr = Math.min(3, x | 0, K - 2 - (x | 0)); for (let j = -rr; j <= rr + 1; j++) { const e = 1 - Math.abs(j - f) / (rr + 1.001); if (e <= 0) continue; p1 += LL[(x | 0) + j] * e; p2 += LS[(x | 0) + j] * e; w += e; } const u = o + (FF + TROUGH + i) * STR; V[u + 8] = p1 / w; V[u + 9] = p2 / w; }
       // foam and the rest
-      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s), lace = foamT * (.33 + .20 * n1(z / 23) + .10 * n1(z / 7)), tipA = V[o + (FF + WALL) * STR + 6], trail = s > 0 ? Math.exp(-s / 95) : 0;
+      const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s); lace = foamT * (.33 + .20 * n1(z / 23) + .10 * n1(z / 7)); const tipA = V[o + (FF + WALL) * STR + 6], trail = ease(3, S.open + 14, s) * Math.exp(-Math.max(0, s) / 95); land = Math.max(3, Q[WALL * 2] - Q[TROUGH * 2]); wide = Math.max(6, land + 2) + 5 * m + 9 * (1 - Math.exp(-Math.max(0, s - S.open) / 30));
       for (let i = 0; i < M; i++) {
         const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 16, Ls = 0;
         if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2); f += (1 - f) * ease(.0, .7, m); }
         else if (c > WALL && c < BACK) { part = 2; const e = V[u + 6] - tipA; L = .12 + e * .11; f = .10 + .7 * over * Math.exp(-e / .7) + .5 * hit; f += (.96 - f) * ease(0, .6, m); }
-        else if (c >= 0 && c < TROUGH) { const e = -V[u + 6]; f = lace; f += (.93 - f) * hit * Math.exp(-Math.max(0, e - 6 - 5 * m) / 2.5) * (ease(.3, 3.2, e) * (1 - m) + m) * (.8 + .2 * m); }
-        else if (c >= BACK && c < NC) { f = trail * ease(4, S.open + 8, s) * .9; L = 3; }
-        else { const j = near(X); if (j >= 0) { const w = X - TRAIN[j][0], q = other(j, z, S), b = W1[1]; f = w > -3 ? ease(16 - 8 * b, 1, w) * b : b * .75 * Math.exp((w + 3) / 26) * Math.exp(-Math.max(0, q) / 90); f = Math.max(f, .5 * ease(-26, -2, q) * Math.exp(-w * w / 1.2)); } if (c < 0) f = Math.max(f, lace * ease(190, 60, X)); else f = Math.max(f, trail * .55 * Math.exp((X + 46) / 60)); }
+        else if (c >= 0 && c < TROUGH) f = carpet(u, z, s, m);
+        else if (c >= BACK && c < NC) { f = trail * .9; L = 3; }
+        else { const j = near(X); if (j >= 0) { const w = X - TRAIN[j][0], q = other(j, z, S), b = W1[1]; f = w > -3 ? ease(16 - 8 * b, 1, w) * b : b * .75 * Math.exp((w + 3) / 26) * Math.exp(-Math.max(0, q) / 90); f = Math.max(f, .5 * ease(-26, -2, q) * Math.exp(-w * w / 1.2)); } if (c < 0) f = Math.max(f, carpet(u, z, s, m) * ease(190, 60, X)); else f = Math.max(f, trail * .55 * Math.exp((X + 46) / 60)); }
         V[u + 8] = L; V[u + 9] = Ls; V[u + 10] = Math.min(1, f); V[u + 11] = V[u + 6] - wa; V[u + 12] = wt; V[u + 13] = part == 1 ? ease(0, 3, V[u + 6]) : part == 2 ? 1 - ease(.3, .95, (c - WALL) / (BACK - WALL)) : 0; V[u + 14] = gx; V[u + 15] = gy; V[u + 16] = gk; V[u + 17] = part == 1 ? ease(.3, 2.8, V[u + 6]) : part == 2 ? 1 - ease(.25, .95, (c - WALL) / (BACK - WALL)) : 0;
       }
     }
@@ -94,6 +94,14 @@ export function createSheet() {
     ib.needsUpdate = true; if (globalThis.filmParts) { balls(); globalThis.filmParts.add(me); }
   }
   const me = { face };
+  // where the lip has struck, foam spreads towards the shore: the longer ago the further, in torn fingers that belong to the water (noise by world place)
+  let lace = 0, land = 0, wide = 0;
+  const n2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), h = (a, b) => n1((a * 37 + b * 101) & 1023), a = h(i, j), b = h(i, j + 1); return a + (h(i + 1, j) - a) * u + (b + (h(i + 1, j + 1) - b) * u - a - (h(i + 1, j) - a) * u) * v; };
+  function carpet(u, z, s, m) {
+    const e = -V[u + 6], xw = V[u] + S.world; if (e > 70) return lace; const n = (n2(xw / 6.5, z / 4.1) + .6 * n2(xw / 2.9 + 9, z / 1.9) + .3 * n2(xw / 1.3, z / 1.1 + 5)) / .95 - 1;
+    const q = s - S.open + 3.5 - .55 * Math.max(0, Math.abs(e - land) - 2) + 4.5 * n, on = ease(-3, 5, q), f = lace * (1 + .35 * n * ease(70, 40, e)) + .42 * ease(-13, 2, q) * (1 - lace) * ease(48, 14, e);
+    return f + Math.max(0, .93 - .22 * ease(4, 34, s - S.open) - .22 * Math.max(0, -n) - f) * on * Math.exp(-Math.max(0, e - wide + 5 * n) / 6) * (ease(.3, 3.2, e) * (1 - m) + m) * (.8 + .2 * m);
+  }
   const near = (X) => { for (let j = 0; j < TRAIN.length; j++) { const u = X - TRAIN[j][0]; if (u < 34 && u > -70) return j; } return -1; };
   const zAt = (q) => { ride(q, E); return E[2]; };
   return { geo: g, fill, S };
