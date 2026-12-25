@@ -26,36 +26,20 @@
 // How it is built: loops and single sounds are worked out once, in pieces of about a millisecond per tick, and then only played back, filtered and mixed, which costs a phone very little.
 // Everything ends in one limiter. Places in the world are stereo panners turned against the head ten times a second. The context runs at 32 kHz: a third less work, nothing lost below 15 kHz.
 import { along } from './ocean/path.js';
+import { TAU, D3, R, up, smooth, seed, line, ping, pad, BAND } from './sound-kit.js';
+import { MAKE as SEA, sea } from './sound-sea.js';
+import { MAKE as SKI, NEED as SKIS, ski } from './sound-ski.js';
+import { MAKE as WAVE, NEED as WAVES, wave as surf } from './sound-wave.js';
 
-const { sin, exp, min, max, atan2, hypot, random } = Math, TAU = 6.283185, D3 = 146.832, up = (n) => 2 ** (n / 12);
-let now = 0; const R = (a = 0, b = 1) => a + (b - a) * random();
-const smooth = (x) => (x = min(1, max(0, x)), x * x * (3 - 2 * x));
+const { sin, exp, min, max, atan2, hypot } = Math;
+let now = 0;
 // smooth and never quite the same, 0 .. 1
 const drift = (k, t = now) => .5 + .3 * sin(t * .23 * k + k * 5) + .2 * sin(t * .61 * k + k);
 
-// ---- the loops and single sounds: generators, so that the work can stop anywhere. x, y = left and right samples (the same for one ear), r = samples per second, N = how many
-// adds one sine to x: strength, radians per sample, phase, loss per sample
-function* line(x, a, w, p, k) {
-  const q = 2 * Math.cos(w); let u = sin(p - w), v = sin(p - 2 * w), j = 0;
-  while (j < x.length) { const y = q * u - v; v = u; u = y; x[j] += y * a; a *= k; if (++j % 24000 == 0) yield; }
-}
-// a tone that sounds like many players: every partial is a strong line with weaker ones close by, all of whole periods in the loop (after Nasca's PADsynth).
-// The lowest partials are the same in both ears
-const pad = (H, width, tint) => [2, 6, function* (x, y, r, N) {
-  for (let h = 1; h <= H; h++) for (let k = -2; k < 3; k++) {
-    const a = tint(h) * (k ? min(.5, .1 * h) / k / k : 1), w = TAU / N * (D3 * 6 * h * up(k * R(.8, 1.2) * width / 100) | 0), p = R(0, TAU);
-    yield* line(x, a, w, p, 1); yield* line(y, a, w, h < 3 ? p : R(0, TAU), 1);
-  }
-}, 8000];
-// adds a short ringing sound to x at time t: strength, frequency, decay in seconds, rise of the pitch per second; runs round the end of the loop
-function* ping(x, r, t, a, f, tau, rise = 0) {
-  const k = exp(-1 / tau / r); let p = 0, i = t * r | 0;
-  for (let j = 0; j < tau * r * 7; j++) { p += TAU * f * (1 + rise * j / r) / r; a *= k; x[i++ % x.length] += a * sin(p); }
-  yield;
-}
+// ---- the loops and single sounds: generators, so that the work can stop anywhere (how to write one: sound-kit.js)
 // names of the loops, short because they appear often
 const PINK = 'p', TAIL = 't', WARM = 'w', CHOIR = 'c', GLASS = 'g', SNAP = 's', BUBBLES = 'b', FOOT = 'f', FLAG = 'l';
-const MAKE = { // channels, seconds, the work, samples per second if not those of the context
+const MAKE = { ...BAND, ...SEA, ...SKI, ...WAVE, // channels, seconds, the work, samples per second if not those of the context
   // noise with equal power per octave above 110 Hz (filter by Paul Kellet) and no rumble below, run in from its own end so that the loop has no seam
   [PINK]: [2, 5.5, function* (x, y, r, N) {
     for (const z of [x, y]) {
@@ -104,11 +88,12 @@ const tones = (s) => [...s].map((x) => x.charCodeAt() - 70);
 const DAY = 'Y^`b ', SCORE = {
   0: ['w', 900, .4, 11, '.AHR 3CMV 7AHQ 5EJO', DAY + 'e` ', 1.6, .3, 500, .03],
   1: ['c', 1000, .36, 11, '3CHQ <AMT :CJQ 3FMV', ']` db ', 2.6, .2, 320, .06],
-  reef: ['wsb', 700, .15, 13, '?FO 8HM :CK', '`[ c ', 3.2, .06],
-  giants: ['cb', 520, .17, 15, '<CK 8HO 3FM 5HJ', ''],
-  midnight: ['wc', 170, .1, 21, '.5 2A 06', '`  d]  [  ', 2.8, .09],
-  vents: ['w', 150, .24, 17, '.5 ,8 /6', ''],
+  reef: [['w', 's', 'b', ...Object.keys(SEA)], 700, .15, 13, '?FO 8HM :CK', '`[ c ', 3.2, .06],
+  giants: [['c', 'b', ...Object.keys(SEA)], 520, .17, 15, '<CK 8HO 3FM 5HJ', ''],
+  midnight: [['w', 'c', ...Object.keys(SEA)], 170, .1, 21, '.5 2A 06', '`  d]  [  ', 2.8, .09],
+  vents: [['w', ...Object.keys(SEA)], 150, .24, 17, '.5 ,8 /6', ''],
   peak: ['cwfl'],
+  wave: [WAVES], ski: [SKIS], // these two have music of their own, written along their timetables
   7: ['w', 480, .36, 13, '7> 0CJ 3A', 'b i  g ', 3, .2, 1400, .008], // the Moon: bare fifths
   8: ['w', 1500, .42, 10, '.AJO 0@HQ 3CJT 0AFO', 'e  ', 4, .13, 70, 1.4], // the Star: bright, over a deep roar
   9: ['w', 1000, .4, 11, '6=FT 8?HR 3BFP 5AET', '`c g ', 3, .19, 180, .16],
@@ -123,7 +108,7 @@ const DAWN = [[1, 22, 'AH'], [18.5, 60, '.:'], [21, 0, 'Y'], [22, 20, 'AFJ'], [2
 const SONG = [[[2.8, 'HGA'], [1.4, 'KR['], [2.3, ']a_Y'], [1.3, 'WT'], [.5, '?<']], [[1.8, '/49'], [1.1, '^g'], [1.7, 'ec['], [.4, 'A<'], [.4, 'A<'], [.5, 'C='], [2.6, 'OTRK']]];
 
 export function createSound(test) { // test: a context of your own (an OfflineAudioContext)
-  let c, lim, hall, post, horn, pulse, S, out, wet, noise, want = '', wantT, vol = 1, off, prev = 0, job, age, near, I; const B = {}, V = [0, 0, 0];
+  let c, lim, open2, hall, post, horn, pulse, S, out, wet, noise, want = '', wantT, vol = 1, off, prev = 0, job, age, near, I; const B = {}, V = [0, 0, 0];
   const quiet = (p) => p.catch(() => {});
   // ---- small helpers
   const gain = (v = 0) => { const g = c.createGain(); g.gain.value = v; return g; };
@@ -137,7 +122,7 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
   // a filtered, steered part of a running sound: source, filter, where to, how strong at this moment, how quickly it follows, filter frequency at this moment
   const bed = (s, f, q, dest, level, tau, freq) => { const b = filt(f, q), g = gain(); link(s, b, g, dest); on(() => { to(g.gain, level(), tau); if (freq) to(b.frequency, freq()); }); };
   // starts nothing yet: a loop or single sound on its way through the nodes n. It belongs to the scene until it ends; the last one takes the scene's outputs down
-  const own = (s, ...n) => { const T = S; T.src.add(s); link(s, ...n); s.onended = () => { T.src.delete(s); (n[1] ? n[0] : s).disconnect(); if (!T.src.size) { T.out.disconnect(); T.wet.disconnect(); } }; };
+  const own = (s, ...n) => { const T = S; T.src.add(s); link(s, ...n); s.onended = () => { T.src.delete(s); (n[1] ? n[0] : s).disconnect(); if (!T.src.size) for (const g of [T.out, T.wet, ...T.rooms]) g.disconnect(); }; };
   const source = (name, rate, loop, ...n) => { const s = c.createBufferSource(); s.buffer = B[name]; s.playbackRate.value = rate; s.loop = loop; own(s, ...n); return s; };
   const run = (name, rate = 1) => { const s = source(name, rate, true); s.start(0, R(0, 4)); return s; };
   const shot = (name, rate, g, dest = out, at = 0, len = 9) => B[name] && source(name, rate, false, gain(g), dest).start(now, at, len);
@@ -151,7 +136,7 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
   const bell = (n, g, dest) => shot(GLASS, up(n - 24), g * up(12 - n / 2), dest);
   // a voice (0 = whistle, 1 = horn, 2 = pulses) with a pitch curve through the notes of s, times q; ripple = 38 trills a second, so deep
   const call = (kind, t, d, g, s, dest, q, ripple = 0) => {
-    const o = c.createOscillator(), e = gain(), f = tones(s), m = f.length - 1; t += now; own(o, e, dest);
+    const o = c.createOscillator(), e = gain(), f = Array.isArray(s) ? s : tones(s), m = f.length - 1; t += now; own(o, e, dest);
     if (kind) o.setPeriodicWave(kind > 1 ? pulse : horn); swell(e.gain, t, d, g, min(.3, .12 / d + .08));
     curve(o.frequency, t, d, (u, i) => { u *= m; const k = min(m - 1, u | 0); return D3 * q * up(f[k] + (f[k + 1] - f[k]) * smooth(u - k)) * (1 + .006 * sin(i * .4 + t) + ripple * sin(i * .82)); }); o.start(t); o.stop(t + d);
   };
@@ -167,13 +152,17 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
   };
   // the breath of a diver; the first one, as he goes under, is long and loud
   const diver = (g) => { let a = age < 4; rare(-1, 7, 8.6, () => { shot(BUBBLES, a ? .62 : R(.85, 1.1), a ? 2 * g : g); a = 0; }); };
+  const K = { gain, link, both, to, filt, on, rare, bed, own, source, run, shot, curve, swell, place, note, bell, call, rush, drift, B, get c() { return c; }, get S() { return S; }, get out() { return out; }, get wet() { return wet; }, get noise() { return noise; }, get now() { return now; }, get age() { return age; }, get near() { return near; }, get I() { return I; } };
   const PLACE = {
+    ski: () => ski(K), wave: () => surf(K),
     reef() {
+      sea.reef(K);
       diver(.8); rush(260, -4, .5);
       bed(noise, 170, -5, out, () => .4 + .16 * sin(now * .78)); // the swell goes over: a wave every eight seconds
       for (const k of [1, .83]) bed(run(SNAP, k), 3600, .3, place(k * 13.7), () => 1.8 + 1.8 * drift(.7)); // two loops of unequal length, one to the right (13.7 = 1.1), one to the left
     },
     giants() {
+      sea.giants(K);
       const far = filt(1500), D = filt(6500, .8); let k = 0, n = 0, t = now + 3, q = 1;
       link(far, place(-1)); link(D, place(.45)); diver(.4); rush(130, -4, 1.1);
       bed(noise, 150, -5, out, () => .2 + .45 * drift(.6));
@@ -183,8 +172,9 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
       });
       rare(6, 6, 17, () => call(2, 0, R(1.6, 2.6), .9, '$-90', D, R(.85, 1.2))); // dolphins far off
     },
-    midnight() { bed(noise, 48, 0, out, () => .3 + .4 * drift(.4)); rare(5, 20, 25, () => near > .35 && [-10, -3].forEach((n, i) => note(CHOIR, n, i * 2, 15, .12, wet))); },
+    midnight() { sea.midnight(K); bed(noise, 48, 0, out, () => .3 + .4 * drift(.4)); rare(5, 20, 25, () => near > .35 && [-10, -3].forEach((n, i) => note(CHOIR, n, i * 2, 15, .12, wet))); },
     vents() {
+      sea.vents(K);
       const N = [noise, run(PINK, .77)]; bed(N[1], 62, 0, out, () => .4 + .5 * drift(.5)); on(() => along(3, age, V));
       [[-1.55, 4.1], [2.5, 7.5]].forEach(([x, z], k) => {
         const p = place(0); let g = 0; on(() => { const a = x - V[0], b = z - V[2]; p.az = atan2(a, b); g = 1 / (.3 + hypot(a, b)); });
@@ -210,28 +200,30 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
   const fade = (T, v, sec) => { to(T.out.gain, v, sec / 4); to(T.wet.gain, v * .6, sec / 4); };
   const level = (tau) => { if (c) { now = c.currentTime; to(post.gain, off ? 0 : .47 * vol * vol, tau); } };
   const open = (id) => {
-    const sea = PLACE[id]; out = gain(); wet = gain(); S = { out, wet, src: new Set(), f: [] }; link(out, lim); link(wet, hall); noise = run(PINK); if (id != 'peak') score(SCORE[id]);
+    const sea = PLACE[id]; out = gain(); wet = gain(); S = { out, wet, src: new Set(), f: [], rooms: [] }; link(out, SCORE[id][0] == WAVES || SCORE[id][0] == SKIS ? open2 : lim); link(wet, hall); noise = run(PINK); if (SCORE[id][1]) score(SCORE[id]);
     if (sea) sea(); else { bed(noise, 700, -3, wet, () => smooth(age) * exp(-age / 2), .4, () => 110 + 590 * exp(-age)); } // arrival in space: a breath of air that sinks away
     fade(S, .5, wantT);
   };
   // works out the loops named, one after the other
   function* load(names) {
-    for (const n of names) if (!B[n]) { const [ch, sec, f, r] = MAKE[n], q = r || c.sampleRate, b = c.createBuffer(ch, sec * q | 0, q); yield* f(b.getChannelData(0), b.getChannelData(ch - 1), q, b.length); B[n] = b; }
+    for (const n of names) if (!B[n]) { const [ch, sec, f, r] = MAKE[n], q = r || c.sampleRate, b = c.createBuffer(ch, sec * q | 0, q); let own = [...n].reduce((s, x) => Math.imul(s, 31) + x.charCodeAt() | 0, 7); const g = f(b.getChannelData(0), b.getChannelData(ch - 1), q, b.length);
+      for (;;) { const o = seed(own), e = g.next().done; own = seed(o); if (e) break; yield; } B[n] = b; } // every sound has its own chance, whatever else happens meanwhile
   }
   function setup() {
     const o = { latencyHint: 'playback', sampleRate: 32000 }; c = test || new AudioContext(o);
     hall = c.createConvolver(); post = gain(); lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 6; lim.ratio.value = 20; link(hall, lim, post, c.destination);
+    open2 = c.createDynamicsCompressor(); open2.threshold.value = -9; open2.knee.value = 9; open2.ratio.value = 7; open2.attack.value = .004; open2.release.value = .22; link(open2, gain(1), post); // a wider one for the two scenes with great swings between soft and loud
     const wave = (a) => c.createPeriodicWave(new Float32Array(a.length), Float32Array.from(a)); horn = wave([0, 1, .6, .4, .3, .2, .1, .1]); pulse = wave(Array(2048).fill(1));
     for (const _ of load([PINK, TAIL])); hall.buffer = B[TAIL]; // some 50 ms, inside the tap, where a hitch goes unnoticed
   }
   const api = {
-    start: () => { if (!c) setup(); api.resume(); },
+    start: () => { seed(test ? 7 : Date.now()); if (!c) setup(); api.resume(); },
     scene: (id, seconds = 3) => {
       id = id.replace('space', ''); if (!SCORE[id]) id = ''; wantT = max(.2, seconds); if (id == want) return; want = id; if (!c) return; now = c.currentTime;
       job = 0; if (S) { fade(S, 0, wantT); for (const s of S.src) s.stop(now + wantT * 2); S = null; }
     },
     tick: (dt, info) => {
-      if (!c || off) return; const t = performance.now(); job = job || load([...need(), ...Object.keys(MAKE)]); while (performance.now() - t < (S ? .8 : 2.5) && !job.next().done); // the loops of this scene first, and faster while it waits for them
+      if (!c || off) return; const t = performance.now(); job = job || load([...need(), ...'ptwcgsbfl']); while ((test || performance.now() - t < (S ? .8 : 2.5)) && !job.next().done); // the loops of this scene first, and faster while it waits for them
       now = c.currentTime; if (now - prev < .09) return; prev = now;
       I = info || {}; near = I.near || 0; age = I.age || 0; if (!S && want && need().every((n) => B[n])) open(want);
       if (S) for (const f of S.f) f();
