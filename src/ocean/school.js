@@ -817,3 +817,4 @@ function dusk(ctx) {
     sw.commit(cam); fit(sw); focus[0] = A[0]; focus[1] = A[1]; focus[2] = A[2];
   } };
 }
+export { SARDINE, CLOWN, TANG, BUTTER, IDOL, PARROT, ANTHIAS, SHARK, LANTERN, SAILFISH, anatomy, veil, coat, G, SKIN, Troop }; // for crowd.js and the more-*.js modules
