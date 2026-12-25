@@ -2,7 +2,7 @@
 //
 // const sound = createSound();
 //   sound.start()             call it inside a tap or key press; calling it again is harmless (and wakes the sound up if the system stopped it)
-//   sound.scene(id, seconds)  cross-fade to 'space0' .. 'space13' (stop number), 'reef', 'giants', 'midnight', 'vents', 'peak'; '' fades to silence.
+//   sound.scene(id, seconds)  cross-fade to 'space0' .. 'space13' (stop number), 'reef', 'giants', 'midnight', 'vents', 'peak', 'wave', 'ski', 'salmon'; '' fades to silence.
 //                             The same id twice in a row does nothing, so it can be called every frame.
 //   sound.tick(dt, info)      once a frame. info = { age: seconds since arrival, speed: m/s, yaw: where he looks, atan2(x, z) of the view direction,
 //                             vx, vy, vz: direction in the world to the scene's main animal, near: how close it is, 0 .. 1 } - keep one object and refill it.
@@ -22,6 +22,9 @@
 //     The hiss is an estimate. The roar comes from the chimneys themselves and grows on the way past them.
 //   Peak: wind = noise through resonances that open with the gusts. Flags beat 3.7 times a second, as in peak/camp.js. Dry snow: many tiny grain fractures, heel then toe.
 //     Chough calls: a rippling trill and a falling whistle; pitches are estimates.
+//
+// The voices of the dives' animals are in sound-sea.js. Wave, descent and salmon run have a film mix of their own, sounds and score, in sound-wave.js, sound-ski.js and sound-salmon.js: they read the
+// timetable (ACTS) and the way (ride) of their scene when they open, so they follow when those change. Chance comes from a seed: with a context of your own (test) the same calls give the same sound.
 //
 // How it is built: loops and single sounds are worked out once, in pieces of about a millisecond per tick, and then only played back, filtered and mixed, which costs a phone very little.
 // Everything ends in one limiter. Places in the world are stereo panners turned against the head ten times a second. The context runs at 32 kHz: a third less work, nothing lost below 15 kHz.
