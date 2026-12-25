@@ -17,6 +17,9 @@ const crunch = (len, n, f0) => [1, len, function* (x, y, r) { // a beak on rock:
   for (let i = 0; i < n; i++) { const u = R(), t = .01 + (len - .15) * u ** 1.4, g = R() ** 1.6 * smooth(t * 40) * (1 - .7 * u); ring(x, r, t, g, f0 * 2.6 ** R(), R(.0008, .0035), 0, .0002); if (i % 40 == 0) yield; }
   const a = svf(fresh(x), r, f0 * 1.3, .9, 1); add(x, a, (i) => { const t = i / r; return .5 * smooth(t * 60) * exp(-t * 14); }); finish(.5, r, .05, x);
 }];
+const orca = (K) => [1, 1.5, function* (x, y, r) { // a call of pulses so quick that they are a tone, with a jump, and a thin whistle over it (killer whales: Ford 1989, Can. J. Zool. 67; contours: own inventions)
+  let p = 0, q = 0; const e = K[K.length - 1][0]; for (let i = 0; i < x.length; i++) { const t = i / r, f = lin(K, t); p += TAU * f / r; q += TAU * 5200 * (1 + .1 * smooth(t * 2)) / r; let s = 0; for (let h = 1; h < 9; h++) s += sin(h * p) * [0, .7, 1, .9, .6, .45, .3, .2, .12][h]; x[i] = (s + .25 * sin(q)) * smooth(t / .05) * smooth((e - t) / .12); if (i % 20000 == 0) yield; } finish(.4, r, .05, x);
+}];
 const tick = (z, r, t, g, f = 3400) => { ring(z, r, t, g, f, .00022, 0, .00006); ring(z, r, t, g * .5, f * 2.1, .00012, 0, .00004); };
 const thump = (z, r, t, g) => { for (let k = 0; k < 4; k++) { ring(z, r, t + k * .0052, g * [1, .55, .28, .12][k], 1900, .0007, 0, .0001); ring(z, r, t + k * .0052, g * .5 * [1, .55, .28, .12][k], 640, .0016, 0, .0002); } };
 export const MAKE = {
@@ -30,14 +33,12 @@ export const MAKE = {
   dive: [2, 2.2, function* (x, y, r) { // a bird of three kilos hits the water at 24 m/s, seen from below: a dull blow, then the trail of air
     for (const z of [x, y]) { const a = svf(fresh(z), r, (t) => 300 + 1500 * exp(-t / .06), .7, 0); add(z, a, (i) => { const t = i / r; return min(1, t / .004) * exp(-t / .07); }); ring(z, r, .002, .8, 105, .06, -2, .005); for (let i = 0; i < 160; i++) { const t = .03 + 1.7 * R() ** 1.6; ring(z, r, t, .16 * R() ** 1.6 * exp(-t * 1.4), 420 * 5 ** R(), R(.004, .014), R(2, 8), .001); if (i % 50 == 0) yield; } } finish(.6, r, .4, x, y);
   }],
-  orca: [1, 1.3, function* (x, y, r) { // a call of pulses so quick that they are a tone, with a jump at the end (contour: own invention)
-    let p = 0, q = 0; for (let i = 0; i < x.length; i++) { const t = i / r, f = lin([[0, 560], [.12, 760], [.62, 700], [.7, 1180], [1.0, 1420], [1.15, 1300]], t); p += TAU * f / r; q += TAU * 5200 * (1 + .1 * smooth(t * 2)) / r; let s = 0; for (let h = 1; h < 9; h++) s += sin(h * p) * [0, .7, 1, .9, .6, .45, .3, .2, .12][h]; x[i] = (s + .25 * sin(q)) * smooth(t / .05) * smooth((1.17 - t) / .12); if (i % 20000 == 0) yield; } finish(.4, r, .05, x);
-  }],
+  orca0: orca([[0, 560], [.12, 760], [.62, 700], [.7, 1180], [1.0, 1420], [1.15, 1300]]), orca1: orca([[0, 980], [.1, 1240], [.5, 1190], [.62, 820], [.8, 790]]), orca2: orca([[0, 440], [.3, 470], [.42, 900], [.9, 860], [1.0, 1500], [1.25, 1750]]),
   // the sea answers from far: a long dark tail
   deep: [2, 4.4, function* (x, y, r, N) { for (const z of [x, y]) { for (let i = 0; i < N; i++) { const t = i / r; z[i] = R(-1) * min(1, t / .06) * exp(-t * 1.25) * smooth(4.4 - t); } svf(z, r, (t) => 350 + 2600 * exp(-t * 1.6), .6, 0); yield; } finish(1, r, .3, x, y); }]
 };
 // signature whistles: semitones above D3 (60 = 4.7 kHz)
-const NAMES = [[52, 58, 66, 69, 64], [66, 58, 55, 62, 68, 60], [55, 60, 54, 61, 55, 63], [63, 67, 69, 66, 58]];
+export const NAMES = [[52, 58, 66, 69, 64], [66, 58, 55, 62, 68, 60], [55, 60, 54, 61, 55, 63], [63, 67, 69, 66, 58]];
 
 const tools = (K) => { const S = stage(K), fx = S.bus('fx'), at = (q, g, far = 0) => { const p = S.pan(q, fx), e = K.gain(g); if (far) K.link(p, e, S.deep = S.deep || S.room('deep', fx, 1)); return p; }; return { ...S, fx, at }; };
 // a few dolphins that pass from one side to the other
@@ -68,7 +69,7 @@ export const sea = {
     cue(12, (d) => hit('coda', d, .1, .82, l)); cue(37, (d) => hit('coda', d, .08, .9, r)); // the sleeping family: one of them says something in its dream
     { const [a, b] = SHOW.gannets, p = [at(-.5, .4, 1), at(.15, .4, 1), at(.6, .4, 1)]; for (let t = a, i = 0; t < b; t += R(.7, 2.9), i++) { const g = R(.12, .34), q = R(.85, 1.25), w = p[i * 2 % 3]; cue(t, (d) => hit('dive', d, g, q, w)); } }
     { const [a, b] = SHOW.devilRays; for (let i = 0; i < 6; i++) cue(a + (b - a) * (.05 + .15 * i), (d) => sweep(d, 3, 130, 300, .6, .5, i % 2 ? l : r, .5)); }
-    { const [a, b] = SHOW.orcas, w = K.filt(5200), g = K.gain(0); K.link(w, g, at(.45, .5, 1)); S.auto(g.gain, [[a, .3], [a + 7, .85], [b, .5]]); [[.8, 1], [3.1, .84], [4.6, 1.12], [7.4, .95], [8.3, .8], [11.2, 1.05], [13.5, .9]].forEach(([t, q]) => cue(a + t, (d) => hit('orca', d, .16, q, w))); [2, 6, 9.6].forEach((t) => cue(a + t, (d) => hit('click1', d, .3, .8, w))); }
+    { const [a, b] = SHOW.orcas, w = K.filt(5200), g = K.gain(0); K.link(w, g, at(.45, .5, 1)); S.auto(g.gain, [[a, .3], [a + 7, .85], [b, .5]]); [[.8, 1], [3.1, .84], [4.6, 1.12], [7.4, .95], [8.3, .8], [11.2, 1.05], [13.5, .9]].forEach(([t, q], i) => cue(a + t, (d) => hit(['orca0', 'orca1', 'orca0', 'orca2', 'orca1', 'orca0', 'orca2'][i], d, .16, q, w))); [2, 6, 9.6].forEach((t) => cue(a + t, (d) => hit('click1', d, .3, .8, w))); }
   },
   midnight(K) {
     const S = tools(K), { cue, hit, at, tone, sweep } = S, p = at(-.4, .9, 1), q = at(.55, .9, 1), veil = K.filt(2600); K.link(veil, p); S.auto(p.pan, [[8, -.6], [40, .45], [70, .6]], .5);

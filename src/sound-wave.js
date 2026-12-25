@@ -6,6 +6,7 @@
 //   open sea out and the air column between them hums: resonances near c / 2D and its neighbours for a tube 4 to 5 m wide would be near 40 to 80 Hz; they are placed an octave higher here so that a headset can play them.
 //   Under water the surf above is a dull rumble, highs are gone (water to air boundary, and how ears work there), and one hears oneself. The strengths are estimates.
 import { ACTS, LEN, T_IN, ride, deep, crest } from './surf/ride.js';
+import { NAMES } from './sound-sea.js';
 import { TAU, R, up, smooth, lin, ping, ring, svf, add, fresh, finish, BAND, stage } from './sound-kit.js';
 const { sin, exp, min, max, abs, hypot, round } = Math;
 
@@ -36,8 +37,10 @@ export const MAKE = {
     for (const z of [x, y]) { for (let i = 0; i < N; i++) { const t = i / r; z[i] = R(-1) * .12 * min(1, t / .01) * exp(-t * 4.2) * smooth(1.6 - t); } svf(z, r, (t) => 500 + 2200 * exp(-t * 3), .6, 0); for (let k = 1; k < 42; k++) z[(k * .0128 * R(.985, 1.015)) * r | 0] += .9 * exp(-k * .075) * (k & 1 ? 1 : -.7); svf(z, r, (t) => 700 + 2600 * exp(-t * 3), .6, 0); yield; } finish(1, r, .1, x, y);
   }]
 };
-export const NEED = ['p', 't', 'w', 'c', 'g', 's', 'b', ...Object.keys(BAND), ...Object.keys(MAKE)];
+export const NEED = ['p', 't', 'w', 'c', 'g', 's', 'b', 'click0', 'click1', 'puff', ...Object.keys(BAND), ...Object.keys(MAKE)];
 
+// whom he meets, in seconds since arrival: as in surf/life.js. Dolphins that leap: [out, in again, direction -1 left .. 1 right, how near]
+export const MEET = { breach: [6.5, 8.12], leaps: [[13.05, 13.95, -.6, .5], [12.2, 13.1, -.6, .4], [14.7, 15.65, .55, .8], [15.1, 16, -.6, .6], [16.2, 17.1, .6, .7], [17, 18, .7, .5], [27.2, 28.5, .3, .8], [29.9, 31.15, .4, .9], [30.15, 31.6, .3, .5], [32.6, 33.85, .3, .7], [54.8, 56.15, .3, .8], [55.02, 56.37, .3, .7], [55.26, 56.6, .25, .6], [82.6, 83.95, 0, .25]], pod: [9.5, 21], flyingFish: [[5.4, 9], [36.4, 41]], greet: [89.6, 104.5] };
 const P = new Float32Array(3), Q = new Float32Array(3), O = new Float32Array(3);
 const move = (t, o) => { const h = .25; ride(t - h, P); ride(t, O); ride(t + h, Q); for (let i = 0; i < 3; i++) { o[i] = (Q[i] - P[i]) / h / 2; o[i + 3] = (P[i] - 2 * O[i] + Q[i]) / h / h; } return o; };
 
@@ -79,6 +82,12 @@ export const wave = (K) => {
   bed(n1, 240, -3, hollow, () => .5 * swellIn(), .3); bed(foam, 1500, .5, r, () => .9 * swellIn() * (.6 + .6 * drift(2.2)), .3, () => 1000 + 800 * drift(1.7)); bed(foam2, 2300, .6, l, () => .28 * inn * dry, .3); bed(foam, 1200, .7, hollow, () => .5 * swellIn(), .3);
   bed(n2, 760, 3.2, c, () => .55 * swellIn(), .3, () => 620 + 330 * sin(K.age * .33) ** 2);                                                                                              // the hush itself: a breath that wanders
   for (let t = A.barrel[0] + 2, i = 0; t < A.plunge[0] - 1; t += R(.35, 1.1), i++) { const g = R(.1, .3), q = R(1.1, 2), w = [l, r, hollow][i % 3]; cue(t, (d) => hit('lap', d, g, q, w, R(0, 7), .35)); }                                  // drops from the ceiling
+  // ---- whom he meets
+  { const M = MEET, far = pan(-.3, fx), bay = filt(1100); link(bay, far); cue(M.breach[0] + .3, (d) => hit('stroke', d, .1, .6, bay)); cue(M.breach[1] + .28, (d) => { hit('plunge', d, .34, 1.15, bay); sweep(d, 2.4, 900, 420, .5, .28, bay, .12); }); // fourteen metres of whale, a hundred metres off
+    for (const [a, b, p, g] of M.leaps) { const w = pan(p, fx); cue(a, (d) => hit('stroke', d, .2 * g, 1.35, w, .28, .5)); cue(b, (d) => hit('stroke', d, .42 * g, 1.05, w)); if (g > .6) cue(a - .1, (d) => hit('puff', d, .16 * g, 1, w)); }
+    for (const [a, b] of M.flyingFish) { const w = pan(a < 20 ? 0 : .3, fx), g = gain(0); link(run('chop', 2.6), filt(5200), g, w); auto(g.gain, [[a - .3, 0], [a + .8, .16], [b - .5, .12], [b + .8, 0]]); if (a < 20) auto(w.pan, [[a, -.7], [b, .7]]); }
+    const low = filt(8000), g = gain(0); link(low, g, wet); auto(g.gain, [[M.pod[0], 0], [M.pod[0] + 4, .12], [M.pod[1] - 2, .12], [M.pod[1], 0], [M.greet[0] + 1.5, .1], [M.greet[0] + 4, .5], [M.greet[1] - 4, .4], [M.greet[1], .1]]); // whistles, thin through the board, then all round him
+    for (const [a, b] of [M.pod, M.greet]) for (let t = a + 1.5, i = 0; t < b - 1; t += R(.9, 2), i++) { const w = pan(R(-.7, .7), low), q = R(.94, 1.06); if (i % 3 == 1) cue(t, (d) => hit(i & 1 ? 'click1' : 'click0', d, .5, q, w)); else cue(t, (d) => call(0, d, R(.5, .9), .1, NAMES[i % 4], w, q)); } }
   // ---- it closes: the blow, the cloud of bubbles, and quiet
   cue(T_IN - 2.4, (d) => sweep(d, 2.9, 300, 1700, .45, 2.3, fx, .85)); cue(T_IN - .05, (d) => hit('plunge', d, 1, 1, wet));
   const soft = filt(1900), bub = pan(0, soft); link(soft, wet); auto(soft.frequency, [[T_IN, 900], [T_IN + 6, 1900], [LEN, 2600]], .4);
