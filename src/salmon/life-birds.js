@@ -6,140 +6,52 @@
 //
 // Sources. Bald eagle: span 1.8 to 2.3 m, length .8 to 1 m; glaucous-winged gull: length .65 m, span 1.4 m; raven: .62 m, span 1.25 m; American dipper .18 m; great blue heron: 1.1 to 1.3 m tall
 // (the usual handbooks). Beats: Pennycuick 1996. Colours and everything else by eye: estimates.
-import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage } from 'three';
+import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, DynamicDrawUsage } from 'three';
 import { ORD } from '../ocean/core.js';
-import { loft, fin, ball, tube, merge, mirror, normals, n as num, smooth } from '../ocean/mesh.js';
+import { loft, ball, tube, merge, n as num, smooth } from '../ocean/mesh.js';
 import { GLSL_LIFE, headed, inFace, mirrored, mark } from './life-kit.js';
+import { BODY, EYE, BILL, mix, finish, wing, tail, legs, mac, V_BIRD, F_PLUME } from '../ocean/bird.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
-const BODY = 0, EYE = 2, BILL = 3, SKIN = 4, SEC = 5, PRI = 6, TAIL = 7, LEG = 8, COV = 9, BEARD = 10;
 
 // ---- building
-// one feather: root [x, y, z], angle a, length, half width w, rows along it; out = share of the narrow outer vane, notch = where the outer half gets slimmer
-function feather({ at, a, len, w, rows = 8, id, g = 0, out = .36, notch = 0, slim = .6, tip = .8, crown = .1, tilt = .06, droop = 0, base = .5 }) {
-  const p = [], q = [], i = [], r = [], sa = Math.sin(a), ca = Math.cos(a);
-  for (let k = 0; k <= rows; k++) {
-    let t = k / rows; t = 1 - Math.pow(1 - t, 1.35); const cut = notch ? 1 - (1 - slim) * ss(notch, notch + .14, t) : 1;
-    const W = w * 2 * (base + (1 - base) * ss(0, .35, t)) * (t > tip ? Math.pow(Math.max(0, 1 - ((t - tip) / (1 - tip)) ** 2), .62) : 1);
-    for (let c = -1; c <= 1; c++) {
-      const e = c < 0 ? -W * (1 - out) * cut : c > 0 ? W * out * (notch ? .5 + .5 * cut : 1) : 0, l = t * len;
-      p.push(at[0] + sa * l + ca * e, at[1] + (c ? 0 : w * crown) + e * tilt + droop * t * t * len, at[2] - ca * l + sa * e); q.push(t, c, id, g); r.push(at[0], at[1], at[2], a);
-    }
-  }
-  for (let k = 0; k < rows; k++) for (let c = 0; c < 2; c++) { const v = k * 3 + c; i.push(v, v + 1, v + 3, v + 1, v + 4, v + 3); }
-  return { p, q, i, r };
-}
-const own = (part) => { part.r = []; for (let v = 0; v < part.p.length; v += 3) part.r.push(part.p[v], part.p[v + 1], part.p[v + 2], 0); return part; };
-function flip(a) { const m = { p: a.p.slice(), q: a.q, i: a.i.slice(), r: a.r.slice() }; for (let v = 0; v < m.p.length; v += 3) m.p[v] = -m.p[v]; for (let v = 0; v < m.r.length; v += 4) m.r[v] = -m.r[v]; for (let k = 0; k < m.i.length; k += 3) { const s = m.i[k]; m.i[k] = m.i[k + 1]; m.i[k + 1] = s; } return m; }
-function finish(parts) { let n = 0; for (const a of parts) n += a.p.length / 3; const R = new Float32Array(n * 4); let k = 0; for (const a of parts) { R.set((a.r || own(a).r), k); k += a.r.length; } const g = merge(parts); g.setAttribute('rt', new BufferAttribute(R, 4)); return g; }
-const mix = (a, b, t) => a + (b - a) * t, hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
-
-// a wing from a table: x = [body, wrist, end of the hand], le(x) = leading edge z, arm = depth of the covered part, sec / pri = lists of feathers
-function wing(s, k, parts) {
-  const add = (f) => parts.push(f, flip(f)), [x0, xw, x1] = s.x, y = s.y, fine = k > .6, low = k < .3, e = k * (s.res || 1);
-  const q = (x) => s.le(x) - s.arm(x) * .55; // where the quills are rooted
-  const skin = own(fin({ id: SKIN, seg: [num(16, e, low ? 3 : 4), num(6, e, 2)], thick: s.thick, tip: .3, lead: (t, o = []) => { const x = mix(x0, x1, t); o[0] = x; o[1] = y; o[2] = s.le(x); return o; }, trail: (t, o = []) => { const x = mix(x0, x1, t); o[0] = x; o[1] = y - s.thick * .1; o[2] = s.le(x) - s.arm(x) * (low ? 1.5 : 1); return o; }, cup: (t, c) => -s.thick * .55 * Math.sin(Math.PI * Math.pow(c, .7)) * (1 - .6 * t) }));
-  add(skin);
-  const nS = num(s.nS, k, low ? 2 : 5), nP = num(s.nP, Math.sqrt(k), low ? 3 : 6), dS = s.nS / nS, dP = Math.sqrt(s.nP / nP);
-  for (let i = 0; i < nS; i++) { const u = i / (nS - 1), x = mix(x0 + .02 * xw, xw * .98, u); add(feather({ at: [x, y - s.thick * .18, q(x)], a: mix(-.06, .13, u), len: s.secL(u) - (s.le(x) - q(x)), w: s.secW * dS, rows: num(6, e, low ? 1 : 2), id: SEC, g: u, out: .42, tip: .84, droop: -.02, tilt: .05 })); }
-  for (let i = 0; i < nP; i++) {
-    const g = i / (nP - 1), x = mix(xw, x1 * .985, Math.pow(g, .9)), a = s.priA(g);
-    add(feather({ at: [x, y - s.thick * (.12 + .16 * g), mix(q(xw), s.le(x1) - s.arm(x1) * .35, g)], a, len: s.priL(g), w: s.priW * mix(1.05, .8, g) * dP, rows: num(10, e, low ? 2 : 3), id: PRI, g, out: mix(.42, .27, g), notch: g > .35 ? mix(.62, .4, g) : 0, slim: .62, tip: .74, base: .62, tilt: .05 }));
-  }
-  if (fine) for (const up of [1, -1]) { // greater coverts lie over the roots of the flight feathers, above and below
-    for (let i = 0; i < s.nC; i++) { const u = i / (s.nC - 1), x = mix(x0 + .05 * xw, x1 * .97, u), h = Math.max(0, (x - xw) / (x1 - xw)); add(feather({ at: [x, y + s.thick * (up > 0 ? .16 : -.34) * (1 - .5 * h), s.le(x) - s.arm(x) * .62], a: h > 0 ? mix(.12, 1.05, h) : .02 + .1 * u, len: s.covL * (1 - .1 * h), w: s.covW, rows: 3, id: COV, g: up > 0 ? 1 : 0, out: .45, tip: .6, tilt: .05 * up, droop: -.05 * up })); }
-  }
-}
-function tail(s, k, parts) { const N = num(s.n || 12, k < .3 ? .2 : Math.sqrt(k), 2); for (let i = 0; i < N; i++) { const u = i / (N - 1) * 2 - 1, m = Math.abs(u); parts.push(feather({ at: [u * s.r + 1e-5, s.y - m * s.w * .10, s.z], a: u * s.fan, len: s.L(m), w: s.w * Math.sqrt((s.n || 12) / N) * 1.1, rows: num(8, k * (s.n ? .6 : 1), 3), id: TAIL, g: m, out: .5, tip: s.tip, base: .6, tilt: -.07 * Math.sign(u) })); } }
+const hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
 
 const K6 = (L, K) => K.map((r) => [.5 - r[0] / L, r[1], r[2], r[3], r[4] ?? 2, r[5] ?? .5]);
-const legs = (P, x, y, z, len, r, toe, claw = 1) => { const m1 = []; m1.push(tube({ id: LEG, seg: [4, 7], end: 'open', pts: [[x, y + .02, z, r * 1.5], [x, y - len * .3, z, r * 1.1], [x, y - len * .9, z, r], [x, y - len, z + r, r * 1.1]] }));
-  for (const [a, l] of [[-.55, 1], [0, 1.15], [.5, 1], [3.14, .8]]) { const sx = Math.sin(a), cz = Math.cos(a), f = (d, h, q) => [x + sx * d * toe, y - len + h, z + r + cz * d * toe, q]; m1.push(tube({ id: LEG, seg: [6, 6], pts: [f(0, 0, r * .9), f(.45 * l, .010 * claw * len * 5, r * .85), f(.85 * l, -.002, r * .75), f(l, -.004, r * .6)] })); if (claw) m1.push(tube({ id: LEG + 3, seg: [4, 5], pts: [f(l * .95, .002, r * .55), f(l * 1.15, .002, r * .45), f(l * 1.28, -.016 * len * 5, r * .08)] })); }
-  for (const p of m1) P.push(p, mirror(p)); };
-const E = { // golden eagle
-  wing: { x: [.050, .50, .73], y: .042, thick: .044, nS: 16, nP: 10, nC: 16, covL: .110, covW: .024, secW: .034, priW: .039, le: (x) => .13 + .085 * ss(.07, .48, x) - .065 * ss(.50, .74, x), arm: (x) => .190 - .045 * ss(.1, .42, x) - .115 * ss(.42, .73, x),
-    secL: (u) => .350 + .012 * Math.sin(u * 3.1) - .025 * ss(.3, 0, u), priA: (g) => .14 + 1.22 * Math.pow(g, .76), priL: (g) => .310 + .245 * Math.pow(Math.sin(Math.min(1, g / .80) * Math.PI / 2), 1.2) - .130 * ss(.78, 1, g) },
-  tail: { r: .034, y: .010, z: -.225, w: .034, fan: .30, tip: .86, L: (m) => .325 - .035 * m * m } };
+const E = { // bald eagle: long plank of a wing, seven deep fingers, big head and bill, tail of middling length. Lengths of body and wing parts after skins and photographs from the side and from below
+  wing: { x: [.055, .50, .71], y: .044, thick: .046, nS: 17, nP: 10, nC: 17, covL: .140, covW: .026, secW: .034, priW: .038, slot: [.28, .50], alu: .13, le: (x) => .140 + .048 * ss(.07, .46, x) - .040 * ss(.52, .73, x), arm: (x) => .230 - .050 * ss(.1, .42, x) - .125 * ss(.42, .71, x),
+    secL: (u) => .432 + .018 * Math.sin(u * 3.1) - .030 * ss(.3, 0, u), priA: (g) => .13 + 1.25 * Math.pow(g, .80), priL: (g) => .372 + .178 * Math.pow(Math.sin(Math.min(1, g / .74) * Math.PI / 2), 1.2) - .130 * ss(.74, 1, g) },
+  tail: { r: .036, y: .010, z: -.215, w: .036, fan: .36, tip: .86, L: (m) => .300 - .030 * m * m } };
 export function eagle(k) {
-  const L = .92, P = [loft({ len: L, id: BODY, from: .5 - .372 / L, to: .5 + .30 / L, nose: .05, tail: .06, crowd: .2, seg: [num(44, k, 9), num(24, k, 6)], keys: K6(L, [[.372, .012, .040, .008], [.355, .026, .056, -.004], [.330, .036, .068, -.012], [.30, .040, .071, -.020], [.27, .042, .066, -.030], [.23, .054, .064, -.050], [.18, .078, .072, -.082], [.11, .096, .082, -.108], [.03, .100, .084, -.118], [-.06, .092, .076, -.108], [-.15, .070, .058, -.082], [-.23, .042, .036, -.048], [-.30, .020, .020, -.022]]) })];
-  P.push(loft({ len: L, id: BILL, from: .5 - .440 / L, to: .5 - .352 / L, nose: .1, tail: .02, seg: [num(16, k, 4), num(12, k, 5)], keys: K6(L, [[.440, .0040, -.002, -.034], [.432, .008, .017, -.034], [.415, .0125, .034, -.010], [.390, .0160, .044, -.004], [.352, .0185, .049, -.002]]) }));
-  if (k > .5) { for (const s of [1, -1]) { P.push(ball({ r: .0125, sub: 2, id: EYE, at: [s * .0305, .040, .343], squash: [.55, 1, 1] })); P.push(tube({ id: BODY, seg: [6, 6], pts: [[s * .029, .057, .372, .004], [s * .037, .0555, .350, .0065], [s * .036, .052, .322, .004]] })); }
-    for (const s of [1, -1]) { P.push(loft({ len: L, id: BODY, from: .5 + .05 / L, to: .5 + .27 / L, nose: .3, tail: .2, seg: [9, 9], keys: [[.02, .030, -.060, -.130], [.10, .034, -.060, -.140], [.17, .022, -.046, -.100], [.21, .012, -.040, -.070]].map((r) => [.5 + r[0] / L, r[1], r[2], r[3]]) })); const o = P[P.length - 1].p; for (let v = 0; v < o.length; v += 3) o[v] += s * .040; } legs(P, .042, -.105, -.045, .125, .0105, .075); }
+  const L = .92, P = [loft({ len: L, id: BODY, from: .5 - .385 / L, to: .5 + .30 / L, nose: .05, tail: .06, crowd: .2, seg: [num(46, k, 9), num(24, k, 6)], keys: K6(L, [[.385, .013, .046, .008], [.370, .028, .060, -.006], [.345, .0385, .070, -.018], [.315, .0435, .074, -.027], [.285, .047, .073, -.037], [.25, .057, .072, -.053], [.20, .079, .077, -.081], [.13, .099, .083, -.108], [.04, .105, .085, -.121], [-.05, .097, .078, -.113], [-.14, .076, .061, -.089], [-.22, .049, .041, -.056], [-.30, .022, .022, -.026]]) })];
+  P.push(loft({ len: L, id: BILL, from: .5 - .437 / L, to: .5 - .365 / L, nose: .1, tail: .02, seg: [num(16, k, 4), num(12, k, 5)], keys: K6(L, [[.437, .0032, .004, -.020], [.430, .0068, .023, -.021], [.416, .0108, .038, -.006], [.396, .0148, .0475, .002], [.365, .0190, .053, .002]]) }));
+  if (k > .5) { for (const s of [1, -1]) { P.push(ball({ r: .0125, sub: 2, id: EYE, at: [s * .0318, .043, .347], squash: [.55, 1, 1] })); P.push(tube({ id: BODY, seg: [6, 6], pts: [[s * .027, .058, .380, .0035], [s * .0365, .0575, .354, .0060], [s * .036, .055, .322, .004]] })); } }
+  if (k > .3) legs(P, .044, -.078, -.040, .205, .0098, .068, 1, .56, 3.3);
   tail(E.tail, k, P); wing(E.wing, k, P); return finish(P);
 }
 // the smaller ones from tables, all lengths in metres
 const KIND = {
   gull: { L: .64, body: [[.262, .012, .034, .006], [.248, .022, .044, -.004], [.225, .028, .050, -.013], [.195, .028, .046, -.020], [.165, .031, .042, -.030], [.11, .050, .050, -.050], [.04, .064, .056, -.066], [-.04, .062, .052, -.064], [-.12, .044, .040, -.046], [-.19, .022, .022, -.022], [-.23, .010, .012, -.010]],
-    bill: [[.325, .002, .014, .002], [.315, .005, .022, -.002], [.300, .0065, .026, .001], [.275, .0085, .029, .003], [.255, .012, .034, .003]], eye: [.0245, .027, .243, .0058], leg: [.026, -.050, -.020, .075, .0042, .042, 0],
-    wing: { x: [.045, .330, .500], y: .028, thick: .026, nS: 18, nP: 10, nC: 14, covL: .070, covW: .018, secW: .0165, priW: .026, le: (x) => .085 + .070 * ss(.04, .32, x) - .055 * ss(.33, .50, x), arm: (x) => .115 - .022 * ss(.05, .3, x) - .062 * ss(.30, .49, x), secL: (u) => .185 - .010 * u - .02 * ss(.25, 0, u), priA: (g) => .16 + 1.22 * Math.pow(g, .74), priL: (g) => .160 + .150 * Math.pow(Math.sin(Math.min(1, g / .90) * Math.PI / 2), 1.1) - .02 * ss(.9, 1, g) },
+    bill: [[.325, .002, .014, .002], [.315, .005, .022, -.002], [.300, .0065, .026, .001], [.275, .0085, .029, .003], [.255, .012, .034, .003]], eye: [.0245, .027, .243, .0058], leg: [.026, -.046, -.020, .090, .0042, .040, 0, .35, 2.4],
+    wing: { x: [.045, .330, .500], y: .028, thick: .026, nS: 18, nP: 10, nC: 14, covL: .070, covW: .018, secW: .0165, priW: .026, le: (x) => .085 + .070 * ss(.04, .32, x) - .055 * ss(.33, .50, x), arm: (x) => .115 - .022 * ss(.05, .3, x) - .062 * ss(.30, .49, x), secL: (u) => .185 - .010 * u - .02 * ss(.25, 0, u), point: [.70, -.045, .006] },
     tail: { n: 12, r: .020, y: .006, z: -.17, w: .017, fan: .16, tip: .84, L: (m) => .165 - .012 * m } },
   raven: { L: .62, body: [[.235, .014, .034, .004], [.222, .025, .046, -.008], [.198, .032, .051, -.018], [.170, .033, .047, -.028], [.14, .038, .044, -.040], [.09, .050, .050, -.054], [.03, .058, .052, -.062], [-.04, .054, .046, -.058], [-.11, .036, .034, -.040], [-.18, .018, .018, -.018]],
-    bill: [[.310, .002, .008, .000], [.298, .006, .020, -.003], [.275, .0090, .030, -.004], [.250, .0110, .035, -.003], [.225, .0150, .037, -.004]], eye: [.0255, .027, .215, .0056], leg: [.024, -.048, -.020, .070, .0048, .042, 1],
-    wing: { x: [.040, .270, .420], y: .026, thick: .026, nS: 12, nP: 10, nC: 12, covL: .070, covW: .019, secW: .022, priW: .023, le: (x) => .070 + .055 * ss(.04, .26, x) - .040 * ss(.28, .43, x), arm: (x) => .110 - .020 * ss(.05, .25, x) - .065 * ss(.25, .42, x), secL: (u) => .200 - .005 * u, priA: (g) => .14 + 1.20 * Math.pow(g, .82), priL: (g) => .180 + .150 * Math.pow(Math.sin(Math.min(1, g / .80) * Math.PI / 2), 1.2) - .075 * ss(.76, 1, g) },
+    bill: [[.310, .002, .008, .000], [.298, .006, .020, -.003], [.275, .0090, .030, -.004], [.250, .0110, .035, -.003], [.225, .0150, .037, -.004]], eye: [.0255, .027, .215, .0056], leg: [.024, -.044, -.020, .090, .0046, .036, 1, .45, 2.8],
+    wing: { x: [.040, .270, .420], y: .026, thick: .026, nS: 12, nP: 10, nC: 12, slot: [.35, .55], alu: .06, covL: .070, covW: .019, secW: .022, priW: .023, le: (x) => .070 + .055 * ss(.04, .26, x) - .040 * ss(.28, .43, x), arm: (x) => .110 - .020 * ss(.05, .25, x) - .065 * ss(.25, .42, x), secL: (u) => .200 - .005 * u, priA: (g) => .14 + 1.20 * Math.pow(g, .82), priL: (g) => .180 + .150 * Math.pow(Math.sin(Math.min(1, g / .80) * Math.PI / 2), 1.2) - .075 * ss(.76, 1, g) },
     tail: { n: 12, r: .018, y: .004, z: -.14, w: .019, fan: .20, tip: .80, L: (m) => .245 - .085 * m * m } },
   dipper: { L: .17, body: [[.066, .006, .012, .002], [.060, .012, .017, -.004], [.050, .0165, .020, -.010], [.036, .020, .020, -.018], [.016, .026, .022, -.028], [-.010, .028, .021, -.030], [-.034, .021, .015, -.022], [-.054, .009, .008, -.008]],
-    bill: [[.084, .0008, .0085, .006], [.078, .0018, .010, .005], [.068, .0032, .0125, .004], [.062, .0045, .014, .004]], eye: [.0125, .0090, .057, .0024], leg: [.012, -.022, -.004, .030, .0016, .018, 0],
+    bill: [[.084, .0008, .0085, .006], [.078, .0018, .010, .005], [.068, .0032, .0125, .004], [.062, .0045, .014, .004]], eye: [.0125, .0090, .057, .0024], leg: [.012, -.018, -.004, .036, .0015, .017, 0, .35, 3],
     wing: { x: [.014, .070, .105], y: .008, thick: .009, nS: 8, nP: 9, nC: 0, covL: .02, covW: .007, secW: .008, priW: .008, res: .6, le: (x) => .026 + .012 * ss(.015, .07, x) - .012 * ss(.072, .107, x), arm: (x) => .032 - .006 * ss(.02, .065, x) - .016 * ss(.06, .105, x), secL: (u) => .055, priA: (g) => .14 + 1.18 * Math.pow(g, .85), priL: (g) => .050 + .026 * Math.pow(Math.sin(Math.min(1, g / .80) * Math.PI / 2), 1.2) - .012 * ss(.76, 1, g) },
     tail: { n: 8, r: .006, y: .002, z: -.044, w: .0075, fan: .14, tip: .82, L: (m) => .042 } }
 };
-const small = (kind) => (k) => { const s = KIND[kind], L = s.L, P = [[s.body, BODY, [34, 20], .04, .08], [s.bill, BILL, [14, 10], .15, .02]].map(([K, id, seg, nose, tl]) => loft({ len: L, id, from: .5 - K[0][0] / L, to: .5 - K[K.length - 1][0] / L, nose, tail: tl, crowd: .15, seg: [num(seg[0], k, 5), num(seg[1], k, 5)], keys: K.map((r) => [.5 - r[0] / L, r[1], r[2], r[3], 2, .5]) }));
+export const small = (kind) => (k) => { const s = KIND[kind], L = s.L, P = [[s.body, BODY, [34, 20], .04, .08], [s.bill, BILL, [14, 10], .15, .02]].map(([K, id, seg, nose, tl]) => loft({ len: L, id, from: .5 - K[0][0] / L, to: .5 - K[K.length - 1][0] / L, nose, tail: tl, crowd: .15, seg: [num(seg[0], k, 5), num(seg[1], k, 5)], keys: K.map((r) => [.5 - r[0] / L, r[1], r[2], r[3], 2, .5]) }));
   if (k > .25) for (const e of [1, -1]) P.push(ball({ r: s.eye[3], sub: 1, id: EYE, at: [e * s.eye[0], s.eye[1], s.eye[2]], squash: [.6, 1, 1] })); if (k > .4) legs(P, ...s.leg); tail(s.tail, k, P); wing(s.wing, k, P); return finish(P); };
 
-// ---- the rig. Macros of each species: SHX SHY shoulder, WRX WRZ wrist, FEA feather length that sets the bend, NECK (pivot height, from z, to z), FLAP and HAND
-// stroke of arm and hand in radians, DIH angle of the held wing, TLZ root of the tail, BEND how soft the feathers are
-const RIG = /*glsl*/`in vec4 rt;
-void rot(inout vec2 p,inout vec2 n,vec2 at,float a){float c=cos(a),s=sin(a);p-=at;p=at+vec2(c*p.x-s*p.y,s*p.x+c*p.y);n=vec2(c*n.x-s*n.y,s*n.x+c*n.y);}
-void rig(inout vec3 p,inout vec3 n,vec4 C,vec4 D){
-  float lg=floor(C.z*.5+.001);C.z-=2.*lg;lg*=.05;
-  int id=partId(part);float s=rt.x<0.?-1.:1.,am=C.y*(1.-smoothstep(.55,.95,C.z)),dn=sin(C.x),up=max(-dn,0.),load=C.w+am*1.5*dn;
-  if(id==4||id==5||id==6||id==9){
-    vec3 r=vec3(abs(rt.x),rt.yz);p.x*=s;n.x*=s;float f=clamp(C.z+am*.26*up,0.,1.),full=smoothstep(.45,1.,f),b=1.42*f,h=smoothstep(WRX*.84,WRX*1.02,r.x),w=clamp((r.x-SHX)/(WRX-SHX),0.,1.);
-    if(id!=4){
-      // the feather bends under its load, the outermost most, and closes up as the hand folds
-      vec2 d=p.xz-r.xz;float k=load*BEND*(id==6?.35+part.w:.18);if(id==9)k=load*BEND*.1;p.y+=k*dot(d,d)/FEA;n.xz-=d*2.*k/FEA;n=nrm(n);
-      rot(p.xz,n.xz,r.xz,h*b*(1.-rt.w/1.42)+(id==6?.05*(load-1.)*(part.w-.4):0.));
-    }
-    // wrist: sweeps back, and lags behind the arm in the stroke
-    rot(p.xz,n.xz,vec2(WRX,WRZ),-b*h);
-    rot(p.xy,n.xy,vec2(WRX,SHY),h*(-.07+.035*load+am*(HAND*cos(C.x-1.)-.45*up)-.05*f));
-    // arm: brings the wrist forward for a fast glide, folds up at rest
-    rot(p.xz,n.xz,vec2(SHX,.0),smoothstep(0.,.4,w)*.55*f*(1.-full));p.x-=(min(r.x,WRX)-SHX)*.86*full;
-    // twist: the leading edge goes down in the downstroke; when steering one wing gets more lift than the other
-    rot(p.yz,n.yz,vec2(SHY,WRZ*.6),w*(.26*am*dn+TWIST));
-    float a=FLAP*am*(cos(C.x)+.12)+DIH+.02*(load-1.);
-    rot(p.xy,n.xy,vec2(SHX,SHY),a*smoothstep(SHX*.7,SHX*2.,r.x)*(1.-full)-full*1.12*smoothstep(.0,.3,w+.3));
-    p.x*=s;n.x*=s;
-  }else if(id==7){
-    float a=abs(rt.w);rot(p.xz,n.xz,rt.xz,rt.w*SPREAD);vec2 d=p.xz-rt.xz;p.y+=.10*load*dot(d,d)*BEND/FEA;
-    rot(p.xy,n.xy,vec2(0.,rt.y),STEER);
-  }else if(id==8||id==11){
-    p=vec3(p.x,HIP.xy+(p.yz-HIP.xy)*mix(.75,1.,sat(lg)));rot(p.yz,n.yz,HIP.xy,(1.-lg)*1.5);
-  }else{
-    // neck: turned over its whole length, so nothing breaks
-    float w=smoothstep(NECK.y,NECK.z,position.z);vec2 z=vec2(0,NECK.x);
-    rot(p.xy,n.xy,z,-D.z*w);rot(p.yz,n.yz,NECK.xy,-D.y*w);rot(p.zx,n.zx,vec2(NECK.y,0),D.x*w);
-  }
-  p.y-=.05*FLAP*WRX*am*cos(C.x);
-}
-`;
-const mac = (o) => Object.entries(o).map(([k, v]) => '#define ' + k + ' ' + v).join('\n') + '\n';
-const COM = { TWIST: 'D.w*s*.13', SPREAD: '(.34*(load-1.)-.38*C.z)', STEER: 'D.w*.55' }, EA = { ...COM, SHX: '.068', SHY: '.042', WRX: '.50', WRZ: '.175', FEA: '.5', BEND: '.17', NECK: 'vec3(.0,.16,.31)', FLAP: '.56', HAND: '.36', DIH: '.03', HIP: 'vec2(-.105,-.045)' };
-const DEF = { eagle: mac({ ...EA, WHO: 0 }), young: mac({ ...EA, WHO: 1 }),
-  gull: mac({ ...COM, SHX: '.05', SHY: '.028', WRX: '.330', WRZ: '.140', FEA: '.30', BEND: '.13', NECK: 'vec3(.0,.10,.22)', FLAP: '.58', HAND: '.42', DIH: '.06', HIP: 'vec2(-.050,-.020)', WHO: 2 }),
-  raven: mac({ ...COM, SHX: '.045', SHY: '.026', WRX: '.270', WRZ: '.115', FEA: '.28', BEND: '.15', NECK: 'vec3(.0,.08,.19)', FLAP: '.62', HAND: '.40', DIH: '.05', HIP: 'vec2(-.048,-.020)', WHO: 3 }),
-  dipper: mac({ ...COM, SHX: '.016', SHY: '.008', WRX: '.070', WRZ: '.034', FEA: '.08', BEND: '.12', NECK: 'vec3(.0,.02,.05)', FLAP: '.8', HAND: '.4', DIH: '.05', HIP: 'vec2(-.022,-.004)', WHO: 4 }) };
-const V_BIRD = RIG + /*glsl*/`out vec3 P,N,M;out vec4 q;out vec3 R;flat out vec3 B;
-void main(){vec3 p=position,n=normal;q=part;M=p;R=vec3(rt.w,normal.y,abs(rt.x));rig(p,n,iC,iD);P=toWorld(p);N=qrot(iB,n);B=qrot(iB,vec3(0,0,-1));gl_Position=proj(P);}`;
-// overlapping feathers: u.x across, u.y towards the tail. Gives place along the feather (0 root .. 1 tip), across (-1..1), a random number
-const F_PLUME = /*glsl*/`in vec3 P,N,M,R;in vec4 q;flat in vec3 B;
-vec3 plume(vec2 u){
-  float r=floor(u.y),y=u.y-r,x=fract(u.x+.5*mod(r+1.,2.))-.5;
-  if(y<.62*(1.-4.*x*x)){r-=1.;y+=1.;}else x=fract(u.x+.5*mod(r,2.))-.5;
-  return vec3(y/(1.+.62*(1.-4.*x*x)),x*2.,h11(floor(u.x+.5*mod(r,2.))*7.13+r*157.7+300.));
-}
-// every small feather is a little roof: raised at its tip, sloping to both sides. B = the way to the tail in the world
-vec3 roof(vec3 n,vec3 f,float k){vec3 t=nrm(B-n*dot(B,n));return nrm(n+k*(t*(smoothstep(.75,1.,f.x)*.9-.22)+cross(n,t)*f.y*.45));}
-`;
+const COM = { TWIST: 'D.w*s*.13', SPREAD: '(.34*(load-1.)-.38*C.z)', STEER: 'D.w*.55' }, EA = { ...COM, SHX: '.068', SHY: '.042', WRX: '.50', WRZ: '.175', FEA: '.5', BEND: '.15', NECK: 'vec3(.0,.16,.31)', FLAP: '.56', HAND: '.36', DIH: '.01', HND: '-.02', FLEX: '.42', BOB: '.032', HIP: 'vec2(-.078,-.040)', ANK: 'vec2(-.283,-.030)' };
+export const DEF = { eagle: mac({ ...EA, WHO: 0 }), young: mac({ ...EA, WHO: 1 }),
+  gull: mac({ ...COM, SHX: '.05', SHY: '.028', WRX: '.330', WRZ: '.140', FEA: '.30', BEND: '.08', NECK: 'vec3(.0,.10,.22)', FLAP: '.58', HAND: '.34', DIH: '.17', HND: '-.24', FLEX: '.34', BOB: '.022', HIP: 'vec2(-.046,-.020)', ANK: 'vec2(-.136,-.016)', WHO: 2 }),
+  raven: mac({ ...COM, SHX: '.045', SHY: '.026', WRX: '.270', WRZ: '.115', FEA: '.28', BEND: '.11', NECK: 'vec3(.0,.08,.19)', FLAP: '.62', HAND: '.40', DIH: '.05', HND: '-.07', FLEX: '.44', BOB: '.013', HIP: 'vec2(-.044,-.020)', ANK: 'vec2(-.134,-.015)', WHO: 3 }),
+  dipper: mac({ ...COM, SHX: '.016', SHY: '.008', WRX: '.070', WRZ: '.034', FEA: '.08', BEND: '.12', NECK: 'vec3(.0,.02,.05)', FLAP: '.8', HAND: '.4', DIH: '.05', HND: '-.07', FLEX: '.5', BOB: '.002', HIP: 'vec2(-.018,-.004)', ANK: 'vec2(-.054,-.003)', WHO: 4 }) };
 const F_BIRD = GLSL_LIFE + F_PLUME + /*glsl*/`
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.25,tl=0.;gWrap=.15;gRim=.35;
@@ -189,7 +101,7 @@ void main(){
   else if(id==11){c=vec3(.018);gl=.7;}
   else if(id==2){
 #if WHO<2
-    float r=length(M.zy-vec2(.343,.040))/.0125;c=mix(vec3(.004),WHO==0?vec3(.80,.66,.22):vec3(.30,.18,.07),smoothstep(.42,.50,r));c=mix(c,vec3(.02),smoothstep(.78,.90,r));
+    float r=length(M.zy-vec2(.347,.043))/.0125;c=mix(vec3(.004),WHO==0?vec3(.80,.66,.22):vec3(.30,.18,.07),smoothstep(.42,.50,r));c=mix(c,vec3(.02),smoothstep(.78,.90,r));
 #else
     c=vec3(.010);
 #endif
@@ -221,7 +133,7 @@ function pose(Q, k) {
   Q[k] = x; Q[k + 1] = y; Q[k + 2] = z; Q[k + 3] = w;
 }
 const P0 = [0, 0, 0], P1 = [0, 0, 0], P2 = [0, 0, 0], Q4 = [0, 0, 0, 0];
-const HIPS = { eagle: [-.105, -.045, .135], young: [-.105, -.045, .135], gull: [-.05, -.02, .08], raven: [-.048, -.02, .075], dipper: [-.022, -.004, .032] }; // hip above and ahead of the middle, length of the leg
+const HIPS = { eagle: [-.078, -.040, .215], young: [-.078, -.040, .215], gull: [-.046, -.020, .094], raven: [-.044, -.020, .094], dipper: [-.018, -.004, .038] }; // hip above and ahead of the middle, length of the leg
 const LOD = [[1, 7], [.5, 17], [.22, 1e9]], KILO = { eagle: [1, .5, .24], young: [1, .5, .24], gull: [1, .5, .26], raven: [1, .55, .28], dipper: [1, .5, .3] };
 export class Birds { // all birds of one kind; three models, the finer ones for the near
   constructor(ctx, kind, list, jobs) {
@@ -233,11 +145,11 @@ export class Birds { // all birds of one kind; three models, the finer ones for 
     for (const o of this.L) { o.mesh.visible = o.n > 0 && !!o.ready; if (o.ready) o.mesh.geometry.instanceCount = o.n; if (o.n) o.buf.needsUpdate = true; } }
   // a bird that sits: body upright, wings folded, legs straight down, head turning now and then, or towards look(t, o4)
   seated(b, t, n) {
-    const B = this.all, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? 1.08) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
-    B[o] = x - sy * fw * s; B[o + 1] = y + (H[2] - up) * s + bob; B[o + 2] = z - cy * fw * s; B[o + 3] = s; headed(B, o + 4, sy * c, S, cy * c, 0);
+    const B = this.all, o = n * 16, [x, y, z, yaw] = b.sit, s = b.scale || 1, H = HIPS[this.kind], th = (b.rise ?? 1.08) + .03 * Math.sin(t * .7 + b.seed * 9), c = Math.cos(th), S = Math.sin(th), up = H[0] * c + H[1] * S, fw = -H[0] * S + H[1] * c, lq = Math.round(20 * (1 - th / 1.5)), leg = H[2] * (.75 + .0125 * lq), lo = [0, 0, 0, 0], sy = Math.sin(yaw), cy = Math.cos(yaw), bob = b.bob ? b.bob(t) : 0;
+    B[o] = x - sy * fw * s; B[o + 1] = y + (leg - up) * s + bob; B[o + 2] = z - cy * fw * s; B[o + 3] = s; headed(B, o + 4, sy * c, S, cy * c, 0);
     let pi = -th * .92; const f = t * .45 + b.seed * 5, u = f - Math.floor(f), tu = (i) => .55 * Math.sin(i * 2.4 + b.seed * 11); let ya = mix(tu(Math.floor(f) - 1), tu(Math.floor(f)), ss(0, .16, u));
     if (b.look) { b.look(t, lo); if (lo[3] > 0) { const dx = lo[0] - x, dy = lo[1] - B[o + 1] - .35 * s, dz = lo[2] - z, A = Math.atan2(dx, dz) - yaw, w = cl(lo[3], 0, 1); ya = mix(ya, cl(A - Math.round(A / TAU) * TAU, -1.4, 1.4), w); pi = mix(pi, -th + Math.atan2(dy, Math.hypot(dx, dz)), w); } }
-    B[o + 8] = b.seed * 7; B[o + 9] = 0; B[o + 10] = 1 + 2 * Math.round(20 * (1 - th / 1.5)); B[o + 11] = 1; B[o + 12] = ya; B[o + 13] = cl(pi, -1.5, .8); B[o + 14] = 0; B[o + 15] = 0;
+    B[o + 8] = b.seed * 7; B[o + 9] = 0; B[o + 10] = 1 + 2 * lq; B[o + 11] = 1; B[o + 12] = ya; B[o + 13] = cl(pi, -1.5, .8); B[o + 14] = 0; B[o + 15] = 0;
   }
   update(t, cam) {
     this.cam = cam; globalThis.filmParts?.add(this); const B = this.all, wd = this.ctx.water.windDir || [0, 0]; let n = 0;

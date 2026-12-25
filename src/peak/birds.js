@@ -19,56 +19,19 @@
 // wing area .062 m2 (estimate). Seven topological neighbours: Ballerini et al. 2008 (PNAS 105, 1232), found for starlings, borrowed for the choughs.
 // Geese: V with the wing beat running back along the arms so that each wing tip follows the wavy path of the one ahead: Portugal et al. 2014 (Nature 505, 399),
 // measured on ibises; they pass 130 m away, closer than such a flock would come, so that a headset can still show them; spacing from the theory of a fixed wing's wake (tips level or slightly overlapping), loosened a little.
-import { BufferAttribute } from 'three';
 import { ORD } from '../ocean/core.js';
-import { loft, fin, ball, tube, merge, normals, n as num, smooth } from '../ocean/mesh.js';
+import { loft, ball, tube, normals, n as num, smooth } from '../ocean/mesh.js';
 import { ground as siteGround, CHORTEN, POLE } from './site.js';
 import { POST, POLE2, EDGE } from './camp.js';
+import { BODY, EYE, BILL, SKIN, LEG, BEARD, mix, own, flip, finish, wing, tail, RIG, V_BIRD, F_PLUME } from '../ocean/bird.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
-// ids of the parts
-const BODY = 0, EYE = 2, BILL = 3, SKIN = 4, SEC = 5, PRI = 6, TAIL = 7, LEG = 8, COV = 9, BEARD = 10;
 
 // ---- building
-// one feather: root [x, y, z], angle a, length, half width w, rows along it; out = share of the narrow outer vane, notch = where the outer half gets slimmer
-function feather({ at, a, len, w, rows = 8, id, g = 0, out = .36, notch = 0, slim = .6, tip = .8, crown = .1, tilt = .06, droop = 0, base = .5 }) {
-  const p = [], q = [], i = [], r = [], sa = Math.sin(a), ca = Math.cos(a);
-  for (let k = 0; k <= rows; k++) {
-    let t = k / rows; t = 1 - Math.pow(1 - t, 1.35); const cut = notch ? 1 - (1 - slim) * ss(notch, notch + .14, t) : 1;
-    const W = w * 2 * (base + (1 - base) * ss(0, .35, t)) * (t > tip ? Math.pow(Math.max(0, 1 - ((t - tip) / (1 - tip)) ** 2), .62) : 1);
-    for (let c = -1; c <= 1; c++) {
-      const e = c < 0 ? -W * (1 - out) * cut : c > 0 ? W * out * (notch ? .5 + .5 * cut : 1) : 0, l = t * len;
-      p.push(at[0] + sa * l + ca * e, at[1] + (c ? 0 : w * crown) + e * tilt + droop * t * t * len, at[2] - ca * l + sa * e); q.push(t, c, id, g); r.push(at[0], at[1], at[2], a);
-    }
-  }
-  for (let k = 0; k < rows; k++) for (let c = 0; c < 2; c++) { const v = k * 3 + c; i.push(v, v + 1, v + 3, v + 1, v + 4, v + 3); }
-  return { p, q, i, r };
-}
-const own = (part) => { part.r = []; for (let v = 0; v < part.p.length; v += 3) part.r.push(part.p[v], part.p[v + 1], part.p[v + 2], 0); return part; };
-function flip(a) { const m = { p: a.p.slice(), q: a.q, i: a.i.slice(), r: a.r.slice() }; for (let v = 0; v < m.p.length; v += 3) m.p[v] = -m.p[v]; for (let v = 0; v < m.r.length; v += 4) m.r[v] = -m.r[v]; for (let k = 0; k < m.i.length; k += 3) { const s = m.i[k]; m.i[k] = m.i[k + 1]; m.i[k + 1] = s; } return m; }
-function finish(parts) { let n = 0; for (const a of parts) n += a.p.length / 3; const R = new Float32Array(n * 4); let k = 0; for (const a of parts) { R.set((a.r || own(a).r), k); k += a.r.length; } const g = merge(parts); g.setAttribute('rt', new BufferAttribute(R, 4)); return g; }
-const mix = (a, b, t) => a + (b - a) * t, hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
-
-// a wing from a table: x = [body, wrist, end of the hand], le(x) = leading edge z, arm = depth of the covered part, sec / pri = lists of feathers
-function wing(s, k, parts) {
-  const add = (f) => parts.push(f, flip(f)), [x0, xw, x1] = s.x, y = s.y, fine = k > .6, low = k < .3, e = k * (s.res || 1);
-  const q = (x) => s.le(x) - s.arm(x) * .55; // where the quills are rooted
-  const skin = own(fin({ id: SKIN, seg: [num(16, e, low ? 3 : 4), num(6, e, 2)], thick: s.thick, tip: .3, lead: (t, o = []) => { const x = mix(x0, x1, t); o[0] = x; o[1] = y; o[2] = s.le(x); return o; }, trail: (t, o = []) => { const x = mix(x0, x1, t); o[0] = x; o[1] = y - s.thick * .1; o[2] = s.le(x) - s.arm(x) * (low ? 1.5 : 1); return o; }, cup: (t, c) => -s.thick * .55 * Math.sin(Math.PI * Math.pow(c, .7)) * (1 - .6 * t) }));
-  add(skin);
-  const nS = num(s.nS, k, low ? 2 : 5), nP = num(s.nP, Math.sqrt(k), low ? 3 : 6), dS = s.nS / nS, dP = Math.sqrt(s.nP / nP);
-  for (let i = 0; i < nS; i++) { const u = i / (nS - 1), x = mix(x0 + .02 * xw, xw * .98, u); add(feather({ at: [x, y - s.thick * .18, q(x)], a: mix(-.06, .13, u), len: s.secL(u) - (s.le(x) - q(x)), w: s.secW * dS, rows: num(6, e, low ? 1 : 2), id: SEC, g: u, out: .42, tip: .84, droop: -.02, tilt: .05 })); }
-  for (let i = 0; i < nP; i++) {
-    const g = i / (nP - 1), x = mix(xw, x1 * .985, Math.pow(g, .9)), a = s.priA(g);
-    add(feather({ at: [x, y - s.thick * (.12 + .16 * g), mix(q(xw), s.le(x1) - s.arm(x1) * .35, g)], a, len: s.priL(g), w: s.priW * mix(1.05, .8, g) * dP, rows: num(10, e, low ? 2 : 3), id: PRI, g, out: mix(.42, .27, g), notch: g > .35 ? mix(.62, .4, g) : 0, slim: .62, tip: .74, base: .62, tilt: .05 }));
-  }
-  if (fine) for (const up of [1, -1]) { // greater coverts lie over the roots of the flight feathers, above and below
-    for (let i = 0; i < s.nC; i++) { const u = i / (s.nC - 1), x = mix(x0 + .05 * xw, x1 * .97, u), h = Math.max(0, (x - xw) / (x1 - xw)); add(feather({ at: [x, y + s.thick * (up > 0 ? .16 : -.34) * (1 - .5 * h), s.le(x) - s.arm(x) * .62], a: h > 0 ? mix(.12, 1.05, h) : .02 + .1 * u, len: s.covL * (1 - .1 * h), w: s.covW, rows: 3, id: COV, g: up > 0 ? 1 : 0, out: .45, tip: .6, tilt: .05 * up, droop: -.05 * up })); }
-  }
-}
-function tail(s, k, parts) { const N = num(s.n || 12, k < .3 ? .2 : Math.sqrt(k), 2); for (let i = 0; i < N; i++) { const u = i / (N - 1) * 2 - 1, m = Math.abs(u); parts.push(feather({ at: [u * s.r + 1e-5, s.y - m * s.w * .10, s.z], a: u * s.fan, len: s.L(m), w: s.w * Math.sqrt((s.n || 12) / N) * 1.1, rows: num(8, k * (s.n ? .6 : 1), 3), id: TAIL, g: m, out: .5, tip: s.tip, base: .6, tilt: -.07 * Math.sign(u) })); } }
+const hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c); // Math.hypot boxes its arguments: garbage in every frame
 
 const V = { // bearded vulture, metres
-  wing: { x: [.055, .63, .90], y: .045, thick: .050, nS: 18, nP: 10, nC: 16, covL: .120, covW: .027, secW: .036, priW: .043,
+  wing: { x: [.055, .63, .90], y: .045, thick: .050, nS: 18, nP: 10, nC: 16, slot: [.35, .60], alu: .13, covL: .120, covW: .027, secW: .036, priW: .043,
     le: (x) => .15 + .10 * ss(.08, .60, x) - .075 * ss(.62, .92, x), arm: (x) => .205 - .05 * ss(.1, .5, x) - .135 * ss(.52, .90, x),
     secL: (u) => .385 - .015 * u - .02 * ss(.3, 0, u), priA: (g) => .14 + 1.20 * Math.pow(g, .74), priL: (g) => .325 + .325 * Math.pow(Math.sin(Math.min(1, g / .84) * Math.PI / 2), 1.2) - .12 * ss(.82, 1, g) },
   tail: { r: .038, y: .012, z: -.27, w: .033, fan: .235, tip: .70, L: (m) => .47 - .17 * Math.pow(m, 1.15) }
@@ -89,7 +52,7 @@ function vulture(k) {
   tail(V.tail, k, P); return P;
 }
 const C = { // alpine chough
-  wing: { res: .62, x: [.018, .150, .225], y: .014, thick: .016, nS: 9, nP: 10, nC: 0, covL: .04, covW: .012, secW: .0135, priW: .0125,
+  wing: { res: .62, x: [.018, .150, .225], y: .014, thick: .016, nS: 9, nP: 10, nC: 0, slot: [.5, .6], covL: .04, covW: .012, secW: .0135, priW: .0125,
     le: (x) => .040 + .022 * ss(.03, .15, x) - .020 * ss(.155, .23, x), arm: (x) => .066 - .012 * ss(.06, .14, x) - .042 * ss(.13, .225, x), secL: (u) => .140 - .004 * u, priA: (g) => .16 + 1.20 * Math.pow(g, .9), priL: (g) => .110 + .095 * Math.pow(Math.sin(Math.min(1, g / .82) * Math.PI / 2), 1.2) - .035 * ss(.75, 1, g) },
   tail: { n: 8, r: .010, y: .004, z: -.075, w: .0145, fan: .20, tip: .84, L: (m) => .150 - .018 * m * m }
 };
@@ -109,60 +72,10 @@ function goose() { // seen from 120 m and more: few triangles, right outline. Wi
   const w = own({ p, q, i }); P.push(w, flip(w)); return finish(P);
 }
 
-// ---- the rig. Macros of each species: SHX SHY shoulder, WRX WRZ wrist, FEA feather length that sets the bend, NECK (pivot height, from z, to z), FLAP and HAND
-// stroke of arm and hand in radians, DIH angle of the held wing, TLZ root of the tail, BEND how soft the feathers are
-const RIG = /*glsl*/`in vec4 rt;
-void rot(inout vec2 p,inout vec2 n,vec2 at,float a){float c=cos(a),s=sin(a);p-=at;p=at+vec2(c*p.x-s*p.y,s*p.x+c*p.y);n=vec2(c*n.x-s*n.y,s*n.x+c*n.y);}
-void rig(inout vec3 p,inout vec3 n,vec4 C,vec4 D){
-  int id=partId(part);float s=rt.x<0.?-1.:1.,am=C.y*(1.-smoothstep(.55,.95,C.z)),dn=sin(C.x),up=max(-dn,0.),load=C.w+am*1.5*dn;
-  if(id==4||id==5||id==6||id==9){
-    vec3 r=vec3(abs(rt.x),rt.yz);p.x*=s;n.x*=s;float f=clamp(C.z+am*.26*up,0.,1.),full=smoothstep(.45,1.,f),b=1.42*f,h=smoothstep(WRX*.84,WRX*1.02,r.x),w=clamp((r.x-SHX)/(WRX-SHX),0.,1.);
-    if(id!=4){
-      // the feather bends under its load, the outermost most, and closes up as the hand folds
-      vec2 d=p.xz-r.xz;float k=load*BEND*(id==6?.35+part.w:.18);if(id==9)k=load*BEND*.1;p.y+=k*dot(d,d)/FEA;n.xz-=d*2.*k/FEA;n=nrm(n);
-      rot(p.xz,n.xz,r.xz,h*b*(1.-rt.w/1.42)+(id==6?.05*(load-1.)*(part.w-.4):0.));
-    }
-    // wrist: sweeps back, and lags behind the arm in the stroke
-    rot(p.xz,n.xz,vec2(WRX,WRZ),-b*h);
-    rot(p.xy,n.xy,vec2(WRX,SHY),h*(-.07+.035*load+am*(HAND*cos(C.x-1.)-.45*up)-.05*f));
-    // arm: brings the wrist forward for a fast glide, folds up at rest
-    rot(p.xz,n.xz,vec2(SHX,.0),smoothstep(0.,.4,w)*.55*f*(1.-full));p.x-=(min(r.x,WRX)-SHX)*.86*full;
-    // twist: the leading edge goes down in the downstroke; when steering one wing gets more lift than the other
-    rot(p.yz,n.yz,vec2(SHY,WRZ*.6),w*(.26*am*dn+TWIST));
-    float a=FLAP*am*(cos(C.x)+.12)+DIH+.02*(load-1.);
-    rot(p.xy,n.xy,vec2(SHX,SHY),a*smoothstep(SHX*.7,SHX*2.,r.x)*(1.-full)-full*1.12*smoothstep(.0,.3,w+.3));
-    p.x*=s;n.x*=s;
-  }else if(id==7){
-    float a=abs(rt.w);rot(p.xz,n.xz,rt.xz,rt.w*SPREAD);vec2 d=p.xz-rt.xz;p.y+=.10*load*dot(d,d)*BEND/FEA;
-    rot(p.xy,n.xy,vec2(0.,rt.y),STEER);
-  }else if(id==8){
-    #ifdef LEGS
-    float e=LEGS;p=mix(vec3(s*.010,-.012,-.030)+(p-vec3(s*.014,-.022,-.018))*.55,p,e);rot(p.yz,n.yz,vec2(-.022,-.018),(1.-e)*1.62+sin(C.x+(s>0.?0.:3.1416))*.5*C.y*smoothstep(.9,1.,C.z)*e);
-    #endif
-  }else{
-    // neck: turned over its whole length, so nothing breaks
-    float w=smoothstep(NECK.y,NECK.z,position.z);vec2 z=vec2(0,NECK.x);
-    rot(p.xy,n.xy,z,-D.z*w);rot(p.yz,n.yz,NECK.xy,-D.y*w);rot(p.zx,n.zx,vec2(NECK.y,0),D.x*w);
-  }
-  p.y-=.05*FLAP*WRX*am*cos(C.x);
-}
-`;
-const D_V = '#define SHX .075\n#define SHY .045\n#define WRX .63\n#define WRZ .20\n#define FEA .6\n#define BEND .17\n#define NECK vec3(.0,.17,.37)\n#define FLAP .52\n#define HAND .34\n#define DIH -.03\n#define TWIST D.w*s*.13\n#define SPREAD (.28*(load-1.)-.35*C.z)\n#define STEER D.w*.55\n';
-const D_C = '#define SHX .022\n#define SHY .014\n#define WRX .150\n#define WRZ .052\n#define FEA .2\n#define BEND .20\n#define NECK vec3(.004,.05,.10)\n#define FLAP .85\n#define HAND .5\n#define DIH .07\n#define TWIST 0.\n#define SPREAD (.55*(load-.8)*(1.-C.z)-.6*C.z)\n#define STEER D.z*.25\n#define LEGS D.w\n';
-const D_G = '#define SHX .06\n#define SHY .035\n#define WRX .36\n#define WRZ .12\n#define FEA .4\n#define BEND .1\n#define NECK vec3(.0,.17,.37)\n#define FLAP .62\n#define HAND .42\n#define DIH .04\n#define TWIST 0.\n#define SPREAD 0.\n#define STEER 0.\n';
+const D_V = '#define HND -.05\n#define FLEX .36\n#define BOB .035\n#define SHX .075\n#define SHY .045\n#define WRX .63\n#define WRZ .20\n#define FEA .6\n#define BEND .17\n#define NECK vec3(.0,.17,.37)\n#define FLAP .52\n#define HAND .34\n#define DIH -.03\n#define TWIST D.w*s*.13\n#define SPREAD (.28*(load-1.)-.35*C.z)\n#define STEER D.w*.55\n';
+const D_C = '#define HND -.07\n#define FLEX .45\n#define BOB .005\n#define SHX .022\n#define SHY .014\n#define WRX .150\n#define WRZ .052\n#define FEA .2\n#define BEND .20\n#define NECK vec3(.004,.05,.10)\n#define FLAP .85\n#define HAND .5\n#define DIH .07\n#define TWIST 0.\n#define SPREAD (.55*(load-.8)*(1.-C.z)-.6*C.z)\n#define STEER D.z*.25\n#define LEGS D.w\n';
+const D_G = '#define HND -.07\n#define FLEX .26\n#define BOB .01\n#define SHX .06\n#define SHY .035\n#define WRX .36\n#define WRZ .12\n#define FEA .4\n#define BEND .1\n#define NECK vec3(.0,.17,.37)\n#define FLAP .62\n#define HAND .42\n#define DIH .04\n#define TWIST 0.\n#define SPREAD 0.\n#define STEER 0.\n';
 
-const V_BIRD = RIG + /*glsl*/`out vec3 P,N,M;out vec4 q;out vec3 R;flat out vec3 B;
-void main(){vec3 p=position,n=normal;q=part;M=p;R=vec3(rt.w,normal.y,abs(rt.x));rig(p,n,iC,iD);P=toWorld(p);N=qrot(iB,n);B=qrot(iB,vec3(0,0,-1));gl_Position=proj(P);}`;
-// overlapping feathers: u.x across, u.y towards the tail. Gives place along the feather (0 root .. 1 tip), across (-1..1), a random number
-const F_PLUME = /*glsl*/`in vec3 P,N,M,R;in vec4 q;flat in vec3 B;
-vec3 plume(vec2 u){
-  float r=floor(u.y),y=u.y-r,x=fract(u.x+.5*mod(r+1.,2.))-.5;
-  if(y<.62*(1.-4.*x*x)){r-=1.;y+=1.;}else x=fract(u.x+.5*mod(r,2.))-.5;
-  return vec3(y/(1.+.62*(1.-4.*x*x)),x*2.,h11(floor(u.x+.5*mod(r,2.))*7.13+r*157.7+300.));
-}
-// every small feather is a little roof: raised at its tip, sloping to both sides. B = the way to the tail in the world
-vec3 roof(vec3 n,vec3 f,float k){vec3 t=nrm(B-n*dot(B,n));return nrm(n+k*(t*(smoothstep(.75,1.,f.x)*.9-.22)+cross(n,t)*f.y*.45));}
-`;
 const F_VULT = F_PLUME + /*glsl*/`
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),gl=.3,tl=0.;gWrap=.12;
