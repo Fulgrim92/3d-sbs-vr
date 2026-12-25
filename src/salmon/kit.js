@@ -80,7 +80,7 @@ export function gridI(I, v, nu, nv, wrap) { const w = nu + 1; for (let j = 0; j 
 // ---- is a ball in the picture that is being drawn now? U = the eye's data (core.js GLSL_BASE)
 export function seen(U, x, y, z, r) {
   x -= U[0]; y -= U[1]; z -= U[2]; const vx = x * U[4] + y * U[5] + z * U[6], vy = x * U[8] + y * U[9] + z * U[10], vz = x * U[12] + y * U[13] + z * U[14];
-  if (vz < -r) return false; const tx = U[11], ty = U[15], cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); // x between b z and a z
+  if (vz < -r) return false; const tx = U[11] * 1.03, ty = U[15] * 1.03, cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); // x between b z and a z
   r += .05; return vx - a * vz < r * Math.sqrt(1 + a * a) && b * vz - vx < r * Math.sqrt(1 + b * b) && Math.abs(vy) - ty * vz < r * Math.sqrt(1 + ty * ty);
 }
 export function cull(ctx, m, x, y, z, r) {
