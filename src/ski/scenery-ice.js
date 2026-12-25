@@ -111,7 +111,7 @@ void main(){
   float up=(2.5-b)/(abs(a)<1e-4?1e-4:a);if(a>0.)t1=min(t1,up);else t0=max(t0,up);
   if(t1<=t0||t1>90.)discard;float I=0.;for(int i=0;i<6;i++){float t=mix(t0,t1,(float(i)+.5)/6.);vec3 p=E+v*t,q=w+v*t;q-=L*dot(q,L);float e=1.-dot(q,q)/(Q*Q);vec4 n=noi(p*.21+vec3(0,-uTime*.03,uTime*.02),0.),m=noi(p*.9+vec3(uTime*.02,-uTime*.06,0),0.);I+=smoothstep(0.,.55,e)*(.45+1.3*sat(n.r*1.5-.3)+.5*(m.r-.5));}
   I*=min(t1-t0,9.+.25*(t1-t0))/6.;float c=dot(v,L),ph=.10+.9*pow(sat(c*.5+.5),6.)+.7*pow(sat(c),40.);
-  vec3 P=E+v*(t0+t1)*.5;o=vec4(sunAt(P)*vec3(.92,.98,1.)*I*s*ph*.022*smoothstep(.0,.6,t1),0);
+  vec3 P=E+v*(t0+t1)*.5;o=vec4(sunAt(P)*vec3(.92,.98,1.)*I*s*ph*.014*smoothstep(.0,.6,t1),0);
 }`.replace('FLOORK', (() => { const z = 660; return (fall(z) + .36 * z).toFixed(2); })());
 
 // the face of broken ice: blocks that stand out or lie back, each with its own tilt; ledges where layers melt unlike each other; shallow scars. Metres outwards (minus) or inwards (plus)
