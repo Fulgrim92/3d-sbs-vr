@@ -174,12 +174,12 @@ export class Actor {
 const TP = [-.95, -.98, -.80, -.52, -.24, .04, .30, .50], TQ = [-1.15, -1.22, -1.25, -1.2, -1.1, -1.0, -.85, -.7]; // a leopard's tail hangs and curls up at the end, a dog's hangs
 
 // ---- the skin. K = shells, animals, first row, length of the fur; SHELL 1 draws the fur round it, layer by layer
-export const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;in vec4 bI,bW;
+export const V_SKIN = /*glsl*/`uniform highp sampler2D tB;uniform vec4 K;uniform int W[40];in vec4 bI,bW;
 out vec3 P,N,M,G;out vec4 q;out float e,h;flat out vec4 k,ks;
 vec3 pp,nn,gg;
 void bone(float b,int r,float w){if(w<=0.)return;int c=int(b)*2;vec4 a=texelFetch(tB,ivec2(c,r),0),t=texelFetch(tB,ivec2(c+1,r),0);pp+=w*(qrot(a,M)*t.w+t.xyz);nn+=w*qrot(a,N);gg+=w*qrot(a,G);}
 void main(){
-  int id=partId(part),n=int(K.y),r=int(K.z)+gl_InstanceID%n;M=position;N=normal;q=part;h=0.;
+  int id=partId(part),n=int(K.y),r=W[gl_InstanceID%n];M=position;N=normal;q=part;h=0.;
   // hair lies towards the tail, on the legs towards the feet
   G=id==5?vec3(0.,-1.,-.12):vec3(0.,-.22,-1.);G=nrm(G-N*dot(G,N));
   k=texelFetch(tB,ivec2(70,r),0);ks=texelFetch(tB,ivec2(71,r),0);vec3 S=M;
