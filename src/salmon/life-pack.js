@@ -29,7 +29,7 @@ export class Pack {
   // who is drawn, nearest first, and with how many layers of hair; c = one face of the film camera (place, forward, right, up), null = all
   face(c) {
     for (const k of this.kinds) { if (!k.B.ready) continue; let n = 0, m = 0; const R = k.R.array, Q = k.RH.array;
-      for (const a of this.live) { if (a.S !== k.S || c && !inFace(c, a.x, a.ya, a.z, 1.9 * a.scale)) continue; R[n * 2] = a.row; n++; const f = a.far / a.scale, sh = Math.min(f < 5 ? 18 : f < 8 ? 13 : f < 13 ? 9 : f < 22 ? 6 : f < 32 ? 4 : 0, 520 - m); for (let i = 1; i <= sh; i++) { Q[m * 2] = a.row; Q[m * 2 + 1] = i / sh; m++; } }
+      for (const a of this.live) { if (a.S !== k.S || c && !inFace(c, a.x, a.ya, a.z, 1.9 * a.scale)) continue; R[n * 2] = a.row; n++; const f = a.far / a.scale, sh = Math.min(f < 4 ? 16 : f < 6 ? 11 : f < 9 ? 7 : f < 14 ? 4 : f < 20 ? 2 : 0, 520 - m); for (let i = 1; i <= sh; i++) { Q[m * 2] = a.row; Q[m * 2 + 1] = i / sh; m++; } }
       k.skin.visible = n > 0; k.skin.geometry.instanceCount = n; k.R.needsUpdate = n > 0; k.hair.visible = m > 0; k.hair.geometry.instanceCount = m; k.RH.needsUpdate = m > 0; }
   }
 }
