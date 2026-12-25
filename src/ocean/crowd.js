@@ -93,7 +93,7 @@ export class Crowd {
       const k = i * 4, j = i * 3, L = L0 * sc[i]; if (first) { this.spot(i, t - dt, cam); P[j] = O[0]; P[j + 1] = O[1]; P[j + 2] = O[2]; }
       this.spot(i, t, cam); let vx = (O[0] - P[j]) / dt, vy = (O[1] - P[j + 1]) / dt, vz = (O[2] - P[j + 2]) / dt; if (fl) { vx -= fl[0]; vy -= fl[1]; vz -= fl[2]; } const u = Math.sqrt(vx * vx + vy * vy + vz * vz) + 1e-6; this.u[i] = u;
       A[k] = P[j] = O[0]; A[k + 1] = P[j + 1] = O[1]; A[k + 2] = P[j + 2] = O[2]; A[k + 3] = sc[i];
-      vx /= u; vy /= u; vz /= u; if (o.level) vy *= o.level; let hx = H[j], hy = H[j + 1], hz1 = H[j + 2]; const q = first ? 1 : e * Math.min(1, u / (L * .12 + .01)); // almost still: it keeps the heading it has
+      vx /= u; vy /= u; vz /= u; if (o.level) vy *= o.level; if (o.aim) { o.aim(i, t, O, cam); vx = O[0]; vy = O[1]; vz = O[2]; } let hx = H[j], hy = H[j + 1], hz1 = H[j + 2]; const q = first ? 1 : o.aim ? e : e * Math.min(1, u / (L * .12 + .01)); // almost still: it keeps the heading it has
       let nx = hx + (vx - hx) * q, ny = hy + (vy - hy) * q, nz = hz1 + (vz - hz1) * q; let l = Math.sqrt(nx * nx + ny * ny + nz * nz); if (l < .05) { nx = hx + vz * .1; nz = hz1 - vx * .1; ny = hy; l = Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6; } nx /= l; ny /= l; nz /= l;
       const hr = nx * nx + nz * nz + .02, yaw = first ? 0 : ((nx - hx) * nz - (nz - hz1) * nx) / hr / dt, pit = first ? 0 : (ny - hy) / dt; H[j] = nx; H[j + 1] = ny; H[j + 2] = nz;
       const f = hz ? hz(u, i) : sp.St * u / (sp.sweep * L); C[k] = (C[k] + TAU * Math.min(f, 9) * dt) % TAU; C[k + 1] = o.beat ? o.beat(i, t, u) : cl(.35 + .65 * u / (L * 1.6), .3, 1.15);

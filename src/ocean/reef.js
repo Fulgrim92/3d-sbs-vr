@@ -105,7 +105,11 @@ const LUMPS = [
   [2.7, -1.0, -5.2, 1.0, 1.0, .9, .45], [3.0, -.2, -5.4, 1.15, .6, 1.0, .35],              // stacked head, back right
   [-6.2, -1.1, -1.2, 1.1, 1.0, 1.2, .5], [-9.0, -1.0, -10.5, 2.4, 2.0, 2.2, .8], [8.5, .8, 11, 2.2, 1.9, 2.4, .9], [11, 1.2, -6, 2.6, 1.8, 2.4, .9], [2, -.4, -14, 2.8, 1.8, 2.0, .9], [15, 2, 3, 2.6, 2.2, 3.2, 1.0],
   // at the way out: a head on the left lip, a shelf and a buttress on the wall to the right, and two stacks that stand in the blue
-  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [3.7, -1.3, 15.0, 1.1, .5, 1.5, .5], [5.2, -3.6, 18.6, 1.5, 2.2, 1.7, .8], [4.0, -4.2, 14.6, 1.2, .6, 1.6, .5], [-5.6, -16, 20.5, 3.9, 12.5, 3.4, 1.8], [-6.0, -4.2, 20.4, 1.9, 3.0, 1.8, 1.4], [2.2, -21, 31, 5.6, 14, 4.8, 2], [1.0, -8.2, 30.6, 2.4, 3.4, 2.2, 1.6]
+  [-1.7, -1.75, 12.0, .85, .75, .75, .5], [3.7, -1.3, 15.0, 1.1, .5, 1.5, .5], [5.2, -3.6, 18.6, 1.5, 2.2, 1.7, .8], [4.0, -4.2, 14.6, 1.2, .6, 1.6, .5], [-5.6, -16, 20.5, 3.9, 12.5, 3.4, 1.8], [-6.0, -4.2, 20.4, 1.9, 3.0, 1.8, 1.4], [2.2, -21, 31, 5.6, 14, 4.8, 2], [1.0, -8.2, 30.6, 2.4, 3.4, 2.2, 1.6],
+  // all round the garden, 7 to 16 m off: tall heads, overhangs and ridges one behind the other, so that no look ends on a plain
+  [-7.8, .2, -6.6, 1.7, 2.3, 1.6, .7], [-7.4, 1.7, -6.8, 2.1, .8, 1.9, .5], [-10.4, .4, 1.8, 2.2, 2.5, 2.0, .9], [-10.8, 2.2, 1.6, 2.4, .9, 2.3, .5], [-3.6, .1, -11.4, 1.5, 2.4, 1.5, .7], [-3.4, 1.8, -11.5, 1.9, .7, 1.8, .4], [6.6, .5, -10.6, 1.9, 2.3, 1.8, .8], [6.4, 2.1, -10.9, 2.3, .8, 2.0, .5],
+  [9.0, 1.0, -1.2, 1.5, 2.0, 1.7, .7], [8.8, 2.5, -1.0, 2.0, .7, 2.1, .4], [8.8, 1.0, 5.4, 1.6, 2.1, 1.5, .8], [-14.5, 1.5, -6.5, 3.2, 3.2, 3.0, 1.2], [.6, .8, -17.5, 3.6, 3.0, 2.4, 1.2], [13.5, 2.6, -13.5, 3.8, 3.4, 3.4, 1.2], [-11.5, 1.2, -16.5, 3.4, 3.6, 3.0, 1.2], [15.5, 3.2, 10.5, 3.4, 3.0, 3.6, 1.2],
+  [-10.5, -9.0, 26, 3.4, 9.0, 3.0, 1.8], [-10.2, -.6, 26, 2.3, 2.0, 2.0, 1.0], [9.5, -8.0, 27.5, 3.0, 8.6, 3.2, 1.8], [9.2, .2, 27.4, 2.2, 1.9, 2.4, 1.0]
 ];
 // the arch spans the channel 8 to 11 m out, deep enough to be a short tunnel: points x, y, z, radius. Holes in its roof lie along the sun's rays: x, y, z, radius
 const ARCH = [[-2.75, -2.0, 9.3, 1.05], [-2.45, -.5, 9.4, .86], [-1.6, .75, 9.6, .72], [-.25, 1.4, 9.7, .62], [1.4, 1.3, 9.7, .68], [2.65, .45, 9.7, .92], [3.2, -.9, 9.8, 1.25], [3.5, -2.0, 9.9, 1.4]], DEEP = .56;
@@ -144,6 +148,7 @@ export function ground(x, z) {
 }
 
 // hosts for the clownfish, known as soon as the file is loaded: x, y of the crown, z, radius
+export const CLEAR = []; // [x, z, radius]: places other modules want left bare
 const HOST = [[1.72, 2.55, .27], [-2.75, -2.6, .25], [2.55, -.35, .24], [-2.3, 3.0, .22]];
 export const nAnemones = HOST.length, anemones = new Float32Array(nAnemones * 4), cleaning = new Float32Array(3);
 for (let i = 0; i < nAnemones; i++) { // on the flattest bit of rock within half a metre
@@ -606,7 +611,7 @@ class Bag {
 // The reef is cut into stretches: strips along the way (XB), each cut across (ZB). Every stretch shows one of three levels of detail, chosen by its distance from the viewer
 const XB = [-62, -9, -5, -2.3, .4, 3.1, 5.8, 10, 62], ZB = [-62, -12, -6, -3.6, -2.2, -.8, .6, 2, 3.4, 4.8, 6.2, 7.6, 9, 10.4, 11.8, 13.2, 15, 18, 24, 62], NZ = ZB.length - 1, NS = (XB.length - 1) * NZ;
 const find = (B, x) => { let i = 0; while (i < B.length - 2 && x > B[i + 1]) i++; return i; }, stretch = (x, z) => find(XB, x) * NZ + find(ZB, z);
-const REACH = [2.05, 5.3]; // metres up to which the fine and the middle models are drawn
+const REACH = [4.0, 11]; // metres up to which the fine and the middle models are drawn
 const LOW = new Uint8Array(NS); // the finest level a stretch ever needs, seen from anywhere on the way
 for (let c = 0; c < NS; c++) { let m = 1e9; const i = Math.floor(c / NZ), j = c % NZ; for (const p of WAY) m = Math.min(m, Math.hypot(Math.max(XB[i] - p[0], 0, p[0] - XB[i + 1]), Math.max(ZB[j] - p[2], 0, p[2] - ZB[j + 1]))); LOW[c] = m < REACH[0] ? 0 : m < REACH[1] ? 1 : 2; }
 
@@ -624,7 +629,7 @@ void main(){float x=1.-q.x*q.x,k=textureLod(tL,vec2(q.z,uTime*.004),1.5).r;o=vec
 
 export function create(ctx) {
   const R = rng(ctx.seed * 6151 + 11), objects = [], jobs = [], focus = new Float32Array([anemones[0], anemones[1], anemones[2]]), rr = ctx.rr; ctx.ground = ground; canReady = false;
-  const rock = new Bag(40000, 240000), hard = new Bag(290000, 1500000), soft = new Bag(180000, 720000), bags = [hard, soft, rock];
+  const rock = new Bag(90000, 540000), hard = new Bag(900000, 4600000), soft = new Bag(560000, 2300000), bags = [hard, soft, rock];
   for (const b of LUMPS.slice(0, 9)) ctx.addSolid(b[0], b[1], b[2], Math.max(b[3], b[5]) * .92);
   for (let i = 1; i < ARCH.length - 1; i++) ctx.addSolid(ARCH[i][0], ARCH[i][1], ARCH[i][2], ARCH[i][3] + .2);
   ctx.addSolid(HEAD[0], drop(HEAD[0], HEAD[1]) + .3, HEAD[1], 1.0);
@@ -641,7 +646,7 @@ export function create(ctx) {
   const uL = new Float32Array([1, 2.3, 1.15, .74]), uniforms = { tK: { value: tex.texture }, uL: { value: uL } }, X0 = new Float32Array([0, 1]), X1 = new Float32Array([0, -1]);
   const make = (j, x) => { const u = x ? { ...uniforms, uX: { value: x } } : uniforms, defs = x ? '#define FADE' : ''; return ctx.mat(j == 0 ? { vs: V_HARD, fs: F_HARD, uniforms: u, defs } : j == 1 ? { vs: V_SOFT, fs: F_SOFT, uniforms: u, defs, blend: 'cut' } : { vs: V_ROCK, fs: F_ROCK, uniforms: u }); };
   const parts = bags.map((bag, j) => { const pool = (n, x) => { const m = make(j, x), L = []; for (let i = 0; i < n; i++) { const o = ctx.mesh(ctx.empty(), m, [ORD.SOLID, ORD.CUT, ORD.CUT + 1][j]); o.visible = false; objects.push(o); L.push(o); } return L; };
-    return { bag, at: [0, 1, 2].map(() => new Uint32Array(NS + 1)), main: pool([16, 14, 8][j]), old: j < 2 ? pool(5, X0) : null, fresh: j < 2 ? pool(5, X1) : null, ready: false }; });
+    return { bag, at: [0, 1, 2].map(() => new Uint32Array(NS + 1)), main: pool([72, 72, 24][j]), old: j < 2 ? pool(24, X0) : null, fresh: j < 2 ? pool(24, X1) : null, ready: false }; });
   { const g = new InstancedBufferGeometry(), I = []; for (let i = 0; i < 8; i++) { const v = i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.instanceCount = HOLES.length; objects.push(ctx.mesh(g, ctx.mat({ vs: V_BEAM, fs: F_BEAM, blend: 'add', uniforms: { B: { value: new Float32Array(HOLES.flat()) } } }), ORD.SHAFT + 1)); }
 
   // ---- rock: surface nets over a grid of confocal ellipses round the way (its ends are the focal points): cells are small and square all along it and grow with the
@@ -705,7 +710,7 @@ export function create(ctx) {
   // ---- stamping: one colony in world space
   const placed = [];
   const U = [0, 0, 0], X = [0, 0, 0], Z = [0, 0, 0];
-  let cap = 1, last = 0; const spent = [0, 0, 0, 0, 0, 0, 0, 0], LIMIT = [250000, 40000, 100000, 16000, 70000, 12000, 30000, 2000]; // triangles of the finest models: hard near the way, far, soft near, far, then the same for crusts and carpets
+  let cap = 1, last = 0; const spent = [0, 0, 0, 0, 0, 0, 0, 0], LIMIT = [420000, 330000, 190000, 130000, 110000, 60000, 60000, 12000]; // triangles of the finest models: hard near the way, far, soft near, far, then the same for crusts and carpets
   // the frame of a colony: U out of the rock (g = how far it is drawn upright), X and Z across
   const frame = (n, g, yaw) => {
     let ux = n[0] * (1 - g), uy = n[1] * (1 - g) + g, uz = n[2] * (1 - g), k = 1 / (Math.hypot(ux, uy, uz) || 1); U[0] = ux * k; U[1] = uy * k; U[2] = uz * k;
@@ -858,7 +863,7 @@ export function create(ctx) {
   const order = [];
   jobs.push(() => { for (let v = 0; v < rock.n; v++) if (rock.A[v * 4 + 3] > 138 && rock.P[v * 3 + 1] > -11) order.push(v); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; } });
   // the clownfish need open water round their hosts
-  const host = (x, z, w) => { for (let i = 0; i < nAnemones; i++) if (Math.hypot(x - anemones[i * 4], z - anemones[i * 4 + 2]) < anemones[i * 4 + 3] + .1 + w) return true; return false; };
+  const host = (x, z, w) => { for (const c of CLEAR) if (Math.hypot(x - c[0], z - c[1]) < c[2] + w) return true; for (let i = 0; i < nAnemones; i++) if (Math.hypot(x - anemones[i * 4], z - anemones[i * 4 + 2]) < anemones[i * 4 + 3] + .1 + w) return true; return false; };
   // the slopes closest to the viewer, where the eye rests: small colonies side by side, in drifts of one kind and colour
   const SETS = [['finger', 3, 'bush', 0, 'mat', 1, 'tree', 1], ['bush', 1, 'finger', 5, 'mat', 3, 'comb', 0], ['tree', 0, 'finger', 2, 'mat', 4, 'bush', 3], ['finger', 1, 'mat', 2, 'bush', 0, 'finger', 4], ['comb', 3, 'tree', 2, 'finger', 0, 'mat', 5]];
   for (let q = 0; q < 8; q++) jobs.push(() => { for (let zz = -3.6 + q * .11; zz < 12.2; zz += .44) for (const side of [-1, 1]) {
@@ -882,7 +887,7 @@ export function create(ctx) {
   for (let w = 0; w < WAVES + THIN; w++) jobs.push(() => {
     if (w >= BIG && w < BIG + THIN) { // thin growth over the bare rock before the small colonies: crusts, then carpets of polyps
       const q = Math.floor((w - BIG) / CUT); cap = 1; for (let i = 0; i < 260 / CUT; i++) {
-        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), ny = rockN[v * 3 + 1]; if (r > 6 || y < -6 || bank(x, z) < .3 && edge(x, z) < .4 || host(x, z, .02)) continue; const close = r < 3.6;
+        const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), ny = rockN[v * 3 + 1]; if (r > 9 || y < -6 || bank(x, z) < .3 && edge(x, z) < .4 || host(x, z, .02)) continue; const close = r < 3.6;
         const m = q >= 15; if (m && (r > 4 || R() < .4)) continue; const size = m ? .22 : (.17 + .36 * R() * R()) * (close ? .85 : 1.1); let ok = true;
         for (let j = 0; j < CR.length; j++) { const p = CR[j], a = p[0] - x, b = p[2] - z, c = p[1] - y, e = (p[3] + size) * .86, h = a * a + b * b; if (h < e * e && h + c * c < e * e) { ok = false; break; } } if (!ok) continue;
         // small colonies are spared close to the viewer only
@@ -893,7 +898,7 @@ export function create(ctx) {
     }
     const big = w < BIG, m = big ? 210 : 620; cap = big ? mix(.45, .60, w / BIG) : 1;
     for (let i = 0; i < m && dart < 1e6; i++) {
-      const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), bk = r < 3.4 ? 0 : 1; if (spent[bk] > LIMIT[bk] * cap * .995 && spent[bk + 2] > LIMIT[bk + 2] * cap * .995 || r > 32) continue;
+      const v = next(), x = rock.P[v * 3], y = rock.P[v * 3 + 1], z = rock.P[v * 3 + 2], r = near(x, null, z), bk = r < 3.4 ? 0 : 1; if (spent[bk] > LIMIT[bk] * cap * .995 && spent[bk + 2] > LIMIT[bk + 2] * cap * .995 || r > 34) continue;
       const n = [rockN[v * 3], rockN[v * 3 + 1], rockN[v * 3 + 2]], kind = pick(x, y, z, n, r, big), d = K[kind]; if (n[1] < d.slope[0] || n[1] > d.slope[1] || kind == 'finger' && bank(x, z) < ROCK) continue;
       const grow = 1 + smooth(4, 24, r) * 1.1; let s = mix(d.r[0], d.r[1], big ? .35 + .65 * R() : R() * R()) * grow; const wd = d.w * s;
       const head = r < 3 && (kind == 'comb' || kind == 'brain' || kind == 'porites'); // close to the viewer no massive head swallows its neighbours
@@ -960,7 +965,7 @@ export function create(ctx) {
   jobs.push(() => { vox = tg.list = null; for (let c = 0; c < NS; c++) { const o = c * 6; if (box[o] > box[o + 3]) continue; let r = 0; for (let j = 0; j < 3; j++) { ball4[c * 4 + j] = (box[o + j] + box[o + 3 + j]) / 2; r += (box[o + 3 + j] - box[o + j]) ** 2; } ball4[c * 4 + 3] = Math.sqrt(r) / 2 + .1; } });
 
   // ---- every frame: which stretches are in view, at which level, and the runs of the index lists that show them
-  const lev = new Uint8Array(NS), to = new Uint8Array(NS), vis = new Uint8Array(NS), runs = new Int32Array(200); let quality = ctx.quality, snap = true, turn = 1;
+  const lev = new Uint8Array(NS), to = new Uint8Array(NS), vis = new Uint8Array(NS), runs = new Int32Array(900); let quality = ctx.quality, snap = true, turn = 1;
   // stretches with vis = want, at the level in A, go to the meshes of a pool; gap = how many indices of hidden stretches may be drawn along to save a draw
   function show(pool, at, A, want, gap) {
     let n = 0; for (let l = 0; l < 3; l++) { const T = at[l]; let s = -1, e = 0; for (let c = 0; c < NS; c++) { const a = T[c], b = T[c + 1]; if (a == b) continue; const v = vis[c];

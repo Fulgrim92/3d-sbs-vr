@@ -13,6 +13,8 @@ import { SP } from './species.js';
 import { ANTHIAS, coat, G, SKIN } from './school.js';
 import { MANTA, MANTA_V, MANTA_F, mantaBody, mantaBits } from './giants.js';
 import { merge, normals } from './mesh.js';
+import { octopus, cuttle, morays, gardenEels } from './critters.js';
+import { field, seabed } from './reef.js';
 import { BufferGeometry, BufferAttribute } from 'three';
 
 const E = [0, 0, 0];
@@ -42,15 +44,15 @@ export function create(ctx) {
 
   // ---- fusiliers: one river round the garden at the height of his eyes and above, one that comes over the arch and turns back over the left flank
   const w1 = new Way([[-5.6, 1.5, -1], [-5, 1.8, 3.6], [-2.6, 2.3, 6.8], [1.6, 2.9, 8.2], [5, 2.6, 6.4], [6.2, 2.1, 2.2], [5.6, 2.0, -2.4], [3.2, 1.6, -5.8], [-.6, 1.4, -6.6], [-4, 1.4, -4.6]]), w2 = new Way([[-7.5, 3.4, 2], [-5, 3.2, 9], [-1.5, 3.4, 13], [3.5, 3.2, 15.5], [8, 3.2, 12], [9.5, 3.6, 5], [8.4, 3.9, -3], [3, 4.0, -9.5], [-4, 3.8, -8.5]]);
-  add('fusilier', { n: 620, near: 1.9, mid: 4.2, off: 1.5, floor: .7, where: stream(w1, { U: .60, wide: 1.0, tall: .55, weave: .3 }) });
-  add('fusilier', { n: 760, near: 1.9, mid: 4.2, off: 1.5, floor: .9, where: stream(w2, { U: -.66, wide: 1.5, tall: .8, weave: .4 }), scale: [.8, 1.05] });
+  add('fusilier', { n: 700, near: 2.2, mid: 4.6, off: 1.5, floor: .7, where: stream(w1, { U: .60, s0: 17, wide: .62, tall: .42, weave: .25 }) });
+  add('fusilier', { n: 900, near: 2.2, mid: 4.6, off: 1.5, floor: .9, where: stream(w2, { U: -.66, s0: 24, wide: 1.0, tall: .55, weave: .35 }), scale: [.85, 1.1] });
 
   // ---- anthias and chromis over the coral heads all round. The places are found once the reef stands
-  { const L = ANTHIAS.L, rows = [[0, .02, .02, -.05], [.12, .06, .11, -.12], [.32, .075, .17, -.16], [.6, .045, .12, -.11], [.82, .012, .04, -.04]], sp = { ...ANTHIAS, ease: .2 }, m = coat(ctx, ANTHIAS, { pec: [.05, -.03, .27], eye: [.045, .12, .026], iris: [.95, .55, .6], pupil: .5, mouth: [0, .04, 0], gill: .24, fold: 0 }, SKIN.anthias), ml = far(ctx, ANTHIAS, 'gl=.5;return iD.x<.5?(id==1?vec3(1.,.45,.12):mix(vec3(1.,.62,.20),vec3(1.,.27,.06),smoothstep(-.4,.5,up))):iD.x<1.5?vec3(.80,.08,.36):mix(vec3(.45,.95,.85),vec3(.05,.55,.66),smoothstep(-.4,.5,up));');
-    const c = new Crowd(ctx, objects, jobs, { spec: sp, n: 2600, mat: [m, m, ml], dist: [1.3, 2.9], geos: [() => G.anthias(.7), () => G.anthias(.3), () => slim(L, rows, { tail: [.17, .9] })], where: (i, t, o) => { o[0] = 0; o[1] = -50; o[2] = 0; }, flow: [.10, 0, -.05], off: 1.05, scale: [.62, 1.1], level: .5,
-      dress: (i, D, k) => { const h = hash(i, 9); D[k] = h < .62 ? (hash(i, 40) < .16 ? 1 : 0) : 2; D[k + 1] = .85 + .3 * hash(i, 41); D[k + 2] = .9 + .2 * hash(i, 42); } }); C.push(c); c.cost = 1;
-    jobs.push(() => { const S = []; for (const [x, z, s, h] of [[-3.2, -3.0, 1.5, 1.2], [3.0, -5.2, 1.4, 1.3], [-3.7, 5.2, 1.3, 1.3], [4.4, 2.9, 1.7, 1.1], [-6.2, -1.2, 1.7, 1.4], [2.5, 1.6, 1.0, .9], [-2.2, .4, 1.1, .9], [-1.6, 4.4, .9, .8], [.4, 9.4, 2.2, 1.0], [2.2, 6.4, 1.2, .9], [0, -5.0, 1.8, 1.1], [5.6, -1.4, 1.6, 1.2], [-1.7, 12.2, 1.2, 1.4], [3.6, 13.2, 1.8, 1.4], [-6.6, 3.4, 1.8, 1.3], [-5.2, -6.4, 2.0, 1.5], [6.8, -5.6, 2.0, 1.5], [1.6, -9.2, 2.2, 1.6], [6.8, 6.0, 2.0, 1.4]]) S.push([x, ctx.ground(x, z) + .22, z, s, h]);
-      const at = hover(S, .11); c.where = (i, t, o) => { at(i, t, o); const g = ctx.ground(o[0], o[2]) + .12; if (o[1] < g) o[1] = g + .05 * hash(i, 6); }; }); }
+  { const L = ANTHIAS.L, rows = [[0, .02, .02, -.05], [.12, .06, .11, -.12], [.32, .075, .17, -.16], [.6, .045, .12, -.11], [.82, .012, .04, -.04]], sp = { ...ANTHIAS, ease: .2 }, m = coat(ctx, ANTHIAS, { pec: [.05, -.03, .27], eye: [.045, .12, .026], iris: [.95, .55, .6], pupil: .5, mouth: [0, .04, 0], gill: .24, fold: 0 }, SKIN.anthias), ml = far(ctx, ANTHIAS, 'gl=.5;return iD.x<.5?(id==1?vec3(1.,.45,.12):mix(vec3(1.,.62,.20),vec3(1.,.27,.06),smoothstep(-.4,.5,up))):iD.x<1.5?vec3(.80,.08,.36):mix(vec3(.62,.86,.90),vec3(.10,.42,.66),smoothstep(-.4,.5,up));');
+    const c = new Crowd(ctx, objects, jobs, { spec: sp, n: 3400, mat: [m, m, ml], dist: [1.3, 2.9], geos: [() => G.anthias(.7), () => G.anthias(.3), () => slim(L, rows, { tail: [.17, .9] })], where: (i, t, o) => { o[0] = 0; o[1] = -50; o[2] = 0; }, flow: [.10, 0, -.05], off: 1.05, scale: [.62, 1.1], level: .5,
+      dress: (i, D, k) => { const h = hash(i, 9); D[k] = h < .86 ? (hash(i, 40) < .16 ? 1 : 0) : 2; D[k + 1] = .85 + .3 * hash(i, 41); D[k + 2] = (D[k] == 2 ? .62 : .9) + .2 * hash(i, 42); } }); C.push(c); c.cost = 1;
+    jobs.push(() => { const S = []; for (const [x, z, s, h] of [[-2.0, 2.9, .9, 1.0], [2.3, 3.4, .9, 1.0], [-1.8, 6.2, .9, 1.1], [-3.2, -3.0, 1.5, 1.2], [3.0, -5.2, 1.4, 1.3], [-3.7, 5.2, 1.3, 1.3], [4.4, 2.9, 1.7, 1.1], [-6.2, -1.2, 1.7, 1.4], [2.5, 1.6, 1.0, .9], [-2.2, .4, 1.1, .9], [-1.6, 4.4, .9, .8], [.4, 9.4, 2.2, 1.0], [2.2, 6.4, 1.2, .9], [0, -5.0, 1.8, 1.1], [5.6, -1.4, 1.6, 1.2], [-1.7, 12.2, 1.2, 1.4], [3.6, 13.2, 1.8, 1.4], [-6.6, 3.4, 1.8, 1.3], [-5.2, -6.4, 2.0, 1.5], [6.8, -5.6, 2.0, 1.5], [1.6, -9.2, 2.2, 1.6], [6.8, 6.0, 2.0, 1.4]]) S.push([x, ctx.ground(x, z) + .25, z, s * .72, h * 1.15]);
+      const at = hover(S, .11); c.where = (i, t, o) => { at(i, t, o); const g = ctx.ground(o[0], o[2]) + .14; if (g < -1.6) { o[1] = Math.max(o[1], -1.1 + .8 * hash(i, 6)); } else if (o[1] < g) o[1] = g + .05 * hash(i, 6); }; }); }
 
   // ---- bluestripe snappers rest in a tight school over the slope on the left, then hang by the way out
   { const g = keys([[0, -3.4, .15, 1.6], [28, -3.3, .1, 2.2], [46, -3.0, .2, 3.2], [60, -2.6, 1.0, 5.0], [76, -2.4, 1.2, 11.2], [110, -2.8, .4, 13.6]]);
@@ -93,12 +95,31 @@ export function create(ctx) {
   // ---- pink bundles rise from the corals
   jobs.push(() => { const P = []; for (let i = 0; i < 5200; i++) { const a = hash(i, 1) * TAU, r = 1.0 + 7.5 * Math.pow(hash(i, 2), .8), k = hash(i, 6), z0 = mix(8.5, 15.0, k), x = .7 + Math.cos(a) * r, z = z0 + Math.sin(a) * r * .7, g = ctx.ground(x, z); if (g < -2.6 || g > 2.4) continue; P.push([x, g + .12, z, 78 + 27 * hash(i, 7)]); } spawn = motes(ctx, objects2, { P, size: .0055, col: 'vec3(1.25,.42,.55)', life: 34, vel: [.018, .135, -.012], spread: .10, wig: .05, fade: .75, fs: 'a=smoothstep(1.,.8,r);h*=.55+.75*smoothstep(1.,.0,length(q-vec2(-.25,-.35)));' }); });
 
+  // ---- the octopus that hunts across the sand, and changes its colour at every step of it
+  const rockY = (x, z) => { let y = seabed(x, z) + .9; for (let i = 0; i < 24; i++) { const d = field(x, y, z); if (d < .004) break; y -= Math.max(.006, d * .85); } return y; };
+  const wo = new Way([[-.55, 0, 5.4], [.0, 0, 4.9], [.42, 0, 4.35], [.85, 0, 4.0], [1.4, 0, 4.0], [1.9, 0, 4.4]], false, .05), o6 = [0, 0, 0, 0, 0, 0], run = keys([[30, 0], [33, .3], [36, .72], [38.5, .75], [42.5, 1.35], [45, 1.45], [51, 2.4], [55, 2.6], [66, 3.0]]), sk = keys([[24, .30, 1, .1, 0, .9, 0], [32.5, .34, 1, .1, 0, .95, .1], [35, .92, .25, 0, 0, 1, 0], [38, .90, .3, 0, .0, 1.05, .2], [39, .10, .5, .9, .9, 1.15, 1], [42, .12, .5, .8, 1, 1.1, .8], [44, .75, .8, 0, .7, .95, .2], [47.5, .88, .3, 0, 0, .95, 0], [52, .30, 1, .5, .3, .85, .2], [62, .28, 1, .2, 0, .6, .1], [70, .28, 1, .2, 0, .6, 0]]), octo = octopus(ctx, objects, jobs, { size: 1.15, when: [22, 76], ground: rockY,
+    at(t, o) { wo.at(run(t)[0], o6); o[0] = o6[0]; o[2] = o6[2]; o[3] = o6[3]; o[4] = o6[5]; }, look(t, o) { const v = sk(t); for (let i = 0; i < 6; i++) o[i] = v[i]; } });
+
+  // ---- two cuttlefish court in front of him: zebra stripes for each other, dark bands that run, arms raised; they back away before him and leave to the left
+  const cz = keys([[38, -2.2, -.15, 5.6], [44, -1.0, -.15, 4.7], [48, -.35, -.15, 4.35], [55, -.10, -.28, 5.45], [61, -.05, -.42, 6.9], [65, -.9, .1, 7.4], [70, -2.6, .9, 7.2], [78, -5, 1.4, 6]]);
+  C.push(cuttle(ctx, objects, jobs, { n: 2, when: [37, 79], off: 1.05, scale: [1.25, 1.4], where: (i, t, o) => { const m = cz(t), a = .35 * t * .25 + i * Math.PI, r = .40 + .05 * Math.sin(t * .5); o[0] = m[0] + Math.cos(a) * r; o[1] = m[1] + .06 * Math.sin(t * .6 + i * 2) + .05 * i; o[2] = m[2] + Math.sin(a) * r; },
+    face: (i, t, o) => { const m = cz(t + .3), p = cz(t - .3), go = ease(62, 65, t), a = .35 * t * .25 + i * Math.PI, x = m[0] - p[0], z = m[2] - p[2], l = Math.hypot(x, z) + 1e-4; o[0] = mix(-Math.cos(a), x / l, go); o[1] = .06 * Math.sin(t * .7 + i); o[2] = mix(-Math.sin(a), z / l, go); },
+    look: (i, t, B, k) => { const s = Math.sin(t * .55 + i * 1.6), z = ease(43, 46, t) * (1 - ease(62, 64, t)); B[k] = .42 + .22 * Math.sin(t * .8 + i * 2.2); B[k + 1] = z * ease(-.5, .2, s); B[k + 2] = z * ease(.2, -.5, s); B[k + 3] = z * ease(.1, .8, Math.sin(t * .42 + i * 2.6)); } }));
+
+  // ---- garden eels in the sand of the channel and of the two clearings; morays that lean out of the rock on both sides
+  const eels = gardenEels(ctx, objects, jobs, { n: 520, near: [1.35, 2.3], spots() { const S = []; for (let i = 0; S.length < 520 && i < 60000; i++) { const x = -3 + 11 * hash(i, 1), z = -10.5 + 22 * hash(i, 2), y = seabed(x, z); if (y > -1.86 || Math.sin(x * 1.7 + 1) * Math.sin(z * 1.3) < -.25 - .4 * hash(i, 3)) continue; let ok = true; for (let j = S.length - 1; j >= 0; j--) if (Math.hypot(S[j][0] - x, S[j][2] - z) < .115) { ok = false; break; } if (ok) S.push([x, y, z]); } return S; } });
+  const hole = (t, yaw, pitch, out) => () => { const e = eye(0, t, [0, 0, 0]), a = yaw / 57.3, b = pitch / 57.3, d = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)]; let s = .8, x, y, z; for (let i = 0; i < 200; i++) { x = e[0] + d[0] * s; y = e[1] + d[1] * s; z = e[2] + d[2] * s; const f = field(x, y, z); if (f < .01) break; s += f * .7; if (s > 7) return null; } const g = .05, nx = field(x + g, y, z) - field(x - g, y, z), ny = field(x, y + g, z) - field(x, y - g, z), nz = field(x, y, z + g) - field(x, y, z - g), l = 1 / Math.hypot(nx, ny, nz); let hx = nx * l * .55 - d[0] * .6, hy = ny * l * .35 + .10, hz = nz * l * .55 - d[2] * .6; const m = 1 / Math.hypot(hx, hy, hz); return [x, y, z, hx * m, hy * m, hz * m, .46, 0]; };
+  const eelsM = morays(ctx, objects, jobs, [hole(4, 150, -24, 0), hole(22, 68, -20, 0), hole(30, -58, -24, 0), hole(52, 78, -18, 0), hole(66, -100, -10, 0), hole(88, 100, -12, 0)]);
+
+  // ---- a cloud passes over the sun while he nears the arch; when it has gone the beams break through the roof
+  const W = ctx.water.uniforms.W.value, W0 = W.slice(), dim = (t) => { const k = 1 - .62 * ease(54, 58.5, t) * (1 - ease(64.5, 68, t)), s = 1 - (1 - k) * .42; for (let i = 0; i < 3; i++) { W[16 + i] = W0[16 + i] * k; W[8 + i] = W0[8 + i] * s; W[20 + i] = W0[20 + i] * s; W[28 + i] = W0[28 + i] * s; } W[31] = W0[31] * k * k; };
+
   // objects made in a job join the scene through this holder: the app has taken the list by then
   const root = ctx.mesh(new BufferGeometry(), ctx.mat({ vs: 'void main(){gl_Position=vec4(2,2,2,1);}', fs: 'void main(){o=vec4(0);}' }), 0); root.geometry.setDrawRange(0, 0); objects.push(root); box.add = (m) => { root.parent.add(m); };
-  let clock = 0; const start = () => { clock = 0; for (const c of C) c.start(); };
+  let clock = 0; const start = () => { clock = 0; for (const c of C) c.start(); octo.start(); eels.start(); dim(0); };
   const focus = new Float32Array(3);
   return { objects, jobs, dive: 0, crowds: C, focus, start, update(dt, time, cam) {
-    dt = Math.min(dt, .1); clock += dt; for (const c of C) c.update(dt, clock, cam);
+    dt = Math.min(dt, .1); clock += dt; for (const c of C) c.update(dt, clock, cam); octo.update(dt, clock, cam); eels.update(dt, clock, cam); eelsM.update(dt, clock, cam); dim(clock);
     if (sand) { sand.set(clock); sand.show(clock > 31 && clock < 108); } if (spawn) { spawn.set(clock); spawn.show(clock > 78); }
   } };
 }

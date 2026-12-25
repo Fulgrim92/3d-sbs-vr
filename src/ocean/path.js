@@ -8,7 +8,7 @@ export const PATHS = [
   // Coral Garden: along the sand channel, a stop for turtle and manta, then on through the arch and out over the edge of the reef
   [[0, 0, .05, -2.3], [10, .05, 0, -1.2], [22, .1, 0, 0], [36, .3, .02, 1.4], [49, .45, .05, 2.8], [57, .55, -.10, 4.6], [64.5, .62, -.40, 6.9], [74, .66, -.45, 9.5], [82, .80, -.28, 11.6], [91, 1.0, -.05, 13.0], [101, .9, .25, 14.9], [110, .85, .45, 16.4]],
   // Giants of the Blue: a long slow glide through open water
-  [[0, 0, 0, 0], [20, .5, .15, 3.6], [40, 1.0, 0, 7.6], [60, .4, .35, 11.2], [84, -1.2, .9, 16]],
+  [[0, 0, 0, 0], [20, .5, .15, 3.6], [40, 1.0, 0, 7.6], [60, .4, .35, 11.2], [84, -1.0, .9, 15.8], [98, -1.2, .8, 18.2], [110, -1.0, .7, 19.8]],
   // The Midnight Zone: sinking forward through the living lights
   [[0, 0, .45, -3.2], [22, -.05, .22, -.75], [36, .03, .1, .95], [52, .1, 0, 2.7], [68, .22, .05, 3.85], [84, .3, .12, 4.45]],
   // Black Smokers: in between the chimneys, close past the tube worms
