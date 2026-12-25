@@ -30,12 +30,12 @@ def sound(s):
         if r.returncode==0: os.rename(t.replace('.json','.wav'),j.replace('.json','.wav')); os.rename(t,j); log('sound',s+1,r.stdout.strip())
         else: log('SOUND FAILED',s+1,(r.stdout+r.stderr)[-300:].replace('\n',' '))
     return os.path.exists(j)
-def join(s):
+def join(s,first=False):
     f=f'{OUT}/skywalk-{s+1:02d}.mp4'; L=[part(s,a) for k,a,n in jobs if k==s]
     if (os.path.exists(f) and s!=ONLY) or not all(map(os.path.exists,L)): return
     if not sound(s): return
     l=f'{OUT}/{s+1:02d}.txt'; open(l,'w').write(''.join(f"file '{os.path.abspath(p)}'\n" for p in L)); t=f.replace('.mp4','.tmp.mp4'); T=LEN[s]
-    r=run(['nice','-n','-10' if ONLY<0 else '0','ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC(s),'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
+    r=run(['nice','-n','-10' if first else '0','ffmpeg','-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',l,'-i',f'{OUT}/{s+1:02d}.wav','-map','0:v','-map','1:a',*HEVC(s),'-af',f'afade=t=out:st={T-2}:d=2,aresample=48000','-c:a','aac','-b:a','112k','-t',str(T),'-movflags','+faststart',t],14400)
     if r.returncode==0 and frames(t)==T*FPS: os.rename(t,f); log('SCENE DONE',s+1,round(os.path.getsize(f)/1e6,1),'MB')
     else: log('JOIN FAILED',s+1,r.stderr[-300:],frames(t))
 if ONLY>=0: join(ONLY); sys.exit()
@@ -46,9 +46,17 @@ def worker():
         if j is None: return
         piece(*j)
 T=[threading.Thread(target=worker) for _ in range(WORK)]; [t.start() for t in T]
-while True: # beside the filming, one finished scene after the other is compressed
-    alive=any(t.is_alive() for t in T)
-    for s in ORDER: join(s)
-    if not alive: break
-    time.sleep(10)
+busy=set()
+def packer(first): # beside the filming, finished scenes are compressed, two at a time
+    while True:
+        alive=any(t.is_alive() for t in T)
+        for s in ORDER:
+            with lock:
+                if s in busy: continue
+                busy.add(s)
+            join(s,first)
+            with lock: busy.discard(s)
+        if not alive: return
+        time.sleep(10)
+P=[threading.Thread(target=packer,args=(k==0,)) for k in range(2)]; [t.start() for t in P]; [t.join() for t in P]
 log('END')
