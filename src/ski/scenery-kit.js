@@ -4,11 +4,11 @@
 //   vn(x, y, z)            smooth value noise -1..1;   fbm(x, y, z, n)  n octaves of it;   cell(x, y, z, o)  distances to the two nearest points of a jittered grid
 //   const j = carve(f, box, h, done, o)   a job (call it again while it returns false) that turns the distance function f(x, y, z) < 0 = inside into a mesh with cells of
 //                          h metres (surface nets, Gibson 1998; only the blocks the surface runs through are looked at, so f must not grow faster than about o.lip (1.5) per metre).
-//                          Every point also gets part = [open sky and room around it 0..1, thickness of the solid under it in metres, own tag o.tag(x, y, z, nx, ny, nz), 0].
+//                          Every point also gets part = [open sky and room around it 0..1, thickness of the solid under it in metres, own tag o.tag(x, y, z, nx, ny, nz), 0]; o.paint(x, y, z, nx, ny, nz, out) fills color[4].
 //   cull(mesh, x, y, z, r) this mesh lies in a ball: it is not drawn for a picture (cube face, eye) that cannot see the ball. The picture is asked, not the head's direction,
 //                          so nothing is ever missing.
 //   new Baker(ctx)         full screen passes into textures
-import { Mesh, Scene, Camera, BufferGeometry, BufferAttribute, RawShaderMaterial, GLSL3, NoBlending, CustomBlending, MaxEquation, OneFactor, WebGLRenderTarget, DataTexture,
+import { Mesh, Scene, Camera, BufferGeometry, BufferAttribute, InstancedBufferGeometry, InstancedBufferAttribute, RawShaderMaterial, GLSL3, NoBlending, CustomBlending, MaxEquation, OneFactor, WebGLRenderTarget, DataTexture,
   NearestFilter, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ClampToEdgeWrapping } from 'three';
 import { fix, rng } from '../ocean/core.js';
 
@@ -31,13 +31,13 @@ export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / 
 export function carve(f, box, h, done, o = {}) {
   let g = null; return () => { g = g || net(f, box, h, o); const t = performance.now(); let r; while (!(r = g.next()).done) if (performance.now() - t > 12) return false; done(r.value); };
 }
-function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null }) {
+function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], deep = [.5, 1.5, 4], tag = null, keep = null, paint = null }) {
   const B = 8, S = B + 1, bx = Math.ceil((x1 - x0) / h / B), by = Math.ceil((y1 - y0) / h / B), bz = Math.ceil((z1 - z0) / h / B), nx = bx * B, ny = by * B, blocks = new Map(), half = B * h / 2, reach = half * 1.74 * lip;
   for (let k = 0; k < bz; k++) { for (let j = 0; j < by; j++) for (let i = 0; i < bx; i++) {
     const X = x0 + i * B * h, Y = y0 + j * B * h, Z = z0 + k * B * h; if (Math.abs(f(X + half, Y + half, Z + half)) > reach) continue;
     const v = new Float32Array(S * S * S); let q = 0, neg = 0; for (let c = 0; c < S; c++) for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) { const d = v[q++] = f(X + a * h, Y + b * h, Z + c * h); if (d < 0) neg++; }
     if (neg && neg < q) blocks.set(i + bx * (j + by * k), v); } yield; }
-  const P = [], N = [], Q = [], I = [], id = new Map(), key = (a, b, c) => a + nx * (b + ny * c); let n = 0, cnt = 0;
+  const P = [], N = [], Q = [], K4 = [], L4 = [0, 0, 0, 0], I = [], id = new Map(), key = (a, b, c) => a + nx * (b + ny * c); let n = 0, cnt = 0;
   const D = new Float32Array(8);
   for (const [bk, v] of blocks) {
     const bi = bk % bx, bj = Math.floor(bk / bx) % by, bkz = Math.floor(bk / bx / by);
@@ -66,10 +66,11 @@ function* net(f, [x0, y0, z0, x1, y1, z1], h, { lip = 1.5, ao = [.4, 1.2, 3.5], 
   for (let q = 0; q < n; q++) {
     const x = P[q * 3], y = P[q * 3 + 1], z = P[q * 3 + 2], a = f(x + e, y - e, z - e), b = f(x - e, y - e, z + e), c = f(x - e, y + e, z - e), d = f(x + e, y + e, z + e); let X = a - b - c + d, Y = -a - b + c + d, Z = -a + b - c + d; const l = 1 / (Math.hypot(X, Y, Z) || 1); X *= l; Y *= l; Z *= l; N.push(X, Y, Z);
     let s = 0, w = 0, g = 1; for (const r of ao) { s += g * cl(f(x + X * r, y + Y * r, z + Z * r) / r, 0, 1); w += g; g *= .8; }
+    if (paint) paint(x, y, z, X, Y, Z, L4);
     let t = deep[deep.length - 1] * 1.5; for (const r of deep) { const u = f(x - X * r, y - Y * r, z - Z * r); if (u > 0) { t = r; break; } t = Math.min(t, r - u * 1.3); }
-    Q.push(s / w, t, tag ? tag(x, y, z, X, Y, Z) : 0, 0); if (q % 400 == 0) yield;
+    Q.push(s / w, t, tag ? tag(x, y, z, X, Y, Z) : 0, 0); if (paint) K4.push(L4[0], L4[1], L4[2], L4[3]); if (q % 400 == 0) yield;
   }
-  const G = new BufferGeometry(); G.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); G.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); G.setAttribute('part', new BufferAttribute(new Float32Array(Q), 4)); G.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
+  const G = new BufferGeometry(); G.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); G.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); G.setAttribute('part', new BufferAttribute(new Float32Array(Q), 4)); if (paint) G.setAttribute('color', new BufferAttribute(new Float32Array(K4), 4)); G.setIndex(new BufferAttribute(n > 65535 ? new Uint32Array(I) : new Uint16Array(I), 1));
   return G;
 }
 // geometry from plain lists. a = { name: [numbers, size] }
@@ -107,3 +108,25 @@ export function cullHull(ctx, m, p) {
     if (m.userData.g != g) { m.userData.g = g; m.userData.n = g.drawRange.count; } g.drawRange.count = k ? 0 : m.userData.n; };
   return m;
 }
+
+// ---- a thing of its own that also throws a shadow: the copy that the sun sees (peak/air.js) must not inherit what cull() left out for an eye
+export function thing(ctx, mat, order) {
+  const m = ctx.mesh(ctx.empty(), mat, order); if (!mat.userData.cast) return m;
+  const s = ctx.water.casters.children.at(-1); m.userData.sun = s; s.onBeforeRender = () => { const g = s.geometry; if (m.userData.g == g) g.drawRange.count = m.userData.n; }; return m;
+}
+// Single pieces that stand somewhere, each made of one kind of geometry in up to three finenesses: put(kind, [x, y, z], quaternion, size, seed). mat needs swarm: true.
+export class Stands {
+  constructor(ctx, mat, order, dist = [70, 190], shadow = 175) { this.ctx = ctx; this.mat = mat; this.order = order; this.dist = dist; this.shadow = shadow; this.all = []; this.objects = []; }
+  put(kind, p, q, s, seed, tint = [1, 1, 1]) { const m = thing(this.ctx, this.mat, this.order); this.objects.push(m); this.all.push({ kind, m, p, q, s, at: -1, a: new InstancedBufferAttribute(new Float32Array([...p, s]), 4), b: new InstancedBufferAttribute(new Float32Array(q), 4), c: new InstancedBufferAttribute(new Float32Array([0, 1, 0, 0]), 4), d: new InstancedBufferAttribute(new Float32Array([...tint, seed]), 4), g: [] }); }
+  // kind.geo = [fine, middle, coarse], kind.ball = [x, y, z, r] in its own frame
+  update(c) { for (const o of this.all) { const k = o.kind; if (!k.geo) continue; if (!o.ball) { const v = turn(o.q, k.ball[0] * o.s, k.ball[1] * o.s, k.ball[2] * o.s); o.ball = [o.p[0] + v[0], o.p[1] + v[1], o.p[2] + v[2], k.ball[3] * o.s]; cull(this.ctx, o.m, ...o.ball); }
+    const d = Math.hypot(o.ball[0] - c[0], o.ball[1] - c[1], o.ball[2] - c[2]) - o.ball[3] * .5, l = Math.min(k.geo.length - 1, d < this.dist[0] ? 0 : d < this.dist[1] ? 1 : 2);
+    if (l != o.at) { o.at = l; if (!o.g[l]) { const s = k.geo[l], g = new InstancedBufferGeometry(); g.setIndex(s.index); for (const n in s.attributes) g.setAttribute(n, s.attributes[n]); g.setAttribute('iA', o.a); g.setAttribute('iB', o.b); g.setAttribute('iC', o.c); g.setAttribute('iD', o.d); g.instanceCount = 1; g.boundingSphere = this.ctx.empty().boundingSphere; o.g[l] = g; } o.m.geometry = o.g[l]; }
+    if (o.m.userData.sun) o.m.userData.sun.userData.far = d > this.shadow; } }
+}
+export const turn = (q, x, y, z) => { const [a, b, c, w] = q, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); return [x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx]; };
+export const quat = (yaw, tx = 0, tz = 0) => { const h = yaw / 2, a = [0, Math.sin(h), 0, Math.cos(h)], l = Math.hypot(tx, tz, 1), b = [tz / 2 / l, 0, -tx / 2 / l, 1 / 1], n = 1 / Math.hypot(...b), [x1, y1, z1, w1] = b.map((v) => v * n), [x2, y2, z2, w2] = a; // turn round, then lean by tx to the right and tz ahead
+  return [w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2]; };
+// a map of the ground for quick looks: g(x, z)
+export function groundMap(ground, x0, z0, x1, z1, h) { const nx = Math.ceil((x1 - x0) / h) + 1, nz = Math.ceil((z1 - z0) / h) + 1, a = new Float32Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) a[j * nx + i] = ground(x0 + i * h, z0 + j * h);
+  return (x, z) => { const u = cl((x - x0) / h, 0, nx - 1.001), v = cl((z - z0) / h, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * nx + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + nx] * (1 - f) + a[k + nx + 1] * f) * g; }; }
