@@ -4,7 +4,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), { spawn } = require('child_process'), exe = require('playwright').chromium.executablePath();
 const [, , page, out, stop, from = 0, n = 1, fps = 30, face = 1280, eye = 1920] = process.argv, W = +eye, track = out.endsWith('.json'), png = out.endsWith('.png');
 const enc = track ? ['-f', 'f32le', '-ar', '32000', '-ac', '2', '-i', '-', out.replace('.json', '.wav')] : ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', W * 2 + 'x' + W, '-r', fps, '-thread_queue_size', '1', '-i', '-',
-  ...(png ? ['-vf', 'vflip', '-frames:v', '1'] : ['-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', process.env.CRF || '9', '-g', '30', '-threads', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-video_track_timescale', '15360']), out];
+  ...(png ? ['-vf', 'vflip', '-frames:v', '1'] : ['-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', process.env.RAWCRF || '12', '-g', '30', '-threads', '2', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-video_track_timescale', '15360']), out];
 const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...enc], { stdio: ['pipe', 'inherit', 'inherit'] }), home = fs.mkdtempSync(os.tmpdir() + '/film-');
 let bad = 0, seen = 0, last = Date.now(), br, done = false; const t0 = last;
 const end = (c) => { if (done) return; done = true; br.kill(); setTimeout(() => { try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 }); } catch (e) {} if (c) process.exit(c); ff.stdin.end(); }, 800); ff.on('close', (k) => process.exit(k || (bad ? 5 : 0))); };

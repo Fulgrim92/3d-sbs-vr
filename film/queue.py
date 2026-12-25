@@ -29,10 +29,7 @@ def sound(s):
         if r.returncode==0: os.rename(t.replace('.json','.wav'),j.replace('.json','.wav')); os.rename(t,j); log('sound',s+1,r.stdout.strip())
         else: log('SOUND FAILED',s+1,(r.stdout+r.stderr)[-300:].replace('\n',' '))
     return os.path.exists(j)
-busy=threading.Lock() # one scene is compressed at a time: it needs 1.3 GB
 def join(s):
-    with busy: join1(s)
-def join1(s):
     f=f'{OUT}/skywalk-{s+1:02d}.mp4'; L=[part(s,a) for k,a,n in jobs if k==s]
     if os.path.exists(f) or not all(map(os.path.exists,L)): return
     if not sound(s): return
@@ -45,7 +42,11 @@ def worker():
     while True:
         with lock: j=next(it,None)
         if j is None: return
-        piece(*j); join(j[0])
-T=[threading.Thread(target=worker) for _ in range(WORK)]; [t.start() for t in T]; [t.join() for t in T]
-for s in ORDER: join(s)
+        piece(*j)
+T=[threading.Thread(target=worker) for _ in range(WORK)]; [t.start() for t in T]
+while True: # beside the filming, one finished scene after the other is compressed
+    alive=any(t.is_alive() for t in T)
+    for s in ORDER: join(s)
+    if not alive: break
+    time.sleep(10)
 log('END')
