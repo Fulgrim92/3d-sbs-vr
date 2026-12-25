@@ -100,3 +100,10 @@ export class Baker {
   // the same in tiles, one a job
   tiles(jobs, m, t, nx, ny, pre) { for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const f = () => { const T = t(), last = i == nx - 1 && j == ny - 1, W = T.width / nx, H = T.height / ny; if (pre) pre(); if (last && T.texture.generateMipmaps) for (const x of T.textures) x.mipmapsAutoUpdate = true; this.draw(m(), T, i * W, j * H, W, H); for (const x of T.textures) x.mipmapsAutoUpdate = false; }; f.heavy = 1; jobs.push(f); } }
 }
+// the same for a piece whose corners are known: left out when all of them lie beyond one edge of the picture
+export function cullHull(ctx, m, p) {
+  m.onBeforeRender = () => { const U = ctx.U.value, g = m.geometry, tx = U[11], ty = U[15], cx = U[16], a = tx * (1 - cx), b = -tx * (1 + cx); let k = 31;
+    for (let i = 0; i < p.length && k; i += 3) { const x = p[i] - U[0], y = p[i + 1] - U[1], z = p[i + 2] - U[2], vx = x * U[4] + y * U[5] + z * U[6], vy = x * U[8] + y * U[9] + z * U[10], vz = x * U[12] + y * U[13] + z * U[14]; k &= (vz < 0 ? 1 : 0) | (vx > a * vz + .1 ? 2 : 0) | (vx < b * vz - .1 ? 4 : 0) | (vy > ty * vz + .1 ? 8 : 0) | (vy < -ty * vz - .1 ? 16 : 0); }
+    if (m.userData.g != g) { m.userData.g = g; m.userData.n = g.drawRange.count; } g.drawRange.count = k ? 0 : m.userData.n; };
+  return m;
+}
