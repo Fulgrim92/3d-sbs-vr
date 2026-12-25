@@ -134,7 +134,7 @@ export function create(ctx) {
   let T; jobs.push(() => { T = B.target(1024, 1024, RGBAFormat, UnsignedByteType, { mip: 1, wrap: 1 }); tT.value = T.texture; }); const bm = B.pass(F_BAKE, {}); B.tiles(jobs, () => bm, () => T, 4, 4);
   const kinds = KIND.map((K) => ({ ball: [0, K.H * .5, 0, Math.hypot(K.H * .52, K.reach + K.bend)], a: [], b: [] }));
   for (let k = 0; k < KIND.length; k++) for (let l = 0; l < 3; l++) jobs.push(() => { const [S, N] = tree(k, l, 700 + k); kinds[k].a[l] = pack(S); kinds[k].b[l] = pack(N); });
-  const crowd = new Crowd(ctx, kinds, [{ mat: sn, order: ORD.SOLID + 1, pick: (K) => K.a }, { mat: tw, order: ORD.CUT, lods: 2, pick: (K) => K.b }], [22, 64], 700);
+  const crowd = new Crowd(ctx, kinds, [{ mat: sn, order: ORD.SOLID + 1, pick: (K) => K.a }, { mat: tw, order: ORD.CUT, lods: 2, pick: (K) => K.b }], [17, 60], 700);
   for (const t of TREES) { crowd.put(t.k, [t.x, ground(t.x, t.z) - .25 * t.s, t.z], quat(t.yaw, t.lx, t.lz), t.s, t.id); } crowd.build();
 
   // logs, stumps

@@ -67,15 +67,18 @@ void main(){
   for(int i=0;i<3;i++){float a=1.-S[i].a;Z[i]=a>.0005?Z[i]/max(dot(vec3(a),vec3(.3333)),1e-4):(i==0?10.:i==1?30.:120.);}
   o0=vec4(S[0].rgb,1.-S[0].a);o1=vec4(S[1].rgb,1.-S[1].a);o2=vec4(S[2].rgb,1.-S[2].a);o3=vec4(Z[0],Z[1],Z[2],0.);
 }`;
+// the march is jittered over 4 x 4 pixels: the mean of exactly such a square (four taps between pixels) takes the pattern out again
+const F_MEAN = /*glsl*/`precision highp float;in vec2 uv;uniform highp sampler2D t0,t1,t2,t3;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
+void main(){vec2 e=1./vec2(textureSize(t0,0)),a=uv-e*.5,b=uv+e*1.5;a.y=max(a.y,e.y);b.y=min(b.y,1.-e.y);
+#define M(t) (textureLod(t,a,0.)+textureLod(t,vec2(b.x,a.y),0.)+textureLod(t,vec2(a.x,b.y),0.)+textureLod(t,b,0.))*.25
+  o0=M(t0);o1=M(t1);o2=M(t2);o3=M(t3);}`;
 const V_SHOW = PANO + /*glsl*/`out vec3 r;flat out int L;void main(){int k=gl_VertexID%3;L=2-gl_VertexID/3;vec2 n=vec2(k&1,k>>1)*4.-1.;r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);gl_Position=vec4(n,.5,1);}`;
 const F_SHOW = PANO + /*glsl*/`in vec3 r;flat in int L;uniform highp sampler2D t0,t1,t2,t3;
 vec4 lay(vec2 p){return L==0?textureLod(t0,p,0.):L==1?textureLod(t1,p,0.):textureLod(t2,p,0.);}
 vec2 at(vec3 d){return vec2(atan(d.x,d.z)*.15915494,vOf(asin(clamp(d.y,-1.,1.))));}
-void main(){vec3 d=normalize(r);vec2 u=at(d);float z=max(textureLod(t3,u,0.)[L],1.);d=normalize(d*z+eyeP()-uC.xyz);u=at(d);u.y=clamp(u.y,.004,.996);if(lay(u).a<=0.)discard;
-  // the march is jittered over 4 x 4 pixels: the mean of exactly such a square, wherever it lies (three linear taps each way), takes the pattern out again
-  vec2 S=vec2(textureSize(t3,0)),x=u*S-1.,f=fract(x),b=x-f+.5,h=1.-f;vec3 X=vec3(1./(1.+h.x)-1.,1.5,3.),Y=vec3(1./(1.+h.y)-1.,1.5,3.),A=vec3(1.+h.x,2.,f.x),B=vec3(1.+h.y,2.,f.y);vec4 c=vec4(0);float Z=0.;
-  for(int i=0;i<9;i++){int k=i%3,m=i/3;float w=A[k]*B[m]*.0625;vec2 p=(b+vec2(X[k],Y[m]))/S;c+=w*lay(p);Z+=w*textureLod(t3,p,0.)[L];}
-  if(c.a<.003)discard;z=Z*.96*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
+void main(){vec3 d=normalize(r);vec2 u=at(d);float z=max(textureLod(t3,u,0.)[L],1.);d=normalize(d*z+eyeP()-uC.xyz);u=at(d);u=vec2(u.x,clamp(u.y,.004,.996))-.5/vec2(textureSize(t3,0));
+  vec4 c=lay(u);
+  if(c.a<.003)discard;z=textureLod(t3,u,0.)[L]*.96*dot(d,uF.xyz);gl_FragDepth=clamp((1.0000067-.4000013/z)*.5+.5,0.,.9999998);
   o=vec4(c.rgb*(1.+(ign(gl_FragCoord.xy)-.5)*.02),c.a);}`;
 
 // the crack: the slab above stands higher by its thickness, a blue-shadowed step that runs along the flank
@@ -84,14 +87,14 @@ const F_CRACK = /*glsl*/`in vec3 P,N;in float k;void main(){if(k<0.)discard;vec3
 
 export function create(ctx) {
   const jobs = [], B = new Baker(ctx), tG = { value: null }, A = { value: new Float32Array(4) }, E = new Float32Array(24), u = { t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null } }, uT = { value: 0 };
-  const GW = 512, GH = 1024, g = new Uint16Array(GW * GH * 4), H = DataUtils.toHalfFloat; let T, T2, P;
+  const GW = 512, GH = 1024, g = new Uint16Array(GW * GH * 4), H = DataUtils.toHalfFloat; let T, T2, P, M; const v = { t0: { value: null }, t1: { value: null }, t2: { value: null }, t3: { value: null } };
   for (let q = 0; q < 16; q++) jobs.push(() => { for (let j = q * 64; j < q * 64 + 64; j++) { const z = Q0 + QW * (j + .5) / GH, m = mid(z), f = fall(z); for (let i = 0; i < GW; i++) { const k = (j * GW + i) * 4; g[k] = H(ground(m + O0 + OW * (i + .5) / GW, z) - f); g[k + 1] = H(m); g[k + 2] = H(f + .47 * z); } } });
-  jobs.push(() => { tG.value = B.tex(g, GW, GH, RGBAFormat, HalfFloatType, true); T = B.target(PW, PH, RGBAFormat, HalfFloatType, { linear: 1, count: 4 }); T2 = B.target(QX, QY, RGBAFormat, HalfFloatType, { linear: 1, count: 4 });
+  jobs.push(() => { tG.value = B.tex(g, GW, GH, RGBAFormat, HalfFloatType, true); T = [0, 1].map(() => B.target(PW, PH, RGBAFormat, HalfFloatType, { linear: 1, count: 4 })); M = B.pass(F_MEAN, v); T2 = [0, 1].map(() => B.target(QX, QY, RGBAFormat, HalfFloatType, { linear: 1, count: 4 }));
     P = B.pass('#define FRAG 0\n#define DIVE 6\n#define CAST 0\n#define SUNLIT 1\n' + GLSL_BASE + GLSL_AIR + F_AIR, { ...ctx.water.uniforms, U: { value: E }, tN: ctx.tN, tG, A }); });
   const full = new BufferGeometry(); full.setDrawRange(0, 9); full.boundingSphere = ctx.empty().boundingSphere; const show = ctx.mesh(full, ctx.mat({ vs: V_SHOW, fs: F_SHOW, blend: 'mix', side: 'both', uniforms: u }), ORD.MIX - 2);
   const crack = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_CRACK, fs: F_CRACK, side: 'both', uniforms: { uT } }), ORD.SOLID + 1);
   jobs.push(() => { const R = rng(12), p = [], n = [], q = [], I = [], m = 260; for (let i = 0; i <= m; i++) { const z = 1235 + 150 * i / m, o = -371 + 9 * vn(z * .06, 1, 2) + 3.5 * vn(z * .31, 4, 2) + 1.2 * (R() - .5) + 26 * sm(1262, 1235, z) + 26 * sm(1358, 1385, z), x = mid(z) + o, y = ground(x, z), h = 2.1 * sm(1235, 1250, z) * sm(1385, 1368, z); p.push(x, y - .3, z, x - .9, y + h, z); n.push(.95, -.2, .1, .95, -.2, .1); q.push(Math.abs(z - 1306), 0, 0, 0, Math.abs(z - 1306), 1, 0, 0); if (i < m) { const v = i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } } crack.geometry = geo({ position: [p, 3], normal: [n, 3], part: [q, 4] }, I, crack.geometry); });
   show.visible = false; let was = -1;
   return { objects: [show, crack], jobs, update(dt, t, c) { const a = ctx.water.age, z = c[2]; uT.value = a; crack.visible = a > T0 - 1 && a < 134; A.value[0] = a; A.value[1] = a > T0 && a < 146 ? 1 : 0; A.value[2] = (z > 690 && z < 1235) || a > 131 ? 1 : 0; show.visible = !!T && A.value[1] + A.value[2] > 0;
-    if (!show.visible || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a; E.set([c[0], c[1], c[2], t, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 3, 2 / PW, 2 / PH, 0, 0, 0, 0]); const R = A.value[1] ? T : T2; R.textures.forEach((x, i) => { u['t' + i].value = x; }); B.draw(P, R); } };
+    if (!show.visible || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a; E.set([c[0], c[1], c[2], t, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 3, 2 / PW, 2 / PH, 0, 0, 0, 0]); const R = A.value[1] ? T : T2; B.draw(P, R[0]); for (let i = 0; i < 4; i++) { v['t' + i].value = R[0].textures[i]; u['t' + i].value = R[1].textures[i]; } B.draw(M, R[1]); } };
 }
