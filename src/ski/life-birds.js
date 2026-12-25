@@ -223,7 +223,7 @@ void main(){
     c*=1.-k*(WHO==2?.07:WHO==1?.10:.28)*smoothstep(.66,1.,f.x);c*=(.84+.32*w.r)*(.90+.2*f.z);n=roof(n,f,k*(WHO==2?.12:WHO==1?.2:.5));gWrap=.32;gl=.08;
   }
 #if WHO==1
-  if(id!=2&&id!=8&&id!=9)c*=vec3(1.30,1.33,1.40); // white in the shade of the wood: snow and sky light it from all sides
+  if(id!=2&&id!=8&&id!=9)c*=vec3(1.62,1.70,1.86); // white in the shade of the wood: snow and sky light it from all sides
 #endif
   n=facing(n,V);if(thin){n=nrm(n+V*.25);gRim=.5;}
 #if WHO>0
