@@ -216,7 +216,7 @@ void main(){
     a*=mix(vec3(1.),vec3(.40,.38,.36),wt);gl=max(gl,wt*(.35+.35*smoothstep(.45,.75,y.r)));}
   n=nrm(n+V*max(0.,.12-dot(n,V)));
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
-  float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.2,1.,smoothstep(.10,.42,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
+  float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
   vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*.030*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045)*rim*(.35+1.1*h));
   a*=.72+.42*h*fur+.28*(1.-fur);
   vec3 c=shade(a,P,n,V,gl,.25*fur*h,em);
