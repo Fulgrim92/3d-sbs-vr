@@ -71,7 +71,7 @@ void main(){
     sea*=1.-.45*sp;
     // in the river: crimson to scarlet flanks under a dark back, olive head with a pale jaw (nerka); no two alike; blotched, the scales sunk into thick skin. Does are duller and paler below
     float hue=h11(t.w*77.),old=h11(t.w*31.+2.),blot=.5*a.r+.3*b.g+.2*g.r;
-    vec3 red=mix(vec3(.500,.060,.036),vec3(.400,.030,.043),hue)*(BUCK==1?1.:.84);red=mix(red,BUCK==1?vec3(.500,.150,.120):vec3(.420,.270,.225),smoothstep(-.35,-.92,an)*.7);
+    vec3 red=mix(vec3(.360,.043,.032),vec3(.300,.026,.036),hue)*(BUCK==1?1.:.84);red=mix(red,BUCK==1?vec3(.370,.115,.095):vec3(.350,.240,.200),smoothstep(-.35,-.92,an)*.7);
     red=mix(red,vec3(.105,.016,.015),smoothstep(.02,.95,an+(blot-.5)*.9)*.80);red*=.66+.68*blot;
     // a faint darker net of blotches, dark freckles along the back
     red*=1.-.22*smoothstep(.46,.80,noid(vec3(s*1.7,y*1.1,0.)+off,3.4,D/LL).g);red*=1.-.6*sp*step(.72,h.z);red=mix(red,vec3(dot(red,vec3(.45,.4,.15))),.02+.10*old);
@@ -97,12 +97,12 @@ void main(){
         // wrinkles and pores of the skin tilt the light
         float dt=(1.-smoothstep(.004,.016,px/LL))*smoothstep(.3,.9,rip);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.30*dt);c*=1.+(g.a-.5)*.5*dt;
       }
-      if(id==9){c=mix(riv,vec3(.44,.43,.37),.62+.30*b.g);c=mix(c,vec3(.20,.105,.085),smoothstep(.80,.95,an)*.8);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.25);}
+      if(id==9){c=mix(riv,mix(vec3(.21,.225,.19),vec3(.38,.385,.34),smoothstep(.17,.06,s+.05*(b.r-.5))*(.55+.45*smoothstep(-.9,.1,an))),.62+.30*b.g);c=mix(c,vec3(.20,.105,.085),smoothstep(.80,.95,an)*.8);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.25);}
       gl=mix(gl,.30+.42*smoothstep(.15,.75,an)*(.5+b.g),smoothstep(.4,.95,rip)); // wet light runs along the back only
     }else if(id==8||id==10){c=vec3(.56,.52,.40);}
     else{float r=smoothstep(.18,.55,px/(.10*LL)*110.*.16),ry=q.y*110.*(id==1?1.5:1.);c=id==1||id==2||id==7?mix(mix(vec3(.065,.080,.083),vec3(.135,.155,.155),q.w),half1,step(.02,rip)*.8):mix(vec3(.42,.44,.42),vec3(.26,.26,.20),rip);
       // ripe: back, fat, anal and belly fins red to pink, thin enough for the water to shine through, tail straw to olive, breast fins slate; edges worn pale
-      vec3 fr=id==1?vec3(.215,.180,.105):id==3?vec3(.075,.078,.070):mix(vec3(.400,.060,.045),vec3(.330,.120,.095),q.w);if(id==1)fr=mix(red,fr,smoothstep(.0,.45,q.w+(b.r-.5)*.3));fr*=.6+.8*b.g;
+      vec3 fr=id==1?vec3(.215,.180,.105):id==3?vec3(.075,.078,.070):mix(vec3(.300,.046,.037),vec3(.270,.105,.088),q.w);if(id==1)fr=mix(red,fr,smoothstep(.0,.45,q.w+(b.r-.5)*.3));fr*=.6+.8*b.g;
       c=mix(c,fr,smoothstep(.6,1.,rip));c=mix(c,vec3(.30,.26,.21),smoothstep(.93,1.,q.w+(g.r-.5)*.16)*smoothstep(.7,1.,rip)*.6*old);
       c*=mix(.86+.14*pow(sat(.5+.5*sin(ry)),1.5),.92,r);tl=.45+.2*rip;gl=.35;n=facing(n,V);gRim=.8;em=rip>.5?mirrorOf(P,-V)*.16*q.w:mirrorOf(P,reflect(-V,n))*mir*.10;}
     c*=t.z;em*=t.z;
