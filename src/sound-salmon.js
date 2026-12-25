@@ -93,7 +93,7 @@ export const salmon = (K) => {
     for (const u of [.24, .38, .47, .59, .7]) cue(fa(u), (d) => { hit('huff', d, .35, .9, u > .45 ? nr : nl); hit('stroke', d + .12, .6, .85, u > .45 ? nr : nl); }); }                                                  // a catch
 
   // ---- the falls: not hiss but weight. A broad low body, blows in it, a bright veil that only comes near the foot
-  { const l = pan(-.55, air), r = pan(.55, air), here = () => (1 - .75 * under) * D * within([A.river[0] + 6, LEN], 6, 1), edge = () => (high ? .45 : 1);
+  { const l = pan(-.55, air), r = pan(.55, air), here = () => (1 - .75 * under) * (1 - .82 * smooth((K.age - over - 1) / 11)) * D * within([A.river[0] + 6, LEN], 6, 1), edge = () => (high ? .45 : 1);
     bed(run('rumble', 1.35), 230, -2, air, () => 1.5 * here(), .4); bed(n1, 230, -3, l, () => 2.2 * here(), .4, () => 200 + 120 * drift(2.2)); bed(n2, 250, -3, r, () => 2.2 * here(), .4, () => 210 + 120 * drift(2.6));
     bed(n2, 640, .45, l, () => 1.5 * here() ** 1.2, .4); bed(n1, 760, .45, r, () => 1.4 * here() ** 1.2, .4); bed(run('fizz'), 2300, .4, air, () => 2 * here() ** 1.6 * edge(), .4); bed(run('fizz', .7), 1300, .5, air, () => 1.3 * here() ** 1.3 * edge(), .4); bed(run('chop', .8), 600, 0, air, () => .8 * here() ** 1.4 * edge(), .3); }
 

@@ -145,7 +145,7 @@ export const ski = (K) => {
   }
   // ---- between the seracs: the ice works, and every sound comes back from the walls
   { const [a, b] = A.seracs, L = b - a, w = [0, 1, 2].map((i) => { const p = pan([-.7, .65, -.25][i], fx), s = gain(.8); link(p, s, valley); return p; });
-    [[.06, 'groan0', .55, 0], [.24, 'groan1', .4, 1], [.4, 'groan2', .6, 2], [.55, 'groan1', .3, 0, .8], [.7, 'groan0', .55, 1, 1.12], [.86, 'groan2', .5, 0, 1.2]].forEach(([u, n, g, p, q = 1]) => cue(a + u * L, (d) => hit(n, d, g, q, w[p])));
+    [[.06, 'groan0', .55, 0], [.24, 'groan1', .4, 1], [.4, 'groan2', .6, 2], [.55, 'groan1', .3, 0, .8], [.7, 'groan0', .55, 1, 1.12], [.86, 'groan2', .5, 0, 1.2]].forEach(([u, n, g, p, q = 1]) => cue(a + u * L, (d) => hit(n, d, 1.6 * g, q, w[p])));
     [.31, .63, .9].forEach((u, i) => cue(a + u * L, (d) => hit('snap', d, .16, 1.5 + .2 * i, w[i], 0, .3)));
     // his own skis come back from the walls
     const s = gain(0); link(feet, s, valley); auto(s.gain, [[a - 1, 0], [a + 1, .35], [b - 1, .35], [b, 0]]); }
@@ -160,7 +160,7 @@ export const ski = (K) => {
     link(thin, far); const near = gain(.16); link(thin, near, fx);
     const tit = (p, g, N, len, gap) => (d) => N.forEach((n, i) => call(0, d + i * gap, len, g, n, p, 1));
     const songs = [[le, .02, [[62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57], [62, 61.5], [57.5, 57]], .1, .17], [ri, .017, [[66, 64], [66, 64], [63, 60, 63, 60, 62]], .16, .22], [mi, .015, [[64, 63.8], [64, 63.8], [64, 63.8], [59, 60, 58]], .12, .2]];
-    [.1, .19, .27, .36, .46, .66, .76, .86].forEach((u, i) => { const [p, g, ...s] = songs[(i * 2 + (i > 3 ? 1 : 0)) % 3]; cue(a + u * L, tit(p, g * R(.8, 1.2), ...s)); });
+    [.1, .19, .27, .36, .46, .66, .76, .86].forEach((u, i) => { const [p, g, ...s] = songs[(i * 2 + (i > 3 ? 1 : 0)) % 3]; cue(a + u * L, tit(p, 1.5 * g * R(.8, 1.2), ...s)); });
     cue(a + .15 * L, (d) => hit('pecker', d, .3, 1, ri)); cue(a + .4 * L, (d) => hit('pecker', d, .22, 1.08, le)); cue(a + .32 * L, (d) => { hit('raven', d, .16, 1, mi); hit('raven', d + .62, .13, .97, mi); }); cue(a + .72 * L, (d) => hit('raven', d, .12, .93, le));
     const W = [MEET.wolves[0] - 4.6, MEET.wolves[1] + 1.2]; cue(W[0], (d) => hit('howl0', d, .19, 1, thin)); cue(W[1], (d) => hit('howl2', d, .14, 1, thin)); cue(W[1] + 1.9, (d) => hit('howl1', d, .12, 1, thin));
     [.12, .3, .53, .8].forEach((u, i) => cue(a + u * L, (d) => hit('drop', d, .22, 1.25 + .1 * i, i % 2 ? le : ri)));  } // snow slides from a branch
@@ -172,9 +172,9 @@ export const ski = (K) => {
   { const M = MEET, seat = (q, g, far = 0) => { const p = pan(q, fx), s = gain(g); link(p, s, far ? valley : wood); return p; }, hi = seat(-.45, .5, 1), le = seat(-.6, .3), ri = seat(.6, .3), rim = seat(-.55, .35, 1), sky = seat(.1, .45, 1);
     const herd = ([a, b], p, n, g, f = 2.3) => { for (let k = 0; k < n; k++) { const o = R(), q = f * R(.92, 1.08); for (let t = a + o / q; t < b; t += 1 / q) { const u = (t - a) / (b - a), s = g * smooth(u * 4) * smooth((1 - u) * 3) * R(.5, 1); for (const [e, h] of [[0, 1], [.09, .7], [.17, .85], [.25, .6]]) cue(t + e, (d) => hit('hoof', d, s * h, R(.85, 1.25), p)); } } };
     for (const [t, g] of [[M.eagle[0] + .6, .07], [M.eagle[0] + 1.15, .06], [M.eagle[1] - 1.4, .05], [M.circling[0] + 2, .05], [M.circling[0] + 2.6, .045], [M.circling[0] + 8, .04]]) cue(t, (d) => hit('yelp', d, g, R(.95, 1.05), hi));
-    herd(M.ibex, ri, 3, .16); cue(M.clash, (d) => hit('horn', d, .5, 1, rim)); herd(M.deer, ri, 3, .17, 2); herd(M.wolves, le, 2, .07, 2.5); herd([M.flight[0], M.flight[1] - 4], le, 2, .12, 2.6); herd([M.flight[0] + 1, M.flight[1]], ri, 2, .12, 2.6);
+    herd(M.ibex, ri, 3, .16); cue(M.clash, (d) => hit('horn', d, 1.1, 1, rim)); herd(M.deer, ri, 3, .17, 2); herd(M.wolves, le, 2, .07, 2.5); herd([M.flight[0], M.flight[1] - 4], le, 2, .12, 2.6); herd([M.flight[0] + 1, M.flight[1]], ri, 2, .12, 2.6);
     { const w = pan(0, fx), g = gain(0), n = run('wings'); link(n, filt(3200), g, w); auto(g.gain, [[M.pigeons[0], 0], [M.pigeons[0] + 2, .5], [(M.pigeons[0] + M.pigeons[1]) / 2, .32], [M.pigeons[1] - 2, .6], [M.pigeons[1] + 1, 0]]); on(() => to(w.pan, .7 * sin(K.age * .9), .3)); }
-    { const [a, b] = M.swans; for (let t = a, i = 0; t < b; t += R(.5, 1.5), i++) { const u = (t - a) / (b - a), g = .15 * smooth(u * 4) * (1 - .8 * u) * R(.6, 1), q = [1, .94, 1.06, .89][i % 4]; cue(t, (d) => hit('honk', d, g, q, sky)); } } }
+    { const [a, b] = M.swans; for (let t = a, i = 0; t < b; t += R(.5, 1.5), i++) { const u = (t - a) / (b - a), g = .3 * smooth(u * 4) * (1 - .8 * u) * R(.6, 1), q = [1, .94, 1.06, .89][i % 4]; cue(t, (d) => hit('honk', d, g, q, sky)); } } }
   // ---- the avalanche: a dull collapse, the crack, silence for a breath, then it comes, passes at the side, and its dust falls hissing
   { const [a, b] = A.avalanche, L = b - a, way = [[a, -.3], [a + .35 * L, -.5], [a + .62 * L, -.85], [b, -.7], [b + 5, -.4]], near = [[a + .8, 0], [a + .2 * L, .16], [a + .45 * L, .5], [a + .64 * L, 1], [a + .8 * L, .72], [b, .3], [b + 3, .1], [b + 8, 0]];
     const w = pan(0, fx), sub = gain(1); link(sub, fx); auto(w.pan, way); const D = () => lin(near, K.age), low = run('rumble'), low2 = run('rumble', .63);
