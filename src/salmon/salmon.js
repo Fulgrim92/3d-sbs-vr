@@ -16,7 +16,7 @@ import { FALLS, lip, wide, POOL, LIP } from './ride.js';
 
 const mod = (a, b) => a - Math.floor(a / b) * b, KH = 4; // KH: eye may come no nearer than .85 m
 export function create(ctx) {
-  const rnd = rng(4711), objects = [], jobs = [], F = [0, 1].map((b) => ctx.swarm({ n: b ? 90 : 6400, radius: .5, dist: [4.5, 13], mat: salmonMat(ctx, b) })), [S, B] = F; for (const s of F) { objects.push(...s.objects); s.A.fill(0); }
+  const rnd = rng(4711), objects = [], jobs = [], F = [0, 1].map((b) => ctx.swarm({ n: b ? 110 : 6400, radius: .5, dist: [4.5, 13], mat: salmonMat(ctx, b) })), [S, B] = F; for (const s of F) { objects.push(...s.objects); s.A.fill(0); }
   for (const b of [0, 1]) { const G = []; for (const k of [1, .42, .16]) jobs.push(() => { G.push(salmon(k, b)); if (G.length == 3) F[b].setGeo(G); }); }
   const p = [0, 0, 0], q = [0, 0, 0], E = [0, 0, 0]; let n = 0, nb = 0;
   // writes one fish: place, where it was a moment ago -> heading; beat phase, strength, turn; ripeness; roll
@@ -58,8 +58,8 @@ export function create(ctx) {
   const NJ = 12, jump = (i, t, o) => { const T = 7.5 + 2 * hs(i), q = (t + i * 1.31) / T, c = Math.floor(q), s = (q - c) * T, t0 = c * T - i * 1.31; if (t0 < 38.5 || t0 > 65) return 0; const h = hs(i * 5.3, c), a = (hs(i, c + 3) - .5) * 4.6, r = 3.0 + 12 * h, zz = dist(t0 + .4) + Math.cos(a) * r + 2, xx = mid(zz) + Math.sin(a) * r, H = .45 + .65 * hs(i, c + 7), vy = Math.sqrt(2 * GR * H), T1 = 2 * vy / GR, e = s - .25; o[5] = t0 + .25; o[6] = T1; o[7] = xx; o[8] = zz; const d = hs(i, c + 11) * TAU, v = 1.6; o[9] = Math.sin(d) * v; o[10] = Math.cos(d) * v; if (e < -.25 || e > T1 + .3) return 0; o[0] = xx + o[9] * e; o[2] = zz + o[10] * e; o[1] = -.08 + vy * e - GR / 2 * e * e; o[3] = vy - GR * e; o[4] = e; return 1; };
 
   // ---- the pool: nests, each with a doe and her buck, and other bucks about
-  const nests = [[1.9, 1.9], [-1.7, 2.6], [3.4, 4.2], [-.6, 5.0], [-3.6, 4.6], [1.6, 7.4], [-2.4, 8.0], [4.6, 7.6], [-4.4, .8], [4.0, .2], [2.6, -2.6], [-2.4, -2.2], [-5.6, 7.4], [.2, 10.4], [3.6, 11], [-3.6, 11.6], [6.0, 3.4], [.4, -4.6]].map(([dx, dz], i) => ({ x: 1.4 + dx, z: 244 + dz, w: rnd() * TAU, yaw: (rnd() - .5) * 1.7, i, s: .92 + .16 * rnd() }));
-  const extra = Array.from({ length: 30 }, (_, i) => ({ a: rnd() * TAU, r: 3.2 + 5.5 * rnd(), v: (rnd() < .5 ? -1 : 1) * (.16 + .13 * rnd()), h: rnd(), w: rnd() * TAU, s: .9 + .2 * rnd(), i }));
+  const nests = [[1.35, 1.1], [-1.2, 1.7], [.5, 2.9], [-2.5, .5], [2.6, -.5], [-1.6, -.9], [2.7, 2.5], [-2.6, 3.4], [1.0, -1.9], [3.4, 4.2], [-.6, 5.0], [-3.6, 4.6], [1.6, 7.4], [-2.4, 8.0], [4.6, 7.6], [-4.4, .8], [4.0, .2], [2.6, -2.6], [-2.4, -2.2], [-5.6, 7.4], [.2, 10.4], [3.6, 11], [-3.6, 11.6], [6.0, 3.4], [.4, -4.6]].map(([dx, dz], i) => ({ x: 1.4 + dx, z: 244 + dz, w: rnd() * TAU, yaw: (rnd() - .5) * 1.7, i, s: .92 + .16 * rnd() }));
+  const extra = Array.from({ length: 84 }, (_, i) => ({ a: rnd() * TAU, r: 1.7 + 6.5 * rnd() ** 1.25, v: (rnd() < .5 ? -1 : 1) * (.16 + .13 * rnd()), h: rnd(), w: rnd() * TAU, s: .9 + .2 * rnd(), i }));
 
   // eggs: pearls of orange light between the stones of the nests nearest to him
   const NE = 260, eggs = ctx.swarm({ n: NE, radius: .01, dist: [3], order: ORD.SOLID, mat: ctx.mat({ swarm: true, vs: /*glsl*/`out vec3 P,N;flat out float sd;void main(){sd=iD.w;P=iA.xyz+position*iA.w;N=normal;gl_Position=proj(P);}`,
@@ -92,7 +92,7 @@ export function create(ctx) {
         p[0] = N.x + .06 * Math.sin(t * .7 + N.w); p[2] = N.z + .12 * Math.sin(t * .43 + N.w * 2); p[1] = g + .17 - .06 * dig + .02 * Math.sin(t * 1.1 + N.w); p[3] = lev; put(S, n++, p, Math.sin(N.yaw), -.06 * dig, Math.cos(N.yaw), N.s * .92, t * (dig > .3 ? 3.4 : 1.5) * TAU + N.w, .35 + 1.15 * dig, .10 * Math.sin(t * .6 + N.w), .96, hs(N.i, 5), 1.25 * dig);
         const a = N.w + .55 * Math.sin(t * .31 + N.w), qv = pulse3(c, 6.5, 8.5); p[0] = N.x + Math.cos(N.yaw) * (.42 - .16 * qv) * (N.i & 1 ? -1 : 1) + .10 * Math.sin(t * .5 + a); p[2] = N.z - .22 - Math.sin(N.yaw) * .4 * (N.i & 1 ? -1 : 1) + .25 * Math.sin(t * .37 + a) + .15 * qv; p[1] = Math.min(g + .27 + .03 * Math.sin(t * .8 + a), lev - .17); put(B, nb++, p, Math.sin(N.yaw + .12 * Math.sin(t * .5 + a)), 0, Math.cos(N.yaw), N.s, (t * 1.5 + .2 * Math.sin(t * .5)) * TAU + a, .42 + .5 * qv, .14 * Math.sin(t * .45 + a), 1, hs(N.i, 8), 0, 1, .5 * qv); }
       for (const f of extra) { const a = f.a + f.v * t / f.r * 1.6 + .3 * Math.sin(t * .21 + f.w), r = f.r + .7 * Math.sin(t * .27 + f.w * 2), x = 1.4 + r * Math.sin(a), z = 246.5 + r * 1.15 * Math.cos(a), g = ground(x, z), d = lev - g; if (d < .34) continue; let X = x, Z = z; const ex = x - E[0], ez = z - E[2], ed = Math.hypot(ex, ez); if (ed < 1.6) { const k = Math.sqrt(ed * ed * .5 + 1.28) / Math.max(ed, .05); X = E[0] + ex * k; Z = E[2] + ez * k; }
-        const s = Math.sign(f.v); p[0] = X; p[1] = g + .16 + (d - .32) * f.h * .8; p[2] = Z; p[3] = lev; put(f.i % 3 ? B : S, f.i % 3 ? nb++ : n++, p, Math.cos(a) * s, 0, -Math.sin(a) * s, f.s, (t * (1.5 + .4 * f.h) + f.h * 7) * TAU, .6, .22 * s, .97, f.h, 0); } }
+        const s = Math.sign(f.v); p[0] = X; p[1] = Math.min(g + .16 + (d - .32) * f.h * .95, lev - .15); p[2] = Z; p[3] = lev; put(f.i % 3 ? B : S, f.i % 3 ? nb++ : n++, p, Math.cos(a) * s, 0, -Math.sin(a) * s, f.s, (t * (1.5 + .4 * f.h) + f.h * 7) * TAU, .6, .22 * s, .97, f.h, 0); } }
     for (let i = n; i < S.n; i++) S.A[i * 4 + 3] = 0; for (let i = nb; i < B.n; i++) B.A[i * 4 + 3] = 0; if (n > S.n) console.warn('salmon', n); S.commit(cam); B.commit(cam); eggs.commit(cam); if (t < 105) for (const x of eggs.objects) x.visible = false;
   } };
 }
