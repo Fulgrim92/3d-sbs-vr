@@ -40,7 +40,7 @@ void main(){
   float under=id==4?step(R.y,0.):id==9?1.-q.w:step(dot(n,V),0.);
   if(id==2){c=vec3(.006,.005,.004);gl=.5;gRim=0.;}
   #if SP==0
-  else if(id==3){c=mix(vec3(.56,.52,.36),vec3(.36,.41,.37),smoothstep(.29,.25,z));gl=.35;}
+  else if(id==3){c=mix(vec3(.60,.49,.25),vec3(.40,.40,.27),smoothstep(.29,.25,z));gl=.35;}
   else{
     vec3 br=mix(vec3(.062,.040,.026),vec3(.085,.058,.038),h11(floor(z*60.)));float cut=.118+.010*sin(atan(M.y,abs(M.x))*3.);
     if(id==0){c=mix(br,vec3(.80,.78,.73),smoothstep(-.004,.004,-(M.y+.012))*smoothstep(cut+.002,cut-.002,z));c=mix(c,vec3(.15,.165,.15),max(smoothstep(.247,.253,z),smoothstep(.0115,.0085,length(vec2(z-.247,M.y-.024)))));}
