@@ -19,7 +19,7 @@ void main(){
   float R=kind<.5?(.010+.020*aJ.x*aJ.x)*sqrt(s)*(1.+.3*s):kind<1.5?(.03+.06*aJ.x)*sqrt(s)*(.7+1.1*T)*(1.+.25*s):(.14+.18*aJ.x)*s*(.5+1.2*sqrt(T));
   if(age<0.||age>life+1.){gl_Position=vec4(2,2,2,1);return;}
   vec3 e=eyeP()-p;float D=length(e);e/=D;f*=smoothstep(.45,1.3,D-R*(kind<.5?0.:.5));if(kind<.5){float m=max(R,pix(D)*.55);f*=min(1.,(R*R)/(m*m)*1.3);R=m;}
-  vec3 w=v*exp(-b*T)-up*9.81*q,x=nrm(cross(uU.xyz,e)),y=cross(e,x);float st=1.;if(kind<1.5){vec3 g=w-e*dot(w,e);float l=length(g);if(l>.2){y=g/l;x=cross(y,e);}st=1.+min(l*(kind<.5?.10:.12),1.4);}else{float o=aJ.z*6.28+T*(aJ.x-.5)*.8;vec3 z=x*cos(o)+y*sin(o);y=y*cos(o)-x*sin(o);x=z;}
+  vec3 w=v*exp(-b*T)-up*9.81*q,x=nrm(cross(vec3(.02,1,.03),e)),y=cross(e,x);float st=1.;if(kind<1.5){vec3 g=w-e*dot(w,e);float l=length(g);if(l>.2){y=g/l;x=cross(y,e);}st=1.+min(l*(kind<.5?.10:.12),1.4);}else{float o=aJ.z*6.28+T*(aJ.x-.5)*.8;vec3 z=x*cos(o)+y*sin(o);y=y*cos(o)-x*sin(o);x=z;}
   c=position.xy;P=p+(x*c.x+y*c.y*st)*R;k=vec4(kind,f*(kind<.5?.85:kind<1.5?.42:.16),aJ.z*31.+aH.x*7.,T);
   float m=max(dot(-e,L_SUN),0.);L=sunAt(p+vec3(0,9,0))*(.10+.16*sat(.5+.5*dot(e,L_SUN))+.55*pow(m,5.)+1.1*pow(m,40.))+ambient(vec3(0,1,0))*.27;gl_Position=proj(P);}`;
 const F = /*glsl*/`in vec2 c;flat in vec4 k;in vec3 P;flat in vec3 L;

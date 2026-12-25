@@ -84,7 +84,7 @@ export class Swimmer {
     const hl = 1 / Math.hypot(fx, fz + 1e-6), rx = fz * hl, rz = -fx * hl, turn = sx * rx + sz * rz, lift = sy * Math.hypot(fx, fz) - (sx * fx + sz * fz) * fy; let roll = cl(turn * this.bank * b / GR * 4, -1.1, 1.1) + (this.roll ? this.roll(t) : 0); for (const s of this.spin) roll += TAU * s[2] * ease(s[0], s[1], t);
     const c = Math.cos(roll), s = Math.sin(roll), vx1 = -fy * fx * hl, vy1 = 1 / hl, vz1 = -fy * fz * hl; face(R, k, fx, fy, fz, vx1 * c + rx * s, vy1 * c, vz1 * c + rz * s);
     const on = this.on(t), q = cl((t - w.a) * HZ, 0, this.n - 1.001), i = q | 0; A[k] = x; A[k + 1] = y; A[k + 2] = z; A[k + 3] = this.scale * (this.grow ? this.grow(t) : 1); C[k] = (this.F[i] + (this.F[i + 1] - this.F[i]) * (q - i)) % TAU; C[k + 1] = on; const r = this.L / Math.max(b, 1.5); C[k + 2] = cl(turn * r, -.8, .8); C[k + 3] = cl(lift * r * this.arch, -.7, .7) + (this.bend ? this.bend(t) : 0);
-    if (this.wet !== false) skin(x, y, z, t, D, k); this.d = Math.hypot(x - cam[0], y - cam[1], z - cam[2]);
+    if (this.wet !== false) { skin(x, y, z, t, D, k); if (this.glass && this.glass(t)) D[k] += 100; } this.d = Math.hypot(x - cam[0], y - cam[1], z - cam[2]);
   }
 }
 
@@ -93,14 +93,14 @@ export class Swimmer {
 // The skin of the wave (wave-water.js) is opaque where it glows, so whatever is in the water is painted just after it: blended by the metres of water and the mirror of
 // the surface in front of it, with its depth drawn forward to the skin, so that every nearer part of the wave still covers it
 export const AFTER = ORD.WATER - 1;
-const PLANE = /*glsl*/`vec3 plN(){float k=sqrt(max(1.-wD.y*wD.y,0.));return vec3(cos(wD.x)*k,sin(wD.x)*k,wD.y);}
+const PLANE = /*glsl*/`vec3 plN(){float k=sqrt(max(1.-wD.y*wD.y,0.));float a=wD.x>50.?wD.x-100.:wD.x;return vec3(cos(a)*k,sin(a)*k,wD.y);}
 // metres below the skin, and metres of water on the way to the eye
-vec2 sunk(vec3 P){vec3 n=plN();float d=wD.z-dot(n,P-iO),e=max(-(wD.z-dot(n,eyeP()-iO)),.25);return vec2(d,d>0.?distance(P,eyeP())*d/(d+e):0.);}
+vec2 sunk(vec3 P){vec3 n=plN();float d=wD.z-dot(n,P-iO);if(wD.x>50.)d=max(d,.06);float e=max(-(wD.z-dot(n,eyeP()-iO)),.25);return vec2(d,d>0.?distance(P,eyeP())*d/(d+e):0.);}
 `;
 export const wetVS = (vs) => { const i = vs.indexOf('void main(){'); return vs.slice(0, i) + 'flat out vec3 iO;flat out vec4 wD;' + PLANE + 'void main(){iO=iA.xyz;wD=iD;' + vs.slice(i + 12).replace('gl_Position=proj(P);', 'gl_Position=proj(P);if(WET<.5){vec2 k=sunk(P);if(k.x>-.3){float D=distance(P,eyeP());vec4 c=proj(mix(P,eyeP(),min((k.y*1.25+.22*smoothstep(-.3,.05,k.x))/D,.9)));gl_Position.z=c.z/c.w*gl_Position.w;}}'); };
 export const wetFS = (fs) => { const i = fs.lastIndexOf('void main(){'), j = fs.lastIndexOf('}'), up = (s) => s.replace(/\bwUp\b/g, 'kUp').replace(/t\.rgb/g, 'vec3(1)'); return up(fs.slice(0, i)) + 'flat in vec3 iO;flat in vec4 wD;vec3 kUp=vec3(0);' + PLANE + /*glsl*/`void main(){vec2 wK2=sunk(P);if(WET>.5)kUp=wUp;else{gTop=P.y+wK2.x;gIn=wK2.y;kUp=wK2.x>0.?wUp*exp(-wK2.x*.3):vec3(.10,.13,.17);}
 ` + up(fs.slice(i + 12, j)) + /*glsl*/`
-  if(WET<.5&&wK2.x>0.){vec3 n=plN();float w=1.-smoothstep(.35,.9,n.y),f=pow(1.-max(dot(n,nrm(eyeP()-P)),0.),5.);o.rgb*=mix(1.,.55,w);o*=(1.-f)*exp(-gIn*mix(.10,.42,w));}else o.a=1.;}`; };
+  if(WET<.5&&wK2.x>0.){vec3 n=plN();float w=1.-smoothstep(.35,.9,n.y),f=pow(1.-max(dot(n,nrm(eyeP()-P)),0.),5.);float nv=max(dot(n,nrm(eyeP()-P)),0.);o.rgb*=mix(vec3(1),vec3(.26,.66,.64),w);o*=(1.-f)*mix(.86*smoothstep(.04,.42,nv)*exp(-gIn*.30),exp(-gIn*.62),w);}else o.a=1.;}`; };
 export const deepen = (m) => { m.depthWrite = true; return m; };
 export function borrow(ctx, want, jobs) { // want = { whale | dolphin | manta | turtle: { n, dist, cap, fs(text) } }
   const R = { whale: [1, 8.6], dolphin: [1, 1.2], manta: [0, 2.1], turtle: [0, .95] }, out = {};
