@@ -1,6 +1,6 @@
 // The Pacific salmon as a body: bright silver from the sea, and in its wedding dress, red with a green head and hooked jaws.
 // Modelled with the fish kit of ocean/school.js (veil, anatomy: a body from key rows, fins that follow its outline). All numbers are fractions of the length.
-// Lengths used: chum and sockeye .55 to .75 m, chinook to 1 m (field guides); outlines by eye after photographs of Oncorhynchus nerka and O. keta (estimates).
+// Lengths used: chum and sockeye .55 to .75 m, chinook to 1 m (field guides); outlines and colours of the red fish measured by eye on photographs of Oncorhynchus nerka (US Fish & Wildlife Service, Commons), so estimates.
 //   part ids: 0 body, 1 tail, 2 back fin, 3 breast fin, 4 eye, 5 anal fin, 6 belly fin, 7 fat fin, 8/10 teeth, 9 lower jaw (hooked males only)
 //   iC as everywhere; iD = ripeness 0 sea .. 1 river (how far the red has come), height of the water there, light or dark 0..2, seed
 import { loft, ball, mirror, merge, place, curve, path, sheet, n } from '../ocean/mesh.js';
@@ -28,8 +28,8 @@ export function anatomy(L, rows, k, { to = .86, seg = [34, 18], nose = .05, tail
     geo() { return merge(P); } };
 }
 const SEA = [[0, .008, -.004, -.024], [.02, .018, .012, -.036], [.05, .028, .027, -.050], [.09, .038, .044, -.064], [.15, .047, .067, -.084], [.25, .055, .094, -.106], [.38, .058, .108, -.121], [.50, .054, .102, -.114], [.62, .044, .081, -.089], [.73, .031, .057, -.059], [.82, .020, .042, -.040], [.88, .014, .038, -.036], [.915, .008, .045, -.043]];
-// the buck: the head a quarter of the length, a long snout that bends down over the lower jaw, a dip at the nape, then the hump, highest before the back fin; a deep body, flat like a board
-const BUCK = [[0, .008, -.043, -.067], [.020, .015, -.017, -.054], [.050, .023, .006, -.042], [.090, .032, .027, -.041], [.130, .040, .046, -.048], [.165, .046, .061, -.066], [.200, .050, .077, -.092], [.240, .054, .108, -.110], [.295, .056, .150, -.121], [.360, .057, .172, -.129], [.440, .055, .164, -.129], [.540, .048, .136, -.116], [.640, .038, .091, -.087], [.740, .027, .058, -.058], [.820, .018, .042, -.041], [.880, .013, .038, -.037], [.915, .008, .045, -.043]];
+// the buck: the head a quarter of the length, a long snout that bends down over the lower jaw, a hump that rises evenly from the nape and is highest before the back fin; a deep body, flat like a board
+const BUCK = [[0, .008, -.043, -.067], [.020, .015, -.017, -.054], [.050, .023, .006, -.042], [.090, .032, .027, -.041], [.130, .040, .046, -.048], [.165, .046, .061, -.066], [.200, .050, .084, -.092], [.240, .054, .110, -.110], [.295, .056, .139, -.121], [.360, .057, .157, -.129], [.440, .055, .160, -.129], [.540, .048, .138, -.116], [.640, .038, .094, -.087], [.740, .027, .058, -.058], [.820, .018, .042, -.041], [.880, .013, .038, -.037], [.915, .008, .045, -.043]];
 const GILL = [.188, .232], JAW = [[.004, .008, -.047, -.064], [.018, .014, -.053, -.074], [.050, .021, -.052, -.080], [.100, .030, -.047, -.086], [.155, .038, -.050, -.093], [.205, .040, -.066, -.092]];
 export function salmon(k, buck) {
   const a = anatomy(LEN, buck ? BUCK : SEA, k, { gill: GILL[buck ? 1 : 0], to: .915, nose: buck ? .025 : .03, tail: .02, seg: [44, 22] }), P = a.P;
@@ -59,11 +59,11 @@ float px;
 float line(float d,float w){float a=px/LL;return 1.-smoothstep(w,w+max(a,w*.5),abs(d));}
 void main(){
   gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),s=q.x,y=M.y,rip=t.x,gl=.62,tl=.06;px=pix(D);vec3 em=vec3(0);vec3 off=vec3(t.w*7.,t.w*3.,0.);
-  vec4 a=noid(M+off,2.2,D/LL),b=noid(M+off,9.,D/LL),g=noid(M*vec3(1.,1.,.6)+off,34.,D/LL);
-  if(id==4){vec2 e=(vec2(y,.5-M.z)-EYE.xy)/EYE.z;float r=length(e);gl=1.;c=mix(vec3(.003),mix(vec3(.36,.35,.27),vec3(.19,.145,.060),rip)*(.6+.5*sat(e.x*.5+.5)),smoothstep(.56,.66,r));c=mix(c,vec3(.03),smoothstep(.84,1.,r));}
+  vec4 a=noid(M+off,2.2,D/LL),b=noid(M+off,9.,D/LL),g=vec4(.5);if(px<.016*LL)g=noid(M*vec3(1.,1.,.6)+off,34.,D/LL); // pores: only where they can be seen
+  if(id==4){vec2 e=(vec2(y,.5-M.z)-EYE.xy)/EYE.z;float r=length(e);gl=1.;c=mix(vec3(.003),mix(vec3(.36,.35,.27),vec3(.31,.26,.14),rip)*(.6+.5*sat(e.x*.5+.5)),smoothstep(.56,.66,r));c=mix(c,vec3(.03),smoothstep(.84,1.,r));}
   else{
     // scales in rows; they tilt the light a little and fade before they get finer than a pixel
-    vec2 u=vec2(s,y)*62.;u.x+=.5*mod(floor(u.y),2.);vec2 k=fract(u)-.5;float w=(1.-smoothstep(.08,.45,px/LL*62.))*float(id==0)*smoothstep(.19,.24,s),sc=length(k+vec2(.22,0.))*1.5;w*=1.-.72*smoothstep(.3,.9,rip);n=nrm(n+w*.10*(vec3(0.,k.y,-k.x)+(h11(dot(floor(u),vec2(1.,57.)))-.5)*.5));
+    vec2 u=vec2(s,y)*62.;u.x+=.5*mod(floor(u.y),2.);vec2 k=fract(u)-.5;float w=(1.-smoothstep(.08,.45,px/LL*62.))*float(id==0)*smoothstep(.19,.24,s),sc=length(k+vec2(.22,0.))*1.5;w*=1.-.50*smoothstep(.3,.9,rip);n=nrm(n+w*.10*(vec3(0.,k.y,-k.x)+(h11(dot(floor(u),vec2(1.,57.)))-.5)*.5));
     float an=q.y,back=smoothstep(.10,.62,an+(a.r-.5)*.35);
     // from the sea: blue-green back with fine dark specks (nerka has no large spots), flanks like a mirror, white belly
     vec3 sea=mix(mix(vec3(.62,.64,.64),vec3(.42,.47,.48),smoothstep(-.6,.1,an)),mix(vec3(.030,.075,.095),vec3(.060,.110,.105),a.b),back);
@@ -71,9 +71,11 @@ void main(){
     sea*=1.-.45*sp;
     // in the river: a dull brick red under a dark back, olive head with a pale jaw (nerka); no two alike: crimson, brick or dusky; blotched, the scales sunk into thick skin. Does are darker, with olive left on the back
     float hue=h11(t.w*77.),old=h11(t.w*31.+2.),blot=.5*a.r+.3*b.g+.2*g.r;
-    vec3 red=mix(vec3(.205,.047,.030),vec3(.165,.030,.027),hue)*(BUCK==1?1.:.80);red=mix(red,vec3(.250,.115,.075),smoothstep(-.45,-.95,an)*.75);
-    red=mix(red,BUCK==1?vec3(.062,.020,.015):vec3(.060,.045,.022),smoothstep(-.10,.85,an+(blot-.5)*.9)*(BUCK==1?.80:.92));red*=.58+.84*blot;red=mix(red,vec3(dot(red,vec3(.45,.4,.15))),.10+.20*old);
-    vec3 grn=mix(vec3(.115,.130,.066),vec3(.040,.052,.027),smoothstep(-.25,.55,an+(b.r-.5)*.5))*(.65+.7*blot);grn=mix(grn,vec3(.36,.35,.27),smoothstep(-.30,-.75,an)*(BUCK==1?.75:.55));
+    vec3 red=mix(vec3(.280,.066,.042),vec3(.245,.049,.047),hue)*(BUCK==1?1.:.86);red=mix(red,BUCK==1?vec3(.235,.120,.095):vec3(.300,.265,.225),smoothstep(-.42,-.92,an)*.75);
+    red=mix(red,BUCK==1?vec3(.062,.020,.015):vec3(.060,.045,.022),smoothstep(.05,.95,an+(blot-.5)*.9)*(BUCK==1?.62:.66));red*=.60+.80*blot;
+    // dusky smudges across the flank, dark freckles along the back
+    red*=1.-.30*smoothstep(.44,.84,noid(vec3(s*3.2,y*.55,0.)+off,2.2,D/LL).g)*smoothstep(-.8,.0,an);red*=1.-.6*sp*step(.72,h.z);red=mix(red,vec3(dot(red,vec3(.45,.4,.15))),.10+.20*old);
+    vec3 grn=mix(vec3(.145,.148,.098),vec3(.042,.050,.034),smoothstep(-.25,.55,an+(b.r-.5)*.5))*(.65+.7*blot);grn=mix(grn,vec3(.40,.40,.34),smoothstep(-.22,-.62,an)*.8);
     float hd=smoothstep(GILL-.012,GILL+.014,s-.030*(1.-2.*an*an)+(b.b-.5)*.022+.02*smoothstep(.4,1.,an));vec3 riv=mix(grn,red,hd);
     // worn skin: pale scars and a little white fungus on the old ones, most on the edges of the back and the tail root
     float wear=smoothstep(.58,.80,a.g*.62+g.g*.26+.09*smoothstep(.62,.9,s)+.05*smoothstep(.5,.9,an));riv=mix(riv,vec3(.30,.26,.21),wear*step(.55,old)*.42);
@@ -95,12 +97,12 @@ void main(){
         // wrinkles and pores of the skin tilt the light
         float dt=(1.-smoothstep(.004,.016,px/LL))*smoothstep(.3,.9,rip);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.30*dt);c*=1.+(g.a-.5)*.5*dt;
       }
-      if(id==9){c=mix(riv,vec3(.40,.38,.31),.35+.35*b.g);c=mix(c,vec3(.20,.105,.085),smoothstep(.55,.85,an)*.9);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.25);}
+      if(id==9){c=mix(riv,vec3(.44,.43,.37),.50+.35*b.g);c=mix(c,vec3(.20,.105,.085),smoothstep(.55,.85,an)*.9);n=nrm(n+(vec3(g.r,g.g,g.b)-.5)*.25);}
       gl=mix(gl,.34,smoothstep(.4,.95,rip));
     }else if(id==8||id==10){c=vec3(.56,.52,.40);}
-    else{float r=smoothstep(.18,.55,px/(.10*LL)*46.*.16),ry=q.y*46.*(id==1?1.5:1.);c=id==1||id==2||id==7?mix(mix(vec3(.10,.125,.12),vec3(.20,.225,.215),q.w),half1,step(.02,rip)*.8):mix(vec3(.42,.44,.42),vec3(.26,.26,.20),rip);
-      // ripe: back, fat, anal and belly fins dusky red, tail and breast fins olive brown; edges worn pale
-      vec3 fr=id==1||id==3?vec3(.085,.075,.045):mix(vec3(.170,.040,.030),vec3(.080,.045,.030),q.w*.8);if(id==1)fr=mix(red*.8,fr,smoothstep(.0,.30,q.w));fr*=.6+.8*b.g;
+    else{float r=smoothstep(.18,.55,px/(.10*LL)*46.*.16),ry=q.y*46.*(id==1?1.5:1.);c=id==1||id==2||id==7?mix(mix(vec3(.065,.080,.083),vec3(.135,.155,.155),q.w),half1,step(.02,rip)*.8):mix(vec3(.42,.44,.42),vec3(.26,.26,.20),rip);
+      // ripe: back, fat, anal and belly fins dusky red, tail straw to olive, breast fins slate; edges worn pale
+      vec3 fr=id==1?vec3(.215,.180,.105):id==3?vec3(.075,.078,.070):mix(vec3(.215,.062,.046),vec3(.120,.070,.050),q.w*.8);if(id==1)fr=mix(red,fr,smoothstep(.0,.45,q.w+(b.r-.5)*.3));fr*=.6+.8*b.g;
       c=mix(c,fr,smoothstep(.6,1.,rip));c=mix(c,vec3(.30,.26,.21),smoothstep(.93,1.,q.w+(g.r-.5)*.16)*smoothstep(.7,1.,rip)*.6*old);
       c*=mix(.60+.50*pow(sat(.5+.5*sin(ry)),1.5),.9,r);tl=.45;gl=.35;n=facing(n,V);gRim=.8;em=mirrorOf(P,reflect(-V,n))*mir*.10;}
     c*=t.z;em*=t.z;
