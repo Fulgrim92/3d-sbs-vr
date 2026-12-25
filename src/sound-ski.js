@@ -13,7 +13,7 @@ import { TAU, R, up, smooth, lin, ping, ring, noise, svf, add, fresh, finish, BA
 const { sin, exp, min, max, abs, hypot, round } = Math;
 
 // whom he meets, in seconds since the start: as in the header of ski/life-cast.js
-export const MEET = { eagle: [4, 13], ibex: [25.6, 38], clash: 41.35, pigeons: [41, 54], deer: [79.8, 90], wolves: [86, 99], flight: [106, 128], swans: [131, 146], circling: [142, 156] };
+export const MEET = { eagle: [4, 13], ibex: [25.6, 38], clash: 40.75, pigeons: [41, 54], deer: [79.8, 90], wolves: [86, 99], flight: [106, 128], swans: [131, 146], circling: [142, 156] };
 
 const howl = (keys, breaks = 0) => [1, 7, function* (x, y, r) { // a throat: six partials that follow one line, a little breath, a slow tremble once the note stands
   const N = x.length, b = fresh(x), e = keys[keys.length - 1][0]; let p = 0, j = 0;
