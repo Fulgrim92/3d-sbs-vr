@@ -34,7 +34,7 @@ const GILL = [.188, .232], JAW = [[.004, .008, -.047, -.064], [.018, .014, -.053
 export function salmon(k, buck) {
   const a = anatomy(LEN, buck ? BUCK : SEA, k, { gill: GILL[buck ? 1 : 0], to: .915, nose: buck ? .025 : .03, tail: .02, seg: [44, 22] }), P = a.P;
   a.ridge(1, .41, .535, [[0, .006, .008], [.12, .062, .018], [.3, .072, .030], [.7, .046, .045], [1, .014, .032]], 2, [4, 10]);
-  a.ridge(1, .735, .752, [[0, .006, .012], [.4, .024, .030], [.8, .024, .040], [1, .008, .034]], 7, [2, 4]);
+  const F = buck ? 1.35 : 1; a.ridge(1, .735, .752 + (buck ? .006 : 0), [[0, .006, .012], [.4, .024 * F, .030 * F], [.8, .024 * F, .040 * F], [1, .008, .034 * F]], 7, [2, 4]); // the fat fin grows with the hump, in bucks only
   a.ridge(-1, .67, .765, [[0, .006, .008], [.15, .058, .020], [.35, .062, .032], [.8, .034, .040], [1, .010, .026]], 5, [4, 9]);
   a.tail([[.042, .872], [.02, .890], [0, .895], [-.02, .890], [-.041, .872]], [[.122, 1.0], [.100, .990], [.050, .966], [0, .957], [-.050, .966], [-.100, .990], [-.122, 1.0]], [6, 14]);
   a.pair(3, buck ? [.041, -.082, .252] : [.040, -.066, .208], [[.017, 0], [-.004, .004]], [[-.002, .125], [-.022, .122], [-.032, .060]], [4, 6], .42, .55);
@@ -76,7 +76,7 @@ void main(){
     vec3 grn=mix(vec3(.115,.130,.066),vec3(.040,.052,.027),smoothstep(-.25,.55,an+(b.r-.5)*.5))*(.65+.7*blot);grn=mix(grn,vec3(.36,.35,.27),smoothstep(-.30,-.75,an)*(BUCK==1?.75:.55));
     float hd=smoothstep(GILL-.012,GILL+.014,s-.030*(1.-2.*an*an)+(b.b-.5)*.022+.02*smoothstep(.4,1.,an));vec3 riv=mix(grn,red,hd);
     // worn skin: pale scars and a little white fungus on the old ones, most on the edges of the back and the tail root
-    float wear=smoothstep(.60,.72,a.g*.62+g.g*.26+.09*smoothstep(.62,.9,s)+.05*smoothstep(.5,.9,an));riv=mix(riv,vec3(.30,.26,.21),wear*step(.55,old)*.50);
+    float wear=smoothstep(.58,.80,a.g*.62+g.g*.26+.09*smoothstep(.62,.9,s)+.05*smoothstep(.5,.9,an));riv=mix(riv,vec3(.30,.26,.21),wear*step(.55,old)*.42);
     // half way there: the silver has gone dull, rose brown flanks under an olive back
     vec3 half1=mix(mix(vec3(.235,.150,.115),vec3(.185,.090,.066),smoothstep(-.7,.1,an)),vec3(.072,.076,.048),smoothstep(.0,.62,an+(a.r-.5)*.5))*(.68+.64*blot);half1=mix(half1,mix(vec3(.24,.235,.17),vec3(.070,.082,.048),smoothstep(-.35,.4,an)),1.-hd);
     c=rip<.5?mix(sea,half1,smoothstep(.0,.5,rip+(a.g-.5)*.3*step(.02,rip))):mix(half1,riv,smoothstep(.5,.95,rip));
