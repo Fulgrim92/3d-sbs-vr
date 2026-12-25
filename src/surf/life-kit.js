@@ -1,6 +1,6 @@
 // Tools for the animals of The Wave. Every animal is a pure function of the seconds since arrival: its way is worked out once while loading and kept as a
 // table, and place, heading, bend, bank and tail beat are read from it. So nothing slides, and a film that starts in the middle shows the same as one from the start.
-import { rng } from '../ocean/core.js';
+import { ORD, rng } from '../ocean/core.js';
 import { create as giants } from '../ocean/giants.js';
 import { sect, NF, NW, NC, CORE, rest } from './wave-shape.js';
 import { shape, surface, shore, ride } from './ride.js';
@@ -8,7 +8,7 @@ import { shape, surface, shore, ride } from './ride.js';
 export const TAU = Math.PI * 2, GR = 9.81, cl = (x, a, b) => (x < a ? a : x > b ? b : x), ease = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // smooth curve through [time, a, b, ...] marks (Catmull-Rom with uneven times, ends held)
 export function keys(K) {
-  const n = K.length, m = K[0].length, D = K.map((k, i) => k.map((_, c) => { const a = K[Math.max(0, i - 1)], b = K[Math.min(n - 1, i + 1)]; return i && i < n - 1 ? (b[c] - a[c]) / (b[0] - a[0]) : 0; }));
+  const n = K.length, m = K[0].length, D = K.map((k, i) => k.map((_, c) => { const a = K[Math.max(0, i - 1)], b = K[Math.min(n - 1, i + 1)]; return (b[c] - a[c]) / (b[0] - a[0]); }));
   return (t, o = []) => { if (t <= K[0][0]) { for (let c = 1; c < m; c++) o[c - 1] = K[0][c]; return o; } if (t >= K[n - 1][0]) { for (let c = 1; c < m; c++) o[c - 1] = K[n - 1][c]; return o; }
     let i = 0; while (t > K[i + 1][0]) i++; const T = K[i + 1][0] - K[i][0], u = (t - K[i][0]) / T, v = u * u, w = v * u; for (let c = 1; c < m; c++) o[c - 1] = K[i][c] * (1 - 3 * v + 2 * w) + K[i + 1][c] * (3 * v - 2 * w) + T * (D[i][c] * (w - 2 * v + u) + D[i + 1][c] * (w - v)); return o; };
 }
@@ -39,14 +39,15 @@ export function skin(x, y, z, t, O, k) {
 // ---- ways
 const HZ = 40;
 export class Way {
-  constructor(a, b, fn) { this.a = a; this.b = b; const n = this.n = Math.ceil((b - a) * HZ) + 1, P = this.P = new Float32Array(n * 3), o = [0, 0, 0]; for (let i = 0; i < n; i++) { fn(a + i / HZ, o); P[i * 3] = o[0]; P[i * 3 + 1] = o[1]; P[i * 3 + 2] = o[2]; } }
+  constructor(a, b, fn, blur = 0) { this.a = a; this.b = b; const n = this.n = Math.ceil((b - a) * HZ) + 1, P = this.P = new Float32Array(n * 3), o = [0, 0, 0]; for (let i = 0; i < n; i++) { fn(a + i / HZ, o); P[i * 3] = o[0]; P[i * 3 + 1] = o[1]; P[i * 3 + 2] = o[2]; }
+    for (let pass = 0; pass < 3 && blur; pass++) { const h = Math.round(blur * HZ), R = P.slice(); for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) { let s = 0, w = Math.min(h, i, n - 1 - i); for (let j = -w; j <= w; j++) s += R[(i + j) * 3 + k]; P[i * 3 + k] = s / (2 * w + 1); } } }
   at(t, o) { const n = this.n, x = cl((t - this.a) * HZ, 0, n - 1.001), i = x | 0, f = x - i, P = this.P, a = Math.max(0, i - 1) * 3, b = i * 3, c = (i + 1) * 3, d = Math.min(n - 1, i + 2) * 3; for (let k = 0; k < 3; k++) { const A = P[a + k], B = P[b + k], C = P[c + k], D = P[d + k]; o[k] = B + .5 * f * (C - A + f * (2 * A - 5 * B + 4 * C - D + f * (3 * (B - C) + D - A))); } return o; }
 }
 // a way in the water with leaps in it. leaps: { t: [out, in], a: [x, dz], b: [x, dz], w: seconds to get ready, w2: seconds to settle }, dz counted from the surfer.
 // In the air it is an exact throw: constant speed along, 9.81 m/s2 down. Before and after a cubic joins it to the swimming without a kink
 export function leaping(fn, leaps, splash, size = 1) {
   for (const L of leaps) { const [t0, t1] = L.t, T = t1 - t0, A = L.A = [L.a[0], 0, eye(t0)[2] + L.a[1]], B = L.B = [L.b[0], 0, eye(t1)[2] + L.b[1]]; A[1] = surface(A[0], A[2], t0) - .1; B[1] = surface(B[0], B[2], t1) - .1;
-    const V = L.V = [(B[0] - A[0]) / T, (B[1] - A[1]) / T + GR * T / 2, (B[2] - A[2]) / T]; L.V1 = [V[0], V[1] - GR * T, V[2]]; L.w = L.w || .8; L.w2 = L.w2 || 1;
+    const V = L.V = [(B[0] - A[0]) / T, (B[1] - A[1]) / T + GR * T / 2, (B[2] - A[2]) / T]; L.V1 = [V[0], V[1] - GR * T, V[2]]; L.w = L.w || .9; L.w2 = L.w2 || 1;
     if (splash) { splash.push({ t: t0 - .04, P: A, V, size: size * .55 }, { t: t1 - .03, P: B, V: L.V1, size }); } }
   const a = [0, 0, 0], b = [0, 0, 0], mixin = (p0, v0, p1, v1, T, u, o) => { const v = u * u, w = v * u; for (let k = 0; k < 3; k++) o[k] = p0[k] * (1 - 3 * v + 2 * w) + p1[k] * (3 * v - 2 * w) + T * (v0[k] * (w - 2 * v + u) + v1[k] * (w - v)); }, vel = (t) => { fn(t - .05, a); fn(t + .05, b); return [(b[0] - a[0]) * 10, (b[1] - a[1]) * 10, (b[2] - a[2]) * 10]; };
   return (t, o) => {
@@ -76,7 +77,7 @@ export class Swimmer {
   hide() { this.swarm.A[this.i * 4 + 3] = 0; this.d = 99; }
   update(t, cam) {
     const w = this.way, { A, Q: R, C, D } = this.swarm, k = this.i * 4; if (t < w.a || t > w.b) return this.hide();
-    const h = .07, dr = this.drift * drift(t); w.at(t - h * 2, p0); w.at(t, p1); w.at(t + h * 2, p2); const x = p1[0], y = p1[1], z = p1[2], e = 1 / (2 * h);
+    const h = .07, dr = (this.lean ? this.lean(t) : this.drift) * drift(t); w.at(t - h * 2, p0); w.at(t, p1); w.at(t + h * 2, p2); const x = p1[0], y = p1[1], z = p1[2], e = 1 / (2 * h);
     let vx = (p1[0] - p0[0]) * e + dr, vy = (p1[1] - p0[1]) * e, vz = (p1[2] - p0[2]) * e, wx = (p2[0] - p1[0]) * e + dr, wy = (p2[1] - p1[1]) * e, wz = (p2[2] - p1[2]) * e; const a = Math.hypot(vx, vy, vz) + 1e-4, b = Math.hypot(wx, wy, wz) + 1e-4; let fx = vx / a + wx / b, fy = vy / a + wy / b, fz = vz / a + wz / b; const l = 1 / (Math.hypot(fx, fy, fz) + 1e-6); fx *= l; fy *= l; fz *= l;
     let sx = (wx / b - vx / a) * e, sy = (wy / b - vy / a) * e, sz = (wz / b - vz / a) * e; // how the heading turns, per second
     if (this.aim) { const r = this.aim(t); fx = r[0]; fy = r[1]; fz = r[2]; sx = sy = sz = 0; }
@@ -88,12 +89,19 @@ export class Swimmer {
 }
 
 // ---- the animals of the ocean scenes, borrowed: their shapes and skins are caught while giants.js sets up its own scenes, which are never shown
-// The water line is a plane laid along the skin of the sea next to the animal: iD = angle and tilt of its normal, depth of the middle of the body, seed
-export const WET = /*glsl*/`flat in vec3 iO;flat in vec4 wD;vec3 kUp=vec3(0);
-void wet(vec3 P){if(WET>.5){kUp=wUp;return;}float k=sqrt(max(1.-wD.y*wD.y,0.));vec3 n=vec3(cos(wD.x)*k,sin(wD.x)*k,wD.y);float d=wD.z-dot(n,P-iO),e=max(-(wD.z-dot(n,eyeP()-iO)),.25);
-  gTop=P.y+d;gIn=d>0.?distance(P,eyeP())*d/(d+e):0.;kUp=d>0.?wUp*exp(-d*.3):vec3(.10,.13,.17);}
+// The water line is a plane laid along the skin of the sea next to the animal: iD = angle and tilt of its normal, depth of the middle of the body, seed.
+// The skin of the wave (wave-water.js) is opaque where it glows, so whatever is in the water is painted just after it: blended by the metres of water and the mirror of
+// the surface in front of it, with its depth drawn forward to the skin, so that every nearer part of the wave still covers it
+export const AFTER = ORD.WATER - 1;
+const PLANE = /*glsl*/`vec3 plN(){float k=sqrt(max(1.-wD.y*wD.y,0.));return vec3(cos(wD.x)*k,sin(wD.x)*k,wD.y);}
+// metres below the skin, and metres of water on the way to the eye
+vec2 sunk(vec3 P){vec3 n=plN();float d=wD.z-dot(n,P-iO),e=max(-(wD.z-dot(n,eyeP()-iO)),.25);return vec2(d,d>0.?distance(P,eyeP())*d/(d+e):0.);}
 `;
-export const wetVS = (vs) => vs.replace('void main(){', 'flat out vec3 iO;flat out vec4 wD;void main(){iO=iA.xyz;wD=iD;'), wetFS = (fs) => { const i = fs.lastIndexOf('void main(){'); return fs.slice(0, i).replace(/\bwUp\b/g, 'kUp') + WET + 'void main(){wet(P);' + fs.slice(i + 12).replace(/\bwUp\b/g, 'kUp').replace(/t\.rgb/g, 'vec3(1)'); };
+export const wetVS = (vs) => { const i = vs.indexOf('void main(){'); return vs.slice(0, i) + 'flat out vec3 iO;flat out vec4 wD;' + PLANE + 'void main(){iO=iA.xyz;wD=iD;' + vs.slice(i + 12).replace('gl_Position=proj(P);', 'gl_Position=proj(P);if(WET<.5){vec2 k=sunk(P);if(k.x>-.3){float D=distance(P,eyeP());vec4 c=proj(mix(P,eyeP(),min((k.y*1.25+.22*smoothstep(-.3,.05,k.x))/D,.9)));gl_Position.z=c.z/c.w*gl_Position.w;}}'); };
+export const wetFS = (fs) => { const i = fs.lastIndexOf('void main(){'), j = fs.lastIndexOf('}'), up = (s) => s.replace(/\bwUp\b/g, 'kUp').replace(/t\.rgb/g, 'vec3(1)'); return up(fs.slice(0, i)) + 'flat in vec3 iO;flat in vec4 wD;vec3 kUp=vec3(0);' + PLANE + /*glsl*/`void main(){vec2 wK2=sunk(P);if(WET>.5)kUp=wUp;else{gTop=P.y+wK2.x;gIn=wK2.y;kUp=wK2.x>0.?wUp*exp(-wK2.x*.3):vec3(.10,.13,.17);}
+` + up(fs.slice(i + 12, j)) + /*glsl*/`
+  if(WET<.5&&wK2.x>0.){vec3 n=plN();float w=1.-smoothstep(.35,.9,n.y),f=pow(1.-max(dot(n,nrm(eyeP()-P)),0.),5.);o.rgb*=mix(1.,.55,w);o*=(1.-f)*exp(-gIn*mix(.10,.42,w));}else o.a=1.;}`; };
+export const deepen = (m) => { m.depthWrite = true; return m; };
 export function borrow(ctx, want, jobs) { // want = { whale | dolphin | manta | turtle: { n, dist, cap, fs(text) } }
   const R = { whale: [1, 8.6], dolphin: [1, 1.2], manta: [0, 2.1], turtle: [0, .95] }, out = {};
   for (const dive of [0, 1]) {
@@ -101,7 +109,7 @@ export function borrow(ctx, want, jobs) { // want = { whale | dolphin | manta | 
     const got = [], rnd = rng(77 + dive), fake = { dive, seed: 1, quality: 1, rnd, range: (a, b) => a + (b - a) * rnd(), shy: 0, ground: null, surf: 8, nSolids: 0, solids: new Float32Array(1024), addSolid() { fake.nSolids++; }, water: { sun: new Float32Array(3), uniforms: {} }, empty: () => ({}), mat: (o) => ({ ...o }), mesh: () => ({ material: {}, geometry: {} }),
       swarm(o) { const n = o.n, s = { o, objects: [], A: new Float32Array(n * 4), Q: new Float32Array(n * 4), C: new Float32Array(n * 4), D: new Float32Array(n * 4), setGeo(g) { s.geo = g; }, commit() {} }; got.push(s); return s; } };
     const g = giants(fake); jobs.push(...g.jobs);
-    for (const n of names) { const s = got.find((s) => s.o.radius == R[n][1]), o = want[n], m = s.o.mat, sw = out[n] = ctx.swarm({ n: o.n, radius: s.o.radius, dist: o.dist || s.o.dist, cap: o.cap || [], mat: ctx.mat({ ...m, vs: wetVS(m.vs), fs: (o.fs || ((x) => x))(wetFS(m.fs)) }) }); sw.A.fill(0); sw.G = m.uniforms && m.uniforms.G && m.uniforms.G.value; jobs.push(() => sw.setGeo(s.geo)); }
+    for (const n of names) { const s = got.find((s) => s.o.radius == R[n][1]), o = want[n], m = s.o.mat, sw = out[n] = ctx.swarm({ n: o.n, radius: s.o.radius, dist: o.dist || s.o.dist, cap: o.cap || [], order: AFTER, mat: deepen(ctx.mat({ ...m, blend: 'mix', vs: wetVS(m.vs), fs: (o.fs || ((x) => x))(wetFS(m.fs)) })) }); sw.A.fill(0); sw.G = m.uniforms && m.uniforms.G && m.uniforms.G.value; jobs.push(() => sw.setGeo(s.geo)); }
   }
   return out;
 }
