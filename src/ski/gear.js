@@ -17,7 +17,7 @@ const F = /*glsl*/`in vec3 P,N,c,q;in float g;
 void main(){vec3 V=normalize(eyeP()-P),n=normalize(N);float cloth=step(g,.3),D=length(eyeP()-P);
   vec3 w=noid(q,1.3,D).rgb-.5,f=noid(q,9.,D).rgb-.5;n=normalize(n+(w*.55+f*.30)*cloth+f*.05);
   // powder that settled on it
-  float s=smoothstep(.56,.80,noid(q,2.3,D).r*.75+noid(q,9.,D).g*.35+.28*n.y-.16-.05*cloth)*.8;
+  float s=smoothstep(.60,.72,noid(q,3.1,D).r*.70+noid(q,13.,D).g*.42+.22*n.y-.20-.03*cloth)*.8;
   gWrap=.12*cloth+.2*s;gAO=.55+.45*sat(n.y+.6);gRim=.5;
   o=vec4(shade(mix(c*(1.+w.x*.5*cloth),vec3(.80,.83,.87),s),P,n,V,mix(g>.3?g:g*.6,.1,s),0.,vec3(0)),1);}`;
 
@@ -64,9 +64,9 @@ function build() {
     // shin with its gaiter, knee, thigh
     P.push(sleeve(SHIN[i], [[-.09, .070, .085], [-.02, .083, .095], [.03, .078, .086], [.22, .073, .080], [.38, .077, .086], [.50, .070, .074]].map((k) => [k[0] + .09, k[1], k[2]]), 44, (x, y, z) => [...(z < .018 ? DARK : PANTS), .12], .12, .035, [.012, .09]));
     P.push(sleeve(THIGH[i], [[0, .074, .078], [.10, .086, .090], [.30, .100, .104], [.52, .115, .120]], 44, PANTS, .12, .030, [.08, .10]));
-    P.push(sleeve(FORE[i], [[0, .050, .054], [.07, .060, .064], [.18, .056, .059], [.245, .053, .054], [.275, .052, .053]], 36, (x, y, z) => [...(z > .25 ? DARK : MUSTARD), .12], .12, .045, [.05, .02]));
+    P.push(sleeve(FORE[i], [[0, .048, .052], [.07, .056, .060], [.18, .052, .055], [.245, .050, .051], [.275, .049, .050]], 52, (x, y, z) => [...(z > .25 || y < -.022 + .1 * (z - .12) ? NAVY : Math.abs(y + .019 - .1 * (z - .12)) < .003 ? CREAM : MUSTARD), .12], .12, .055, [.05, .02]));
     P.push(...handParts(HAND[i], s), ...polePart(POLE[i]));
-    P.push(sleeve(ARM[i], [[-.04, .064, .066], [.06, .068, .072], [.20, .062, .066], [.34, .060, .062]].map((k) => [k[0] + .04, k[1], k[2]]), 40, MUSTARD, .12, .035, [.06, .05]));
+    P.push(sleeve(ARM[i], [[-.04, .054, .056], [.06, .060, .064], [.20, .056, .060], [.34, .057, .058]].map((k) => [k[0] + .04, k[1], k[2]]), 40, (x, y, z) => [...(Math.abs(z - .115) < .0035 ? DARK : MUSTARD), .12], .12, .05, [.06, .05]));
   }
   // the front of the jacket: hem, belly, up to where his own chin would hide it
   P.push(sleeve(HIP, [[-.17, .186, .142], [-.13, .198, .152], [.02, .190, .150], [.16, .184, .148], [.30, .172, .135]].map((k) => [k[0] + .17, k[1], k[2]]), 40, (x, y, z) => { const zip = Math.abs(x) < .006 && y > 0, hem = z < .018, pocket = y > 0 && Math.abs(Math.abs(x) - .105 + (z - .2) * .25) < .004 && z > .10 && z < .25; return [...(zip ? CREAM : hem || pocket ? DARK : MUSTARD), zip ? .45 : .12]; }, .12, .022, [.03, .15]));
@@ -100,7 +100,7 @@ export function createGear(ctx, land) {
       const hip = add(add(pelvis, R, s * .09), [0, 1, 0], .02), knee = joint(an, hip, .44, .47, un1(add(add(H, R, s * .18 + T * .25), [0, .15, 0])));
       set(SHIN[i], an, sub(knee, an), H); set(THIGH[i], knee, sub(hip, knee), add(H, [0, 1, 0]));
     }
-    const chest = add(add(add(E, H, -.09), [0, 1, 0], -.52), R, -.03 * T); set(HIP, add(pelvis, [0, 1, 0], .02), sub(chest, pelvis), H); set(CHEST, add(chest, un1(sub(chest, pelvis)), -.22), sub(chest, pelvis), H);
+    const chest = add(add(add(E, H, -.045), [0, 1, 0], -.57), R, -.03 * T); set(HIP, add(pelvis, [0, 1, 0], .02), sub(chest, pelvis), H); set(CHEST, add(chest, un1(sub(chest, pelvis)), -.22), sub(chest, pelvis), H);
     // hands, and the poles that swing forward and touch the snow where a new turn begins
     const ph = rhythm(z), amp = cl(sway(z) / 3, 0, 1);
     for (let i = 0; i < 2; i++) {
