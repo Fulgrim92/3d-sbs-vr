@@ -16,6 +16,9 @@ import { createCtx, ORD } from './core.js';
 import * as reef from './reef.js';
 import * as school from './school.js';
 import * as giants from './giants.js';
+import * as moreReef from './more-reef.js';
+import * as moreBlue from './more-blue.js';
+import * as moreDark from './more-dark.js';
 import * as glow from './glow.js';
 import * as abyss from './abyss.js';
 import * as terrain from '../peak/terrain.js';
@@ -44,7 +47,7 @@ const spots = (list, r, far) => ({ n: list.length, r, far, at(i, o) { const s = 
 // name, scientific name, one line. len = seconds of film, yaw = heading in degrees round from +z, sink = metres the viewer comes down at first,
 // says = later captions [second, title, text]; pan = slow look round for flat screens without head tracking [second, yaw, pitch in degrees]
 export const SCENES = [
-  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 93, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants],
+  { title: 'Coral Garden', text: 'Eight metres down. Every ripple above is a lens that sweeps a bright net of sunlight over the sand.', len: 110, yaw: 0, sink: 1.8, wade: true, squint: .25, mods: [reef, school, giants, moreReef],
     says: [[17, 'Green Turtle', 'She flies on her front flippers, one slow stroke about every four seconds.'], [37, 'Reef Manta', 'It loops backwards through the plankton again and again, mouth wide open, then glides away overhead.'],
       [62, 'Soft Corals', 'In the shade of the arch they need no sunlight: they live on what the current brings.'], [82, 'The Drop-off', 'Here the reef ends. Sea fans grow across the current and comb it for food, and the wall falls away into the blue.']],
     pan: [[0, 0, -3], [13, 0, -3], [19, -14, 3], [24, -30, 9], [31, 2, 20], [36, 4, 28], [44, 4, 30], [46, 14, 34], [51, -34, 9], [57, -30, 3], [62, -8, 2], [65, 2, 8], [69, 5, 26], [75, -4, 12], [80, 2, -1], [86, 32, -12], [93, 24, -7]],
@@ -63,7 +66,7 @@ export const SCENES = [
       ['Magnificent sea anemone', 'Heteractis magnifica', 'Its disc can be half a metre wide.', arr(reef.anemones, reef.nAnemones, .2, 5)],
       ['Giant clam', 'Tridacna gigas', 'Algae in its bright lips live on sunlight and share the food.', spots([on(1.35, 1.35, -.1), on(-1.2, -3.5, -.1)], .28, 5)],
       ['Blue sea star', 'Linckia laevigata', 'It can grow a lost arm again.', spots([on(.55, 1.9, .03), on(-.75, 3.7, .03), on(-.9, -1.9, .03)], .12, 4.5)]]; } },
-  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 84, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants],
+  { title: 'Giants of the Blue', text: 'Fifteen metres down in open water. The whole sky shrinks into one bright circle overhead: Snell\u2019s window.', len: 110, yaw: 13, sink: 1.8, wade: true, squint: .45, mods: [school, giants, moreBlue],
     says: [[14, 'Humpback and Calf', 'She is fourteen metres long. Her calf stays at her side, where the water she moves helps to carry it.'], [36, 'Common Dolphins', 'They hunt sardines too, and drive them up towards the light.'], [50, 'Bait Ball', 'No fish leads. Each one follows its nearest neighbours, so the school parts round a hunter and closes behind it.'], [70, 'Against the Light', 'Some thirty tonnes pass overhead, carried by the water alone.']],
     pan: [[0, 0, 0], [5, 18, -12], [9, 36, -14], [12, 22, 6], [16, -6, 19], [21, -62, 13], [26, -84, 6], [30, -58, 3], [35, 12, 3], [39, 24, 9], [44, 4, 4], [52, -4, 2], [60, 22, 5], [67, 6, 18], [73, -8, 54], [78, -14, 48], [84, -22, 24]],
     drift(t, V) { V[0] += .3 * Math.sin(t * .13); V[1] += .2 * Math.sin(t * .19); },
@@ -74,7 +77,7 @@ export const SCENES = [
       ['Common dolphin', 'Delphinus delphis', 'Beats its tail for a while, then glides: that saves strength.', { n: 5, r: .9, far: 18, at(i, o) { const q = R[2 + i]; o[0] = q.x; o[1] = q.y; o[2] = q.z; return i < 3 || c.quality > .5; } }],
       ['Sailfish', 'Istiophorus platypterus', 'They take turns: one at a time slips its bill into the school.', arr(s.A, s.n, .8, 11)],
       ['Sardines', 'Sardinella aurita', 'A turn runs through a school faster than any of its fish can swim.', { n: 1, r: 1.5, far: 12, last: true, at(i, o) { const b = c.baitBall; o[0] = b[0]; o[1] = b[1]; o[2] = b[2]; return true; } }]]; } },
-  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 80, yaw: 2, sink: .35, mods: [abyss, glow, school],
+  { title: 'The Midnight Zone', text: 'Eight hundred metres down, at the edge of the midnight zone. The last trace of daylight fades here, and nearly every light is made by something alive.', len: 88, yaw: 2, sink: .35, mods: [abyss, glow, school, moreDark],
     says: [[17, 'Siphonophore', 'It looks like one animal but is a colony: some of its bodies swim, some catch food, and all share one long stem.'], [35, 'Comb Jellies', 'Eight rows of beating plates carry them along. The rainbow is only lamplight, split by the plates. The blue light is their own.'], [50, 'Giant Phantom Jelly', 'Its bell is more than a metre wide. Its four curtain-like arms can grow past ten metres.']],
     pan: [[0, 0, -2], [6, 14, -2], [11, 10, 0], [17, 0, 4], [30, -4, 4], [37, 6, 0], [44, 6, 2], [51, 12, 10], [62, 8, 12], [80, 0, 14]],
     drift(t, V) { V[0] += .10 * Math.sin(t * .11); V[1] += .07 * Math.sin(t * .17); },

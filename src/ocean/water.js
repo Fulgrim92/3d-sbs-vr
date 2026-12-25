@@ -55,14 +55,14 @@ export const DIVES = [
     sea: [.0005, .0034, .0125], g: .35,
     sun: [0, 0, 0], up: [.0012, .0085, .026], down: [.0004, .0016, .006],
     elev: 90, azim: 0, cau: 0, tile: 8, shaft: 0, rim: 1.4, chop: 0, sky: [0, 0, 0], disc: 0, snow: 2200, size: 1,
-    lamp: [.80, .88, 1.0], power: 7.0, cone: 42, soft: 30, back: .0017, from: [.75, .95, -.5], sparks: 1 },
+    lamp: [.80, .88, 1.0], power: 7.0, round: .50, cone: 42, soft: 30, back: .0017, from: [.75, .95, -.5], sparks: 1 },
   { // 3 Black Smokers
     depth: 2500,
     c: [.26, .078, .056], kd: [.24, .051, .023],
     sea: [.0004, .0014, .0032], g: .3,
     sun: [0, 0, 0], up: [.004, .011, .017], down: [.012, .007, .004],
     elev: 90, azim: 0, cau: 0, tile: 8, shaft: 0, rim: 1, chop: 0, sky: [0, 0, 0], disc: 0, snow: 2600, size: 1.1,
-    lamp: [1.0, .88, .90], power: 26.0, cone: 44, soft: 26, back: .0007, from: [1.0, 1.3, -.6], sparks: 0 }
+    lamp: [1.0, .88, .90], power: 26.0, round: .62, cone: 44, soft: 26, back: .0007, from: [1.0, 1.3, -.6], sparks: 0 }
 ];
 
 export const GLSL_WATER = /*glsl*/`
@@ -114,7 +114,7 @@ float caustic(vec3 P,float soft){return 1.;}
 #if !SUNLIT
 // light of the explorer's lamp and the four small lamps on a surface; w = wrap for translucent things
 vec3 lampOn(vec3 P){vec3 l=W[8].xyz-P;float r2=dot(l,l),r=sqrt(r2+1e-6);
-  return W[10].rgb*(W[8].w*(.12+.88*smoothstep(W[9].w,W[7].w,dot(-l/r,W[9].xyz)))/(r2+1.5))*exp(-wC*r);}
+  return W[10].rgb*(W[8].w*mix(W[11].w,1.,smoothstep(W[9].w,W[7].w,dot(-l/r,W[9].xyz)))/(r2+1.5))*exp(-wC*r);}
 #endif
 // light the lamp makes the water itself scatter back, from the eye out to distance D
 vec3 lampBeam(vec3 d,float D){
@@ -351,7 +351,7 @@ export function createWater(ctx, over) {
     const el = p.elev * Math.PI / 180, az = p.azim * Math.PI / 180, ce = Math.cos(el), r = ce / 1.333, y = Math.sqrt(1 - r * r); // Snell's law at a flat surface
     v3(0, p.c, p.depth); v3(1, p.kd, p.cau); v3(2, p.sea, p.g); v3(3, [Math.sin(az) * r, y, Math.cos(az) * r], p.tile); v3(4, p.sun, RAY); if (sunny) v3(12, p.mood); v3(5, p.up, p.rim); v3(6, p.down, p.shaft);
     v3(7, p.sky, p.disc); v3(11, [Math.sin(az) * ce, Math.sin(el), Math.cos(az) * ce], p.chop);
-    if (p.lamp) { W[7 * 4 + 3] = Math.cos(Math.max(2, p.cone - p.soft) * Math.PI / 180); W[39] = Math.cos(p.cone * Math.PI / 180); W[35] = p.power; v3(10, p.lamp, p.back); }
+    if (p.lamp) { W[7 * 4 + 3] = Math.cos(Math.max(2, p.cone - p.soft) * Math.PI / 180); W[39] = Math.cos(p.cone * Math.PI / 180); W[35] = p.power; v3(10, p.lamp, p.back); W[47] = p.round ?? .12; } // round: how much of the lamp's light also goes to the sides and behind
   }
   set();
   // small lamp i: position, reach in metres, colour times strength
