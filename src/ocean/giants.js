@@ -536,8 +536,8 @@ const HEADP = [[.040, .013], [.074, 0], [.070, .034], [.104, 0], [.108, .036], [
 const TURT_F = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 const vec2 HP[16]=vec2[16](${HEADP.map((p) => `vec2(${p[0].toFixed(3)},${p[1].toFixed(3)})`).join(',')});
 // the scales of the skin: distance to the nearest edge, a number per scale
-vec2 cells(vec2 u){vec2 c=floor(u),f=u-c,m1,m2;float a=9.,b=9.,k=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j));vec3 h=h31(dot(c+g,vec2(1.,57.)));vec2 r=g+.5+(h.xy-.5)*.55-f;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=h.z;}else if(d<b){b=d;m2=r;}}return vec2(dot(.5*(m1+m2),nrm(m2-m1+vec2(1e-5))),k);}
-vec2 plates(vec2 u){vec2 m1,m2;float a=9.,b=9.,k=0.,w=0.;for(int i=0;i<16;i++){vec2 r=HP[i]-u;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=float(i);w=HP[i].y;}else if(d<b){b=d;m2=r;}}float e=dot(.5*(m1+m2),nrm(m2-m1+vec2(1e-6)));if(w>.005)e=min(e,u.y);return vec2(e,h11(k*3.7+1.));}
+vec2 cells(vec2 u){vec2 c=floor(u),f=u-c,m1,m2;float a=9.,b=9.,k=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j));vec3 h=h31(dot(c+g,vec2(1.,57.)));vec2 r=g+.5+(h.xy-.5)*.55-f;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=h.z;}else if(d<b){b=d;m2=r;}}return vec2(dot(.5*(m1+m2),normalize(m2-m1+vec2(1e-5))),k);}
+vec2 plates(vec2 u){vec2 m1,m2;float a=9.,b=9.,k=0.,w=0.;for(int i=0;i<16;i++){vec2 r=HP[i]-u;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=float(i);w=HP[i].y;}else if(d<b){b=d;m2=r;}}float e=dot(.5*(m1+m2),normalize(m2-m1+vec2(1e-6)));if(w>.005)e=min(e,u.y);return vec2(e,h11(k*3.7+1.));}
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),g=.45,tl=0.;vec4 a=noid(M+t.w,1.3,D),b=noid(M+t.w*3.,7.,D),f=noid(M+t.w,28.,D);
   vec3 cream=vec3(.52,.44,.29),skin=vec3(.075,.062,.042);
@@ -553,14 +553,14 @@ void main(){
     vec3 h=h31(k*7.+t.w*50.);float l=length(o1),far1=smoothstep(.0006,.003,px);
     vec3 dr3=vec3(o1/max(l,.004),l*.7)+(b.rgb-.5)*.22;vec4 s=noi(dr3*vec3(.22,.22,.6)+h,max(0.,log2(px*130.))),s2=noi(dr3*vec3(.62,.62,.9)+h.yzx,max(0.,log2(px*300.))),s3=noi(dr3*vec3(1.7,1.7,1.4)+h.zxy,max(0.,log2(px*800.)));
     float st=s.r*.50+s2.r*.38+s3.g*.24-.06+(h.z-.5)*.10;st=mix(.40,st,smoothstep(.0,.05,l));
-    c=mix(vec3(.050,.036,.022),vec3(.155,.092,.040),smoothstep(.36,.50,st));c=mix(c,vec3(.31,.205,.085),smoothstep(.48,.62,st)*.85);c=mix(c,vec3(.45,.35,.16),smoothstep(.60,.72,st+.05*s3.r)*.7);
-    c=mix(c,vec3(.115,.100,.052),.25+.35*smoothstep(.4,.7,a.g));                                      // horn dulled by wear
+    c=mix(vec3(.030,.022,.014),vec3(.105,.062,.027),smoothstep(.38,.49,st));c=mix(c,vec3(.215,.130,.048),smoothstep(.48,.60,st)*.85);c=mix(c,vec3(.36,.255,.10),smoothstep(.59,.70,st+.05*s3.r)*.7);
+    c=mix(c,vec3(.082,.070,.036),.12+.30*smoothstep(.4,.7,a.g));                                      // horn dulled by wear
     float ring=sin(d*820.+(b.b-.5)*7.+h.x*6.),rk=smoothstep(.055,.008,d)*smoothstep(.0,.004,d)*(1.-smoothstep(.0007,.0022,px));c*=1.+.10*ring*rk;
     float w=.0016+px*.6,e=1.-smoothstep(w*.6,w*2.2,d),lip=smoothstep(.013,.003,d);c=mix(c,vec3(.20,.155,.085),lip*.35*(.4+f.r));c=mix(c,vec3(.040,.034,.022),e*.70);gAO=1.-.28*smoothstep(.010,.0,d);
     n=nrm(n+(vec3(s2.r,.5,s.b)-.5)*.16+(vec3(b.r,b.b,b.g)-.5)*.16+(f.rgb-.5)*.18+vec3(o1.x*sign(M.x),0.,o1.y)/max(l,.01)*ring*rk*.05);g=.34*(1.-e*.5);
     // algae: a dull green felt, thicker towards the back and in the seams; a few pale barnacles
-    float al=smoothstep(.50,.72,a.r*.72+f.g*.22+.10*smoothstep(.0,-.4,M.z)+lip*.10);c=mix(c,mix(vec3(.060,.072,.030),vec3(.150,.155,.080),f.b),al*.62);g*=1.-.8*al;
-    for(int j=0;j<3;j++){vec3 hb=h31(float(j)*5.3+t.w*70.);vec2 bc=vec2(M.x,M.z)-vec2(hb.x*.46-.23,-.08+(hb.y-.5)*.62);float rb=length(bc),R=.009+.008*hb.z;if(rb<R*1.15){float m=smoothstep(R*1.1,R*.96,rb),hole=smoothstep(R*.42,R*.30,rb);c=mix(c,mix(vec3(.52,.50,.43)*(.72+.35*sq(sin(atan(bc.y,bc.x)*3.))),vec3(.05,.045,.04),hole),m*.9);n=nrm(n+vec3(bc.x,0.,bc.y)/R*.8*m*(1.-hole));gAO*=1.-.3*m*smoothstep(R*.8,R*1.1,rb);}}
+    float al=smoothstep(.50,.72,a.r*.72+f.g*.22+.10*smoothstep(.0,-.4,M.z)+lip*.10);c=mix(c,mix(vec3(.040,.050,.022),vec3(.105,.112,.055),f.b),al*.55);g*=1.-.8*al;
+    for(int j=0;j<2;j++){vec3 hb=h31(float(j)*5.3+t.w*70.);vec2 bc=vec2(M.x,M.z)-vec2(hb.x*.46-.23,-.08+(hb.y-.5)*.62);float rb=length(bc),R=.006+.007*hb.z;if(rb<R*1.15){float m=smoothstep(R*1.1,R*.96,rb),hole=smoothstep(R*.30,R*.12,rb)*.6;c=mix(c,mix(vec3(.40,.38,.31)*(.66+.35*sq(sin(atan(bc.y,bc.x)*3.))),vec3(.05,.045,.04),hole),m*.9);n=nrm(n+vec3(bc.x,0.,bc.y)/R*.8*m*(1.-hole));gAO*=1.-.3*m*smoothstep(R*.8,R*1.1,rb);}}
   }else if(id==0){ // under side: ivory plates
     float x=abs(M.x),z=M.z,d=min(min(x*1.2,abs(fract((z+.03*x)/.155)-.5)*.155),abs(x-.175-.02*sin(z*9.)));c=mix(vec3(.60,.52,.33),vec3(.74,.68,.50),a.g);c*=.80+.20*smoothstep(.0,.006+px,d);c*=.84+.32*b.g;c=mix(c,vec3(.34,.30,.20),smoothstep(.58,.75,f.r*.5+b.b*.5)*.4);g=.3;
   }else if(id==2){ // eye: large and dark, a wet glint, heavy lids with a pale rim
@@ -572,13 +572,13 @@ void main(){
     float pale=0.,ed,num,w,bl;vec3 sc;
     if(id==1){float db=.67-M.z,wr=atan(abs(M.x),M.y-.002)*.052;vec2 u=vec2(db,wr)+(f.rg-.5)*.0035;vec2 e=plates(u),e2=cells(vec2(db*70.,wr*62.)+t.w*20.);
       float nk=smoothstep(.166,.184,db+(b.r-.5)*.02),jaw=smoothstep(.108,.122,wr);nk=max(nk,jaw);ed=mix(e.x,e2.x*.013,nk);num=mix(e.y,e2.y,nk);w=mix(.0010+.0022*smoothstep(.055,.085,wr),.0016,nk);
-      bl=mix(.85,.42,smoothstep(.17,.24,db));pale=smoothstep(.006,-.034,M.y)*.9;
+      bl=mix(.80,.26,smoothstep(.165,.22,db));pale=smoothstep(.006,-.034,M.y)*.9;
       sc=mix(vec3(.040,.026,.016),vec3(.150,.085,.040),num*.7+(b.r-.5)*.8+.15);sc=mix(sc,vec3(.24,.150,.070),smoothstep(.55,.75,f.b)*.35);
       sc=mix(sc,vec3(.13,.110,.080)*(.7+.6*b.g),smoothstep(.17,.26,db)*.75);}
     else{float y=q.y,sp=q.w*(id<5?1.:.55);vec2 e;tl=.12*smoothstep(.2,1.,q.w);w=.05;
       float r1=smoothstep(.155,.165,y),r2=smoothstep(.31,.32,y);
       float x1=sp*13.+.25,x2=sp*15.+.4;vec2 a1=vec2(min(min(fract(x1),1.-fract(x1))*.045,(.16-y)*.13),h11(floor(x1)+t.w*9.)),a2=vec2(min(min(fract(x2),1.-fract(x2))*.040,min(y-.16,.315-y)*.13),h11(floor(x2)+31.));
-      vec2 e3=cells(vec2(sp*27.+y*2.,y*13.)+t.w*20.);e3.x*=.018;e=r1<.5?a1:r2<.5?a2:e3;ed=e.x;num=e.y;w=mix(.0016,.0011,r2);bl=mix(.62,.40,r2)*(1.-.35*smoothstep(.2,.8,b.g));
+      vec2 e3=cells(vec2(sp*36.+y*3.,y*10.)+t.w*20.);e3.x*=.018;e=r1<.5?a1:r2<.5?a2:e3;ed=e.x;num=e.y;w=mix(.0011,.0006,r2);bl=mix(.50,.34,r2)*(1.-.45*smoothstep(.3,.7,b.g));
       sc=mix(vec3(.030,.024,.018),vec3(.125,.080,.042),num*.55+(b.r-.5)*.9+.18);}
     w=w+px*.45;float k1=1.-smoothstep(w*.5,w*2.3,ed+(f.r-.5)*.0012);c=mix(sc,cream*(.82+.3*b.b),k1*bl);c*=1.-.25*smoothstep(w*3.6,w*2.2,ed)*(1.-k1);
     if(id==1){float beak=smoothstep(.058,.034,q.x);c=mix(c,mix(vec3(.36,.29,.16),vec3(.17,.125,.07),smoothstep(.35,.7,noid(M*vec3(1.,.25,1.),24.,D).r)),beak);float m=1.-smoothstep(.010,.034,abs(q.y+.10+.9*max(q.x-.13,0.)));m*=smoothstep(.25,.21,q.x);gAO=1.-.6*m;c*=1.-.6*m;c=mix(c,vec3(.66,.58,.40)*(.76+.4*b.g),sat(pale)*(q.x<.45?.80:.5));
@@ -588,7 +588,7 @@ void main(){
   }
   vec3 N1=nrm(N);float nv=1.-sat(dot(N1,V)),low=smoothstep(.25,-.5,N1.y);
   gCau=1.5;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,wUp*(.10*nv*nv*smoothstep(-.1,.8,N1.y))+c*wUp*(low*exp(-max(P.y,0.)*.3)*max(caustic(vec3(P.x,-P.y,P.z),.12)-.55,0.))),1);
-}`.replace('op=G2', 'op=t.r').replace('NM)*.55', 'dot(nrm(N),upv))*.55').replace('flat in vec4 t;', 'flat in vec4 t;flat in vec3 upv;');
+}`.replace('op=G2', 'op=t.r').replace('-.45,NM)', '-.45,dot(nrm(N),upv))').replace('flat in vec4 t;', 'flat in vec4 t;flat in vec3 upv;');
 // ---- module
 export function create(ctx) {
   const objects = [], jobs = [], focus = new Float32Array(3), parts = [], riders = [];

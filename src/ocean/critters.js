@@ -61,25 +61,25 @@ void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=d
 // The eye: a silvery ball under a heavy lid of skin, the pupil a W. The fin's wave runs from front to back, its hem trailing. B: brightness, zebra, bands, raised arms
 export const CUTTLE = { L: .34, U: .16, bank: .2, ease: .5 };
 export function cuttle(ctx, objects, jobs, { n: N = 2, where, look, when, scale = [.9, 1.15], off = 1.1, face }) {
-  const EY = [.124, .020, .283], ER = .044; // the eye, parts of the length
+  const EY = [.124, .020, .283], ER = .037; // the eye, parts of the length
   const geo = (k) => { const L = .34, P = [], near = k > .7;
-    const M = loft({ len: L, id: 0, seg: [n(46, k, 14), n(30, k, 12)], nose: .03, tail: .05, to: 1, from: .30, keys: [[.30, .125, .092, -.075, 2.2], [.35, .160, .118, -.098, 2.2], [.46, .176, .132, -.112, 2.1], [.60, .172, .128, -.110], [.74, .146, .106, -.092], [.87, .094, .070, -.060], [.96, .040, .034, -.030], [1, .014, .014, -.014]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2]) }); P.push(M);
+    const M = loft({ len: L, id: 0, seg: [n(46, k, 14), n(30, k, 12)], nose: .03, tail: .05, to: 1, from: .30, keys: [[.30, .125, .096, -.078, 2.2], [.35, .166, .128, -.104, 2.2], [.46, .184, .146, -.120, 2.1], [.60, .180, .142, -.118], [.74, .152, .116, -.098], [.87, .098, .076, -.062], [.96, .040, .034, -.030], [1, .014, .014, -.014]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2]) }); P.push(M);
     // the mantle's front edge reaches forward over the neck as a broad tongue
     for (let v = 0; v < M.p.length; v += 3) { const x = M.p[v] / L, y = M.p[v + 1] / L, s = .5 - M.p[v + 2] / L; M.p[v + 2] += .040 * L * Math.exp(-((x / .075) ** 2)) * smooth(.0, .07, y) * smooth(.42, .31, s); }
     // head: swollen round the eyes, a brow above them
     P.push(loft({ len: L, id: 1, seg: [n(26, k, 8), n(26, k, 10)], nose: .10, tail: .03, from: .06, to: .36, keys: [[.06, .060, .052, -.056], [.12, .088, .070, -.076], [.17, .106, .080, -.086], [.22, .116, .084, -.088], [.28, .112, .080, -.084], [.36, .105, .074, -.074]].map((r) => [r[0], r[1] * L, r[2] * L, r[3] * L]),
       disp: (s, a, x, y, z) => { const dy = y / L - EY[1], dz = z / L - EY[2]; return L * (.016 * Math.exp(-(dy * dy + dz * dz) / .0040) + .016 * Math.exp(-((dy - .050) ** 2 / .0004 + dz * dz / .0022))) * smooth(.02, .07, Math.abs(x) / L); } }));
     // the fin all round the mantle
-    for (const s of [1, -1]) P.push(sheet(n(110, k, 40), n(5, k, 3), false, (u, v) => { const z = .325 + .670 * u, w = Math.sin(Math.min(1, u * 1.02) * Math.PI) ** .30, b = [.140, .174, .173, .150, .092, .012], x = u * 5, i = Math.min(4, Math.floor(x)), h = b[i] + (b[i + 1] - b[i]) * (x - i); return [s * (h * .96 + v * .082 * w) * L, (-.010 - .010 * v) * L, (.5 - z) * L, z, v, v]; }, 2));
+    for (const s of [1, -1]) P.push(sheet(n(110, k, 40), n(5, k, 3), false, (u, v) => { const z = .325 + .670 * u, w = Math.sin(Math.min(1, u * 1.02) * Math.PI) ** .30, b = [.146, .182, .181, .157, .096, .012], x = u * 5, i = Math.min(4, Math.floor(x)), h = b[i] + (b[i + 1] - b[i]) * (x - i); return [s * (h * .96 + v * .082 * w) * L, (-.010 - .010 * v) * L, (.5 - z) * L, z, v, v]; }, 2));
     // arms: four pairs, flat and broad at the root, laid together into a wedge that droops
-    for (let a = 0; a < 8; a++) { const s = (a & 1 ? -1 : 1), j = a >> 1, x = s * [.022, .052, .066, .032][j] * L, y = [.040, .020, -.016, -.046][j] * L, pts = [], W = [.028, .032, .036, .038][j], len = [.27, .29, .31, .33][j]; for (let i = 0; i <= 6; i++) { const u = i / 6; pts.push([x * (1 + .35 * u - 1.05 * u * u), y * (1 - .35 * u) - .115 * L * u * u, (.41 + len * u) * L, (W * (1 - u) ** .75 + .0025) * L]); } const t = tube({ pts, seg: [n(18, k, 6), n(8, k, 4)], id: j ? 3 : 4, ridge: (u, c) => 1 + .22 * Math.abs(Math.cos(c)) }); P.push(t); }
-    P.push(tube({ pts: [[0, -.072 * L, .13 * L, .040 * L], [0, -.090 * L, .20 * L, .034 * L], [0, -.100 * L, .265 * L, .025 * L]], seg: [n(6, k, 3), n(10, k, 5)], id: 1, flex: 0, end: 'open' })); // funnel
+    for (let a = 0; a < 8; a++) { const s = (a & 1 ? -1 : 1), j = a >> 1, x = s * [.022, .052, .066, .032][j] * L, y = [.040, .020, -.016, -.046][j] * L, pts = [], W = [.028, .032, .036, .038][j], len = [.27, .29, .31, .33][j]; for (let i = 0; i <= 6; i++) { const u = i / 6; pts.push([x * (1 + .35 * u - 1.05 * u * u), y * (1 - .35 * u) - .115 * L * u * u, (.355 + (len + .055) * u) * L, (W * (1 - u) ** .75 * (.62 + .38 * Math.min(1, u * 5)) + .0025) * L]); } const t = tube({ pts, seg: [n(18, k, 6), n(8, k, 4)], id: j ? 3 : 4, ridge: (u, c) => 1 + .22 * Math.abs(Math.cos(c)) }); P.push(t); }
+    P.push(tube({ pts: [[0, -.072 * L, .13 * L, .040 * L], [0, -.084 * L, .19 * L, .032 * L], [0, -.090 * L, .245 * L, .020 * L]], seg: [n(6, k, 3), n(10, k, 5)], id: 1, flex: 0 })); // funnel
     const e = ball({ r: ER * L, sub: near ? 3 : 2, id: 5, at: EY.map((x) => x * L), squash: [.62, 1, 1.15] }); P.push(e, mirror(e));
     // papillae: soft points of skin
-    if (near) { const pap = (x, y, z, dx, dy, dz, h, r) => { for (const s of [1, -1]) P.push(tube({ pts: [[s * x * L, y * L, z * L, r * L], [s * (x + dx * h * .5) * L, (y + dy * h * .5) * L, (z + dz * h * .5) * L, r * .62 * L], [s * (x + dx * h) * L, (y + dy * h) * L, (z + dz * h) * L, r * .12 * L]], seg: [3, 5], id: x > .11 && z > .2 ? 1 : 0, flex: 0 })); };
-      for (const [z, h] of [[.255, .026], [.285, .036], [.312, .022]]) pap(.105, .080, z, .35, .9, -.25, h, .0095);
-      const hw = curve([[.35, .160], [.46, .176], [.60, .172], [.74, .146], [.87, .094]]); for (let i = 0; i < 8; i++) { const s = .37 + .066 * i, w = hw(s, [])[0]; pap(w * .90, .052 * (1 - i * .05), .5 - s, .62, .70, -.35, .020 + .010 * hash(i, 3), .011); }
-      for (let i = 0; i < 7; i++) { const s = .38 + .078 * i, w = hw(s, [])[0], q = .38 + .3 * hash(i, 5), y = [.120, .130, .128, .120, .108, .088, .066][i] * Math.sqrt(1 - q * q); pap(w * q, y - .004, .5 - s, .3 * q, .95, -.3, .012 + .010 * hash(i, 6), .009); } }
+    if (near) { const pap = (x, y, z, dx, dy, dz, h, r) => { r *= 1.15; for (const s of [1, -1]) P.push(tube({ pts: [[s * x * L, y * L, z * L, r * L], [s * (x + dx * h * .5) * L, (y + dy * h * .5) * L, (z + dz * h * .5) * L, r * .62 * L], [s * (x + dx * h) * L, (y + dy * h) * L, (z + dz * h) * L, r * .30 * L]], seg: [3, 5], id: x > .11 && z > .2 ? 1 : 0, flex: 0 })); };
+      for (const [z, h] of [[.262, .013], [.288, .020], [.309, .011]]) pap(.100, .078, z, .45, .85, -.35, h, .012);
+      const hw = curve([[.35, .160], [.46, .176], [.60, .172], [.74, .146], [.87, .094]]); for (let i = 0; i < 8; i++) { const s = .37 + .066 * i, w = hw(s, [])[0]; pap(w * .90, .052 * (1 - i * .05), .5 - s, .62, .70, -.35, .008 + .010 * hash(i, 3), .012); }
+      for (let i = 0; i < 7; i++) { const s = .38 + .078 * i, w = hw(s, [])[0], q = .38 + .3 * hash(i, 5), y = [.130, .144, .142, .132, .118, .096, .072][i] * Math.sqrt(1 - q * q); pap(w * q, y - .004, .5 - s, .3 * q, .95, -.3, .006 + .008 * hash(i, 6), .011); } }
     return merge(P); };
   const B = new Float32Array(4 * N), mat = ctx.mat({ swarm: true, side: 'both', uniforms: { B: { value: B } }, defs: '#define NB ' + N, vs: /*glsl*/`uniform vec4 B[NB];out vec3 P,N,M;out vec4 q;flat out vec4 b;
 void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);b=B[int(iD.w+.5)];float L=.34;
@@ -91,34 +91,34 @@ void main(){vec3 p=position,n=normal;q=part;M=p;int id=partId(part);b=B[int(iD.w
   if(id==0){float br=sin(uTime*1.7+iD.w*3.),f=smoothstep(-.35,.20,M.z/L);p.xy*=1.+.022*br*f*(1.-.6*step(0.,M.y));} // it breathes with the lower front of the mantle
   P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`, fs: SKINS + /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 b;
 void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V),c;float D=distance(P,uC.xyz),L=.34,s=.5-M.z/L,x=abs(M.x)/L,g=.42,px=pix(D),ao=1.;
-  float top=smoothstep(-.055,.045,M.y/L+.02),hw=.176*(1.-sq(sq((s-.50)/.52)));
+  float top=smoothstep(-.055,.045,M.y/L+.02),hw=.184*(1.-sq(sq((s-.50)/.52)));
   vec4 w=noid(vec3(M.x,M.y,M.z*.7)+b.x*.0+q.z*0.,5.,D),m=noid(M+3.,17.,D),f=noid(M,55.,D);
   // zebra: ten wavy bands, broken here and there, softer on the head; on the arms the stripes run along them
-  float an=s*8.6+(w.r-.5)*1.5+(m.g-.5)*.45+1.5*x,z=.5+.5*sin(an*6.2832),br=smoothstep(.30,.55,w.b*.6+m.r*.4),zeb=smoothstep(.30,.72,z+(f.r-.5)*.35);
+  float an=s*12.5+(w.r-.5)*2.0+(m.g-.5)*.7+1.8*x,z=.5+.5*sin(an*6.2832),br=smoothstep(.30,.55,w.b*.6+m.r*.4),zeb=smoothstep(.30,.72,z+(f.r-.5)*.35);
   float cs=(s+(w.g-.5)*.10)*1.7+uTime*.42,cl=b.z*pow(.5+.5*sin(cs*6.2832),2.2);
   float k=b.x+.10-.42*cl;k+=(w.r-.5)*.55+(m.b-.5)*.40+(f.g-.5)*.22;k=sat(k);
   vec3 dark=vec3(.085,.045,.030),mid=vec3(.33,.185,.105),pale=vec3(.74,.64,.49);
   c=k<.5?mix(dark,mid,k*2.):mix(mid,pale,sq(k*2.-1.));
-  vec3 zc=mix(vec3(.105,.058,.040)*(.8+.5*m.g),vec3(.76,.69,.56)*(.82+.3*m.r),zeb);
-  float zo=b.y*(id<2?mix(.45,.92,br)*(id==1?.55:1.):id>2?.35:.5);if(id>2)zc=mix(vec3(.12,.07,.05),vec3(.74,.67,.55),smoothstep(.35,.7,.5+.5*sin(atan(M.y,M.x)*9.+m.r*3.)));c=mix(c,zc,zo*top);
-  c=mix(c,vec3(.78,.74,.66),smoothstep(.62,.72,m.r)*smoothstep(.5,.62,f.b)*.55*(id<2?top:0.));        // white flecks
+  vec3 zc=mix(vec3(.125,.070,.046)*(.75+.6*m.g),vec3(.64,.55,.42)*(.78+.4*m.r),zeb);
+  float zo=b.y*(id<2?mix(.40,.86,br)*(id==1?.55:1.):id>2?.35:.5);if(id>2)zc=mix(vec3(.12,.07,.05),vec3(.74,.67,.55),smoothstep(.35,.7,.5+.5*sin(atan(M.y,M.x)*9.+m.r*3.)));c=mix(c,zc,zo*top);
+  c=mix(c,vec3(.78,.74,.66),smoothstep(.60,.78,m.r)*smoothstep(.42,.66,f.b)*.38*(id<2?top:0.));        // white flecks
   c*=.86+.28*f.r;
   { // single colour cells where he is near enough to see them
     float fade=smoothstep(.0011,.0004,px);vec4 d=noi(M*230.,0.);c*=1.+(d.r-.5)*.9*fade;}
   c=mix(mix(vec3(.62,.56,.47),vec3(.72,.68,.62),m.r)*(.9+.2*f.g),c,.22+.78*top);                       // pale below
   vec3 bump1=(m.rbg-.5)*.42+(f.gbr-.5)*.50;
   if(id==0){float ln=1.-smoothstep(.004,.010,abs(x-hw*.985)+abs(M.y/L+.004)*.5);c=mix(c,vec3(.58,.80,.86),ln*.45*(.5+.5*step(.4,fract(s*34.))));ao*=1.-.30*smoothstep(.014,.0,abs(x-hw))*step(M.y,.012);}
-  if(id==2){float h=q.w;vec3 fc=mix(c,vec3(.70,.66,.58),.35+.35*h);fc*=.80+.30*sin(s*150.+m.r*4.)*.35*(1.-smoothstep(.0008,.003,px))+.12;c=mix(fc,vec3(.60,.84,.92),.45*(1.-smoothstep(.02,.09,abs(h-.10))));c=mix(c,vec3(.90,.90,.86),smoothstep(.90,.97,h)*.55);ao*=mix(.72,1.,smoothstep(0.,.25,h));bump1*=.5;}
-  if(id==1){vec2 e=vec2(M.z/L-.283,M.y/L-.020);float r=length(e*vec2(.87,1.));if(M.y/L>-.06){c*=mix(1.,.62,smoothstep(.066,.044,r)*step(.10,x));ao*=1.-.45*smoothstep(.058,.043,r)*step(.10,x);}}
+  if(id==2){float h=q.w;vec3 fc=mix(c,mix(vec3(.36,.29,.22),vec3(.58,.52,.43),m.g),.45+.25*h);fc*=.80+.30*sin(s*150.+m.r*4.)*.35*(1.-smoothstep(.0008,.003,px))+.12;c=mix(fc,vec3(.60,.84,.92),.45*(1.-smoothstep(.02,.09,abs(h-.10))));c=mix(c,vec3(.80,.79,.74),smoothstep(.91,.97,h)*.5);ao*=mix(.72,1.,smoothstep(0.,.25,h));bump1*=.5;}
+  if(id==1){vec2 e=vec2(M.z/L-.283,M.y/L-.020);float r=length(e*vec2(.87,1.));if(M.y/L>-.06){c*=mix(1.,.80,smoothstep(.060,.038,r)*step(.10,x));ao*=1.-.25*smoothstep(.050,.036,r)*step(.10,x);}}
   if(id==3||id==4){float u=q.x;c=mix(c,vec3(.42,.62,.58),.22*smoothstep(.3,1.,u));ao*=mix(.62,1.,smoothstep(-.9,.5,n.y));}
-  if(id==5){vec2 e=vec2(M.z/L-.283,M.y/L-.020)/.044;e.x/=1.15;float r=length(e),cx=cos(e.x*8.4);
+  if(id==5){vec2 e=vec2(M.z/L-.283,M.y/L-.020)/.037;e.x/=1.15;float r=length(e),cx=cos(e.x*8.4);
     // the lid: skin that closes in from above and a little from below, darker at its rim
-    float up=.50-.18*e.x*e.x-.05*sin(e.x*5.),lo=-.66+.18*e.x*e.x,lid=max(smoothstep(up-.03,up+.04,e.y),smoothstep(lo+.03,lo-.04,e.y)),rimL=smoothstep(up-.20,up,e.y);
-    float W=abs(e.y+.09-.135*cx),th=.085+.030*(1.-cx)*.5,wide=.72,pu=smoothstep(th+.035+px*8.,th-.010,W)*smoothstep(wide+.04,wide-.02,abs(e.x));
-    vec3 ir=mix(vec3(.50,.44,.30),vec3(.80,.80,.72),sat(.45+e.y*.7+(f.r-.5)*.8));ir*=.75+.35*m.g;ir=mix(ir,vec3(.95,.95,.90),.45*smoothstep(th+.16,th+.04,W)*smoothstep(wide+.1,wide-.1,abs(e.x)));
-    ir=mix(ir,vec3(.10,.07,.05),smoothstep(.70,.98,r)*.8);vec3 eyeC=mix(ir*(1.-.45*rimL),vec3(.003),pu);c=mix(eyeC,c*.72,lid);g=mix(1.15,.35,lid);bump1*=lid;gMir=.22*(1.-lid)*(1.-pu);
-    c+=vec3(.55,.70,.75)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.15,.95,0)+V*.7)),0.),90.)*(1.-lid)*.8;ao*=1.-.35*rimL*(1.-lid);}
-  n=nrm(n+bump1*(1.-.5*smoothstep(.0008,.004,px)));gAO=ao;o=vec4(shade(c,P,n,V,g,id==2?.75:.15,vec3(0)),1);}` });
+    float up=.36-.26*e.x*e.x-.10*e.x,lo=-.58+.26*e.x*e.x-.06*e.x,lid=max(smoothstep(up-.02,up+.05,e.y),smoothstep(lo+.03,lo-.05,e.y)),rimL=smoothstep(up-.26,up,e.y);
+    float W=abs(e.y+.13-.105*cx-.05*e.x*e.x),th=.075+.045*(1.-cx)*.5,wide=.62,pu=smoothstep(th+.03+px*10.,th-.012,W)*smoothstep(wide+.06,wide-.03,abs(e.x));
+    vec3 ir=mix(vec3(.30,.25,.15),vec3(.56,.52,.38),sat(.40+e.y*.5+(f.r-.5)*.9+(m.b-.5)*.8));ir=mix(ir,vec3(.72,.70,.58),.45*smoothstep(th+.12,th+.03,W)*smoothstep(wide+.1,wide-.1,abs(e.x)));
+    ir=mix(ir,vec3(.07,.05,.035),smoothstep(.58,.95,r)*.85);vec3 eyeC=mix(ir*(1.-.65*rimL),vec3(.003),pu);c*=1.-.35*smoothstep(up+.22,up+.02,e.y)*step(up,e.y);c=mix(eyeC,c*.88,lid);g=mix(1.15,.35,lid);bump1*=lid;gMir=.07*(1.-lid)*(1.-pu);
+    c+=vec3(.55,.70,.75)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.15,.95,0)+V*.7)),0.),90.)*(1.-lid)*.8;ao*=1.-.40*rimL*(1.-lid);}
+  n=nrm(n+bump1*(1.-.5*smoothstep(.0008,.004,px)));gAO=ao;o=vec4(shade(c,P,n,V,g,id==2?.45:.15,vec3(0)),1);}` });
   const c = new Crowd(ctx, objects, jobs, { spec: CUTTLE, n: N, mat, dist: [3.5], geos: [() => geo(1), () => geo(.45)], reach: 1, where, when, scale, off, hz: () => .2, aim: face, dress: (i, D, k) => { D[k] = D[k + 1] = D[k + 2] = 1; D[k + 3] = i; } });
   c.o.after = (_, dt, t) => { for (let i = 0; i < N; i++) look(i, t, B, i * 4); }; return c;
 }
