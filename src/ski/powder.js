@@ -140,7 +140,10 @@ void main(){vec3 d=normalize(P-eyeP());float c=dot(d,L_SUN);vec3 s=vec3(dot(vec4
   o=vec4(sunAt(P)*l*(.0035+.030*pow(max(c,0.),10.))*sqrt(r)*.30,0);}`;
 
 export function createPowder(ctx, land, un) {
-  const objects = [], jobs = [], quad = (n, extra) => { const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex(new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)); const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = i; a[i * 4 + 1] = i / n; a[i * 4 + 2] = 1; a[i * 4 + 3] = ctx.rnd(); } g.setAttribute('iS', new InstancedBufferAttribute(a, 4)); for (const k in extra) g.setAttribute(k, new InstancedBufferAttribute(extra[k], 4)); g.instanceCount = n; return g; };
+  const objects = [], jobs = [], quad = (n, extra, k = 1) => { const g = new InstancedBufferGeometry(), v = [], I = [];
+    // k x k pieces: big puffs near him must bend with the faces of the film, or thin lines show where these meet
+    for (let j = 0; j <= k; j++) for (let i = 0; i <= k; i++) v.push(i / k * 2 - 1, j / k * 2 - 1, 0); for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const b = j * (k + 1) + i; I.push(b, b + 1, b + k + 2, b, b + k + 2, b + k + 1); }
+    g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = i; a[i * 4 + 1] = i / n; a[i * 4 + 2] = 1; a[i * 4 + 3] = ctx.rnd(); } g.setAttribute('iS', new InstancedBufferAttribute(a, 4)); for (const k in extra) g.setAttribute(k, new InstancedBufferAttribute(extra[k], 4)); g.instanceCount = n; return g; };
   const NW = LEN * HZ + 1, wt = () => { const t = new DataTexture(new Float32Array(4), 1, 1, RGBAFormat, FloatType); t.minFilter = t.magFilter = NearestFilter; return t; }, tW = wt(), tW2 = wt(), u = { ...un, tW: { value: tW }, tW2: { value: tW2 } };
   jobs.push(() => {
     const A = new Float32Array(NW * 4), B = new Float32Array(NW * 4), sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, t1 = when(AIR[1]);
@@ -149,23 +152,23 @@ export function createPowder(ctx, land, un) {
       const air = z > AIR[0] - .5 && z < AIR[1] ? 0 : 1, cave = 1 - .92 * sm(590, 602, z) * (1 - sm(724, 736, z)), ice = 1 - .85 * sm(1575, 1610, z), crash = Math.exp(-(((t - t1 - .12) / .16) ** 2)); // crash = the landing
       B[k] = (land.skiX(z1) - land.skiX(z0)) * q; B[k + 1] = (z1 - z0) * q; B[k + 2] = air * cave * ice * Math.min(1, speed(t) / 9); B[k + 3] = crash; }
     for (const [t, d] of [[tW, A], [tW2, B]]) { t.image = { data: d, width: NW, height: 1 }; t.needsUpdate = true; } });
-  const puff = ctx.mesh(quad(900), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 0', uniforms: u }), ORD.MIX);
+  const puff = ctx.mesh(quad(900, null, 6), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 0', uniforms: u }), ORD.MIX);
   const veil = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 1', uniforms: u }), ORD.MIX - 1);
   const grain = ctx.mesh(quad(3600), ctx.mat({ vs: V_GRAIN, fs: F_GRAIN, blend: 'mix', side: 'both', defs: '#define DUST 0', uniforms: u }), ORD.MIX + 1);
   const dust = ctx.mesh(quad(2200), ctx.mat({ vs: V_GRAIN, fs: F_GRAIN, blend: 'add', side: 'both', defs: '#define DUST 1', uniforms: u }), ORD.ADD);
-  const drift = ctx.mesh(quad(420), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 2', uniforms: u }), ORD.MIX - 2);
+  const drift = ctx.mesh(quad(420, null, 3), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 2', uniforms: u }), ORD.MIX - 2);
   // the slides: second, metres along the run, metres to the left, size
   const SL = [[17.5, 128, 52, .8], [24.2, 236, 66, 1], [31, 338, 58, .9], [43, 508, 62, .8], [116.5, 1352, 90, 1]], NG = 110, tG = wt(); u.tG = { value: tG };
   const sluff = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_PUFF, fs: F_PUFF, blend: 'mix', side: 'both', defs: '#define RIDGE 3', uniforms: u }), ORD.MIX - 1);
   jobs.push(() => { const D = new Float32Array(65 * SL.length * 4), iR = new Float32Array(SL.length * NG * 4); SL.forEach(([t, s, off, k], j) => {
     let x = mid(s) - off, z = s; for (let i = 0; i < 65; i++) { const y = ground(x, z), a = (j * 65 + i) * 4; D[a] = x; D[a + 1] = y; D[a + 2] = z; D[a + 3] = i * 2; const e = 2.5, gx = (ground(x + e, z) - ground(x - e, z)) / (2 * e), gz = (ground(x, z + e) - ground(x, z - e)) / (2 * e), l = Math.hypot(gx, gz) || 1; const w = Math.min(1, Math.max(0, (Math.abs(x - mid(z)) - 9) / 12)); x -= gx / l * 2 * w; z -= gz / l * 2 * w; }
-    for (let i = 0; i < NG; i++) iR.set([j, i / NG, t, k], (j * NG + i) * 4); }); tG.image = { data: D, width: 65, height: SL.length }; tG.needsUpdate = true; sluff.geometry = quad(SL.length * NG, { iR }); });
+    for (let i = 0; i < NG; i++) iR.set([j, i / NG, t, k], (j * NG + i) * 4); }); tG.image = { data: D, width: 65, height: SL.length }; tG.needsUpdate = true; sluff.geometry = quad(SL.length * NG, { iR }, 4); });
   const shaft = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_SHAFT, fs: F_SHAFT, blend: 'add', side: 'both', uniforms: u }), ORD.SHAFT);
   jobs.push(() => { const p = [], I = []; for (const r of [6, 9, 13, 19, 27, 38, 54]) { const b = p.length / 3; for (let j = 0; j <= 12; j++) for (let i = 0; i <= 26; i++) p.push((i / 13 - 1) * .95, .16 + (j / 6 - 1) * .42, r); for (let j = 0; j < 12; j++) for (let i = 0; i < 26; i++) { const a = b + j * 27 + i; I.push(a, a + 1, a + 28, a, a + 28, a + 27); } } const g = ctx.empty(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(I); g.setDrawRange(0, I.length); shaft.geometry = g; });
   objects.push(shaft, drift, veil, sluff, puff, grain, dust);
   jobs.push(() => { // the crest of the rim on the right: the highest place within 100 m, every 2 m
     const R = []; for (let z = 20; z < 1560; z += 2) { let h = -1e9, x = 0; for (let o = 14; o < 100; o += .75) { const y = ground(mid(z) + o, z); if (y > h) { h = y; x = o; } } const lee = h - ground(mid(z) + x - 12, z); if (lee < 2.2) continue; for (let k = 0; k < 9; k++) R.push(mid(z) + x + 1, h, z, Math.min(1, (lee - 1.6) / 5)); }
-    veil.geometry = quad(R.length / 4, { iR: new Float32Array(R) }); });
+    veil.geometry = quad(R.length / 4, { iR: new Float32Array(R) }, 4); });
   const T = { puff: [8, 142], sluff: [17, 132], shaft: [72, 116], ice: [54.5, 67.5] };
   return { objects, jobs, update(t) { const on = (a) => t > a[0] && t < a[1]; puff.visible = grain.visible = on(T.puff); sluff.visible = on(T.sluff); shaft.visible = on(T.shaft); veil.visible = t < 130 && !on(T.ice); drift.visible = (t < 50 || t > 126); dust.visible = !on(T.ice); } };
 }
