@@ -94,7 +94,7 @@ export const sea = {
     for (let k = 0; k < 10; k++) cue(24 + k * 1.02, (d) => hit('sperm', d, .03 + .06 * smooth(k / 5) * smooth((10 - k) / 5), .8, dull)); cue(58, (d) => hit('coda', d, .07, .85, dull));
     K.rare(20, 24, 34, () => sweep(0, 4, 50, 110, .7, .9, l, .5));
     { const [a, b] = SHOW.lava, w = at(.6, .55, 1), hot = () => S.within([a, b + 9], 4, 3), u = K.gain(0); K.link(u, w); K.on(() => K.to(u.gain, hot(), .3));                                    // pillow lava breaks out on the right: it swells, tears, and boils the water at its skin
-      K.bed(K.run('skin'), 2600, 0, u, () => .5, .3); K.bed(K.noise, 95, -2, u, () => .5 + .5 * K.drift(1.7), .4); K.bed(K.noise, 520, .8, u, () => .16 * K.drift(2.3), .3, () => 420 + 260 * K.drift(3.4));
+      [[1, 1.9], [.71, 2.7], [1.31, 3.6]].forEach(([q, k]) => K.bed(K.run('skin', q), 2600, 0, u, () => .75 * smooth(K.drift(k) * 2.2 - .7), .4)); K.bed(K.noise, 95, -2, u, () => .5 + .5 * K.drift(1.7), .4); K.bed(K.noise, 520, .8, u, () => .16 * K.drift(2.3), .3, () => 420 + 260 * K.drift(3.4));
       cue(a - .6, (d) => { sweep(d, 3.5, 60, 190, .7, 1.3, w, .3); K.shot('b', .8, .3, w, d + .5, .4); }); for (let t = a + 2.5; t < b; t += R(1.6, 4.2)) cue(t, (d) => { K.shot('b', R(.4, .75), R(.10, .22), w, d, R(.3, .8)); sweep(d, R(1.2, 2.4), 70, 170, .8, .6, w, .3); }); }
   }
 };
