@@ -47,6 +47,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private final ArrayList<Integer> acts = new ArrayList<Integer>();
     private final float[] M = new float[16];
 
+    private volatile boolean whole, fits; // the film shows the whole sphere; it is the one that the list means
     private int prog, film, page, uH, uM, uL, uF, uT, uG, uB, uA;
     private FloatBuffer tri;
     private SurfaceTexture tex;
@@ -162,7 +163,8 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         try { if (mp != null && ready) p.edit().putInt("scene", cur).putInt("at", over ? 0 : mp.getCurrentPosition()).apply(); } catch (Exception e) { }
         drop();
     }
-    @Override public void onPrepared(MediaPlayer m) { if (m == mp) ready = true; }
+    /** which kind of film this is, the film itself tells: 16:9 = the whole sphere (film/FORMAT.md), flatter = the front half, as in the first editions. The list may already be newer than the film */
+    @Override public void onPrepared(MediaPlayer m) { if (m != mp) return; int w = m.getVideoWidth(), h = m.getVideoHeight(); JSONObject o = films.info[cur]; boolean s = o != null && o.optInt("view") == 360; whole = w > 0 && h > 0 ? h * 16 >= w * 9 : s; fits = whole == s; ready = true; }
     @Override public void onCompletion(MediaPlayer m) { if (m == mp) over = true; }
     @Override public boolean onError(MediaPlayer m, int w, int x) { if (m == mp) { fail("Scene " + (cur + 1) + " could not be played (" + w + ", " + x + ")"); broken = true; } return true; }
 
@@ -251,7 +253,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glUniform4f(uF, light * light * (3 - 2 * light) * (1 - .15f * sheen), sheen, capA * (1 - sheen), Math.max(0, Math.min(1, fit.busy() ? fit.still / Fit.HOLD : wait / dwell())));
         GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, Glass.MIDST + lift, fit.busy() ? .85f : sheen);
         GLES20.glUniform4f(uG, glass.middle, glass.tilt, glass.zoom, fit.busy() ? fit.step : 0);
-        GLES20.glUniform1f(uA, films.info[cur] != null && films.info[cur].optInt("view") == 360 ? 1 : 0);
+        GLES20.glUniform1f(uA, whole ? 1 : 0);
         GLES20.glUniform2f(uB, arm > .12f && !menu ? Math.min(1, (arm - .12f) / .83f) : 0, Math.min(1, Math.max(0, arm - .12f) * 9));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
     }
@@ -265,7 +267,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         capFor -= dt;
         if (fit.step > 0) { if (fit.busy()) say(Fit.TITLE[fit.step], "", Fit.SHORT[fit.step], 1); capA = Math.max(0, Math.min(1, capA + (fit.busy() ? dt : -dt) / .3f)); return; }
         JSONObject o = films.info[cur];
-        if (o != null && ready && want < 0 && words) {
+        if (o != null && ready && fits && want < 0 && words) { // words of another edition would come at the wrong moment
             JSONArray s = o.optJSONArray("says");
             if (s != null && said < s.length() && ms >= s.optJSONArray(said).optDouble(0) * 1000) { JSONArray c = s.optJSONArray(said++); if (ms < c.optDouble(0) * 1000 + 3000) say(c.optString(1), "", c.optString(2), 10); }
             // the animal he has looked at for a moment tells its name

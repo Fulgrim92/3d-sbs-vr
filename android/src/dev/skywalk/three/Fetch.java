@@ -16,7 +16,7 @@ import org.json.JSONObject;
 /** Fetches the films: first the list, then piece after piece, each checked, straight into one file per film. It goes on where it stopped, however often that happens. No Android in here, so it can be tested anywhere. */
 class Fetch implements Runnable {
     static final String HOME = "https://raw.githubusercontent.com/Fulgrim92/3d-sbs-vr/";
-    static final String LIST = "main/films/index.json";
+    static final String LIST = "main/films/list-2.json";
     static final int IDLE = 0, LOOKS = 1, LOADS = 2, DONE = 3, WAITS = 4, FULL = 5, REFUSED = 6, STOPPED = 7;
 
     final File dir, list; // where the films go, and the last list
