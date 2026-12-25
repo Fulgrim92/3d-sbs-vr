@@ -41,7 +41,9 @@ export function split(P, I, far) { P = Array.from(P); I = Array.from(I); for (le
 export class Swarm {""")
 sub('peak/terrain.js',"    const pa = new BufferAttribute(P, 3); for (let s = 0; s < QN; s++) {","    for (let s = 0; s < QN; s++) {")
 sub('peak/terrain.js',"      const g = new BufferGeometry(); g.setAttribute('position', pa); g.setIndex(new BufferAttribute(new Uint16Array(I), 1)); g.boundingSphere = nmesh[s]","      const [P2, I2] = split(P, I, (x, y, z) => .09 * Math.hypot(x, z - Math.max(ZA, Math.min(ZB, z)), 1.5)); const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P2, 3)); g.setIndex(new BufferAttribute(I2, 1)); g.boundingSphere = nmesh[s]")
-sub('ocean/abyss.js',"a = 11, rows = 8, p = []","a = 48, rows = 40, p = []")
+sub('ocean/abyss.js',"a = 11, rows = 8, p = []","a = 16, rows = 24, p = []")
+sub('peak/clouds.js',"nu = 72, nv = 14; //","nu = 180, nv = 42; //"); sub('peak/clouds.js',"Math.min(1, j / 2.5)","Math.min(1, j / 7.5)")
+sub('peak/beasts.js',"vec3 v=toView(iP.xyz);v.xy+=c*iP.w;P=iP.xyz;gl_Position=projV(v);}","P=iP.xyz;vec3 e=P-uC.xyz,X=nrm(vec3(e.z,0,-e.x));gl_Position=proj(P+(X*c.x+cross(nrm(e),X)*c.y)*iP.w);}") # clouds of breath face him, not the camera
 # ---- stereo all round (film/rig.js explains it). uH = up axis of the picture, w = half the distance between the eyes, minus for the left eye.
 # odsP: how far this eye has moved for the point at e (from the middle of the head); eyeD: where this eye is for the direction d.
 # Both follow the same rule, so points and rays agree.
@@ -77,7 +79,7 @@ sub('ocean/core.js',"vec3 rayN(vec2 n){return normalize(uF.xyz+uR.xyz*((n.x-uP.x
 # skies on one big triangle: the direction is worked out in every pixel, not between the corners
 for f in glob.glob(D+'/src/*/*.js'):
     s=open(f).read()
-    if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if 'ocean' not in f else s)
+    if 'r=uF.xyz+uR.xyz*((n.x-uP.x)*uU.w)+uU.xyz*(n.y*uF.w);' in s: assert 'normalize(r)' in s,f; open(f,'w').write(s.replace('normalize(r)','rayF()') if '/src/ocean/' not in f else s)
     elif '*uU.w' in s and not f.endswith(('core.js','water.js')): print('look at',f,': it works with uU.w itself')
 sub('ocean/water.js',"d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeP();","d=wL*cos(th)+(X*cos(ph)+Z*sin(ph))*sin(th),e=eyeD(d);")
 sub('ocean/water.js',"vec3 d=normalize(r),e=eyeP();float dep","vec3 d=rayF(),e=eyeD(d);float dep") # the surface from below: the direction of the pixel itself, a net of directions no longer fits the bent faces
