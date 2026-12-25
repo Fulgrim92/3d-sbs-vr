@@ -43,7 +43,7 @@ void main(){
   if(WET<.5){cM=W[14].rgb*iC.y*fw*.30;if(D>60.){cT=exp(-D*W[12].rgb);cF=skyB(vec3(d.x,.012,d.z),4.5)*(1.-cT);}if(k==2.||k==7.){vec3 n=nrm(Zz+vec3(0,.6,0));cM+=(W[14].rgb*iC.y*.42+ambient(n)*iC.z*1.15)*.3183*vec3(.90,.96,1.);}}
   else{cM=vec3(1);cT=exp(-wC*D);cF=waterLight(d)*(1.-exp(-rate(d)*D));}
   // drawn as if a little nearer, so that it does not end in a hard line where it touches the water
-  vec4 g=proj(P),h=proj(P-d*min(iA.w*.6,D*.3));g.z=h.z/h.w*g.w;gl_Position=g;
+  vec4 g=proj(P),h=proj(P-d*min(iA.w*(k==7.?.08:.6),D*.3));g.z=h.z/h.w*g.w;gl_Position=g;
 }`;
 const F_SPRAY = /*glsl*/`in vec3 X,Yy,Zz,P;in vec2 uv;flat in vec4 c;flat in float k;flat in vec3 cM,cF,cT;uniform sampler2D tA;
 void main(){
