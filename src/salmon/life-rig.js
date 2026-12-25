@@ -211,7 +211,7 @@ void main(){
   // hair in locks and single: the same place on the skin whatever the layer, so strands stand up through the shells
   vec3 hp=(id==5?M*vec3(1.,.16,1.):M*vec3(1.,1.,.17))*HAIR;hp+=k.w*.37;vec4 z=noid(hp,12.,D),y=noid(hp,3.6,D),w4=noid(hp,1.3,D);
   vec4 t=texture(tPelt,q.xy+(id==0||id==5?(z.rg-.5)*.008+(y.rg-.5)*.004:vec2(0)));
-  vec3 a=t.rgb*t.rgb*ks.rgb;float gl=0.,fur=1.;gAO=.25+.75*e;gWrap=.34;
+  vec3 a=t.rgb*t.rgb*ks.rgb;float gl=0.,fur=1.;gAO=.25+.75*e;gWrap=mix(.10,.34,smoothstep(.08,.45,q.w));
   if(id==1){float r=q.y;a=q.x>.5?mix(EARIN*.35,EARIN,smoothstep(.35,.95,r)):EAROUT;a*=ks.rgb;}
   else if(id==2){ // eye: pupil, iris with a dark ring, lids, and the wet shine that makes it look back
     float r=length(q.xy*vec2(PUPIL,1.)),r1=length(q.xy),b=smoothstep(-.05,.05,q.y-1.+k.z*1.6);vec3 i=I.rgb*(.55+.75*smoothstep(.30,.62,r1))*(.8+.4*noi(vec3(q.xy*.8,.3),0.).r);
@@ -223,7 +223,7 @@ void main(){
     a*=mix(vec3(1.),mix(vec3(.66,.63,.60),vec3(.46,.43,.40),smoothstep(.10,.40,q.w)),wt);gl=max(gl,wt*(.10+.26*smoothstep(.50,.78,y.r))*(.45+.55*smoothstep(.08,.45,q.w)));}
   if(id==6){a=vec3(.10,.11,.12);gl=.95;fur=0.;gAO=1.;gWrap=.6;}
   if(mo>.02){float m=smoothstep(.02,.35,mo);a=mix(a,mix(vec3(.030,.016,.014),vec3(.20,.060,.050),smoothstep(.3,.9,mo)),m);gl=mix(gl,.18,m);fur*=1.-m;}
-  n=nrm(n+V*max(0.,.12-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
+  n=nrm(n+V*max(0.,mix(.12,mix(.55,.12,smoothstep(.08,.45,q.w)),fur)-dot(n,V)));gl*=mix(1.,smoothstep(.10,.60,dot(n,V)),fur); // hair is no mirror along its edge
   // the sheen of combed hair (after Kajiya and Kay 1989), and light caught in the outermost hairs when the sun stands behind
   float s=shadow(P+N*.05),nl=dot(n,L_SUN);gShadow=0.;gSun=s;vec3 H=nrm(L_SUN+V);float d=dot(g,H),sh=pow(max(1.-d*d,0.),14.),nv=max(dot(n,V),0.),rim=mix(.05,1.,smoothstep(.12,.50,q.w))*pow(1.-nv,2.2)*pow(sat(.5-.5*dot(V,L_SUN)),2.);
   vec3 em=sunAt(P)*fur*s*(a*(.16+.10*h)*sh*sat(nl+.25)+wt*.030*pow(max(1.-d*d,0.),30.)*sat(nl+.3)*smoothstep(.4,.7,z.g)+(a*.55+.045*(1.-.85*wt))*rim*(.35+1.1*h));
