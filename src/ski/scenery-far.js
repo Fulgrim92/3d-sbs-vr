@@ -165,7 +165,7 @@ void main(){
   N.xz+=((n.rb-.5)*1.3+(m.br-.5)*1.3+(q.br-.5)*.8)*mix(1.,.16+.35*sl,k);
   N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));N=normalize(N);
   vec4 h1=texture(z1,t),h2=texture(z2,t);float H[8]=float[8](h1.x,h1.y,h1.z,h1.w,h2.x,h2.y,h2.z,h2.w);int i=int(e.y);float hz=mix(H[i],H[i+1],e.y-float(i))*36.-6.;
-  gAO=a.z;gShadow=0.;gSun=smoothstep(-.35,.35,e.x-hz);gWrap=.22*k;gRim=.3;
+  gAO=a.z;gShadow=0.;gVal=0.;gSun=smoothstep(-.35,.35,e.x-hz);gWrap=.22*k;gRim=.3;
   vec3 r=mix(vec3(.030,.030,.036),vec3(.170,.148,.135),b.y*b.y),s=mix(vec3(.86,.88,.92),vec3(.40,.62,.76),b.y*sl*1.6);
   o=vec4(shade(mix(r,s,k),P,N,V,0.,0.,vec3(0)),1);
 }`;
