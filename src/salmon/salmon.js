@@ -16,14 +16,14 @@ import { FALLS, lip, wide, POOL, LIP } from './ride.js';
 
 const mod = (a, b) => a - Math.floor(a / b) * b, KH = 4; // KH: eye may come no nearer than .85 m
 export function create(ctx) {
-  const rnd = rng(4711), objects = [], jobs = [], F = [0, 1].map((b) => ctx.swarm({ n: b ? 90 : 3600, radius: .5, dist: [4.5, 13], mat: salmonMat(ctx, b) })), [S, B] = F; for (const s of F) { objects.push(...s.objects); s.A.fill(0); }
+  const rnd = rng(4711), objects = [], jobs = [], F = [0, 1].map((b) => ctx.swarm({ n: b ? 90 : 6400, radius: .5, dist: [4.5, 13], mat: salmonMat(ctx, b) })), [S, B] = F; for (const s of F) { objects.push(...s.objects); s.A.fill(0); }
   for (const b of [0, 1]) { const G = []; for (const k of [1, .42, .16]) jobs.push(() => { G.push(salmon(k, b)); if (G.length == 3) F[b].setGeo(G); }); }
   const p = [0, 0, 0], q = [0, 0, 0], E = [0, 0, 0]; let n = 0, nb = 0;
   // writes one fish: place, where it was a moment ago -> heading; beat phase, strength, turn; ripeness; roll
   const put = (s, i, P, dx, dy, dz, size, ph, on, turn, rip, seed, roll = 0, lit = 1, gape = 0) => { const k = i * 4, A = s.A; A[k] = P[0]; A[k + 1] = P[1]; A[k + 2] = P[2]; A[k + 3] = size; headed(s.Q, k, dx, dy, dz, roll); s.C[k] = ph % TAU; s.C[k + 1] = on + gape; s.C[k + 2] = turn; s.C[k + 3] = 0; s.D[k] = rip; s.D[k + 1] = P[3] ?? 0; s.D[k + 2] = lit; s.D[k + 3] = seed; };
 
   // ---- the sea
-  const NS = 2300, W = 62, BACK = 25, sea = Array.from({ length: NS }, () => { const near = rnd() < .28, r = near ? 1.0 + 1.9 * rnd() : 2.4 + 9.5 * Math.pow(rnd(), .75), a = rnd() * TAU; return { a, r, z: rnd() * W, v: 1.75 + .75 * rnd() + (near ? .25 : 0), w: rnd() * TAU, s: (.74 + .5 * rnd() ** 2), g: rnd(), f: 1.7 + .5 * rnd() }; });
+  const NS = 3500, W = 62, BACK = 25, sea = Array.from({ length: NS }, () => { const near = rnd() < .28, r = near ? 1.0 + 1.9 * rnd() : 2.4 + 9.5 * Math.pow(rnd(), .75), a = rnd() * TAU; return { a, r, z: rnd() * W, v: 1.75 + .75 * rnd() + (near ? .25 : 0), w: rnd() * TAU, s: (.74 + .5 * rnd() ** 2), g: rnd(), f: 1.7 + .5 * rnd() }; });
   const seaAt = (f, t, D, o) => {
     const u = mod(f.z + f.v * t + .8 * Math.sin(t * .31 + f.w) - D + BACK, W) - BACK, z = D + u, up = ease(33, 39, t), r = f.r * (1 + .10 * Math.sin(t * .37 + f.w * 3)), a = f.a + .22 * Math.sin(t * .23 + f.w) + .10 * Math.sin(z * .21 + f.w);
     let x = mid(z) + r * 1.45 * Math.cos(a) + .35 * Math.sin(z * .33 + f.w * 2 + t * .4), y = mix(-4.9 + r * .62 * Math.sin(a), -.62 - .5 * r * (.5 + .5 * Math.sin(a)) ** 1.5, up) + .12 * Math.sin(t * .9 + f.w * 5);
@@ -34,15 +34,15 @@ export function create(ctx) {
   const depthAt = (x, z) => { const u = cl((x - X0) / DX, 0, NX - 1.01), v = cl((z - Z0) / DX, 0, NZ - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * NX + i; return mix(mix(GT[k], GT[k + 1], a), mix(GT[k + NX], GT[k + NX + 1], a), b); };
 
   // ---- the river: packed, facing the current, each creeping up and dropping back, with short dashes over the shallows
-  const NR = 1150, WR = 58, BR = 24, riv = Array.from({ length: NR }, () => ({ u: (rnd() * 2 - 1) * .92, z: rnd() * WR, v: .42 + .3 * rnd(), w: rnd() * TAU, s: .78 + .42 * rnd() ** 2, g: rnd(), h: rnd() }));
+  const NR = 2600, WR = 52, BR = 18, riv = Array.from({ length: NR }, () => ({ u: (rnd() * 2 - 1) * (.6 + .36 * rnd()), z: rnd() * WR, v: .42 + .3 * rnd(), w: rnd() * TAU, s: .78 + .42 * rnd() ** 2, g: rnd(), h: rnd() }));
   const rivAt = (f, t, D, o) => { // o: place, height of the water, window
     const k = mod(f.z + f.v * t + 1.1 * Math.sin(t * .23 + f.w) + .5 * Math.sin(t * .71 + f.w * 3) - D + BR, WR) - BR, z = D + k; o[4] = k; o[2] = z; if (z < 137 || z > 228.4) { o[1] = -99; return o; }
     const m = mid(z), side = f.u < 0 ? -1 : 1; let x = m + f.u * wide(z, side) * .96 + .30 * Math.sin(z * .5 + f.w) + .16 * Math.sin(t * .6 + f.w * 2); const w = water(x, z), g = ground(x, z), d = w - g; o[0] = x; o[3] = w;
-    if (d < .16) { o[1] = -99; return o; } const top = w - .055 - .05 * f.h, low = g + .11; o[1] = Math.max(low, mix(low, top, d < .5 ? .75 : .25 + .75 * f.h * f.h)); if (o[1] > w + .02) o[1] = w + .02; return o;
+    if (d < .16) { o[1] = -99; return o; } const top = w - .035 - .05 * f.g, low = g + .11; o[1] = Math.max(low, mix(low, top, d < .4 ? .8 : f.h < .4 ? 1 : (f.h - .4) * 1.4)); if (o[1] > w + .02) o[1] = w + .02; return o;
   };
 
   // ---- leaps at the falls. Each place has its own rhythm; every turn is a new fish at a new spot
-  const NL = 34, leaps = Array.from({ length: NL }, (_, i) => ({ T: 4.4 + 3.4 * rnd(), o: rnd() * 8, i })), foot = (x) => Math.max(FALLS.foot, water(x, lip(x) - 3)), top = FALLS.top;
+  const NL = 60, leaps = Array.from({ length: NL }, (_, i) => ({ T: 4.4 + 3.4 * rnd(), o: rnd() * 8, i })), foot = (x) => Math.max(FALLS.foot, water(x, lip(x) - 3)), top = FALLS.top;
   const spot = (i, c) => { let x = (hs(i * 3.1, c) * 2 - 1) * 10.6; for (const l of LIP) if (Math.abs(x - l[0]) < 1.5) x += x < l[0] ? -1.3 : 1.3; return x; };
   const leapAt = (L, t, o) => { // returns state; o: x, y, z, vy, vz, seconds since the leap, roll
     const q = (t + L.o) / L.T, c = Math.floor(q), s = (q - c) * L.T - 1.1, h = hs(L.i * 7.7, c), x0 = spot(L.i, c), y0 = foot(x0) - .10, ok = h > .80, H = (ok ? 3.25 : .9 + 1.9 * h / .8), vy = Math.sqrt(2 * GR * H), zl = lip(x0) - .25, run = ok ? 2.5 : 1.2 + 1.1 * hs(L.i, c + 5), up = vy / GR, vz = (ok ? run + .55 : run) / (ok ? up * 1.12 : up * (.9 + .25 * hs(L.i, c + 9))), z0 = zl - run; o[7] = H; o[6] = 0; o[8] = z0; o[9] = x0;
@@ -86,7 +86,7 @@ export function create(ctx) {
       const dash = Math.max(0, Math.sin(t * 1.1 + f.w * 4) - .75) * 4, far = ease(150, 225, z); put(S, n++, p, (q[0] - x) / h * .5, (q[1] - y) / h * .3, 1.3, f.s * e, (t * (2.6 + .8 * f.g) + dash * .3 + f.g * 9) * TAU, .85 + .5 * dash, .18 * Math.sin(t * .8 + f.w), cl(.10 + .55 * f.h * .8 + far * .45 * (f.g > .35 ? 1 : .2) + (f.g > .86 ? .4 : 0), 0, 1), f.g, 0, .95);
     }
     if (t > 38 && t < 67) for (let i = 0; i < NJ; i++) if (jump(i, t, o)) { p[0] = o[0]; p[1] = o[1]; p[2] = o[2]; p[3] = surface(o[0], o[2], t); put(S, n++, p, o[9], o[3] * .8, o[10], .95, t * 5 * TAU, 1.3, .3, 0, hs(i), (hs(i, 9) - .5) * 3 * ease(0, .6, o[4]), 1.1); }
-    if (t > 82 && t < 124) for (const L of leaps) { const s = leapAt(L, t, o); if (!s) continue; p[0] = o[0]; p[1] = o[1]; p[2] = o[2]; p[3] = s == 3 ? top : foot(o[0]); const g = hs(L.i, 3); put(S, n++, p, .15 * (g - .5), o[3], Math.max(o[4], .35), .95 + .3 * g, t * (s == 1 ? 6 : 7.5) * TAU, s == 2 ? 1.45 : 1.15, .35 * Math.sin(t * 9 + L.i), .25 + .7 * hs(L.i, 17), g, o[6]); }
+    if (t > 82 && t < 124) for (const L of leaps) { const s = leapAt(L, t, o); if (!s) continue; p[0] = o[0]; p[1] = o[1]; p[2] = o[2]; p[3] = s == 3 ? top : foot(o[0]); const g = hs(L.i, 3); put(S, n++, p, .15 * (g - .5), o[3], Math.max(o[4], .35), 1.05 + .35 * g, t * (s == 1 ? 6 : 7.5) * TAU, s == 2 ? 1.45 : 1.15, .35 * Math.sin(t * 9 + L.i), .25 + .7 * hs(L.i, 17), g, o[6]); }
     if (t > 108) { // pool
       const lev = POOL.y; for (const N of nests) { const T = 11 + (N.i % 4), c = mod(t + N.w * 3 + (N.i ? 0 : 6.4 - 131.5 % T + 0), T), dig = N.i ? pulse3(c, 2, 5.2) : pulse3(t, 130.6, 134.2), g = ground(N.x, N.z), beat = Math.sin(t * 2.2 * TAU);
         p[0] = N.x + .06 * Math.sin(t * .7 + N.w); p[2] = N.z + .12 * Math.sin(t * .43 + N.w * 2); p[1] = g + .17 - .06 * dig + .02 * Math.sin(t * 1.1 + N.w); p[3] = lev; put(S, n++, p, Math.sin(N.yaw), -.06 * dig, Math.cos(N.yaw), N.s * .92, t * (dig > .3 ? 3.4 : 1.5) * TAU + N.w, .35 + 1.15 * dig, .10 * Math.sin(t * .6 + N.w), .96, hs(N.i, 5), 1.25 * dig);

@@ -2,7 +2,7 @@
 // Sizes: sea lion cows to 2.6 m, bulls to 3.2 m; harbour seals 1.5 to 1.8 m (field guides). Outlines by eye after photographs: estimates.
 //   ids: 0 body, 3/4 fore flippers, 6/7 hind flippers, 5 eye, 8 ear, 9 whiskers.  iC = phase of the beat, strength, turn, pitch;  iD = how far the head and chest are raised 0..1, height of the water (-99 for one that lies dry), wet 0..1, seed
 import { loft, fin, ball, tube, mirror, merge, n } from '../ocean/mesh.js';
-import { GLSL_LIFE } from './life-kit.js';
+import { GLSL_LIFE, mirrored, mark } from './life-kit.js';
 export const LION = 2.6, SEAL = 1.65;
 const LK = [[0, .019, .010, -.022], [.018, .029, .024, -.032], [.045, .035, .034, -.038], [.065, .040, .048, -.042], [.095, .046, .058, -.046], [.14, .056, .062, -.062], [.20, .080, .076, -.088], [.29, .108, .102, -.114], [.40, .114, .108, -.116], [.53, .096, .092, -.096], [.66, .070, .068, -.070], [.78, .046, .044, -.048], [.87, .026, .026, -.030], [.92, .012, .012, -.014]];
 const SK = [[0, .022, .008, -.026], [.022, .036, .026, -.040], [.055, .046, .046, -.050], [.10, .058, .066, -.058], [.15, .066, .070, -.070], [.21, .088, .088, -.098], [.31, .122, .116, -.128], [.43, .132, .122, -.134], [.56, .114, .104, -.114], [.70, .078, .074, -.080], [.82, .046, .044, -.050], [.89, .026, .026, -.030], [.925, .012, .012, -.014]];
@@ -44,4 +44,4 @@ void main(){gTop=t.y;vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.
   n=nrm(n+(vec3(f.r,f.g,f.b)-.5)*.16*(1.-wet*.5));vec3 em=vec3(0);gWrap=.2*(1.-wet);
   if(id==5)em=skyB(reflect(-V,n),1.)*.05;
   gRim=1.1;gCau=1.3;o=vec4(shade(c,P,n,V,g,.03,em),1);}`;
-export const sealSwarm = (ctx, N, seal, jobs) => { const s = ctx.swarm({ n: N, radius: 1.8, dist: [12, 40], mat: ctx.mat({ vs: V, fs: F, swarm: true, cast: true, defs: `#define LL ${(seal ? SEAL : LION).toFixed(2)}\n#define SEALY ${seal}\n#define FOLD ${seal ? '1.05' : '.45'}\n#define RISE ${seal ? '.62' : '1.05'}\n#define EY ${seal ? 'vec4(.036,.030,.066,.0135)' : 'vec4(.032,.026,.062,.0092)'}` }) }); s.A.fill(0); const G = []; for (const k of [1, .5, .22]) jobs.push(() => { G.push(pinniped(k, seal)); }); jobs.push(() => s.setGeo(G)); return s; };
+export const sealSwarm = (ctx, N, seal, jobs) => { const s = ctx.swarm({ n: N, radius: 1.8, dist: [12, 40], mat: ctx.mat({ vs: V, fs: mirrored(F), swarm: true, cast: true, defs: `#define LL ${(seal ? SEAL : LION).toFixed(2)}\n#define SEALY ${seal}\n#define FOLD ${seal ? '1.05' : '.45'}\n#define RISE ${seal ? '.62' : '1.05'}\n#define EY ${seal ? 'vec4(.036,.030,.066,.0135)' : 'vec4(.032,.026,.062,.0092)'}` }) }); s.A.fill(0); mark(s); const G = []; for (const k of [1, .5, .22]) jobs.push(() => { G.push(pinniped(k, seal)); }); jobs.push(() => s.setGeo(G)); return s; };

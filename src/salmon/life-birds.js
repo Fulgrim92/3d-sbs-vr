@@ -9,7 +9,7 @@
 import { InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage } from 'three';
 import { ORD } from '../ocean/core.js';
 import { loft, fin, ball, tube, merge, mirror, normals, n as num, smooth } from '../ocean/mesh.js';
-import { GLSL_LIFE, headed, inFace } from './life-kit.js';
+import { GLSL_LIFE, headed, inFace, mirrored, mark } from './life-kit.js';
 
 const G = 9.81, TAU = Math.PI * 2, cl = (x, a, b) => (x < a ? a : x > b ? b : x), sat = (x) => cl(x, 0, 1), ss = smooth;
 const BODY = 0, EYE = 2, BILL = 3, SKIN = 4, SEC = 5, PRI = 6, TAIL = 7, LEG = 8, COV = 9, BEARD = 10;
@@ -225,8 +225,8 @@ const HIPS = { eagle: [-.105, -.045, .135], young: [-.105, -.045, .135], gull: [
 const LOD = [[1, 7], [.5, 17], [.22, 1e9]], KILO = { eagle: [1, .5, .24], young: [1, .5, .24], gull: [1, .5, .26], raven: [1, .55, .28], dipper: [1, .5, .3] };
 export class Birds { // all birds of one kind; three models, the finer ones for the near
   constructor(ctx, kind, list, jobs) {
-    this.ctx = ctx; this.kind = kind; this.list = list; this.all = new Float32Array(list.length * 16); this.objects = []; this.L = []; this.n = 0; const mat = ctx.mat({ vs: V_BIRD, fs: F_BIRD, swarm: true, side: 'both', defs: DEF[kind], cast: true });
-    for (let l = 0; l < 3; l++) { const buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16), mesh = ctx.mesh(ctx.empty(), mat, ORD.SOLID); buf.setUsage(DynamicDrawUsage); mesh.visible = false; this.objects.push(mesh); const o = { buf, mesh, n: 0 }; this.L.push(o);
+    this.ctx = ctx; this.kind = kind; this.list = list; this.all = new Float32Array(list.length * 16); this.objects = []; this.L = []; this.n = 0; const mat = ctx.mat({ vs: V_BIRD, fs: mirrored(F_BIRD), swarm: true, side: 'both', defs: DEF[kind], cast: true });
+    for (let l = 0; l < 3; l++) { const buf = new InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16), mesh = ctx.mesh(ctx.empty(), mat, ORD.SOLID); buf.setUsage(DynamicDrawUsage); mesh.visible = false; mesh.userData.mirror = true; this.objects.push(mesh); const o = { buf, mesh, n: 0 }; this.L.push(o);
       jobs.push(() => { const src = { eagle, young: eagle, gull: small('gull'), raven: small('raven'), dipper: small('dipper') }[kind](KILO[kind][l]), g = new InstancedBufferGeometry(); g.setIndex(src.index); for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); ['iA', 'iB', 'iC', 'iD'].forEach((a, i) => g.setAttribute(a, new InterleavedBufferAttribute(buf, 4, i * 4))); g.instanceCount = 0; g.boundingSphere = src.boundingSphere; mesh.geometry = g; o.ready = true; }); }
   }
   face(c) { const A = this.all, e = this.cam; for (const o of this.L) o.n = 0; for (let i = 0; i < this.n; i++) { const j = i * 16, x = A[j], y = A[j + 1], z = A[j + 2], s = A[j + 3]; if (c && !inFace(c, x, y, z, 1.25 * s)) continue; const d = Math.hypot(x - e[0], y - e[1], z - e[2]) / s; let l = 0; while (d > LOD[l][1]) l++; const o = this.L[l]; o.buf.array.set(A.subarray(j, j + 16), o.n++ * 16); }
@@ -275,7 +275,7 @@ void main(){vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,
   else c=vec3(.16,.13,.085);
   o=vec4(shade(c,P,n,V,gl,.05,vec3(0)),1);}`;
 export function heron(ctx, N, jobs) {
-  const s = ctx.swarm({ n: N, radius: 1, dist: [60], mat: ctx.mat({ vs: V_HERON, fs: F_HERON, swarm: true, cast: true }) }); s.A.fill(0);
+  const s = ctx.swarm({ n: N, radius: 1, dist: [60], mat: ctx.mat({ vs: V_HERON, fs: mirrored(F_HERON), swarm: true, cast: true }) }); s.A.fill(0); mark(s);
   jobs.push(() => { const P = [loft({ len: 1.0, id: 0, seg: [36, 20], nose: .1, tail: .08, keys: [[0, .035, .92, .80], [.1, .075, .94, .73], [.25, .115, .945, .69], [.45, .115, .92, .68], [.65, .085, .86, .68], [.82, .050, .79, .67], [1, .020, .71, .65]] }), tube({ id: 1, seg: [40, 10], flex: 1, pts: [[0, 0, 0, .062], [0, 0, .12, .038], [0, 0, .3, .028], [0, 0, .5, .025], [0, 0, .8, .026], [0, 0, 1, .030]] }),
     loft({ len: .34, id: 2, from: .10, to: .60, nose: .2, tail: .1, seg: [14, 12], keys: [[.1, .012, .024, -.004], [.22, .022, .036, -.018], [.38, .027, .040, -.026], [.6, .020, .030, -.022]] }), loft({ len: .34, id: 3, from: -.12, to: .16, nose: .03, tail: .02, seg: [12, 8], keys: [[-.12, .001, .006, .004], [0, .007, .013, .000], [.16, .013, .022, -.006]] })];
     for (const m of [0, 1]) for (const f of [[[.045, .72, -.06, .020], [.048, .60, -.04, .012], [.048, .42, -.075, .0095], [.048, .38, -.07, .0105], [.048, .20, -.03, .0070], [.048, .012, 0, .0072]], [[.048, .010, 0, .006], [.030, .008, .07, .005], [.018, .004, .13, .002]], [[.048, .010, 0, .006], [.050, .008, .08, .005], [.050, .004, .15, .002]], [[.048, .010, 0, .006], [.070, .008, .06, .005], [.085, .004, .12, .002]], [[.048, .010, 0, .006], [.048, .006, -.07, .002]]]) P.push(tube({ id: 8, seg: [f.length * 3, 6], pts: f.map((p) => [m ? -p[0] : p[0], p[1], p[2], p[3]]) }));

@@ -83,3 +83,5 @@ float wetness(vec3 P,float dry){return 1.-smoothstep(0.,dry,P.y-gTop);}
 
 // can a ball be seen in the picture of 90 degrees that looks along c (place, forward, right, up)? The film camera asks before each of its faces
 export function inFace(c, x, y, z, r) { x -= c[0]; y -= c[1]; z -= c[2]; const f = 1.04 * (x * c[3] + y * c[4] + z * c[5]) + r * 1.45 + .2; return Math.abs(x * c[6] + y * c[7] + z * c[8]) < f && Math.abs(x * c[9] + y * c[10] + z * c[11]) < f; }
+// seen in the mirror of calm water: the shader leaves out what is under water there, the meshes are marked
+export const mirrored = (fs) => { const i = fs.lastIndexOf('void main(){') + 12; return fs.slice(0, i) + 'if(unseen(P))discard;' + fs.slice(i); }, mark = (s) => { for (const m of s.objects) m.userData.mirror = true; return s; };

@@ -9,7 +9,7 @@ import { BufferGeometry, BufferAttribute } from 'three';
 import { create as giants } from '../ocean/giants.js';
 import { rng } from '../ocean/core.js';
 import { loft, fin, ball, sheet, curve, mirror, merge, n } from '../ocean/mesh.js';
-import { GLSL_LIFE } from './life-kit.js';
+import { GLSL_LIFE, mirrored, mark } from './life-kit.js';
 
 export const OL = 7.2, HL = 14;
 const g2 = (x, w) => Math.exp(-x * x / (w * w)), sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -55,7 +55,7 @@ void main(){
     float bh=smoothstep(.010,.005,length(vec2(M.x,(s-.098)*1.8)))*step(0.,y);gAO*=1.-.8*bh;
     c=mix(c,wh*(.62+.38*smoothstep(-.6,.6,N.y)),white);
   }else if(id==5){c=vec3(.004);g=1.2;}
-  else if(id==2){float und=smoothstep(.12,-.12,dot(N,qz(vec3(0))));white=0.;c=blk;}
+  else if(id==2){c=blk;}
   if(id==2){float x=abs(M.x)/.137,u=smoothstep(.2,-.2,N.y);c=mix(blk,wh*.8,u*smoothstep(.93,.80,q.y)*smoothstep(.02,.12,q.y)*smoothstep(1.,.86,x)*smoothstep(.0,.06,x));tl=.05;}
   if(id==1)c=blk*(1.+.6*smoothstep(.4,.7,a.g));
   c*=.86+.28*f.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
@@ -64,7 +64,7 @@ void main(){
   if(P.y>gTop+.02)g=1.05; // wet and in the air: like polished stone
   float nv=1.-sat(dot(n,V));vec3 em=mirrorOf(P,reflect(-V,n))*(.03+.35*nv*nv*nv*nv)*(P.y<gTop?1.:.0);gRim=1.2;gCau=1.35;o=vec4(shade(c,P,n,V,g,tl,em),1);
 }`;
-export const orcaSwarm = (ctx, N, jobs) => { const s = ctx.swarm({ n: N, radius: 4, dist: [30, 90], mat: ctx.mat({ vs: V_ORCA, fs: F_ORCA.replace('float und=smoothstep(.12,-.12,dot(N,qz(vec3(0))));white=0.;c=blk;', 'c=blk;'), swarm: true, cast: true, defs: `#define LO ${OL.toFixed(2)}` }) }); s.A.fill(0); const G = []; for (const k of [1, .5, .2]) jobs.push(() => { G.push(orca(k)); }); jobs.push(() => s.setGeo(G)); return s; };
+export const orcaSwarm = (ctx, N, jobs) => { const s = ctx.swarm({ n: N, radius: 4, dist: [30, 90], mat: ctx.mat({ vs: V_ORCA, fs: mirrored(F_ORCA), swarm: true, cast: true, defs: `#define LO ${OL.toFixed(2)}` }) }); s.A.fill(0); mark(s); const G = []; for (const k of [1, .5, .2]) jobs.push(() => { G.push(orca(k)); }); jobs.push(() => s.setGeo(G)); return s; };
 
 // ---- humpback
 const GAPE = /*glsl*/`
@@ -98,7 +98,7 @@ export function humpback(ctx, N, jobs) { // the borrowed animal: giants.js sets 
   const g = giants(fake); jobs.push(...g.jobs); const s = got.find((x) => x.o.radius == 8.6), m = s.o.mat;
   const vs = m.vs.replace('void main(){', 'flat out vec4 wD;' + GAPE + 'void main(){wD=iD;').replace('vec4 pt=part;if(id>5)pt.w=0.;', 'if(id==0||id==5||id==6||id==7||id==8)gape(p,n,part.x,id==5||id==6?1.:part.y,iD.x,iD.z);vec4 pt=part;if(id>5)pt.w=0.;');
   const i = m.fs.lastIndexOf('void main(){'), fs = m.fs.slice(0, i).replace(/\bwUp\b/g, 'kUp') + 'flat in vec4 wD;vec3 kUp=vec3(0);\nvoid main(){gTop=wD.y;kUp=P.y<gTop?wUp:vec3(.10,.13,.17);if(partId(q)==0&&wD.x>.02&&q.x<.236&&q.y>-.0245&&q.y<-.0008)discard;' + m.fs.slice(i + 12).replace(/\bwUp\b/g, 'kUp').replace(/t\.rgb/g, 'vec3(1)');
-  const sw = ctx.swarm({ n: N, radius: 9, dist: [70, 160], mat: ctx.mat({ ...m, vs, fs, cast: true }) }), mw = ctx.swarm({ n: N, radius: 9, dist: [200], mat: ctx.mat({ vs: V_MAW, fs: F_MAW, side: 'both', swarm: true }) }); sw.A.fill(0); mw.A.fill(0);
+  const sw = ctx.swarm({ n: N, radius: 9, dist: [70, 160], mat: ctx.mat({ ...m, vs, fs: mirrored(fs), cast: true }) }), mw = ctx.swarm({ n: N, radius: 9, dist: [200], mat: ctx.mat({ vs: V_MAW, fs: F_MAW, side: 'both', swarm: true }) }); sw.A.fill(0); mw.A.fill(0); mark(sw);
   sw.G = m.uniforms.G.value; jobs.push(() => sw.setGeo(s.geo)); jobs.push(() => mw.setGeo([maw(s.geo[0])]));
   // flippers: how far they hang, sweep, twist, bend; look, blink. Three sets, chosen by iD.w * 2
   for (const k of [0, 4, 8]) { sw.G.set([-.55, .35, .1, .25], k * 4); sw.G.set([-.55, .35, .1, .25], k * 4 + 4); sw.G.set([.6, -.2, .7, .9], k * 4 + 8); }
