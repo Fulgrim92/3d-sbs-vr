@@ -17,7 +17,7 @@ import org.json.JSONObject;
 
 /** The scenes: what is said in them, and where their films are. Films lie in the app itself or stay where they were downloaded; none is copied. */
 class Films {
-    static final int N = 40; // room for more; 0 .. 13 as numbered from the start, 14 = the wave, 15 = the descent on skis, 16 = the salmon run
+    static final int N = 40; // room for more; 0 .. 13 as numbered from the start, 14 = the wave, 15 = the descent on skis, 16 = the salmon run, 17 = the flight
     final JSONObject[] info = new JSONObject[N];
     private final int[] order = new int[N]; // the order in which they are shown: that of films.json
     private final boolean[] in = new boolean[N];
@@ -100,7 +100,7 @@ class Films {
     String title(int k) { return info[k] == null ? "Scene " + (k + 1) : info[k].optString("title"); }
     /** the next scene with a film, going d = 1 or -1; -1 when there is none */
     int next(int k, int d) { int at = 0; while (at < N - 1 && order[at] != k) at++; for (int i = 1; i <= N; i++) { int n = order[((at + d * i) % N + N) % N]; if (has(n)) return n; } return -1; }
-    private static int kind(int k) { return k == 14 || k == 16 || k >= 2 && k < 6 ? 0 : k == 6 || k == 15 ? 1 : 2; }
+    private static int kind(int k) { return k == 14 || k == 16 || k >= 2 && k < 6 ? 0 : k == 6 || k == 15 || k == 17 ? 1 : 2; }
     /** the next scene of a kind (0 ocean, 1 mountain, 2 space); coming from another kind, the first one after the last of the ocean or mountain */
     int of(int kind, int k) {
         if (kind(k) != kind) { int first = -1; for (int i = kind == 2 ? 2 : 0; i < N; i++) if (kind(order[i]) == kind && has(order[i])) { first = order[i]; break; } if (first >= 0 || kind != 2) return first; }
