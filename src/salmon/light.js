@@ -243,7 +243,7 @@ void main(){
   float w=mix(.10,.55,h.z*h.z),x=float(gl_VertexID&1)*2.-1.,y=float(gl_VertexID>>1)/float(${SROW});
   vec3 P=m+ax*mix(-13.,-.04,y)+sd*x*w;
   float k=textureLod(tL,cuv(m)*.6,log2(max(w*60.*float(textureSize(tL,0).x)/96./wTile,2.))).r;
-  float b=min(max(k-.95,0.)*1.5,.9)*smoothstep(1.6,3.6,r)*smoothstep(B*.5,B*.36,r);
+  float b=min(max(k-.95,0.)*1.5,.9)*smoothstep(1.6,3.6,r)*smoothstep(B*.5,B*.36,r)*smoothstep(.7,2.1,length(cross(ax,m-uC.xyz))); // nobody swims through a beam: it slants, so what counts is how near all of it comes
   vec3 v=P-eyeP();float D=length(v);q=vec2(x,y);
   c=W[8].rgb*vec3(1.25,1.1,.8)*phase(dot(v/max(D,1e-3),wL)*.8)*exp(wK*(P.y-uC.y)*.5)*exp(-wC*D)*(b*Y[6].y);
   gl_Position=b>.004&&uC.y<eyeTop-.2?proj(P):vec4(2,2,2,1);
