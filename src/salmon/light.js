@@ -326,7 +326,7 @@ export function createCoast(ctx, over) {
     for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.t > t) break;
       // its drops and spray keep their list, in the order of time, for as long as one of them can be in the air: so a cloud never changes its shape because of what happens elsewhere
       if (e.k && t - e.t < e.air && nd < NDROP) { const k = nd++ * 4; Dg[k] = e.x; Dg[k + 1] = e.z; Dg[k + 2] = t - e.t; Dg[k + 3] = e.size; Dk[k] = e.k; Dk[k + 1] = e.seed; Dk[k + 2] = e.y; Dk[k + 3] = 1; }
-      if (t - e.t > LIFE[e.k]) continue; e.d = Math.hypot(e.x - x, e.z - z) / (1 + e.size * (e.k > 2 ? 4 : 1)) + (t - e.t) * 1.5; best.push(e); }
+      if (t - e.t > LIFE[e.k]) continue; e.d = Math.hypot(e.x - x, e.z - z) / (1 + e.size * (e.k > 2 ? 4 : 1)) + (e.k > 3 ? 0 : (t - e.t) * 1.5); /* the wide foam of a breaching whale stays in the list until it is gone */ best.push(e); }
     a.drops.n = nd; let dc = 1e9; if (best.length > NRING) { best.sort((q, w) => q.d - w.d || q.t - w.t); dc = best[NRING].d; } // rings fade before they leave the list
     for (let i = 0; i < NRING; i++) { const e = best[i], k = i * 4; if (!e) { Rg[k + 3] = 0; Rk[k + 3] = 0; continue; } Rg[k] = e.x; Rg[k + 1] = e.z; Rg[k + 2] = t - e.t; Rg[k + 3] = e.size; Rk[k] = e.k; Rk[k + 1] = e.seed; Rk[k + 2] = e.y; Rk[k + 3] = .5 + .5 * ease(0, 1.5, dc - e.d); }
   }
