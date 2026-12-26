@@ -33,6 +33,7 @@ import { TAU, D3, R, up, smooth, seed, line, ping, pad, BAND } from './sound-kit
 import { MAKE as SEA, sea } from './sound-sea.js';
 import { MAKE as SKI, NEED as SKIS, ski } from './sound-ski.js';
 import { MAKE as SALMON, NEED as RUN, salmon } from './sound-salmon.js';
+import { MAKE as FLIGHT, NEED as FLY, flight } from './sound-flight.js';
 import { MAKE as WAVE, NEED as WAVES, wave as surf } from './sound-wave.js';
 
 const { sin, exp, min, max, atan2, hypot } = Math;
@@ -43,7 +44,7 @@ const drift = (k, t = now) => .5 + .3 * sin(t * .23 * k + k * 5) + .2 * sin(t * 
 // ---- the loops and single sounds: generators, so that the work can stop anywhere (how to write one: sound-kit.js)
 // names of the loops, short because they appear often
 const PINK = 'p', TAIL = 't', WARM = 'w', CHOIR = 'c', GLASS = 'g', SNAP = 's', BUBBLES = 'b', FOOT = 'f', FLAG = 'l';
-const MAKE = { ...BAND, ...SEA, ...SKI, ...WAVE, ...SALMON, // channels, seconds, the work, samples per second if not those of the context
+const MAKE = { ...BAND, ...SEA, ...SKI, ...WAVE, ...SALMON, ...FLIGHT, // channels, seconds, the work, samples per second if not those of the context
   // noise with equal power per octave above 110 Hz (filter by Paul Kellet) and no rumble below, run in from its own end so that the loop has no seam
   [PINK]: [2, 5.5, function* (x, y, r, N) {
     for (const z of [x, y]) {
@@ -97,7 +98,7 @@ const DAY = 'Y^`b ', SCORE = {
   midnight: [['w', 'c', ...Object.keys(SEA)], 170, .1, 21, '.5 2A 06', '`  d]  [  ', 2.8, .09],
   vents: [['w', ...Object.keys(SEA)], 150, .24, 17, '.5 ,8 /6', ''],
   peak: ['cwfl'],
-  wave: [WAVES], ski: [SKIS], salmon: [RUN], // these three have music of their own, written along their timetables
+  wave: [WAVES], ski: [SKIS], salmon: [RUN], flight: [FLY], // these four have music of their own, written along their timetables
   7: ['w', 480, .36, 13, '7> 0CJ 3A', 'b i  g ', 3, .2, 1400, .008], // the Moon: bare fifths
   8: ['w', 1500, .42, 10, '.AJO 0@HQ 3CJT 0AFO', 'e  ', 4, .13, 70, 1.4], // the Star: bright, over a deep roar
   9: ['w', 1000, .4, 11, '6=FT 8?HR 3BFP 5AET', '`c g ', 3, .19, 180, .16],
@@ -158,7 +159,7 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
   const diver = (g) => { let a = age < 4; rare(-1, 7, 8.6, () => { shot(BUBBLES, a ? .62 : R(.85, 1.1), a ? 2 * g : g); a = 0; }); };
   const K = { gain, link, both, to, filt, on, rare, bed, own, source, run, shot, curve, swell, place, note, bell, call, rush, drift, B, get c() { return c; }, get S() { return S; }, get out() { return out; }, get wet() { return wet; }, get noise() { return noise; }, get now() { return now; }, get age() { return age; }, get near() { return near; }, get I() { return I; } };
   const PLACE = {
-    ski: () => ski(K), wave: () => surf(K), salmon: () => salmon(K),
+    ski: () => ski(K), wave: () => surf(K), salmon: () => salmon(K), flight: () => flight(K),
     reef() {
       sea.reef(K);
       diver(.8); rush(260, -4, .5);
@@ -201,7 +202,7 @@ export function createSound(test) { // test: a context of your own (an OfflineAu
 
   // ---- the running of it
   const need = () => [...(want && SCORE[want][0])];
-  const WIDE = { wave: 1, ski: 1, salmon: 1 }, TRIM = { reef: 1.75, giants: .95, midnight: 3.1, vents: .9, 7: 1.35, 9: 1.12, 12: .8, 13: 1.2 }; // (numbers: space) so that no scene falls out of the film's loudness
+  const WIDE = { wave: 1, ski: 1, salmon: 1, flight: 1 }, TRIM = { reef: 1.75, giants: .95, midnight: 3.1, vents: .9, 7: 1.35, 9: 1.12, 12: .8, 13: 1.2 }; // (numbers: space) so that no scene falls out of the film's loudness
   const fade = (T, v, sec) => { to(T.out.gain, v, sec / 4); to(T.wet.gain, v * .6, sec / 4); };
   const level = (tau) => { if (c) { now = c.currentTime; to(post.gain, off ? 0 : .47 * vol * vol, tau); } };
   const open = (id) => {

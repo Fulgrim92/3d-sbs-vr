@@ -1,0 +1,15 @@
+package dev.skywalk.three;
+import android.graphics.*; import android.view.View; import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*; import org.robolectric.android.controller.ActivityController;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=31, qualifiers="w873dp-h393dp-land-xxhdpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class Page {
+  static void shot(View v, String f, int w, int h) throws Exception { Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b)); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }
+  @Test public void page() throws Exception {
+    android.content.Context x = RuntimeEnvironment.getApplication(); java.nio.file.Files.copy(java.nio.file.Paths.get(System.getenv("LIST")), Films.list(x).toPath());
+    MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().visible().get(); View r = a.findViewById(android.R.id.content); Thread.sleep(3000); org.robolectric.shadows.ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS);
+    android.widget.ScrollView s = (android.widget.ScrollView) ((android.view.ViewGroup) r).getChildAt(0); System.out.println("page " + r.getWidth() + "x" + r.getHeight() + " long " + s.getChildAt(0).getHeight());
+    shot(r, "a.png", r.getWidth(), r.getHeight()); View in = s.getChildAt(0); shot(in, "b.png", in.getWidth(), in.getHeight());
+    java.util.List<Card> c = new java.util.ArrayList<>(); find(in, c); System.out.println(c.size() + " cards; first " + c.get(0).scene + " " + c.get(0).getWidth() + "x" + c.get(0).getHeight());
+    for (int i = 0; i < 4 && i < c.size(); i++) { boolean on = c.get(i).isEnabled(); c.get(i).performClick(); android.content.Intent n = Shadows.shadowOf(a).getNextStartedActivity(); System.out.println("card " + c.get(i).scene + " on " + on + " -> " + (n == null ? null : n.getComponent().getShortClassName()) + " scene " + x.getSharedPreferences("film", 0).getInt("scene", -1)); }
+  }
+  static void find(View v, java.util.List<Card> o) { if (v instanceof Card) o.add((Card) v); if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) find(((android.view.ViewGroup) v).getChildAt(i), o); }
+}
