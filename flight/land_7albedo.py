@@ -24,7 +24,7 @@ def work(y0,x0,n=1000,dbg=False):
     water=h<LAKE; lg=np.log(C+.0025); Y=C@LUM; lY=np.log(Y+.0025); gx=nd.gaussian_filter(h,1.6); gy,gx=np.gradient(gx,.5); sl=np.hypot(gx,gy)
     wetp=(h<LAKE+1.6)&~water&(nd.uniform_filter(C[...,2],5)>1.25*nd.uniform_filter(C[...,0],5))&(nd.uniform_filter(C[...,1],5)<1.25*nd.uniform_filter(C[...,2],5))&nd.binary_dilation(water,iterations=30); pm=crown|nd.binary_dilation(foot,iterations=1)|nd.binary_dilation(wetp,iterations=3); near=nd.binary_dilation(pm,iterations=2)
     # reference: colour of lit open ground nearby
-    good=((nd.minimum_filter(lit,3)>.9)&~near&~water&(inc>.25)).astype('f4'); 
+    good=((nd.minimum_filter(lit,3)>.9)&~near&~water&(inc>.25)&(nd.uniform_filter(Y,5)>.045)).astype('f4'); 
     shade=np.log((SKY+np.maximum(inc,0))/(SKY+SINE)); flat=lg-.6*shade[...,None]
     z4=lambda v:v[:hh//4*4,:ww//4*4].reshape(hh//4,4,ww//4,4,-1).mean((1,3)); gw=z4(good)[...,0]; gv=z4(flat*good[...,None])/np.maximum(gw,1e-4)[...,None]
     v,g=nc(gv,gw,2.5); ref=pp(v,np.clip(g*4,0,1)); ref=np.pad(ref,((0,1),(0,1),(0,0)),'edge'); ref=up2(ref,4,(hh,ww)); refY=np.log(np.exp(ref)@LUM)
@@ -38,13 +38,14 @@ def work(y0,x0,n=1000,dbg=False):
     # soft edges: a pixel that is part lit is a mixture in linear light; and nothing in a shadow may end far above its lit neighbours
     core=nd.minimum_filter(np.clip(geo*1.3,0,1)*m,5); kk=(k@LUM); rho=np.exp(np.clip(nd.gaussian_filter(lY,.6)-refY,-6,0)); al=np.clip((1-rho)/(1-np.exp(-kk)),0,1); mixg=-np.log(np.maximum(1-al*(1-np.exp(-kk)),1e-3)); edge=(1-core)*ss(0,.12,m)
     o=o+((mixg-kk*m)*edge*1.)[...,None]*(k/kk[...,None]); over_=(o@LUM)-refY; o=o-(np.maximum(over_-.12,0)*.8*ss(0,.1,m))[...,None]
-    ch=o-(o@LUM)[...,None]; rc=ref-(ref@LUM)[...,None]; o=o+(rc-ch)*np.maximum(m*.4,edge*.85)[...,None]
+    ch=o-(o@LUM)[...,None]; rc=ref-(ref@LUM)[...,None]; st_=ss(1.,1.9,nd.gaussian_filter(sl,1))[...,None]; rc=rc+(np.array([.03,.0,-.075],'f4')-rc)*st_*.85; pl=np.maximum(m*.4,edge*.85); pl=pl+(np.maximum(pl,.72*m)-pl)*st_[...,0]; o=o+(rc-ch)*pl[...,None]
+    under=np.maximum(refY-1.05-nd.gaussian_filter(o@LUM,1.),0); dead=(under>.5)&~water; o=o+(under*.85*np.where(water|nd.binary_dilation(foot,iterations=16),0,1))[...,None]
     A=np.exp(o)-.0025; A=np.clip(A,.001,1.2)
     y=A@LUM; A=A*(1.05*np.power(np.maximum(y,1e-3),.4))[...,None]
     # spring-brown and dry grass towards early summer green
     y=A@LUM; rg=A[...,0]/A[...,1]; bg=A[...,2]/A[...,1]; dry=ss(.62,.9,rg)*(1-ss(.5,.68,bg)); alt=ss(1700,1100,h)*.35+.35; tgt=y[...,None]*np.array([.62,1.22,.32],'f4'); A=A+(tgt-A)*(dry*alt)[...,None]
     # ground under trees and houses
-    ok=((m<.6)&~nd.binary_dilation(pm,iterations=4)&~water).astype('f4'); la=np.log(np.maximum(A,.002)); gr=.12+ss(0,.25,(A[...,1]-np.maximum(A[...,0],A[...,2]))/(A@LUM+.01)); base=np.exp(pp(la,ok*np.where(nd.gaussian_filter(foot.astype('f4'),12)>.03,gr,1)))
+    ok=((m<.6)&~dead&~nd.binary_dilation(pm,iterations=4)&~water).astype('f4'); la=np.log(np.maximum(A,.002)); gr=.12+ss(0,.25,(A[...,1]-np.maximum(A[...,0],A[...,2]))/(A@LUM+.01)); base=np.exp(pp(la,ok*np.where(nd.gaussian_filter(foot.astype('f4'),12)>.03,gr,1)))
     n1,n2,n3=noise(a,b,hh,ww,1.,1),noise(a,b,hh,ww,4.,2),noise(a,b,hh,ww,14.,3); tex=np.exp(.10*n1+.10*n2+.10*n3)
     F_=nd.gaussian_filter(crown.astype('f4'),16); wf=ss(.45,.8,F_)*(1-.6*ss(1.1,2,sl)); t=ss(-.4,1.9,n2*.6+n3*.8+n1*.3)[...,None]
     floor=(np.array([.026,.040,.014],'f4')*(1-t)+np.array([.043,.038,.019],'f4')*t)*np.exp(.22*n1+.12*n2)[...,None]

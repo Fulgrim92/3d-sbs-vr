@@ -20,6 +20,9 @@ class Canopy:
         s.stab, st = grid(16, 6)
         for _ in (0, 1): put(shade(np.tile(C.dark * 1.1, (len(s.stab), 1)), s.stab * 3), st, 3)
         s.tails = [np.linspace(0, 1, nu + 1)]; put(np.tile(C.dark, ((nu + 1) * 3, 1)), sweep_tri(nu + 1, 3, False), 3); s.lips = np.linspace(0, 1, nu + 1); put(np.tile(C.light, ((nu + 1) * 3, 1)), sweep_tri(nu + 1, 3, False), 3)
+        s.tp = np.linspace(.05, .985, 28 if kind == 'me' else 14); s.ts = np.linspace(0, 1, nu + 1); s.nt_ = NC + 1
+        for _ in range(s.nt_): put(np.tile(C.dark * .9, (len(s.tp) * 3, 1)), sweep_tri(len(s.tp), 3, False), 3)
+        if kind == 'me': [put(np.tile(C.light * .72, (len(s.ts) * 3, 1)), sweep_tri(len(s.ts), 3, False), 3) for _ in range(4)]
         # lines
         s.att = []; r = np.arange(NC + 1) / NC
         for j, u in enumerate(r):
@@ -43,11 +46,15 @@ class Canopy:
         pul = lambda u: 1 + .10 * np.sin(2 * np.pi * (.4 * t + 1.7 * np.floor(np.clip(u, 0, .9999) * NC * 2) * .37))
         for side, uv in s.skins:
             u, c = uv[:, 0], uv[:, 1]; b = cellph(u) ** .75 * fi * pul(u); wr = .0016 * np.sin(2 * np.pi * (c * 17 + 3 * np.floor(u * NC * 2))) * np.exp(-((((u * NC * 2) % 1) - .5) / .5) ** 2 * 0) * (1 - cellph(u)) * fi
+            bot = lambda u, c, b: flo(c) - (.018 * b * (1 - .7 * c ** 4)) - .012 * ((np.round(u * NC * 2, 3) % 2) == 0) * np.exp(-(((c - .07) % .245 - .0) / .05) ** 2) * fi * (c < .85)
             if side == 'top': h = fup(c) + (.026 * b * np.clip(c * 9, .55, 1) * (1 - .55 * c ** 4)) + wr; out.append(P(u, c, h))
             else: h = flo(c) - (.018 * b * (1 - .7 * c ** 4)) - .012 * ((np.round(u * NC * 2, 3) % 2) == 0) * np.exp(-(((c - .07) % .245 - .0) / .05) ** 2) * fi * (c < .85) + wr; out.append(P(u, c, h))
         for u in s.ribs: c = .012 + .988 * s.rv[:, 1]; out.append(P(u, c, fup(c) + (flo(np.maximum(c, .045)) - fup(c)) * s.rv[:, 0]))
         for sg in (1, -1): a, c = s.stab[:, 1], .06 + .76 * s.stab[:, 0]; X = P(np.full(len(a), .5 + .5 * sg), c, flo(c)); dr = nrm(H - X); out.append(X + (dr * .9 + np.outer(1 + .35 * np.sin(2 * np.pi * (1.1 * t + c * 2)), B[:, 0] * sg * .22)) * (a * (.10 + .30 * np.sin(np.pi * np.clip(c * 1.1, 0, 1)) ** 1.0) * (.2 + .8 * op))[:, None])
         x = s.tails[0]; X = P(x, 1., .5 * (fup(1.) + flo(1.)) + .004 * cellph(x)); out.append(sweep(X, np.tile(up, (len(X), 1)), np.array([[-.012, -.004], [0, .009], [.012, -.004]]))); X = P(x, 0.002, fup(.002) + .026 * .55 * cellph(x) ** .75 * fi * pul(x)); out.append(sweep(X, np.tile(up, (len(X), 1)), np.array([[-.010, -.004], [0, .008], [.010, -.004]])))
+        for j in range(s.nt_): u = np.full(len(s.tp), j / NC); X = P(u, s.tp, bot(u, s.tp, 0 * u)); out.append(sweep(X, np.tile(-up, (len(X), 1)), np.array([[-.011, .001], [0, .005], [.011, .001]])))
+        if s.kind == 'me':
+            for c0 in (.07, .31, .56, .80): c = np.full(len(s.ts), c0); X = P(s.ts, c, bot(s.ts, c, cellph(s.ts) ** .75 * fi * pul(s.ts))); out.append(sweep(X, np.tile(-up, (len(X), 1)), np.array([[-.009, .0008], [0, .004], [.009, .0008]])))
         # lines: riser ring -> slider -> fork -> two points of the wing
         rg = st['risers']; Rg = np.array([r[1] for r in rg]); L = []; mid = Rg.mean(0); sl = st['slide']; sag = .02 * (1 - op)
         CP = P(np.array([.25, .75, .75, .25]), np.array([.12, .12, .75, .75]), -.1); lo = Rg[[1, 0, 2, 3]]; gm = lo + (CP - lo) * np.array(sl * .93 + .0)
@@ -60,8 +67,8 @@ class Canopy:
         for i in (0, 1): m = np.mean([P(u, .985, 0.) for sg, u in s.brk if (sg > 0) == (i == 0)], 0); J.append(ring[i] + (m - ring[i]) * .62)
         for sg, u in s.brk: L.append((J[0 if sg > 0 else 1], P(u, .985, 0.)))
         w = st.get('grip', 1.)
-        L += [(ring[i], hd[i] if w > 0 else ring[i] - np.array([0, .03, 0])) for i in (0, 1)]; L += [(ring[i], J[i]) for i in (0, 1)]; f = np.linspace(0, 1, s.sub + 1)[:, None]; lw = s.lw / 2; sec = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * lw
-        for a, b in L: X = a + (b - a) * f; d = np.linalg.norm(b - a); n = B[:, 2] + .01 * B[:, 0]; X = X + B[:, 0] * (np.sin(np.pi * f) * .004 * np.sin(2 * np.pi * (2.3 * t + a.sum() * 3))) - B[:, 2] * np.sin(np.pi * f) * d * .004; out.append(sweep(X, np.tile(n, (len(X), 1)), sec))
+        L += [(ring[i], ring[i] * (1 - w) + (hd[i] - st['grips'][i][0] * .045) * w - np.array([0, .03 * (1 - w), 0])) for i in (0, 1)]; L += [(ring[i], J[i]) for i in (0, 1)]; f = np.linspace(0, 1, s.sub + 1)[:, None]; lw = s.lw / 2; sec = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]]) * lw
+        for a, b in L: X = a + (b - a) * f; d = np.linalg.norm(b - a); n = B[:, 2] + .01 * B[:, 0]; X = X + B[:, 0] * (np.sin(np.pi * f) * .004 * np.sin(2 * np.pi * (2.3 * t + a.sum() * 3))) - B[:, 2] * np.sin(np.pi * f) * d * .004; w_ln = np.clip(.45 + .55 * np.linalg.norm(X - H, axis=1) / 1.6, .45, 1); out.append(sweep(X, np.tile(n, (len(X), 1)), sec[None] * w_ln[:, None, None]))
         for (a, b, n) in rg: X = a + (b - a) * np.linspace(0, 1, s.nr)[:, None]; pr = flat(.036, .004, 5); out.append(sweep(X, np.tile(n, (s.nr, 1)), pr))
         for (a, b, n) in rg: d = nrm(b - a); sd = np.cross(d, n); q = np.linspace(0, 2 * np.pi, 25)[:-1]; X = b + d * .012 + np.outer(np.cos(q), sd) * .017 + np.outer(np.sin(q), d) * .014; out.append(sweep(X, np.tile(nrm(n), (24, 1)), circ(.0028, 6), True))
         # slider: spread square on the way down, a gathered cloth behind the head later
@@ -70,7 +77,7 @@ class Canopy:
         for i in (0, 1):
             if w <= 0: c = ring[i]; ax = -B[:, 1]; sd = B[:, 0]
             else: c = ring[i] * (1 - w) + hd[i] * w; ax, sd = st['grips'][i]
-            q = np.arange(s.tg) / s.tg * 2 * np.pi; X = c + np.outer(np.cos(q) * .040 * 1.0 + .0, sd) + np.outer(-(.038 + .042 * np.sin(q + np.pi / 2 * 0)) * 1.0 + .038, ax) ; pr = flat(.020, .004, 5); out.append(sweep(X, np.tile(nrm(np.cross(ax, sd)), (s.tg, 1)), pr, True))
+            q = np.arange(s.tg) / s.tg * 2 * np.pi; X = c + np.outer(np.sign(np.cos(q)) * np.abs(np.cos(q)) ** .7 * .046, sd) + np.outer(-np.sin(q) * (.030 + .014 * (np.sin(q) > 0)), ax) ; pr = flat(.018, .0045, 5); out.append(sweep(X, np.tile(nrm(np.cross(ax, sd)), (s.tg, 1)), pr, True))
         if st.get('packed', 1.) < 1: g_ = max(st['packed'], .0015); out = [st['bag'][0] + (X - st['bag'][0]) * g_ for X in out]
         if s.kind == 'me':
             pc = st['pc']; a, b = s.pc[:, 0] * 2 * np.pi, s.pc[:, 1]; ax = nrm(np.array(pc['axis'], float)); e1 = nrm(np.cross(ax, [.3, .2, .9])); e2 = np.cross(ax, e1); r = pc['r']; th = b * 1.75; lob = 1 + .05 * np.cos(8 * a) * b; wf = 1 + .05 * np.sin(2 * np.pi * (3.1 * t) + 3 * a) * b; rad_ = r * np.sin(th) / 1.0 * lob * wf; hgt = r * .72 * np.cos(th)
@@ -96,7 +103,7 @@ def me_state(t):  # t = film second
     return st
 def main(w):
     if 'canopy' in w:
-        c = Canopy(ORANGE, 14, 24, 16); import men_make as mm; tk = np.r_[mm.times((88, 91.6, 12), (91.6, 93, 8), (93, 146, .55), (146, 149.4, 5), (149.4, 150, 3)), 152.]; K = np.array([c.shape(me_state(t)) for t in tk], 'f4'); write('canopy_me.anm', tk - 88, K, c.col, c.tri)
+        c = Canopy(ORANGE, 20, 34, 26, sub=3); import men_make as mm; tk = np.r_[mm.times((88, 91.6, 12), (91.6, 93, 8), (93, 146, .7), (146, 149.4, 5), (149.4, 150, 3)), 152.]; K = np.array([c.shape(me_state(t)) for t in tk], 'f4'); write('canopy_me.anm', tk - 88, K, c.col, c.tri)
     if 'hang' in w:
         import men_make as mm
         for who, C in ((1, BLUE), (2, YELLOW)):

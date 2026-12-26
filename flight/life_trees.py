@@ -8,26 +8,28 @@ def cal(n, l): return CAL.get(f'{n}{"abc"[l]}', (1, 1, 1, 1))
 def trunk(M, P, r, sides, col, seed, groove=.10):
     p, i = tube(P, r, sides, False); c = np.repeat(P, sides, 0); d = p - c; k = vn(p * [160, 26, 160], seed) if sides > 5 else np.full(len(p), .5); p = c + d * (1 + groove * (k[:, None] - .5) * 2); M.add(p, i, col * (.62 + .7 * k[:, None]), 2)
 # ---------------------------------------------------------------- spruce. All lengths as parts of the height (1 = about 25 m)
-SPRUCE = [dict(t0=.05, bare=0, dead=8, wh=43, nb=7, pw=.90, lean=.004), dict(t0=.20, bare=.10, dead=26, wh=38, nb=7, pw=.80, lean=.012), dict(t0=.08, bare=.02, dead=14, wh=46, nb=6, pw=.72, lean=.006), dict(t0=.13, bare=.06, dead=20, wh=40, nb=7, pw=1.0, lean=.016)]
+SPRUCE = [dict(t0=.05, bare=0, dead=8, wh=43, nb=7, pw=.90, lean=.004), dict(t0=.17, bare=.09, dead=34, wh=36, nb=7, pw=.80, lean=.012, gap=1.), dict(t0=.08, bare=.02, dead=14, wh=46, nb=6, pw=.72, lean=.006, gap=.35, fork=(.775, .020, (1,), .835)), dict(t0=.13, bare=.06, dead=20, wh=40, nb=7, pw=1.0, lean=.016, gap=.55, fork=(.66, .034, (1, -1), None))]
 def spruce(v):
     K = SPRUCE[v]; R = np.random.default_rng(100 + v); t0 = K['t0']; bend = R.random() * 6.3
     ax = lambda y: np.stack([np.cos(bend) * K['lean'] * np.sin(np.asarray(y) * 2.6) , np.asarray(y, float), np.sin(bend) * K['lean'] * np.sin(np.asarray(y) * 2.6)], -1); rad = lambda y: .0105 * (1 - np.asarray(y)) ** .85 + .0007 + .006 * np.exp(-np.asarray(y) * 45)
+    fy, fa, fs, stub = K.get('fork', (2., 0, (1,), None)); fd = np.array([np.cos(v * 2.1), 0, np.sin(v * 2.1)]); off = lambda y, sg: fd * (fa * np.asarray(sg) * sm(fy, fy + .13, y))[..., None]; axs = lambda y, sg=1: ax(y) + off(np.asarray(y, float), sg); near = lambda p: axs(p[:, 1], np.where((p - ax(p[:, 1])) @ fd > 0, 1, -1) if len(fs) > 1 else 1)
     u = np.arange(K['wh']) / K['wh']; yw = t0 + (.985 - t0) * (1 - (1 - u) ** 1.18); B = []
     for k, y in enumerate(yw):
         t = (y - t0) / (1 - t0); a0 = R.random() * 6.28; n = K['nb'] if t < .75 else 5
         for j in range(n + (R.random() < .5)): B.append((min(.988, y + (R.random() - .5) * .016 * (1 - t)), a0 + (j + (R.random() - .5) * .5) / n * 6.283, 1.))
         if t < .9 and t > .02: # small boughs between the whorls
             for j in range(2): B.append((y + .010, R.random() * 6.28, .55 + .2 * R.random()))
-    y, a, q = np.array(B).T; t = np.clip((y - t0) / (1 - t0), 0, 1); prof = (1 - t) ** K['pw'] * (.86 + .14 * sm(0, .10, t)) * (1 + .05 * np.sin(t * 31 + v) + .04 * np.sin(t * 13)) # outline
+    y, a, q = np.array(B).T; gp = K.get('gap', 0); nz = vn(np.column_stack([np.cos(a) * 1.3, y * 11, np.sin(a) * 1.3]) + v * 9.7, v + 3); keep = R.random(len(y)) > gp * (.10 + .75 * sm(.50, .22, nz)); y, a, q, nz = y[keep], a[keep], q[keep], nz[keep]; fsg = np.where(R.random(len(y)) < .5, 1, -1) if len(fs) > 1 else np.ones(len(y)); k_ = ~((len(fs) > 1) & (fsg < 0) & (y > .93)); y, a, q, nz, fsg = y[k_], a[k_], q[k_], nz[k_], fsg[k_]; t = np.clip((y - t0) / (1 - t0), 0, 1); prof = (1 - t) ** K['pw'] * (.86 + .14 * sm(0, .10, t)) * (1 + .05 * np.sin(t * 31 + v) + .04 * np.sin(t * 13)) # outline
     side = 1 + .06 * np.sin(a * 2 + v * 2) + .05 * np.sin(a * 3 + t * 9); L = .192 * prof * side * q * (.84 + .22 * R.random(len(y))) * np.where(R.random(len(y)) < .05, .55, 1) + .008; nB = len(y); cap = .150 * (1 - t) ** (K['pw'] * .5); L = np.where(L > cap * .85, cap * (.85 + .15 * np.tanh((L / cap - .85) / .15)), L)
+    L *= mix(1, mix(.45, 1.12, sm(.2, .75, nz)), gp) * np.where(y > fy + .04, .72 if len(fs) > 1 else .60, 1)
     if v == 3: L *= 1 - .45 * sm(.9, .2, np.abs(np.angle(np.exp(1j * (a - 2.)))) ) * sm(.06, .02, np.abs(t - .34)) # a gap where a bough broke
     rise = mix(-.10, .95, t ** 1.6) + R.normal(0, .07, nB); droop = mix(.62, .20, t) * R.uniform(.8, 1.25, nB); up = mix(.34, .15, t) # old boughs hang and lift their tips
-    O = ax(y); H = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); X = np.stack([-np.sin(a), 0 * a, np.cos(a)], 1); curl = R.normal(0, .10, nB)
+    O = axs(y, fsg); H = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); X = np.stack([-np.sin(a), 0 * a, np.cos(a)], 1); curl = R.normal(0, .10, nB)
     def bough(b, s): s = np.asarray(s)[..., None]; l = L[b][..., None]; return O[b] + l * (H[b] * s * (1 - .06 * s) + X[b] * curl[b][..., None] * s * s + UP * (rise[b][..., None] * s - droop[b][..., None] * s ** 1.6 + up[b][..., None] * s ** 4))
     Rt = .165 * np.maximum((1 - np.clip((np.linspace(0, 1, 99) - t0) / (1 - t0), 0, 1)) ** K['pw'], .02)
     def shade(p, own): # daylight inside the crown: less towards the trunk and under the boughs
-        d = np.hypot(p[:, 0] - ax(p[:, 1])[:, 0], p[:, 2] - ax(p[:, 1])[:, 2]) / (np.interp(p[:, 1], np.linspace(0, 1, 99), Rt) + .006); return (.36 + .64 * sm(.12, .88, d)) * own
-    def nor(p, extra): c = ax(p[:, 1]); d = p - c; d[:, 1] = 0; return unit(unit(d) * .75 + UP * .42 + extra)
+        d = np.hypot(*(p - near(p))[:, [0, 2]].T) / (np.interp(p[:, 1], np.linspace(0, 1, 99), Rt) + .006); return (.36 + .64 * sm(.12, .88, d)) * own
+    def nor(p, extra): c = near(p); d = p - c; d[:, 1] = 0; return unit(unit(d) * .75 + UP * .42 + extra)
     # second order: twigs along both sides of a bough, hanging the more the older it is
     b, s = [], []
     for k in range(nB): n = max(4, int(L[k] / .0062)); b.append(np.repeat(k, 2 * n)); s.append(np.tile((np.arange(n) + .5) / n * .93 + .07, 2))
@@ -39,7 +41,9 @@ def spruce(v):
     def paint(k, e, own, g): o = b[k]; f = np.clip(sm(.55, 1.05, e) * .75 + young[k] * .25, 0, 1); c = 122 + 7 * tone[o][:, None] * [1.2, .8, -.6] + f[:, None] * np.array([44, 40, 6]) + g[:, None] * [15, 14, 11]; return c * shade(twig(k, e), own)[:, None] ** .75
     cone_b = np.flatnonzero((t > .70) & (t < .95) & (q > .9)); out = []
     for lod in range(3):
-        M = Mesh(); ys = np.concatenate([[-.004, 0, .01, .03], np.linspace(.07, .995, [22, 9, 3][lod])]) if lod < 2 else np.array([-.004, .35, .97]); trunk(M, ax(ys), rad(np.maximum(ys, 0)) * (1 if lod < 2 else 1.2), [12, 6, 3][lod], BARK_S * (.8 if lod else 1), v)
+        M = Mesh(); ys = np.concatenate([[-.004, 0, .01, .03], np.linspace(.07, .995, [22, 9, 3][lod])]) if lod < 2 else np.array([-.004, .35, .97]); top_ = stub or (fy + .03 if len(fs) > 1 else 2.); y1 = np.r_[ys[ys < top_], top_] if top_ < 1 else ys; trunk(M, ax(y1), rad(np.maximum(y1, 0)) * (1 if lod < 2 else 1.2), [12, 6, 3][lod], BARK_S * (.8 if lod else 1) * (np.where(np.repeat(y1, [12, 6, 3][lod]) > fy + .03, 1.25, 1)[:, None] if stub else 1), v)
+        if top_ < 1:
+            for sg in fs: y2 = np.linspace(fy - .01, .985 if sg > 0 else .945, [12, 5, 3][lod]); trunk(M, axs(y2, sg), rad(y2) * .85, [8, 5, 3][lod], BARK_S * (.8 if lod else 1), v + 5)
         G = np.random.default_rng(v * 7 + lod)
         if lod < 2: # wood of the boughs and dry ones below
             ns = [6, 2][lod]; e = np.linspace(0, .96 if lod == 0 else .8, ns)
@@ -53,75 +57,100 @@ def spruce(v):
             m = np.maximum(3, (l2 / .0038).astype(int)); k = np.repeat(np.arange(n2), m); e = np.concatenate([(np.arange(x) + .6) / x for x in m]); w = np.tile([1., -1], len(k) // 2 + 1)[:len(k)]; q0 = twig(k, e); f = unit(twig(k, e + .03) - twig(k, e - .03)); sd = unit(np.cross(f, UP + X[b[k]] * .01))
             z = G.uniform(.35, .95, len(k)); d = unit(f * np.cos(z)[:, None] + sd * (w * np.sin(z))[:, None] - UP * (.30 * old[k] * G.uniform(.2, 1.8, len(k)))[:, None] + G.normal(0, .10, (len(k), 3))); ll = .0102 * G.uniform(.7, 1.35, len(k)) * mix(1.05, .8, e)
             W = unit(np.cross(d, unit(UP + G.normal(0, .55, (len(k), 3))))); p, i = tris(q0, d, W, ll, ll * .29); own = np.clip(.78 + .3 * e, 0, 1.05); g = G.normal(0, 1, len(k)); c0 = paint(k, e, own, g); c1 = c0 * 1.13 + 3; n = nor(q0, sd * w[:, None] * .22 + G.normal(0, .20, (len(k), 3))); M.add(p, i, np.stack([c0 * .9, c0 * .9, c1], 1).reshape(-1, 3), 1, np.repeat(n, 3, 0)); area0 = np.bincount(b[k], ll * ll * .29 / 2, nB)
-            nt = 26 # the leader
-            e = G.random(nt); d = unit(G.normal(0, 1, (nt, 3)) * [1, .3, 1] + UP * .9); p, i = tris(ax(.955 + .043 * e), d, perp(d, G), .012 * (1.1 - e), .0024); M.add(p, i, 140, 1, np.repeat(unit(d + UP * .3), 3, 0)); d = UP[None]; p, i = tris(ax(np.array([.975])), d, X[:1], .025, .0022); M.add(p, i, 135, 1, np.repeat(d, 3, 0))
+            for sg in fs:
+              nt = 26; dn_ = 0 if sg > 0 else .042 # the leader
+              e = G.random(nt); d = unit(G.normal(0, 1, (nt, 3)) * [1, .3, 1] + UP * .9); p, i = tris(axs(.955 - dn_ + .043 * e, sg), d, perp(d, G), .012 * (1.1 - e), .0024); M.add(p, i, 140, 1, np.repeat(unit(d + UP * .3), 3, 0)); d = UP[None]; p, i = tris(axs(np.array([.975 - dn_]), sg), d, X[:1], .025, .0022); M.add(p, i, 135, 1, np.repeat(d, 3, 0))
             for j in range(64): # cones hang from the ends of high boughs
                 o = G.choice(cone_b); P = bough(np.array([o]), np.array([G.uniform(.55, .98)]))[0] - UP * .0008; l = G.uniform(.0042, .0062); w = l * .125; P = P + G.normal(0, .0016, 3) * [1, 0, 1]; p, i = tube(P - UP * np.array([0, .18, .62, 1])[:, None] * l, np.array([.35, 1, .95, .2]) * w, 6); M.add(p, i, mix(np.array([122, 82, 48.]), [150, 112, 70], G.random()) * (.85 + .3 * G.random((len(p), 1))), 2)
         elif lod == 1: # one blade for every second twig, broad enough to cover the same
             k = np.arange(n2); k = k[(k + b) % 2 == 0]; e = np.full(len(k), .5); q0 = A[k] - D[k] * l2[k][:, None] * .05; d = twig(k, e * 0 + 1.12) - q0; ll = np.linalg.norm(d, axis=1); d = d / ll[:, None]; W = unit(np.cross(d, unit(UP + X[b[k]] * sg[k][:, None] * .9 + G.normal(0, .5, (len(k), 3))))); ar = np.bincount(b[k], ll * .5, nB); wd = (area0 / np.maximum(ar, 1e-9))[b[k]]; wd = np.clip(wd * cal(f'spruce{v}', 1)[0], .002, .014) * G.uniform(.75, 1.25, len(k))
-            p, i = tris(q0 , d, W, ll, wd); c0 = paint(k, e, .93, G.normal(0, .6, len(k))) * cal(f'spruce{v}', 1)[1:]; c0, c1 = c0 * .90, c0 * 1.14; n = nor(twig(k, e), X[b[k]] * sg[k][:, None] * .22 + G.normal(0, .16, (len(k), 3))); M.add(p, i, np.stack([c0, c0, c1], 1).reshape(-1, 3), 1, np.repeat(n, 3, 0)); d = UP[None]; p, i = tris(ax(np.array([.945])), d, X[:1], .055, .006); M.add(p, i, 135, 1, np.repeat(d, 3, 0))
+            p, i = tris(q0 , d, W, ll, wd); c0 = paint(k, e, .93, G.normal(0, .6, len(k))) * cal(f'spruce{v}', 1)[1:]; c0, c1 = c0 * .90, c0 * 1.14; n = nor(twig(k, e), X[b[k]] * sg[k][:, None] * .22 + G.normal(0, .16, (len(k), 3))); M.add(p, i, np.stack([c0, c0, c1], 1).reshape(-1, 3), 1, np.repeat(n, 3, 0)); d = UP[None]; [M.add(*tris(axs(np.array([.945 - .042 * (sg < 0)]), sg), d, X[:1], .055, .006), 135, 1, np.repeat(d, 3, 0)) for sg in fs]
         else: # a hanging roof of two blades for every bough
             k = np.flatnonzero(L > .012); P0 = bough(k, np.full(len(k), .10)); P1 = bough(k, np.full(len(k), 1.03)); w = np.minimum(L[k] * .36, .040) * np.sqrt(area0[k] / np.maximum(L[k] ** 2 * .36, 1e-9)).clip(.75, 1.35) * cal(f'spruce{v}', 2)[0]; mid = bough(k, np.full(len(k), .50)); sag = old_b = mix(.95, .15, t[k]) * .62
             p, idx, c, n = [], [], [], []
             for sgn in (1, -1): # triangle: root, tip, hanging side
                 E = mid + X[k] * (w * sgn)[:, None] - UP * (w * sag)[:, None] - H[k] * (L[k] * .08 * sgn)[:, None]; q3 = np.stack([P0, P1, E], 1); p.append(q3.reshape(-1, 3)); cc = (122 + 7 * tone[k][:, None] * [1.2, .8, -.6]) * cal(f'spruce{v}', 2)[1:]; c.append(np.stack([cc * .62, cc * 1.0 + [38, 34, 5], cc * .80 + [10, 9, 2]], 1).reshape(-1, 3)); n.append(np.repeat(nor(mid, X[k] * sgn * .25), 3, 0))
-            p = np.concatenate(p); M.add(p, np.arange(len(p)).reshape(-1, 3), np.concatenate(c), 1, np.concatenate(n)); d = UP[None]; p, i = tris(ax(np.array([.93])), d, X[:1], .07, .010); M.add(p, i, 125, 1, np.repeat(d, 3, 0))
+            p = np.concatenate(p); M.add(p, np.arange(len(p)).reshape(-1, 3), np.concatenate(c), 1, np.concatenate(n)); d = UP[None]; [M.add(*tris(axs(np.array([.93 - .042 * (sg < 0)]), sg), d, X[:1], .07, .010), 125, 1, np.repeat(d, 3, 0)) for sg in fs]
         out.append(M)
     p = out[0].get()[0]; r = np.hypot(p[:, 0], p[:, 2]).max(); top = p[:, 1].max()
     for M, l in zip(out, 'abc'): q = M.get()[0]; tp = q[:, 1].max(); sc = np.array([.16 / r, 1 / tp, .16 / r]); M.save(f'spruce{v}_{l}.msh', lambda p: p * sc)
 # ---------------------------------------------------------------- broad leaves
-LEAF = [dict(y0=.12, tr=.26, n=520, sh=(.30, .44, .56), lump=.15, bark=BARK_B, leaf=.0100, multi=1, lobes=22), dict(y0=.24, tr=.40, n=520, sh=(.30, .38, .62), lump=.22, bark=BARK_B * [.82, .80, .78], leaf=.0106, multi=1, lobes=22), dict(y0=.08, tr=.20, n=540, sh=(.30, .46, .54), lump=.10, bark=BARK_B * [.95, .97, 1], leaf=.0098, multi=1, lobes=22), dict(y0=.20, tr=.34, n=520, sh=(.30, .40, .60), lump=.28, bark=BARK_B * [.75, .73, .70], leaf=.0106, multi=1, lobes=22)]
-SHRUB = [dict(y0=.02, tr=.0, n=260, sh=(.55, .42, .58), lump=.26, bark=np.array([112, 98, 82.]), leaf=.027, multi=7, lobes=13), dict(y0=.02, tr=.0, n=230, sh=(.55, .36, .64), lump=.34, bark=np.array([122, 112, 100.]), leaf=.030, multi=9, lobes=11)]
+# A crown = stems + limbs, every limb with its own mass of leaves: (way out in degrees, how far, height, radius, stem, height where the limb leaves, extra arch)
+LEAF = [
+ dict(n=760, bark=BARK_B, leaf=.0071, nl=84000, flat=.95, stems=[[(0, 0, 0), (.012, .25, .008), (-.012, .50, .02), (.018, .74, .0), (.040, .90, -.012)]], # tall and narrow
+  mass=[(35, .15, .27, .072, 0, .22, .03), (205, .215, .315, .085, 0, .26, .06), (120, .13, .40, .080, 0, .30, .02), (300, .15, .455, .092, 0, .33, .02), (20, .14, .52, .080, 0, .42, .02), (190, .12, .575, .090, 0, .45, .02), (95, .105, .665, .082, 0, .54, .01), (275, .105, .70, .078, 0, .58, .01), (10, .11, .785, .072, 0, .66, .01), (170, .05, .84, .078, 0, .72, 0), (330, .045, .935, .058, 0, .84, 0)]),
+ dict(n=800, bark=BARK_B * [.82, .80, .78], leaf=.0074, nl=86000, flat=.72, stems=[[(0, 0, 0), (-.008, .13, .0), (.006, .24, .008)], [(.006, .24, .008), (.09, .42, .03), (.12, .62, .05)], [(.006, .24, .008), (-.07, .44, .06), (-.09, .66, .08)], [(.006, .24, .008), (-.01, .46, -.09), (.01, .68, -.12)]], # wide, flat topped
+  mass=[(15, .215, .36, .092, 0, .19, .07), (140, .205, .40, .088, 0, .22, .07), (255, .215, .35, .090, 0, .20, .08), (75, .20, .52, .085, 2, .36, .03), (320, .20, .56, .098, 3, .36, .03), (200, .205, .60, .098, 2, .40, .03), (10, .195, .70, .100, 1, .46, .03), (110, .17, .78, .102, 2, .52, .02), (245, .175, .82, .100, 3, .50, .02), (45, .09, .90, .095, 1, .60, .0), (190, .045, .88, .090, 2, .62, .0), (300, .11, .93, .082, 3, .64, .0)]),
+ dict(n=780, bark=BARK_B * [.95, .97, 1], leaf=.0070, nl=85000, flat=.85, stems=[[(0, 0, 0), (-.004, .05, 0), (-.045, .20, .012), (-.10, .45, .02), (-.125, .70, .0), (-.115, .90, -.012)], [(-.004, .05, 0), (.045, .17, -.012), (.10, .36, -.02), (.145, .56, .0), (.150, .70, .012)]], # two stems, the sky between them
+  mass=[(195, .215, .36, .080, 0, .24, .06), (120, .16, .46, .080, 0, .33, .03), (215, .20, .55, .088, 0, .40, .02), (150, .19, .68, .092, 0, .52, .02), (240, .14, .765, .080, 0, .60, .01), (170, .12, .87, .078, 0, .74, 0), (190, .10, .95, .050, 0, .84, 0), (340, .21, .33, .078, 1, .22, .06), (35, .20, .43, .080, 1, .28, .03), (310, .17, .53, .082, 1, .38, .02), (10, .215, .60, .080, 1, .46, .01), (0, .15, .745, .078, 1, .64, 0)]),
+ dict(n=740, bark=BARK_B * [.75, .73, .70], leaf=.0076, nl=82000, flat=.80, stems=[[(0, 0, 0), (.022, .16, .004), (.030, .32, -.008), (.065, .52, .0), (.115, .72, .012), (.105, .90, .02)]], # ragged, one sided, the old top is gone
+  mass=[(355, .225, .40, .098, 0, .26, .06), (175, .15, .345, .068, 0, .24, .04), (285, .17, .50, .078, 0, .36, .02), (60, .20, .55, .085, 0, .40, .02), (5, .225, .64, .088, 0, .50, .01), (195, .115, .59, .058, 0, .42, .02), (310, .17, .755, .075, 0, .60, .01), (50, .16, .82, .080, 0, .66, 0), (10, .12, .945, .062, 0, .82, 0)], dead=[[(.060, .50, 0), (.01, .62, .015), (-.045, .72, .02), (-.07, .84, .012)], [(-.045, .72, .02), (-.10, .77, .05)], [(.03, .32, 0), (-.06, .43, -.05), (-.14, .47, -.09)]])]
+_c = np.array([112, 98, 82.])
+SHRUB = [dict(n=520, bark=_c, leaf=.0185, nl=52000, flat=.85, stems=[], mass=[(20, .36, .30, .17, -1, 0, .10), (95, .33, .42, .18, -1, 0, .06), (170, .38, .28, .16, -1, 0, .10), (235, .31, .50, .18, -1, 0, .05), (310, .33, .36, .17, -1, 0, .08), (60, .14, .72, .18, -1, 0, 0), (200, .13, .84, .14, -1, 0, 0), (330, .19, .66, .15, -1, 0, .02)]),
+ dict(n=480, bark=_c * [1.08, 1.14, 1.2], leaf=.0205, nl=48000, flat=.95, stems=[], mass=[(0, .40, .36, .15, -1, 0, .10), (70, .27, .26, .15, -1, 0, .08), (130, .36, .52, .16, -1, 0, .05), (215, .38, .24, .14, -1, 0, .10), (280, .28, .44, .16, -1, 0, .04), (340, .20, .68, .15, -1, 0, .02), (110, .12, .86, .13, -1, 0, 0)])]
+def line(P, n):
+    from scipy.interpolate import CubicSpline
+    P = np.asarray(P, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; return CubicSpline(s, P)(np.linspace(0, s[-1], n)) if len(P) > 2 else P[0] + (P[1] - P[0]) * np.linspace(0, 1, n)[:, None]
 def broad(v, K, name, RAD):
-    R = np.random.default_rng(300 + v + (50 if RAD > .4 else 0)); rx, dn, uph = K['sh']; cy = K['y0'] + (1 - K['y0']) * dn / (dn + uph); hd, hu = cy - K['y0'], 1 - cy; sh = R.random(3) * 40
-    c0 = np.array([0, cy, 0]); el = np.array([rx, 1, rx]); nL = K['lobes']; g = np.arange(nL) + .5; ph = np.arccos(1 - 2 * g / nL); th = g * 2.39996 + v; LD = np.stack([np.sin(ph) * np.cos(th), np.cos(ph), np.sin(ph) * np.sin(th)], 1); LD = unit(LD + R.normal(0, .16, LD.shape))
-    LR = rx * R.uniform(.30, .46, nL) * (1.25 - .25 * np.abs(LD[:, 1])); half = np.stack([np.full(nL, rx), np.where(LD[:, 1] > 0, hu, hd), np.full(nL, rx)], 1); LC = c0 + LD * (half - LR[:, None]) * R.uniform(1 - K['lump'], 1.02, (nL, 1)); LC = np.vstack([LC, c0 + [0, hu * .25, 0], c0 - [0, hd * .2, 0]]); LR = np.append(LR, [rx * .5, rx * .45]) # billows of leaves round a dim middle
-    def lobe(p): e = np.linalg.norm(p[:, None] - LC[None], axis=2) / LR; j = e.argmin(1); return e[np.arange(len(p)), j], j
-    N = 30000; j = R.choice(len(LR), N, p=LR ** 2 / (LR ** 2).sum()); f = R.random(N) ** .26; Q = LC[j] + unit(R.normal(size=(N, 3))) * (LR[j] * f)[:, None]; dep = lobe(Q)[0]; ok = (Q[:, 1] > K['y0']) & (dep > .5) & ((dep > .74) | (R.random(N) > .8)); Q, dep = Q[ok], dep[ok]
-    ds = (RAD * RAD * 1. / K['n']) ** .5 * 1.7
+    big = RAD > .4; R = np.random.default_rng(300 + v + (50 if big else 0)); ms = K['mass']; nM = len(ms); D_ = np.pi / 180; fl = K['flat']
+    MC = np.array([[np.cos(m[0] * D_) * m[1], m[2], np.sin(m[0] * D_) * m[1]] for m in ms]) + R.normal(0, .006, (nM, 3)); MR = np.array([m[3] for m in ms]); c0 = np.array([MC[:, 0].mean(), MC[:, 1].min() * .4 + MC[:, 1].max() * .6, MC[:, 2].mean()]); LC, LR, LM = [], [], []
+    for m in range(nM): # a mass is a few billows, longer outwards, with some shoots standing out
+        o = unit((MC[m] - c0) * [1, .3, 1]); n = R.integers(5, 8); g = np.arange(n) + .5; ph = np.arccos(1 - 2 * g / n); th = g * 2.4 + R.random() * 6; d = np.stack([np.sin(ph) * np.cos(th), np.cos(ph), np.sin(ph) * np.sin(th)], 1); d = d + o * (d @ o)[:, None] * .35; LC.append(MC[m] + d * [1, fl, 1] * MR[m] * R.uniform(.45, .80, (n, 1))); LR.append(MR[m] * R.uniform(.36, .60, n)); ns_ = 3; d = unit(R.normal(size=(ns_, 3)) + o * .7 + UP * .5); LC.append(MC[m] + d * [1, fl, 1] * MR[m] * R.uniform(1.0, 1.35, (ns_, 1))); LR.append(MR[m] * R.uniform(.16, .28, ns_)); LM.append(np.full(n + ns_, m))
+    LC, LR, LM = map(np.concatenate, (LC, LR, LM)); SQ = np.array([1, 1 / .85, 1])
+    def lobe(p):
+        o, w = np.empty(len(p)), np.empty(len(p), int)
+        for a in range(0, len(p), 20000): e = np.linalg.norm((p[a:a + 20000, None] - LC[None]) * SQ, axis=2) / LR; j = e.argmin(1); w[a:a + 20000] = j; o[a:a + 20000] = e[np.arange(len(j)), j]
+        return o, w
+    N = 34000; j = R.choice(len(LR), N, p=LR ** 2 / (LR ** 2).sum()); Q = LC[j] + unit(R.normal(size=(N, 3))) / SQ * (LR[j] * R.random(N) ** .22)[:, None]; dep, w = lobe(Q); rel = (Q - MC[LM[w]]) / MR[LM[w]][:, None]; ok = (Q[:, 1] > .035) & (dep > .5) & ((np.linalg.norm(rel, axis=1) > .55) | (R.random(N) > .8)) & ((rel[:, 1] > -.45) | (R.random(N) > .70)); Q, dep, w = Q[ok], dep[ok], w[ok] # the underside stays open
+    ds = (4 * np.pi * (MR ** 2).sum() * .55 / K['n']) ** .5
     for tries in range(9): # spacing that gives the wanted number
         keep = []; W_ = np.array([1, 1.3, 1])
         for k in range(len(Q)):
             if not keep or ((Q[keep] - Q[k]) ** 2 @ W_).min() > (ds * mix(1.3, .95, min(1, dep[k]))) ** 2: keep.append(k)
         if abs(len(keep) / K['n'] - 1) < .05: break
         ds *= (len(keep) / K['n']) ** .45
-    Q = Q[keep]; dep = dep[keep]; nS = len(Q)
-    # skeleton: every spray joins the nearest wood that leads down to the trunk
-    if K['multi'] == 1: ty = np.linspace(-.005, K['tr'] + .30, 16); tw = R.normal(0, .006, (16, 2)).cumsum(0) * np.linspace(0, 1, 16)[:, None]; nodes = [np.array([a, y, b_]) for y, (a, b_) in zip(ty, tw)]; par = [-1] + list(range(15)); cost = list(ty * .2); lo = K['tr'] * .75
-    else:
-        nodes, par, cost = [np.array([0, -.01, 0])], [-1], [0.]; lo = 0
-        for j in range(K['multi']): a = R.random() * 6.28; q = R.uniform(.05, .22); nodes += [np.array([np.cos(a) * .03, 0, np.sin(a) * .03]), np.array([np.cos(a) * q * .6, .16, np.sin(a) * q * .6]), np.array([np.cos(a) * q, .30, np.sin(a) * q])]; m = len(nodes); par += [0, m - 3, m - 2]; cost += [.02, .1, .2]
+    Q = Q[keep]; dep = dep[keep]; QM = LM[w[keep]]; nS = len(Q)
+    # skeleton: stems, a limb into every mass, then every spray joins the nearest wood of its own mass
+    nodes, par, cost, own = [np.array([0, -.012, 0.])], [-1], [0.], [-1]; first = []
+    def grow(P, p0, o, c):
+        for q in P: nodes.append(np.asarray(q, float)); par.append(p0); cost.append(cost[p0] + c); own.append(o); p0 = len(nodes) - 1
+        return p0
+    for k, st in enumerate(K['stems']): P = line(st, 9 if k or len(K['stems']) == 2 else 14); P[1:, [0, 2]] += R.normal(0, .0028, (len(P) - 1, 2)); q0 = 0 if k == 0 else int(np.argmin(np.linalg.norm(np.array(nodes) - P[0], axis=1))); a0 = len(nodes); grow(P if k == 0 else P[1:], q0, -2 - k, .01); first.append((a0, len(nodes)))
+    for m in range(nM):
+        _, _, _, rr_, sk, ya, arch = ms[m]; end = MC[m] - UP * MR[m] * .30
+        if sk >= 0: a0, a1 = first[sk]; j = a0 + int(np.argmin(np.abs(np.array(nodes[a0:a1])[:, 1] - ya))); A = nodes[j]
+        else: j = 0; an = ms[m][0] * D_ + R.normal(0, .5); A = np.array([np.cos(an) * .035, 0, np.sin(an) * .035])
+        c1 = A + (end - A) * [.45, .55, .45] + UP * arch * 1.6 + R.normal(0, .012 if not big else .03, 3); e = np.linspace(0, 1, 9)[:, None]; P = A * (1 - e) ** 2 + 2 * c1 * e * (1 - e) + end * e * e; P[1:-1] += R.normal(0, .0035 if not big else .010, (7, 3)); grow(P if sk < 0 else P[1:], j, m, .012)
     ends = []
-    for k in np.argsort(np.linalg.norm((Q - [0, K['tr'] if K['multi'] == 1 else 0, 0]) * [1, .8, 1], axis=1)):
-        nn = np.array(nodes); dv = Q[k] - nn; dd = np.linalg.norm(dv, axis=1); steep = dv[:, 1] / (dd + 1e-9); bad = (nn[:, 1] < lo) * 9 + np.where(steep < -.25, 1.2 * -steep, 0); j = int(np.argmin(dd * (1 + bad) + .42 * np.array(cost))); a = nn[j]; g = a - nn[par[j]] if par[j] >= 0 else UP; g = unit(g[None])[0]; m = max(1, int(dd[j] / (.055 if RAD < .4 else .10))); last = j
-        for e in np.arange(1, m + 1) / m: # leaves its parent along it, then bends up to the light
-            p = a + dv[j] * e + (g * .35 + UP * .22) * dd[j] * e * (1 - e) + (R.normal(0, .035, 3) * dd[j] if e < 1 else 0); nodes.append(p); par.append(last); cost.append(cost[last] + dd[j] / m); last = len(nodes) - 1
+    for k in np.argsort(np.linalg.norm(Q - MC[QM] + UP * .3 * MR[QM][:, None], axis=1)):
+        nn = np.array(nodes); ow = np.array(own); dv = Q[k] - nn; dd = np.linalg.norm(dv, axis=1); steep = dv[:, 1] / (dd + 1e-9); bad = np.where(ow == QM[k], 0, 6.) + np.where(steep < -.35, 1. * -steep, 0); j = int(np.argmin(dd * (1 + bad) + .35 * np.array(cost))); a = nn[j]; g = a - nn[par[j]] if par[j] >= 0 else UP; g = unit(g[None])[0]; m = max(1, int(dd[j] / (.040 if not big else .08))); last = j
+        for e in np.arange(1, m + 1) / m: p = a + dv[j] * e + (g * .30 + UP * .16) * dd[j] * e * (1 - e) + (R.normal(0, .04, 3) * dd[j] if e < 1 else 0); nodes.append(p); par.append(last); cost.append(cost[last] + dd[j] / m); own.append(QM[k]); last = len(nodes) - 1
         ends.append((k, last))
     X_ = np.array(nodes); par = np.array(par); load = np.zeros(len(X_)); 
     for k, e in ends: load[e] += 1
     for k in range(len(X_) - 1, 0, -1): load[par[k]] += load[k]
     r = (.00105 if RAD < .4 else .0032) * np.maximum(load, .5) ** (.46 if RAD < .4 else .38)
-    if K['multi'] == 1: r *= .85; r[0] *= 1.45; r[1] *= 1.12
+    if not big: r[0] *= 1.35; r[1] *= 1.22; r[2] *= 1.06
     end = np.empty(nS, int); 
     for k, e in ends: end[k] = e
     # sprays: flat layers of twigs, leaves on them; the whole crown carries lumps of light and shade
     size = ds * mix(.95, 1.30, R.random(nS)); tone = R.normal(0, 1, nS)
-    def light(p): # open to the sky: far from the middle, not under neighbours
-        f, j = lobe(p); e = np.linalg.norm((p - c0) / [rx, max(hu, hd), rx], axis=1); return np.clip((.30 + .70 * sm(.45, 1.12, f)) * (.45 + .55 * sm(.30, .95, e)) * (1 + .10 * out(p)[:, 1]), .2, 1.1)
-    def out(p): j = lobe(p)[1]; return unit(unit(p - LC[j]) * .85 + unit((p - c0) / [rx, max(hu, hd), rx]) * .8)
+    def light(p): # open to the sky: outside of its mass, on the upper side of it, not in the middle of the crown
+        f, j = lobe(p); m = LM[j]; rel = (p - MC[m]) / MR[m][:, None]; e = np.linalg.norm(rel, axis=1); far = np.linalg.norm((p - c0) / [RAD * .8, .42, RAD * .8], axis=1); return np.clip((.40 + .60 * sm(.40, 1.05, f)) * (.50 + .50 * sm(.25, 1.0, e)) * (.84 + .22 * np.clip(rel[:, 1], -1.2, 1)) * (.66 + .34 * sm(.15, .85, far)) * 1.10, .16, 1.12)
+    def out(p): j = lobe(p)[1]; m = LM[j]; return unit(unit(p - LC[j]) * .45 + unit(p - MC[m]) * .85 + unit((p - c0) * [1, .7, 1]) * .40)
     S_n = unit(out(Q) * .85 + UP * .38)
-    outs = []; LF = K['leaf']; nl = int(round((50000 if RAD < .4 else 34000) / nS)); G = np.random.default_rng(v + 900); k = np.repeat(np.arange(nS), nl); ntw = 13
+    outs = []; LF = K['leaf']; nl = int(round(K['nl'] / nS)); G = np.random.default_rng(v + 900); k = np.repeat(np.arange(nS), nl); ntw = 13
     # twigs of a spray
-    ta = G.random((nS, ntw)) * 6.283; tl = size[:, None] * G.uniform(.55, 1.12, (nS, ntw)); tu = G.normal(.10, .34, (nS, ntw)); e1 = unit(np.cross(S_n, UP + [.01, 0, 0])); e2 = np.cross(S_n, e1); pl = unit(UP * 1.0 + S_n * .55) # layers lie nearly level
+    ta = G.random((nS, ntw)) * 6.283; tl = size[:, None] * G.uniform(.55, 1.12, (nS, ntw)); tu = G.normal(.10, .34, (nS, ntw)); e1 = unit(np.cross(S_n, UP + [.01, 0, 0])); e2 = np.cross(S_n, e1); pl = unit(UP * .85 + S_n * .45 + G.normal(0, .40, (nS, 3))) # the layers of leaves tilt this way and that
     f1 = unit(np.cross(pl, [.3, .1, 1.])); f2 = np.cross(pl, f1); TD = unit(f1[:, None] * np.cos(ta)[..., None] + f2[:, None] * np.sin(ta)[..., None] + S_n[:, None] * .45 + pl[:, None] * tu[..., None])
     j = G.integers(0, ntw, len(k)); e = G.random(len(k)) ** .62; base = Q[k] + TD[k, j] * (tl[k, j] * e)[:, None] - UP * (tl[k, j] * e * e * .30)[:, None] + G.normal(0, .0035 if RAD < .4 else .012, (len(k), 3)) * [1, .6, 1]
-    d = unit(TD[k, j] * .7 + G.normal(0, .55, (len(k), 3)) - UP * .35 + S_n[k] * .15); L = LF * G.uniform(.72, 1.3, len(k)); nf = unit(UP * .85 + S_n[k] * .55 + G.normal(0, .42, (len(k), 3))); W = unit(np.cross(d, nf)); fold = np.cross(W, d) * (L * .09)[:, None]
+    d = unit(TD[k, j] * .7 + G.normal(0, .55, (len(k), 3)) - UP * .35 + S_n[k] * .15); L = LF * G.uniform(.72, 1.3, len(k)); nf = unit(pl[k] * 1.1 + S_n[k] * .35 + G.normal(0, .36, (len(k), 3))); W = unit(np.cross(d, nf)); fold = np.cross(W, d) * (L * .09)[:, None]
     lum = light(base); wob = G.normal(0, 1, len(k)); lc = (126 + 6 * tone[k][:, None] * [1.3, .8, -.3] + wob[:, None] * [11, 10, 9]) * lum[:, None] ** .8 + (sm(.6, 1, e) * lum * 20)[:, None] * [1, 1, .2]; ln = unit(out(base) * .80 + UP * .26 + nf * .22 + G.normal(0, .16, (len(k), 3))); ar0 = np.bincount(k, L * L * .80 / 2, nS)
     for lod in range(3):
         M = Mesh(); G = np.random.default_rng(v + 31 * lod); mn = [0, .0022, .0062][lod] * (1 if RAD < .4 else 2.4); sides = [10, 5, 3][lod]
         ch = [[] for _ in X_]
         for a in range(1, len(X_)): ch[par[a]].append(a)
-        start = [0] if K['multi'] == 1 else list(ch[0]); st = [(par[a] if a else -1, a) for a in start]
+        start = [0] if not big else list(ch[0]); st = [(par[a] if a and not big else -1, a) for a in start]
         while st: # chains: follow the thickest child
             p0, a = st.pop(); chain = [p0] if p0 >= 0 else []
             while True:
@@ -137,6 +166,11 @@ def broad(v, K, name, RAD):
             if lod == 0 and m > 2: tt = np.arange(m); uu = np.linspace(0, m - 1, 2 * m - 1); from scipy.interpolate import CubicSpline; Pc = CubicSpline(tt, Pc)(uu); ra = np.interp(uu, tt, ra)
             sd = max(3, min(sides, int(3 + ra.max() / (.0016 if RAD < .4 else .005)))); lm = np.repeat(light(Pc) * .55 + .45, sd)[:, None]
             p, i = tube(Pc, ra, sd, False); kn = vn(p * [70, 30, 70], v); M.add(p, i, K['bark'] * (.78 + .4 * kn[:, None]) * np.clip(lm, 0, 1), 2)
+        GD = np.random.default_rng(v + 77)
+        for dl in K.get('dead', []) if lod < 2 else []: # bare old wood
+            P = line(dl, 10 if lod == 0 else 5); P[1:] += GD.normal(0, .003, (len(P) - 1, 3)); p, i = tube(P, np.linspace(.0068, .0022, len(P)), 7 if lod == 0 else 4); M.add(p, i, DEAD * (.75 + .5 * vn(p * [90, 30, 90], 4)[:, None]), 2)
+            if lod == 0:
+                for q in range(9): e = GD.uniform(.35, 1) * 9; j = int(min(e, 8)); A = P[j] + (P[j + 1] - P[j]) * (e - j); d = unit(GD.normal(size=3) + UP * .5); ll = GD.uniform(.02, .055); p, i = tube(A + d * ll * np.array([0, .5, 1])[:, None] + UP * ll * .15 * np.array([0, 0, 1])[:, None], [.0016, .0010, .0003], 4); M.add(p, i, DEAD, 2)
         if lod == 0:
             q0 = np.repeat(Q[:, None], ntw, 1).reshape(-1, 3); td = TD.reshape(-1, 3); ll = tl.reshape(-1); sd = perp(td, G); p, i = tris(q0, unit(td - UP * .2), sd, ll * .95, .0011 if RAD < .4 else .0036); M.add(p, i, K['bark'] * .75, 2)
             p, i = kites(base, d, W, L, L * .80, .45, fold); c = np.stack([lc * .90, lc, lc * 1.05, lc], 1).reshape(-1, 3); M.add(p, i, c, 1, np.repeat(ln, 4, 0))

@@ -5,7 +5,7 @@ from PIL import ImageDraw
 import shutil
 if not os.path.exists(T+'b0.npz'): shutil.copy(T+'b.npz',T+'b0.npz'); shutil.copy(T+'foot.npy',T+'foot0.npy')
 B=np.load(T+'b0.npz'); foot=np.load(T+'foot0.npy'); h=np.memmap(O+'h05.f32','f4','r',shape=(H,W)); ov=np.load(T+'over.npy',mmap_mode='r'); c=np.load(T+'c.npy',mmap_mode='r')
-im=Image.fromarray(foot); dr=ImageDraw.Draw(im); nb=len(B['art']); tri=[B['tri']];typ=[B['typ']];bid=[B['bid']];art=list(B['art']); cnt=0; boxes=[]
+im=Image.fromarray(foot.astype('i4')); dr=ImageDraw.Draw(im); nb=len(B['art']); tri=[B['tri']];typ=[B['typ']];bid=[B['bid']];art=list(B['art']); cnt=0; boxes=[]
 for y0 in range(0,H,1000):
   for x0 in range(0,W,1000):
     s=np.s_[max(0,y0-20):y0+1020,max(0,x0-20):x0+1020]; N=nd.median_filter(ov[s]/np.float32(100),3); C=LUT[c[s]]; g=np.array(h[s]); Y=C.mean(-1); ex=(C[...,1]*1.0-np.maximum(C[...,0],C[...,2]*1.05))/(Y+.01); ex=nd.uniform_filter(ex,5)
@@ -23,6 +23,7 @@ for y0 in range(0,H,1000):
         A,t,u0,u1,v0,v1=best
         if a*4/A<.72 or min(u1-u0,v1-v0)<4.5: continue
         z=N[py,px]+g[py,px]; gr=float(np.percentile(g[py,px],20)); eave=float(np.percentile(z,15)); rid=float(np.percentile(z,96)); 
+        if np.percentile(g[py,px],95)-np.percentile(g[py,px],5)>1.7 and gr<520: continue  # a bridge
         if eave-gr<1.6: eave=gr+1.8
         if rid-eave<.4: rid=eave+.05
         if u1-u0<v1-v0: t+=np.pi/2; u0,u1,v0,v1=v0,v1,-u1,-u0
@@ -34,4 +35,4 @@ for y0 in range(0,H,1000):
         T_+=[(P(u0,v0,ea),P(u0,v1,ea),P(u0,vm,rid-.03)),(P(u1,v0,ea),P(u1,v1,ea),P(u1,vm,rid-.03))]; K+=[1,1]
         tri.append(np.array(T_,'f4')); typ.append(np.array(K,'u1')); bid.append(np.full(len(K),nb+cnt)); art.append('klein'); cnt+=1
         dr.polygon([((p[0]-X0)*2-.5,(Z1-p[2])*2-.5) for p in (a_,b_,c_,d_)],fill=nb+cnt); boxes.append((a_[0],a_[2],a))
-print(cnt,'extra houses'); np.savez(T+'b.npz',tri=np.concatenate(tri),typ=np.concatenate(typ),bid=np.concatenate(bid),art=np.array(art)); np.save(T+'foot.npy',np.asarray(im).astype('i4'))
+print(cnt,'extra houses'); np.savez(T+'b.npz',tri=np.concatenate(tri),typ=np.concatenate(typ),bid=np.concatenate(bid),art=np.array(art)); np.save(T+'foot.npy',np.asarray(im).astype('u2'))

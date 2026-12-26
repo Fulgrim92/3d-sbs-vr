@@ -67,10 +67,14 @@ run = np.clip((t[k] - (T0 - 1.5)) / 1.5, 0, 1); back = 3.3 * (1 - run ** 2.2); p
 k = (t >= T0) & (t < T0 + TJ); i = ((t[k] - T0) * 240).round().astype(int); p[k, 0] = A[0] + DIR[0] * J[i, 1]; p[k, 2] = A[1] + DIR[1] * J[i, 1]; p[k, 1] = ya + J[i, 2]
 k = (t >= T0 + TJ) & (t < T1); f = np.interp(np.interp(t[k] - T0 - TJ, tt * dur, way), L, s); p[k] = np.c_[np.interp(f, s, X), np.interp(f, s, y), np.interp(f, s, Z)]
 # under the canopy: the opening takes the speed away within three seconds, then a wide calm turn down to the shore
-B0 = p[int(T1 * FINE) - 1]; vb = (p[int(T1 * FINE) - 1] - p[int(T1 * FINE) - 25]) * 10; LAND = np.array([1336., LAKE + 1.28, 1030.]); td = t[t >= T1] - T1
-v1 = np.array([(LAND[0] - B0[0]) / 60, 0, (LAND[2] - B0[2]) / 60]); q3 = lambda x: np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)); vel = vb * (1 - q3(td / 3.2))[:, None]; free = B0 + np.cumsum(vel, 0) / FINE; e = free[-1]
-g = np.clip((td - .8) / (59.2), 0, 1); hz = (g + .06 * np.sin(g * 3.1416) ** 2); hz = np.minimum(1, hz) ; sway = np.sin(hz * 3.1416) ** 2; goal = np.c_[(LAND[0] - e[0]) * hz + 55 * sway, 0 * hz, (LAND[2] - e[2]) * hz - 20 * np.sin(hz * 6.2832)]
-gy = np.clip((td - .8) / 59.2, 0, 1); flare = np.interp(td, [0, 58.0, 60.2, 62], [0, 1, 1.0, 1.]); fall = (LAND[1] - e[1]) * (np.interp(td, [0, 1.5, 4, 56.5, 60.3, 62], [0, .004, .04, .945, 1, 1])); goal[:, 1] = gaussian_filter1d(fall, 120, mode='nearest'); p[t >= T1] = free + goal
+B0 = p[int(T1 * FINE) - 1]; vb = (p[int(T1 * FINE) - 1] - p[int(T1 * FINE) - 25]) * 10; td = t[t >= T1] - T1
+bedh = np.memmap(O + '/h05.f32', '<f4', 'r', shape=(14000, 8000)); bd = lambda x, z: float(bedh[int((6000 - z) * 2), int((x + 1000) * 2)])
+LAND = min(((abs(LAKE - .40 - bd(x, z)), x, z) for z in np.arange(748, 756, .5) for x in np.arange(1190, 1260, .5)))[1:]; LAND = np.array([LAND[0], LAKE + 1.28, LAND[1]]); print('lands at', LAND, 'in water of', round(LAKE - bd(LAND[0], LAND[2]), 2), 'm')
+hd0 = vb[[0, 2]] / np.hypot(vb[0], vb[2]); v0 = np.hypot(vb[0], vb[2]); a0 = B0[[0, 2]]; W = np.array([a0, a0 + hd0 * 30, a0 + hd0 * 75, (1425, 1335), (1330, 1210), (1272, 1090), (1246, 980), (1243, 890), (1240, 815), tuple(LAND[[0, 2]])]); qs = np.r_[0, np.cumsum(np.hypot(*np.diff(W, axis=0).T))]; ss = np.arange(0, qs[-1] + .01, .5); tx, tz = (gaussian_filter1d(CubicSpline(qs, W[:, k])(ss), 30, mode='nearest') for k in (0, 1)); e1 = np.clip(ss / 60, 0, 1) * np.clip((ss[-1] - ss) / 40, 0, 1); tx = tx * e1 + CubicSpline(qs, W[:, 0])(ss) * (1 - e1); tz = tz * e1 + CubicSpline(qs, W[:, 1])(ss) * (1 - e1); al = np.r_[0, np.cumsum(np.hypot(np.diff(tx), np.diff(tz)))]
+sp = lambda v: PchipInterpolator([0, .7, 3.4, 8, 50, 57.6, 60.4, 62], [v0, v0 * .93, 11, v, v, v * .92, 0, 0])(td); lo_, hi_ = 5., 30.
+for _ in range(40): m = (lo_ + hi_) / 2; (lo_, hi_) = (m, hi_) if sp(m).sum() / FINE < al[-1] else (lo_, m)
+print('under the canopy', round(lo_, 1), 'm/s over', round(al[-1]), 'm'); f = np.interp(np.cumsum(sp(lo_)) / FINE, al, np.arange(len(al))); p[t >= T1, 0] = np.interp(f, np.arange(len(al)), tx); p[t >= T1, 2] = np.interp(f, np.arange(len(al)), tz)
+rise0 = vb[1] * 1.6 * (1 - np.exp(-td / 1.6)); e = B0[1] + vb[1] * 1.6; yy = B0[1] + rise0 + (LAND[1] - e) * np.interp(td, [0, 1.5, 4, 56.8, 60.3, 62], [0, .004, .04, .955, 1, 1]); p[t >= T1, 1] = gaussian_filter1d(yy, 100, mode='nearest')
 for c in range(3): p[:, c] = gaussian_filter1d(p[:, c], 22, mode='nearest')
 def around(a, sec): return gaussian_filter1d(a, sec * FINE, axis=0, mode='nearest')
 v = np.gradient(p, 1 / FINE, axis=0); a3 = np.gradient(around(v, .25), 1 / FINE, axis=0)
@@ -82,7 +86,7 @@ if 'show' in sys.argv:
 # ---- where the film looks: it follows the way only half and very slowly, so that nobody gets dizzy; the body turns the rest
 def unwrap(v): return np.unwrap(np.arctan2(v[:, 0], -v[:, 2]))
 g3 = lambda a, sec: gaussian_filter1d(a, sec * FPS, axis=0, mode='nearest')
-hv = vv.copy(); hv[tm < T0 + 1.] = [DIR[0], 0, DIR[1]]; hv[tm > 147] = [-.3, 0, -.95]; trk = unwrap(hv); head = np.radians(-6) + .62 * (g3(trk, 2.6) - np.radians(-6)); head = g3(head, 1.2); rate = np.degrees(np.abs(np.gradient(head)) * FPS)
+hv = vv.copy(); hv[tm < T0 + 1.] = [DIR[0], 0, DIR[1]]; hv[tm > 147] = hv[int(146.5 * FPS)]; trk = unwrap(hv); head = np.radians(-6) + .62 * (g3(trk, 2.6) - np.radians(-6)); head = g3(head, 1.2); rate = np.degrees(np.abs(np.gradient(head)) * FPS)
 def frame(a): f = np.stack([np.sin(a), 0 * a, -np.cos(a)], -1); return np.stack([f[:, 2], 0 * a, -f[:, 0]], -1), np.stack([0 * a, 0 * a + 1, 0 * a], -1), f
 RR, UU, FF = frame(head); slope = np.arctan2(vv[:, 1], np.maximum(np.hypot(vv[:, 0], vv[:, 2]), 3)); fly = np.clip((tm - T0 - 1.5) / 4, 0, 1) * np.clip((T1 + .5 - tm) / 1.5, 0, 1)
 def orient(yaw, pitch, roll): # model x right, y up, z ahead; pitch up and roll to the right positive
@@ -112,8 +116,8 @@ def friend(k, side, t0, stand, look, form, far):
 RS = np.array([-np.cos(np.radians(-20)), -np.sin(np.radians(-20))]) # right hand of the one who stands and looks along DIR
 spot = lambda r, f: (A[0] - DIR[0] * 3.3 + RS[0] * r + DIR[0] * f, A[1] - DIR[1] * 3.3 + RS[1] * r + DIR[1] * f)
 KEY = [0, 20, 27, 34, 41, 48, 56, 64, 72, 79, 84, 89]
-m1 = friend(1, -1, 8.4, spot(-2.6, 2.2), -26, (KEY, [[-9, -9, -7, -6, -7, -8, -7, -5.5, -6, -5, -7, -8], [-14, -9, -4, -1.5, -.6, -1.2, -2.2, -2, -1, .3, 1, 2], [40, 30, 17, 11, 9, 11, 13, 10, 8.5, 10, 13, 16]]), (-120, 30, -170))
-m2 = friend(2, 1, 13.6, spot(2.8, 1.2), -14, (KEY, [[7, 7, 8, 9, 6.5, 5.5, 9, 10, 7, 7.5, 9, 9], [12, 9, 3, 0, -1.8, -1, -3, -3.5, -1.5, -.5, 0, 1], [-18, -12, 3, 12, 15, 14, 12, 16, 14, 15, 17, 21]]), (-65, 45, -90))
+m1 = friend(1, -1, 8.4, spot(-2.6, 2.2), -26, (KEY, [[-9, -9, -7, -6, -7, -8, -7, -5.5, -6, -5, -7, -8], [-14, -9, -4, -1.5, -.6, -1.2, -2.2, -2, -1, .3, 1, 2], [40, 30, 17, 11, 9, 11, 13, 10, 8.5, 10, 13, 16]]), (-190, 34, -120))
+m2 = friend(2, 1, 13.6, spot(2.8, 1.2), -14, (KEY, [[7, 7, 8, 9, 6.5, 5.5, 9, 10, 7, 7.5, 9, 9], [12, 9, 3, 0, -1.8, -1, -3, -3.5, -1.5, -.5, 0, 1], [-18, -12, 3, 12, 15, 14, 12, 16, 14, 15, 17, 21]]), (-75, 40, -60))
 # ---- the eagle comes from behind on the left, stays beside him over the gorge and turns away
 E0, E1 = 45.5, 63.; ek = [E0, 48.5, 51, 54, 57, 59.5, E1]; e = [PchipInterpolator(ek, k)(np.clip(tm, E0, E1)) for k in ([-16, -9, -5.6, -4.6, -5.2, -9, -48], [9, 4, 1.2, .5, .9, 4, 26], [-34, -9, 2, 5.5, 7, 9, 4])]
 rx, _, fx = frame(g3(trk, .8)); eg = eye + rx * (e[0] + .2 * np.sin(tm * .8))[:, None] + fx * (e[2] + .3 * np.sin(tm * .5))[:, None]; eg[:, 1] += e[1] + .15 * np.sin(tm * 1.1); eg = g3(eg, .1); v = np.gradient(eg, 1 / FPS, axis=0); a = g3(np.gradient(g3(v, .2), 1 / FPS, axis=0), .3); y = g3(unwrap(v), .3); r, _, _ = frame(y); s = np.arctan2(v[:, 1], np.hypot(v[:, 0], v[:, 2])); ax = orient(y, np.clip(s + .12, -.7, .4) * .7, bank(a, r, .9, .9)); on = (tm >= E0) & (tm < E1); FL = (E0 + 2, 59.); flap = ((tm >= FL[0]) & (tm < FL[0] + 2)) | ((tm >= FL[1]) & (tm < FL[1] + 4))
@@ -135,6 +139,13 @@ for (x0, z0, sp, n) in ((1405, 3400, 45, 9), (1425, 3230, 40, 7), (1800, 2090, 4
         if max(a) - min(a) < 2.2 and np.hypot(eye[:, 0] - x, eye[:, 2] - z).min() < 90: still('cow', x, z, rng.uniform(0, 360), None, rng.uniform(0, 8), (tm > 24) & (tm < 100)); k += 1
         if k >= n: break
     cows += k
+# ---- the lake: sails, a jetty with a boat, swans where he lands
+def swim(name, x, z, deg, v, turn=0., ph=0., bob=.03, on=None):
+    a = np.radians(deg + turn * (tm - 100)); d = np.stack([np.sin(a), 0 * a, -np.cos(a)], -1) * v; o = np.cumsum(d, 0) / FPS; o -= o[-1]; o += [x, LAKE, z]; o[:, 1] += bob * np.sin(tm * 1.1 + ph); put(name, o, orient(a, .4 * bob * np.sin(tm * .9 + ph), .6 * bob * np.sin(tm * .7 + ph * 2)), on, tm + ph)
+low_ = tm > 60; LX, LZ = LAND[0], LAND[2]
+for a in (('sail1', 1112, 1010, 200, 1.6, .3, 0), ('sail2', 1040, 1130, 160, 1.9, -.3, 2), ('sail2', 1215, 1262, 190, 1.4, .2, 4), ('sail1', 900, 860, 230, 1.7, .2, 1), ('sail2', 760, 1050, 175, 1.8, .1, 3), ('sail1', 560, 760, 150, 1.6, .2, 5), ('sail2', 330, 980, 200, 1.7, -.2, 6), ('rowboat', LX - 40, LZ - 30, 215, .25, 0, 2)): swim(*a, on=low_)
+for a in ((LX - 9, LZ - 9, 60, .16, 1.2, 0), (LX - 11.5, LZ - 7, 75, .15, 1., 3), (LX - 15, LZ - 15, 20, .12, -1, 5), (LX - 13, LZ - 1, 100, .10, 1, 7)): swim('swan', *a, bob=.01, on=tm > 118)
+js = min(((abs(LAKE - .05 - bd(x, LZ - 24)), x) for x in np.arange(LX - 45, LX + 5, .5)))[1]; still('jetty', js, LZ - 24, 246, LAKE, 0, low_); print('jetty at', js, LZ - 24)
 np.save(O + '/../stage.npy', np.stack(ST, 1)); mind = lambda a, on: np.linalg.norm((a - eye)[on], axis=1).min()
 with open(O + '/stage.bin', 'wb') as f: np.array([N, len(ST)], '<u4').tofile(f); np.concatenate([eye, head[:, None]], 1).astype('<f8').tofile(f); np.stack(ST, 1).astype('<f4').tofile(f)
 open(O + '/stage.txt', 'w').write('\n'.join(NAMES) + '\n')

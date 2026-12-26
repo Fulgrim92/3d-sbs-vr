@@ -22,7 +22,7 @@ def turn(P, J, w, f):  # turns points about J by the share f of the rotation vec
 WA, CH, NK = np.array([0, 1.06, -.02]), np.array([0, 1.24, -.03]), np.array([0, 1.50, -.03])
 CL, SH, EL, WR = np.array([.03, 1.44, 0]), np.array([.185, 1.42, -.01]), np.array([.47, 1.42, -.01]), np.array([.725, 1.42, -.01])
 HP = np.array([.095, .92, 0]); D0 = np.array([np.sin(10 * rad), -np.cos(10 * rad), 0]); KN = HP + .43 * D0; AN = HP + .84 * D0; TH, SN = .43, .41; KA = np.array([-D0[1], D0[0], 0])
-EYE0, EYE1 = np.array([0, 1.68, .09]), np.array([0, 1.645, -.24])  # eyes: upright, and with the head laid back in flight
+EYE0, EYE1 = np.array([0, 1.671, .235]), np.array([0, 1.605, -.25])  # eyes: upright, and with the head laid back in flight
 M = np.array([-1., 1, 1]); Mw = np.array([1., -1, -1])
 # fingers: base, direction, lengths, radii (right hand, palm to +z, thumb up)
 def _d(y, z=0.): return nrm(np.array([1., y, z]))
@@ -31,7 +31,7 @@ CA = nrm(np.array([.55, -.45, -.70]))  # axis about which the thumb closes
 def weights(P):
     P = np.asarray(P, float); ax = np.abs(P[:, 0]); y, z = P[:, 1], P[:, 2]; W = dict(side=np.where(P[:, 0] >= 0, 0, 1)); Q = P * np.where(P[:, :1] >= 0, 1, -1) ** np.array([1, 0, 0])
     W['clav'] = ss(.03, .16, ax) * ss(1.2, 1.40, y + .3 * np.maximum(ax - .2, 0)); W['sh'] = ss(.12, .235, ax + .6 * np.minimum(0, y - 1.37)); W['ut'] = lin(.2, .44, ax) * (W['sh'] > 0); W['el'] = ss(.415, .525, ax); W['ft'] = lin(.5, .71, ax); W['wr'] = ss(.700, .750, ax)
-    W['waist'] = ss(.98, 1.16, y); W['chest'] = ss(1.15, 1.33, y); W['head'] = ss(1.49, 1.56, y) * (ax < .16)
+    W['waist'] = ss(.98, 1.16, y); W['chest'] = ss(1.15, 1.33, y); W['head'] = ss(1.49, 1.56, y) * (ax < .16); W['head2'] = ss(1.545, 1.60, y) * (ax < .16)
     l = (Q - HP) @ D0; W['hip'] = ss(-.06, .07, .85 + .85 * np.minimum(ax, .2) - y) * ss(0, .035, ax); W['kn'] = ss(.355, .505, l) * W['hip']; W['an'] = ss(.80, .865, l) * W['hip']; W['fi'] = None; W['P'] = P; return W
 def finger_weights(W, P, extra=0):
     Q = P * np.where(P[:, :1] >= 0, 1, -1) ** np.array([1, 0, 0]); D = []; A = []
@@ -57,10 +57,10 @@ def skin(P, W, q):
             a = q['leg'][s]; X = P[i]
             for n, J, w in (('an', AN, a['an']), ('kn', KN, KA * a['kn']), ('hip', HP, a['hip'])): J, w = mir(J, w, s); X = turn(X, J, w, W[n][i])
             P[i] = X
-    P = turn(P, NK, q.get('head', [0, 0, 0]), W['head']); P = turn(P, CH, q['chest'], W['chest']); P = turn(P, WA, q['waist'], W['waist']); return (P - origin(q)) @ q['R'].T + q['pos']
+    P = turn(P, np.array([0, 1.655, -.02]), q.get('head2', [0, 0, 0]), W['head2']) if 'head2' in q else P; P = turn(P, NK, q.get('head', [0, 0, 0]), W['head']); P = turn(P, CH, q['chest'], W['chest']); P = turn(P, WA, q['waist'], W['waist']); return (P - origin(q)) @ q['R'].T + q['pos']
 def upper(q, X):  # a point fixed to the chest
     X = CH + rot(q['chest']) @ (X - CH); return WA + rot(q['waist']) @ (X - WA)
-def origin(q): return upper(q, EYE0 + (EYE1 - EYE0) * q['ext']) if q.get('eye', 1) else (upper(q, q['org']) if q['org'][1] > 1.05 else np.array(q['org']))
+def origin(q): return upper(q, EYE0 + (EYE1 - EYE0) * q['ext'] + np.array([0, .30, 0]) * q['ext'] * (1 - q['ext'])) if q.get('eye', 1) else (upper(q, q['org']) if q['org'][1] > 1.05 else np.array(q['org']))
 def frame(a, b):  # columns: a, the part of b square to a, a x b
     a = nrm(np.asarray(a, float)); b = nrm(b - a * (a @ b)); return np.stack([a, b, np.cross(a, b)], 1)
 def base(q): return q['R'] @ rot(q['waist']) @ rot(q['chest'])
@@ -79,7 +79,7 @@ def ik_leg(q, s, ankle, foot, front):  # foot = 3x3 turn of the foot in the worl
     R1 = frame(u, p) @ frame(D0, np.array([0, 0, 1.])).T; G = R1 @ rot(KA * kn); return dict(hip=unrot(R1), kn=kn, an=unrot(G.T @ (R @ (foot))))
 def arm(sh=(0, 0, 0), ut=0, el=0, ft=0, wr=(0, 0, 0), clav=(0, 0, 0), curl=None): return dict(sh=np.array(sh, float), ut=float(ut), el=float(el), ft=float(ft), wr=np.array(wr, float), clav=np.array(clav, float), curl=curls(.25) if curl is None else curl)
 def curls(a, thumb=None):  # 0 flat .. 1 fist
-    t = a if thumb is None else thumb; return np.array([[1.25 * a, 1.5 * a, .9 * a]] * 4 + [[.35 * t, .6 * t, .8 * t]])
+    t = a if thumb is None else thumb; return np.array([[1.25 * a, 1.5 * a, .9 * a]] * 4 + [[.75 * t, .75 * t, .95 * t]])
 def blend(a, b, u):  # between two dictionaries of numbers
     return {k: a[k] + (b[k] - a[k]) * u for k in a}
 # ---- noise
@@ -115,7 +115,7 @@ def project(v, f, n=3, mask=None):
 def edges(t): e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); return np.unique(e, axis=0)
 def boundary(t, n): e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); u, c = np.unique(e, axis=0, return_counts=True); b = np.zeros(n, bool); b[u[c == 1].ravel()] = True; return b
 def collapse(v, t, size):  # removes slivers: joins edges shorter than size(v), one pass of independent joins at a time
-    for _ in range(6):
+    for _ in range(14):
         e = edges(t); L = np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1); s = size(v[e].mean(1)); bd = boundary(t, len(v)); ok = (L < s) & ~(bd[e[:, 0]] | bd[e[:, 1]]); e = e[ok][np.argsort((L / s)[ok])]
         if not len(e): break
         A = [[] for _ in range(len(v))]; 

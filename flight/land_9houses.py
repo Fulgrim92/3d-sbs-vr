@@ -13,7 +13,7 @@ def quad(a,b,c_,d,nn,col,mat): emit(np.array([[a,b,c_],[a,c_,d]]),nn,col,mat)
 def smp(a,x,z): return a[np.clip(((Z1-z)*2).astype(int),0,H-1),np.clip(((x-X0)*2).astype(int),0,W-1)]
 RENDER=[(.62,.59,.52),(.66,.64,.60),(.60,.53,.40),(.55,.50,.42),(.63,.55,.36),(.50,.40,.30),(.52,.52,.51),(.58,.42,.30),(.64,.62,.55),(.42,.44,.42)]; TIMBER=[(.115,.062,.032),(.085,.050,.030),(.16,.095,.052),(.20,.125,.07),(.10,.075,.055)]; SHUT=[(.05,.10,.055),(.14,.045,.03),(.10,.06,.035),(.20,.21,.21),(.05,.08,.12)]
 for s,e in zip(st[:-1],st[1:]):
-    t,ty,nn,a=tri[s:e],typ[s:e],n[s:e],ar[s:e]; b=bid[s]; cen=t.mean((0,1)); area=a[(ty==0)].sum(); w_=strip[min(int((Z1-cen[2])/100*1),strip.shape[0]-1)*2//2 if 0 else int(np.clip((Z1-cen[2])/50,0,strip.shape[0]-1)),int(np.clip((cen[0]-X0)/50,0,strip.shape[1]-1))]
+    t,ty,nn,a=tri[s:e],typ[s:e],n[s:e],ar[s:e]; b=bid[s]; cen=t.mean((0,1)); area=a[(ty==0)].sum(); w_=strip[int(np.clip((Z1-cen[2])/100,0,strip.shape[0]-1)),int(np.clip((cen[0]-X0)/100,0,strip.shape[1]-1))]
     az,el=np.radians(SUNS[w_]); sun=np.array([np.sin(az)*np.cos(el),np.sin(el),np.cos(az)*np.cos(el)]); near=corrdist(cen[0],cen[2])<1000; gnd0=float(smp(h,np.array([cen[0]]),np.array([cen[2]]))[0]); hgt=t[...,1].max()-gnd0
     # roofs: planes
     R=np.flatnonzero(ty==0); nr=np.where(nn[R][:,1:2]<0,-nn[R],nn[R]); key=np.c_[np.round(nr*8),np.round((nr*t[R][:,0]).sum(1)/ .6)]; _,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); planes=[]

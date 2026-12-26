@@ -6,6 +6,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <map>
+#include <immintrin.h>
 static std::string OUT = "/tmp/claude-0/s/584410812072/scratchpad/flight/out"; static const float LAKE = 418.66f; static float LIN[256];
 static const uint8_t* mapFile(const std::string& f, size_t& n) { int h = open(f.c_str(), O_RDONLY); struct stat s; if (h < 0 || fstat(h, &s)) { n = 0; return nullptr; } n = s.st_size; void* p = mmap(0, n, PROT_READ, MAP_SHARED, h, 0); close(h); return p == MAP_FAILED ? nullptr : (const uint8_t*)p; }
 static inline V lin(const uint8_t* p) { return {LIN[p[0]], LIN[p[1]], LIN[p[2]]}; }
@@ -37,8 +38,10 @@ static bool loadLand() {
   printf("land: %zu rasters, %zu fine photos\n", R.size(), fine.size()); return R[0].y; }
 // ---- value noise
 static inline uint32_t hs(int x, int y, int z) { uint32_t h = x * 374761393u + y * 668265263u + z * 2147483647u * 3u + z * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
-static inline float vn(float x, float y, float z) { int i = (int)std::floor(x), j = (int)std::floor(y), k = (int)std::floor(z); x -= i; y -= j; z -= k; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z); auto q = [&](int a, int b, int c) { return (hs(i + a, j + b, k + c) & 0xffff) / 65535.f; }; return mix(mix(mix(q(0, 0, 0), q(1, 0, 0), x), mix(q(0, 1, 0), q(1, 1, 0), x), y), mix(mix(q(0, 0, 1), q(1, 0, 1), x), mix(q(0, 1, 1), q(1, 1, 1), x), y), z) * 2 - 1; }
+static float VT[33 * 33 * 33 + 4]; static const bool vtReady = [] { for (int k = 0; k < 33; k++) for (int j = 0; j < 33; j++) for (int i = 0; i < 33; i++) VT[(k * 33 + j) * 33 + i] = (hs(i & 31, j & 31, k & 31) & 0xffff) / 32767.5f - 1; return true; }();
+static inline float vn(float x, float y, float z) { float fx = std::floor(x), fy = std::floor(y), fz = std::floor(z); x -= fx; y -= fy; z -= fz; const float* p = VT + (((int)fz & 31) * 33 + ((int)fy & 31)) * 33 + ((int)fx & 31); x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z); __m128 a = _mm_loadu_ps(p), b = _mm_loadu_ps(p + 33), c = _mm_loadu_ps(p + 1089), d = _mm_loadu_ps(p + 1122); __m128 Y = _mm_set1_ps(y), Z = _mm_set1_ps(z); a = _mm_add_ps(a, _mm_mul_ps(_mm_sub_ps(b, a), Y)); c = _mm_add_ps(c, _mm_mul_ps(_mm_sub_ps(d, c), Y)); a = _mm_add_ps(a, _mm_mul_ps(_mm_sub_ps(c, a), Z)); float q[4]; _mm_storeu_ps(q, a); return q[0] + (q[1] - q[0]) * x; }
 static inline float fbm(float x, float y, float z, int o) { float a = .5f, s = 0; while (o-- > 0) { s += a * vn(x, y, z); x = x * 2.03f + 17.1f; y = y * 2.03f + 3.7f; z = z * 2.03f + 9.2f; a *= .5f; } return s; }
+static inline float rough(V p) { float w = fbm(p.x * .02f, p.y * .03f, p.z * .02f, 3) * 9, y = p.y + w; float b = .5f - std::fabs(fbm(p.x * .055f, p.y * .035f, p.z * .055f, 4)) * 2.2f, l = std::fabs(vn(7.7f + p.x * .012f, y * .30f, p.z * .012f)), c = fbm(p.x * .23f, p.y * .13f, p.z * .23f, 3); return 1.7f * b + 1.3f * (.4f - l) + 1.1f * c; }
 // ---- the mesh, finer the closer it comes to the way; borders of finer tiles follow the coarser neighbour
 struct Tile { int lv; float x, z; }; static std::vector<V> LV; struct Grid { uint32_t start, stride; uint16_t w, h; }; static std::vector<Grid> LG;
 static void meshLand(const std::vector<V>& way) {
@@ -49,6 +52,9 @@ static void meshLand(const std::vector<V>& way) {
 #pragma omp parallel for schedule(dynamic, 4)
   for (int q = 0; q < NX * NZ; q++) { int i = q % NX, j = q / NX, s = lv(i, j), n = T * 2 / s + 1; V* v = &LV[LG[q].start]; float x = X0 + i * T, z = Z0 + j * T, st = s * .5f; for (int b = 0; b < n; b++) for (int a = 0; a < n; a++) { float px = x + a * st, pz = z + b * st; v[b * n + a] = {px, hgt(px, pz), pz}; }
     auto edge = [&](int o, int at, int step) { if (o <= s) return; int r = o / s; for (int k = 0; k + r < n; k += r) for (int m = 1; m < r; m++) v[at + (k + m) * step].y = mix(v[at + k * step].y, v[at + (k + r) * step].y, m / (float)r); }; edge(lv(i, j - 1), 0, 1); edge(lv(i, j + 1), (n - 1) * n, 1); edge(lv(i - 1, j), 0, n); edge(lv(i + 1, j), n - 1, n); }
+  // rock is not smooth: ledges, ribs and overhangs, pushed out of the wall itself
+#pragma omp parallel for schedule(dynamic, 4)
+  for (int q = 0; q < NX * NZ; q++) { int i = q % NX, j = q / NX, s = lv(i, j), n = T * 2 / s + 1; if (s > 4) continue; V* v = &LV[LG[q].start]; for (int k = 0; k < n * n; k++) { V p = v[k]; float gx = hgt(p.x + 2, p.z) - hgt(p.x - 2, p.z), gz = hgt(p.x, p.z + 2) - hgt(p.x, p.z - 2), sl = std::sqrt(gx * gx + gz * gz) * .25f, a = sm(1.1f, 2.0f, sl); if (a <= 0) continue; float edge = std::min(std::min(p.x - (X0 + i * T), X0 + i * T + T - p.x), std::min(p.z - (Z0 + j * T), Z0 + j * T + T - p.z)); (void)edge; V m = norm({-gx, 4, -gz}); v[k] = p + m * (a * rough(p)); } }
   size_t o = base; float ix0 = X0, ix1 = X0 + NX * T, iz0 = Z0, iz1 = Z0 + NZ * T; for (size_t k = 1; k < R.size(); k++) if (R[k].step > 3) { const Raster& r = R[k];
 #pragma omp parallel for
       for (int b = 0; b < r.h; b++) for (int a = 0; a < r.w; a++) { float x = r.x0 + (a + .5f) * r.step, z = r.z1 - (b + .5f) * r.step, y = r.y[(size_t)b * r.w + a] - drop(x, z), m = std::min(std::min(x - ix0, ix1 - x), std::min(z - iz0, iz1 - z)); if (m > 0) y -= std::min(m, 200.f) * 1.5f; LV[o + (size_t)b * r.w + a] = {x, y, z}; }

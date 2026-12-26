@@ -6,7 +6,7 @@ iy=np.clip(((Z1-t['z'])*2).astype(int),6,H-7); ix=np.clip(((t['x']-X0)*2).astype
 cap=np.where(sl>1.1,6+4.2*t['r'],12+8*t['r']); cap=np.minimum(cap,np.where(t['y']>1500,30,43)); k=t['h']>cap; print('heights capped',k.sum()); t['h'][k]=(cap*rng.uniform(.8,1,len(t)))[k]
 keep=~((sl>2.6)&(t['h']>9)&(rng.random(len(t))<.5)); keep&=~((t['y']>1950)&(t['h']>4)); t,c,f_,sl=t[keep],c[keep],f_[keep],sl[keep]
 Y,drop,rg,bg=f_.T; al=t['y']; P=np.c_[t['x'],t['z']]
-s=np.clip((drop-1.1)*.6,-.6,.9)+np.clip((.125-Y)*9,-1.2,1.)+np.clip((al-1120)/350,-.35,1.1)-np.clip((rg-.62)*2.5,0,.8)*(al<1450)+np.clip((bg-.36)*2,-.4,.5)
+s=np.clip((drop-1.1)*.6,-.6,.9)+np.clip((.115-Y)*13,-1.2,1.1)+np.clip((al-1120)/350,-.22,1.1)-np.clip((rg-.62)*2.5,0,.8)*(al<1450)+np.clip((bg-.36)*2,-.4,.5)
 tr=cKDTree(P); _,nb=tr.query(P,k=9); s=.45*s+.55*np.median(s[np.where(nb<len(s),nb,0)],1)
 con=s>0; kind=np.where(con,0,1).astype('u1'); kind[t['h']<3]=2; kind[(al>1650)&(t['h']<4)]=2
 # colour: into albedo, brown (not yet in leaf) crowns become green, brightness into the range of the kind, neighbours stay different

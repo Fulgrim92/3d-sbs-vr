@@ -21,4 +21,4 @@ np.savez(T+'b.npz',tri=tri,typ=typ,bid=bid,art=np.array(art))
 im=Image.new('I',(W,H),0); d=ImageDraw.Draw(im)
 for t,k,b in zip(tri,typ,bid):
     if k==0: d.polygon([((p[0]-X0)*2-.5,(Z1-p[2])*2-.5) for p in t],fill=int(b)+1)
-np.save(T+'foot.npy',np.asarray(im).astype('i4'))
+np.save(T+'foot.npy',np.asarray(im).astype('u2'))
