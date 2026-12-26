@@ -1,11 +1,11 @@
 # Skywalk 3D
 
-A stereo 3D film for a phone in a lens headset: space, oceans and mountains, drawn entirely by code and filmed ahead of time, so the phone only has to play video. Eighteen scenes, twenty-five minutes, all of them all the way round: turn as far as you like, look straight up or down.
+A stereo 3D film for a phone in a lens headset: space, oceans and mountains, drawn entirely by code and filmed ahead of time, so the phone only has to play video. Eighteen scenes, more than twenty minutes, all of them all the way round: turn as far as you like, look straight up or down.
 
 | | |
 |---|---|
 | Ocean | *The Wave* (a ride through the barrel, then the dive), *Coral Garden*, *Giants of the Blue*, *The Midnight Zone*, *Black Smokers*, *The Salmon Run* |
-| Mountain | *Roof of the World*, *The Descent* (on skis from the summit to the frozen lake), *The Flight* (in a wingsuit from the Hinterrugg down to Lake Walen; the land is real) |
+| Mountain | *Roof of the World*, *The Descent* (on skis from the summit to the frozen lake), *The Flight* (in a wingsuit from the Hinterrugg down to Lake Walen; the land is real. So far its first 14 seconds; the whole film is being drawn) |
 | Space | *Above the Sky*, *Ocean World*, *The Moon*, *The Star*, *Ringed Giant*, *Inside the Rings*, *Emission Nebula*, *Spiral Galaxy*, *The Real Sky* |
 
 ## Install
