@@ -1,0 +1,14 @@
+package dev.skywalk.three;
+import android.graphics.*; import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*;
+@RunWith(RobolectricTestRunner.class) @Config(sdk=31, qualifiers="w873dp-h393dp-land-xxhdpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class Draw {
+  static void put(Bitmap b, String f) throws Exception { try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }
+  @Test public void draw() throws Exception {
+    android.content.Context x = RuntimeEnvironment.getApplication(); java.nio.file.Files.copy(java.nio.file.Paths.get(System.getenv("LIST")), Films.list(x).toPath());
+    Films f = new Films(x, true); int[] s = f.all(), k = new int[s.length]; for (int i = 0; i < s.length; i++) k[i] = Films.kind(s[i]); Hall h = new Hall(s, k);
+    long t = System.nanoTime(); Wall w = new Wall(x, f, h); Bitmap b = w.paint(); System.out.println("painted in " + (System.nanoTime() - t) / 1000000 + " ms, " + b.getWidth() + "x" + b.getHeight()); put(b, "wall.png");
+    int n = 0; for (int i = 0; i < h.n; i++) if (h.scene[i] == Integer.parseInt(System.getenv("LOOK"))) n = i; t = System.nanoTime(); b = w.moments(n); System.out.println("moments in " + (System.nanoTime() - t) / 1000000 + " ms"); put(b, "live.png");
+    Glass g = new Glass(155); g.screen(2400, 1080); java.nio.file.Files.write(java.nio.file.Paths.get("p.json"), ("{\"half\":" + h.half + ",\"top\":" + h.top + ",\"bottom\":" + h.bottom + ",\"a\":" + h.a[n] + ",\"t\":" + h.t[n] + ",\"L\":[" + g.spacing + "," + g.wide + "," + g.high + "," + g.bend + "]}").getBytes());
+    java.nio.file.Files.write(java.nio.file.Paths.get("frag.txt"), Glass.frag(false, true).getBytes()); java.nio.file.Files.write(java.nio.file.Paths.get("vert.txt"), Glass.VERT.getBytes()); java.nio.file.Files.write(java.nio.file.Paths.get("film.txt"), Glass.frag(false).getBytes()); w.close();
+  }
+}

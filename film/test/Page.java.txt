@@ -3,10 +3,16 @@ import android.graphics.*; import android.view.View; import org.junit.*; import 
 @RunWith(RobolectricTestRunner.class) @Config(sdk=31, qualifiers="w873dp-h393dp-land-xxhdpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class Page {
   static void shot(View v, String f, int w, int h) throws Exception { Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(new Canvas(b)); try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.PNG, 100, o); } }
-  @Test public void page() throws Exception {
-    android.content.Context x = RuntimeEnvironment.getApplication(); java.nio.file.Files.copy(java.nio.file.Paths.get(System.getenv("LIST")), Films.list(x).toPath());
+  @Test public void mobileData() throws Exception { page(false); }
+  @Test public void wifi() throws Exception { page(true); }
+  void page(boolean wifi) throws Exception {
+    android.content.Context x = RuntimeEnvironment.getApplication(); System.out.println("\n== " + (wifi ? "Wi-Fi" : "mobile data")); if (wifi) Shadows.shadowOf((android.net.ConnectivityManager) x.getSystemService("connectivity")).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(android.net.NetworkInfo.DetailedState.CONNECTED, 1, 0, true, android.net.NetworkInfo.State.CONNECTED)); java.nio.file.Files.copy(java.nio.file.Paths.get(System.getenv("LIST")), Films.list(x).toPath());
     MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().visible().get(); View r = a.findViewById(android.R.id.content); Thread.sleep(3000); org.robolectric.shadows.ShadowLooper.idleMainLooper(600, java.util.concurrent.TimeUnit.MILLISECONDS);
     android.widget.ScrollView s = (android.widget.ScrollView) ((android.view.ViewGroup) r).getChildAt(0); System.out.println("page " + r.getWidth() + "x" + r.getHeight() + " long " + s.getChildAt(0).getHeight());
+    android.content.Intent go = Shadows.shadowOf(a).getNextStartedActivity(); System.out.println("opens by itself: " + (go == null ? null : go.getComponent().getShortClassName() + " hall " + go.getBooleanExtra("hall", false) + " net " + go.getBooleanExtra("net", false)));
+    org.robolectric.shadows.ShadowLooper.idleMainLooper(5000, java.util.concurrent.TimeUnit.MILLISECONDS); System.out.println("only once: " + (Shadows.shadowOf(a).getNextStartedActivity() == null));
+    if (go != null) { FilmActivity f = Robolectric.buildActivity(FilmActivity.class, go).create().get(); long t = 10000; int[] at = { 1000, 3000, 3300 }; for (int i : at) { android.view.MotionEvent e = android.view.MotionEvent.obtain(t + i - 50, t + i, android.view.MotionEvent.ACTION_UP, 500, 300, 0); f.onTouchEvent(e); System.out.println("touch at " + i + " ms: closes " + f.isFinishing()); } }
+    a.findViewById(1).performClick(); a.findViewById(1).performClick(); go = Shadows.shadowOf(a).getNextStartedActivity(); System.out.println("Start -> hall " + (go != null && go.getBooleanExtra("hall", false))); while (Shadows.shadowOf(a).getNextStartedActivity() != null) { }
     shot(r, "a.png", r.getWidth(), r.getHeight()); View in = s.getChildAt(0); shot(in, "b.png", in.getWidth(), in.getHeight());
     java.util.List<Card> c = new java.util.ArrayList<>(); find(in, c); System.out.println(c.size() + " cards; first " + c.get(0).scene + " " + c.get(0).getWidth() + "x" + c.get(0).getHeight());
     for (int i = 0; i < 4 && i < c.size(); i++) { boolean on = c.get(i).isEnabled(); c.get(i).performClick(); android.content.Intent n = Shadows.shadowOf(a).getNextStartedActivity(); System.out.println("card " + c.get(i).scene + " on " + on + " -> " + (n == null ? null : n.getComponent().getShortClassName()) + " scene " + x.getSharedPreferences("film", 0).getInt("scene", -1)); }

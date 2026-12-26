@@ -5,9 +5,12 @@ class Eye {
     /** columns = the picture's right, up and forward for the way the phone is held, in the film's own right, up, forward; ready for a mat3 */
     final float[] h = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
     float yaw, pitch; // of the view in the film, radians, right and up
+    float turn; // the way he looks, not counted from the middle of the film
     private float north = Float.NaN;
 
     void centre() { north = Float.NaN; }
+    /** moves the middle to the right by this much */
+    void shift(float d) { north += d; yaw -= d; }
 
     /** r = turn from phone to world (z up) by rows, g = turning speed (rad/s) round the phone's axes, lead = seconds ahead, flip = held the other way round */
     void set(float[] r, float[] g, float lead, boolean flip) {
@@ -24,7 +27,7 @@ class Eye {
         }
         float c = (float) Math.cos(north), n = (float) Math.sin(north);
         put(0, wx, c, n); put(3, wy, c, n); put(6, wz, c, n);
-        yaw = (float) Math.atan2(h[6], h[8]);
+        yaw = (float) Math.atan2(h[6], h[8]); turn = yaw + north;
         pitch = (float) Math.asin(Math.max(-1, Math.min(1, h[7])));
     }
     private void put(int o, float[] w, float c, float n) { h[o] = w[0] * c - w[1] * n; h[o + 1] = w[2]; h[o + 2] = w[0] * n + w[1] * c; }

@@ -9,8 +9,8 @@ import android.graphics.RectF;
 class Signs {
     private static final Path p = new Path();
 
-    /** sign k round x, y; r = half its size; on = the thing is switched on (sound, words) or stands still (pause) */
-    static void draw(Canvas c, Paint i, int k, float x, float y, float r, boolean on) {
+    /** one at a time: the wall of the hall is painted by a thread of its own; sign k round x, y; r = half its size; on = the thing is switched on (sound, words) or stands still (pause) */
+    static synchronized void draw(Canvas c, Paint i, int k, float x, float y, float r, boolean on) {
         i.setStrokeWidth(r * .2f);
         p.reset();
         switch (k) {
@@ -19,6 +19,8 @@ class Signs {
                 if (on) { area(x - r * .5f, y - r * .85f, x + r * .85f, y, x - r * .5f, y + r * .85f); fill(c, i); }
                 else { i.setStrokeWidth(r * .38f); line(x - r * .38f, y - r * .7f, x - r * .38f, y + r * .7f); line(x + r * .38f, y - r * .7f, x + r * .38f, y + r * .7f); stroke(c, i); }
                 break;
+            case Show.HOME: for (int j = 0; j < 6; j++) { float u = x + (j % 3 - 1) * r * .72f, v = y + (j / 3 - .5f) * r * .8f; area(u - r * .29f, v - r * .3f, u + r * .29f, v - r * .3f, u + r * .29f, v + r * .3f, u - r * .29f, v + r * .3f); } fill(c, i); break;
+            case Show.ON: area(x - r * .5f, y - r * .85f, x + r * .85f, y, x - r * .5f, y + r * .85f); fill(c, i); break;
             case Show.CENTRE: ring(x, y, r * .55f); for (int s = -1; s < 2; s += 2) { line(x + s * r * .55f, y, x + s * r, y); line(x, y + s * r * .55f, x, y + s * r); } stroke(c, i); p.reset(); ring(x, y, r * .14f); fill(c, i); break;
             case Show.ADJUST: for (int j = -1; j < 2; j++) line(x - r * .9f, y + j * r * .62f, x + r * .9f, y + j * r * .62f); stroke(c, i); p.reset(); ring(x - r * .4f, y - r * .62f, r * .24f); ring(x + r * .42f, y, r * .24f); ring(x - r * .1f, y + r * .62f, r * .24f); fill(c, i); break;
             case Show.OCEAN: for (int j = 0; j < 2; j++) { float b = y - r * .3f + j * r * .62f; p.moveTo(x - r, b); for (int n = 0; n < 2; n++) { float a = x - r + n * r; p.cubicTo(a + r * .3f, b - r * .55f, a + r * .6f, b - r * .3f, a + r * .5f, b); p.cubicTo(a + r * .6f, b + r * .2f, a + r * .85f, b + r * .15f, a + r, b); } } stroke(c, i); break;
