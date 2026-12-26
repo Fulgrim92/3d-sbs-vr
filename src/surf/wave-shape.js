@@ -17,6 +17,10 @@ const T = new Float32Array(1024); { let a = 7; for (let i = 0; i < 1024; i++) { 
 export const n1 = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), a = T[i & 1023]; return a + (T[(i + 1) & 1023] - a) * u; };
 // how far round the lip has come (degrees), s metres behind the breaking point
 export const tipAt = (s, open) => { const u = s / open; return u < 0 ? 200 + 26 * Math.max(-1, s / 14) : 200 + 172 * (u > .9 ? 1 - .1 * Math.exp((.9 - u) / .1) : u); };
+// While the lip rises over his head and before the tube closes its edge stands against the sky, straight ahead and up: there it is torn into fingers with notches between them,
+// each a little different, and white. 0 .. 1 by the clock; exactly 0 before 48 s and after 64 s
+export const torn = (t) => ease(48, 51.2, t) * (1 - ease(60, 64, t));
+export const finger = (z) => { const a = n1(z * .52 + 71), b = n1(z * 1.31 + 23), c = n1(z * 2.9 + 5); return 7 * a + 6 * b + 3 * c - 13 * Math.max(0, Math.abs(n1(z * .83 + 311)) - .45); }; // degrees round the tube, 1 = some 5 cm
 export const G = { cx: 0, cy: 0, k: 1, tip: 200, broken: 0, steep: 0, s2: 0 }; // what the last cross-section was made of
 export function sect(z, S, O) {
   const s = S.bz - z, open = S.open, s2 = s < open ? s : open + (s - open) / S.long, t = S.t;
@@ -24,7 +28,7 @@ export function sect(z, S, O) {
   // size of the tube: breathes, narrows far behind, closes at the end
   const kap = (1 + .035 * Math.sin(z * .12 + t * .2) + .025 * Math.sin(z * .27 - t * .3)) * (1 - .55 * ease(open + 3, open + 20, s2)) * (1 - .56 * S.shut);
   const cx = .1 + (1 - kap) * 1.5, cy = -.95 + HB * kap + (1 - kap) * .3, over = ease(-2, 5, s);
-  const tip = tipAt(s, open) + over * (4.5 * n1(z * .55 + 9) + (S.fine || 1) * (3 * n1(z * 1.7) + 1.6 * n1(z * 4.3 + 40))) * (1 - .6 * ease(.7, 1, s / open)), ta = tip * R, a0 = AB;
+  const tip = tipAt(s, open) + over * (4.5 * n1(z * .55 + 9) + (S.fine || 1) * (3 * n1(z * 1.7) + 1.6 * n1(z * 4.3 + 40))) * (1 - .6 * ease(.7, 1, s / open)) + (S.torn || 0) * (S.fine || 1) * ease(-14, -1, s) * finger(z), ta = tip * R, a0 = AB;
   G.cx = cx; G.cy = cy; G.k = kap; G.tip = tip; G.broken = m; G.steep = k; G.s2 = s2;
   const Ac = 3.75 + .25 * n1(z / 47 + 3), hb = .5 + 2.5 * Math.exp(-Math.max(0, s2 - 24) / 60), bz = Math.sin(z * .6 + 2 * n1(z * .3)) * .4; // height of the swell, and of the bore
   let p = 0; const px = (al) => cx + kap * (A * Math.cos(al) * c1 - B * Math.sin(al) * s1 + .95 * ease(285 * R, 372 * R, al)), py = (al) => cy - kap * (A * Math.cos(al) * s1 + B * Math.sin(al) * c1);

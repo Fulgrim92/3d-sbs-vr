@@ -5,7 +5,7 @@
 //   d1 = (foam 0..1;  metres from the surfer's wake, measured along the skin;  seconds since he passed;  1 on the face and the lip, 0 elsewhere)
 //   d2 = (middle of the tube x, y;  its size;  how much the pattern of the face counts 0..1)
 import { BufferGeometry, BufferAttribute, InterleavedBuffer, InterleavedBufferAttribute, DynamicDrawUsage, Sphere } from 'three';
-import { sect, rest, other, W1, G, TRAIN, NC, NF, NW, NT, NO, NB, TROUGH, WALL, OUTER, BACK, CORE, ease, n1 } from './wave-shape.js';
+import { sect, rest, other, W1, G, TRAIN, NC, NF, NW, NT, NO, NB, TROUGH, WALL, OUTER, BACK, CORE, ease, n1, torn } from './wave-shape.js';
 import { shape, ride, board, at, arcs, speed, T_IN } from './ride.js';
 import { SUN } from './sea.js';
 
@@ -44,7 +44,7 @@ export function createSheet() {
   }
 
   function fill(t) {
-    shape(t, S); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t; place(cx, E[0]);
+    shape(t, S); S.torn = torn(t); ride(t, E); board(t, B); const z0 = Math.round(E[2] / DZ) * DZ, cx = S.cx, foamT = ease(16, 26, t); let tp = t; place(cx, E[0]);
     for (let r = R - 1; r >= 0; r--) {
       const z = z0 + zs[r]; S.fine = Math.min(1, .5 / Math.max(.15, Math.abs(zs[r]) * .075)); sect(z, S, Q);
       const s = S.bz - z, o = r * M * STR, gx = G.cx + cx, gy = G.cy, gk = G.k, m = G.broken;
@@ -73,7 +73,7 @@ export function createSheet() {
       const over = ease(-7, 1, s), hit = ease(S.open - 2.5, S.open + 1, s); lace = foamT * (.33 + .20 * n1(z / 23) + .10 * n1(z / 7)); const tipA = V[o + (FF + WALL) * STR + 6], trail = ease(3, S.open + 14, s) * Math.exp(-Math.max(0, s) / 95); land = Math.max(3, Q[WALL * 2] - Q[TROUGH * 2]); wide = Math.max(6, land + 2) + 5 * m + 9 * (1 - Math.exp(-Math.max(0, s - S.open) / 30));
       for (let i = 0; i < M; i++) {
         const u = o + i * STR, c = i - FF, X = V[u] - cx; V[u + 7] = s; let f = 0, part = 0, L = 16, Ls = 0;
-        if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2); f += (1 - f) * ease(.0, .7, m); }
+        if (c >= TROUGH && c <= WALL) { part = 1; L = V[u + 8]; Ls = V[u + 9]; const e = tipA - V[u + 6]; f = lace + .75 * over * Math.exp(-e / .5) + .25 * over * Math.exp(-e / 2.2) + S.torn * ease(-15, -2, s) * (.45 * Math.exp(-e / (.45 + .35 * n1(z * 1.1 + 60))) + .30 * Math.exp(-e / 1.6)); f += (1 - f) * ease(.0, .7, m); }
         else if (c > WALL && c < BACK) { part = 2; const e = V[u + 6] - tipA; L = .12 + e * .11; f = .10 + .7 * over * Math.exp(-e / .7) + .5 * hit; f += (.96 - f) * ease(0, .6, m); }
         else if (c >= 0 && c < TROUGH) f = carpet(u, z, s, m);
         else if (c >= BACK && c < NC) { f = trail * .9; L = 3; }
