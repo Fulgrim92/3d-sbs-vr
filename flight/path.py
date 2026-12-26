@@ -25,9 +25,9 @@ for e in (0, 1):
 def near(x, z): return h05[np.clip(((4400 - np.asarray(z)) * 2).astype(int), 0, 1399), np.clip(((np.asarray(x) - 1100) * 2).astype(int), 0, 1399)]
 # ---- the jump, t seconds after pushing off: free fall, the air takes hold more and more, the suit carries him forward
 def jump(T=6.):
-    d, v, p, V, out = 1 / 240, np.array([5.2, 1.6]), np.zeros(2), [], []
+    d, v, p, V, out = 1 / 240, np.array([6.8, 2.0]), np.zeros(2), [], []
     for i in range(int(T / d) + 1): # p = (forward, up)
-        t = i * d; w = np.clip((t - .3) / 2.6, 0, 1); w = w * w * (3 - 2 * w); s = np.hypot(*v); D = -.0032 * (1 + 1.2 * (1 - w)) * s * v; L = w * .0061 * s * np.array([-v[1], v[0]]); out.append((t, *p, *v)); v = v + d * (np.array([0, -9.81]) + D + L); p = p + d * v
+        t = i * d; w = np.clip((t - .3) / 2.0, 0, 1); w = w * w * (3 - 2 * w); s = np.hypot(*v); D = -.0032 * (1 + 1.2 * (1 - w)) * s * v; L = w * .0072 * s * np.array([-v[1], v[0]]); out.append((t, *p, *v)); v = v + d * (np.array([0, -9.81]) + D + L); p = p + d * v
     return np.array(out)
 J = jump(); DIR = np.array([-.35, -.937])
 def room(x, z, d=DIR): r = J[::12]; return (near(x, z) + 1.68 + r[:, 2] - near(x + d[0] * r[:, 1], z + d[1] * r[:, 1]))[10:]
