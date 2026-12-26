@@ -91,7 +91,7 @@ void main(){float s=part.x,a=part.y*6.2832,r=.31*pow(sin(min(s*1.9+.03,1.5708)),
       fs: FR + /*glsl*/`uniform float B[4];in vec3 P,N;in vec2 u;in float w;void main(){vec3 V=nrm(eyeP()-P),n=facing(nrm(N),V);vec2 v=u+vec2(0.,.5*mod(floor(u.x),2.)),id=floor(v),f=fract(v)-.5;vec3 h=h31(dot(id,vec2(1.,71.)));float d=length(f+(h.xy-.5)*.25),b=smoothstep(.42,.12,d),r=1.-sat(dot(n,V));
         // a wave of light runs from its closed end to the mouth, each little animal passing it on
         float a1=fract(w*.9-T[0]*.14+h.x*.05),wave=pow(1.-abs(a1*2.-1.),6.)*B[3]+2.*front(P,h.y*.3);vec3 col=mix(vec3(.05,.75,1.),vec3(.35,.45,1.),h.z);
-        n=nrm(n+vec3(f.x,f.y,0.)*b*.9);float a=.22+.45*r+.25*b;vec3 c=shade(mix(vec3(.75,.55,.62),vec3(.95,.80,.82),b),P,n,V,.8,.6,vec3(0));o=vec4(c*a+glow(col*(b*(.10+2.6*wave)+.25*wave),P),a);}` }), ORD.MIX - .5); objects.push(mesh); tick.push((t) => { mesh.visible = t > 20 && t < 80; const p = keys0(t); B.value.set([p[0], p[1], p[2], p[3]]); }); }
+        n=nrm(n+vec3(f.x,f.y,0.)*b*.9);float a=.22+.45*r+.25*b;vec3 c=shade(mix(vec3(.75,.55,.62),vec3(.95,.80,.82),b),P,n,V,.8,.6,vec3(0));o=vec4(c*a+glow(col*(b*(.10+2.6*wave)+.25*wave),P),a);}` }), ORD.MIX - .5); objects.push(mesh); tick.push((t) => { mesh.visible = true; const p = keys0(t), o = Math.max(0, t - 80); /* there all the time; after its last key it drifts on */ B.value.set([p[0] - .012 * o * o, p[1] + .004 * o * o, p[2] - .02 * o * o, p[3]]); }); }
 
   // ---- the giant squid
   tick.push(giantSquid(ctx, objects, jobs, U)); tick.push(vampire(ctx, objects, jobs, U)); tick.push(gulper(ctx, objects, jobs, U));
