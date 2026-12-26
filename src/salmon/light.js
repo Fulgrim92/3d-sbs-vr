@@ -36,7 +36,7 @@ import { createWater, DIVES } from '../ocean/water.js';
 import { SUN, SPLIT, water, surface, lip, ease, ACTS } from './ride.js';
 
 const VOL = [-62, -1.5, 128, 124, 60, 176]; // the box in which the shade of the forest is known: corner and size, metres
-export const NRING = 20, NWAKE = 12;
+export const NRING = 20, NWAKE = 12, NDROP = 48;
 export const GLSL_COAST = /*glsl*/`
 uniform vec4 W[20];
 uniform vec4 Y[12];
@@ -132,7 +132,7 @@ float caustic(vec3 P,float soft){
 // metres of water between P and the eye; wv = seen through water
 float inWater(vec3 P,float wv){
   float D=distance(P,eyeP()),t=topAt(P);if(wv>.5)return D;if(P.y>=t)return 0.;
-  float ey=uC.y;return ey<t+.05?min(D,(t-P.y)*2.):D*clamp((t-P.y)/max(ey-P.y,.02),0.,1.);}
+  float ey=uC.y;return mix(min(D,(t-P.y)*2.),D*clamp((t-P.y)/max(ey-P.y,.02),0.,1.),ey<t+.05?0.:smoothstep(.03,.9,ey-eyeTop));}
 vec3 veil(vec3 c,vec3 d,float D){return c*exp(-wC*D)+waterLight(d)*(1.-exp(-rate(d)*D));}
 vec3 haze(vec3 c,vec3 P){
   vec3 e=eyeP(),v=P-e;float D=sqrt(dot(v,v)+1e-8),wv=wetOf(P),t=topAt(P);vec3 d=v/D;
@@ -280,7 +280,7 @@ void main(){
 
 export function createCoast(ctx, over) {
   const SW = 3072, SH = 1024, MS = 4096, TS = 1024;
-  const rr = ctx.rr, W = new Float32Array(80), Y = new Float32Array(48), Rg = new Float32Array(NRING * 4), Rk = new Float32Array(NRING * 4), Wk = new Float32Array(NWAKE * 4), Wd = new Float32Array(NWAKE * 4), p = { ...DIVES[0], depth: 0, ...SUN, ...over }, sun = new Float32Array(3), wd = [-.62, -.78], WIND = 1.2;
+  const rr = ctx.rr, W = new Float32Array(80), Y = new Float32Array(48), Rg = new Float32Array(NRING * 4), Rk = new Float32Array(NRING * 4), Dg = new Float32Array(NDROP * 4), Dk = new Float32Array(NDROP * 4), Wk = new Float32Array(NWAKE * 4), Wd = new Float32Array(NWAKE * 4), p = { ...DIVES[0], depth: 0, ...SUN, ...over }, sun = new Float32Array(3), wd = [-.62, -.78], WIND = 1.2;
   const maps = createWater({ dive: 0, rr, U: ctx.U, mat: () => ({}), mesh: (g) => ({ geometry: g, material: {} }) });
   const tK = new WebGLRenderTarget(SW, SH, { type: HalfFloatType, format: RGBAFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
   const depthMap = (n, cmp) => { const s = new WebGLRenderTarget(n, n, { format: RedFormat, type: UnsignedByteType, depthBuffer: true }); s.depthTexture = new DepthTexture(n, n, UnsignedIntType); if (cmp) { s.depthTexture.compareFunction = LessEqualCompare; s.depthTexture.minFilter = s.depthTexture.magFilter = LinearFilter; } return s; };
@@ -291,7 +291,7 @@ export function createCoast(ctx, over) {
   const N3 = [128, 64, 192], vol = new WebGL3DRenderTarget(...N3, { format: RGBAFormat, type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false }); vol.texture.mipmapsAutoUpdate = false;
   const uniforms = { W: { value: W }, Y: { value: Y }, Rg: { value: Rg }, Rk: { value: Rk }, Wk: { value: Wk }, Wd: { value: Wd }, tC: maps.uniforms.tC, tW: maps.uniforms.tW, tL: maps.uniforms.tL, tK: { value: tK.texture }, tSh: { value: sh.depthTexture }, tSt: { value: st.depthTexture }, tV: { value: vol.texture }, tR: { value: cube.texture } };
   const cast = [], sc = new Scene(), still = new Scene(), cam = new Camera(), events = []; for (const s of [sc, still, cam]) s.matrixAutoUpdate = s.matrixWorldAutoUpdate = false;
-  const a = { p, W, Y, uniforms, surf: 0, objects: [], jobs: [], sun, elev: p.elev, age: 0, day: 1, wet: 1, windDir: wd, wind: () => WIND, lampFollow: false, light() {}, set, start() { t0 = null; }, update, pre, setQuality() {}, caster, casters: sc, sea: DIVES[0], event, wake, events, bakeForest, mirrorAlways: false };
+  const a = { p, W, Y, uniforms, surf: 0, objects: [], jobs: [], sun, elev: p.elev, age: 0, day: 1, wet: 1, windDir: wd, wind: () => WIND, lampFollow: false, light() {}, set, start() { t0 = null; }, update, pre, setQuality() {}, caster, casters: sc, sea: DIVES[0], event, wake, events, bakeForest, mirrorAlways: false, drops: { n: 0, uniforms: { Dg: { value: Dg }, Dk: { value: Dk } } } };
   ctx.water = a; let t0 = 0, sorted = true;
   const v = (i, c, w) => { for (let k = 0; k < 3; k++) W[i * 4 + k] = c[k]; if (w != null) W[i * 4 + 3] = w; };
   function caster(o) { const m = o.material.userData.cast; if (!m) return; const s = fix(new Mesh(o.geometry, m), 0); s.userData.of = o; if (o.material.userData.still) still.children.push(s); else { cast.push([o, s]); sc.children.push(s); } }
@@ -310,7 +310,7 @@ export function createCoast(ctx, over) {
     for (let q = 0; q < 3; q++) { const s = [.082, .150, .068][q] + ([.100, .140, .100][q] - [.082, .150, .068][q]) * k, kd = W[12 + q]; W[32 + q] = s * Math.exp(-kd * Math.max(-3, Math.min(14, top - y))); }
     W[67] = cast.length ? 1 : 0;
     // mist: density on the water, its height, density of the hanging bands, level it lies on
-    const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0013 + .0034 * q + .0016 * w; Y[21] = 9 - 3 * q; Y[22] = .0075; Y[23] = z > 229 ? 4 : 1.1 * ease(148, 224, z);
+    const q = ease(140, 200, z), w = ease(236, 246, z); Y[20] = .0013 + .0034 * q + .0016 * w; Y[21] = 9 - 3 * q; Y[22] = .0075; Y[23] = 1.1 * ease(148, 224, z) + 2.9 * ease(226, 233, z);
     Y[24] = .75; Y[25] = .16; Y[26] = -.25 * k; Y[27] = 1 - .55 * k;
     // the shadow box of the animals, 44 m wide, a little ahead of him; whole pixels, so that edges do not crawl
     const S = 2048, X = x, Yy = y - .5, Z = z + 5, sx = sun[0], sy = sun[1], sz = sun[2], l = Math.hypot(sx, sz), rx = sz / l, rz = -sx / l, ux = -sy * sx / l, uy = l, uz = -sy * sz / l, h = 1 / 22;
@@ -319,13 +319,16 @@ export function createCoast(ctx, over) {
     pick(t, x, z); let n = 0; for (let i = 0; i < NWAKE; i++) if (Wk[i * 4 + 2] > 0) n = i + 1; Y[38] = n;
   }
   // ---- what breaks the surface: the newest and nearest events are given to the shaders. Rg = x, z, seconds since, size; Rk = kind (0 ring .. 4 breach), seed, height, 1
-  const KIND = { ring: 0, leap: 1, splash: 2, blow: 3, breach: 4 }, LIFE = [7, 7, 9, 9, 16], best = [];
-  function event(e) { events.push({ t: e.t, x: e.x, z: e.z, y: e.y == null ? water(e.x, e.z) : e.y, size: e.size || 1, k: KIND[e.kind] || 0, seed: (events.length * .618034) % 1 }); sorted = false; }
+  const KIND = { ring: 0, leap: 1, splash: 2, blow: 3, breach: 4 }, LIFE = [7, 7, 9, 9, 16], best = [], AIR = (k, s) => k == 3 ? 7.5 : (k > 1 ? .45 : .08) + 2.2 * (k > 3 ? 4.2 : k > 1 ? 3.1 : 2.3) * Math.sqrt(s) / 9.8 + .1;
+  function event(e) { events.push({ t: e.t, x: e.x, z: e.z, y: e.y == null ? water(e.x, e.z) : e.y, size: e.size || 1, k: KIND[e.kind] || 0, air: AIR(KIND[e.kind] || 0, e.size || 1), seed: (events.length * .618034) % 1 }); sorted = false; }
   function pick(t, x, z) {
-    if (!sorted) { events.sort((q, w) => q.t - w.t); sorted = true; } best.length = 0;
-    for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.t > t) break; if (t - e.t > LIFE[e.k]) continue; e.d = Math.hypot(e.x - x, e.z - z) / (1 + e.size * (e.k > 2 ? 4 : 1)) + (t - e.t) * 1.5; best.push(e); }
-    if (best.length > NRING) best.sort((q, w) => q.d - w.d || q.t - w.t);
-    for (let i = 0; i < NRING; i++) { const e = best[i], k = i * 4; if (!e) { Rg[k + 3] = 0; Rk[k + 3] = 0; continue; } Rg[k] = e.x; Rg[k + 1] = e.z; Rg[k + 2] = t - e.t; Rg[k + 3] = e.size; Rk[k] = e.k; Rk[k + 1] = e.seed; Rk[k + 2] = e.y; Rk[k + 3] = 1; }
+    if (!sorted) { events.sort((q, w) => q.t - w.t); sorted = true; } best.length = 0; let nd = 0;
+    for (let i = 0; i < events.length; i++) { const e = events[i]; if (e.t > t) break;
+      // its drops and spray keep their list, in the order of time, for as long as one of them can be in the air: so a cloud never changes its shape because of what happens elsewhere
+      if (e.k && t - e.t < e.air && nd < NDROP) { const k = nd++ * 4; Dg[k] = e.x; Dg[k + 1] = e.z; Dg[k + 2] = t - e.t; Dg[k + 3] = e.size; Dk[k] = e.k; Dk[k + 1] = e.seed; Dk[k + 2] = e.y; Dk[k + 3] = 1; }
+      if (t - e.t > LIFE[e.k]) continue; e.d = Math.hypot(e.x - x, e.z - z) / (1 + e.size * (e.k > 2 ? 4 : 1)) + (t - e.t) * 1.5; best.push(e); }
+    a.drops.n = nd; let dc = 1e9; if (best.length > NRING) { best.sort((q, w) => q.d - w.d || q.t - w.t); dc = best[NRING].d; } // rings fade before they leave the list
+    for (let i = 0; i < NRING; i++) { const e = best[i], k = i * 4; if (!e) { Rg[k + 3] = 0; Rk[k + 3] = 0; continue; } Rg[k] = e.x; Rg[k + 1] = e.z; Rg[k + 2] = t - e.t; Rg[k + 3] = e.size; Rk[k] = e.k; Rk[k + 1] = e.seed; Rk[k + 2] = e.y; Rk[k + 3] = .5 + .5 * ease(0, 1.5, dc - e.d); }
   }
   function wake(i, x, z, dx, dz, speed, size) { const k = i * 4; Wk[k] = x; Wk[k + 1] = z; Wk[k + 2] = size; Wk[k + 3] = speed; const l = Math.hypot(dx, dz) || 1; Wd[k] = dx / l; Wd[k + 1] = dz / l; Wd[k + 2] = 0; }
   // ---- once a frame: the net of light, moving shadows, and the world upside down in the water
@@ -334,7 +337,7 @@ export function createCoast(ctx, over) {
   function pre(r) {
     r = r || rr; maps.pre();
     if (cast.length) { for (const c of cast) { c[1].geometry = c[0].geometry; c[1].visible = c[0].visible; } r.setRenderTarget(sh); r.clear(true, true, false); r.render(sc, cam); }
-    const U = ctx.U.value, y = U[1], z = U[2], up = z > 229.3, L = up ? 4.05 : water(U[0], Math.min(z, 226)), world = a.objects[1].parent;
+    const U = ctx.U.value, y = U[1], z = U[2], L0 = water(U[0], Math.min(z, 226)), L = L0 + (4.05 - L0) * ease(226, 233, z), world = a.objects[1].parent;
     // where one takes over from the other the finer one has already been blurred as far as the coarser one is
     const w = z < 150 ? 0 : z < 236 ? 1 : 2, N = cubes[w].width; cube = cubes[w]; Y[19] = w == 0 ? .79 * ease(132, 150, z) : w == 2 ? .49 * ease(240, 236, z) : 0;
     if (y > W[11] - .3 && world && a.mirror !== false) {

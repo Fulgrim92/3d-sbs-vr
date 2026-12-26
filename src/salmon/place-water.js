@@ -4,7 +4,7 @@ import { HalfFloatType, RGBAFormat, InstancedBufferGeometry } from 'three';
 import { ORD } from '../ocean/core.js';
 import { ground, water, mid, wide, lip, ease, flow, STONES } from './ride.js';
 import { geo, cullHull, Baker } from './kit.js';
-import { NRING, NWAKE } from './light.js';
+import { NRING, NWAKE, NDROP } from './light.js';
 
 // where the water runs: speed in m/s along x and z, how white it is, how deep. It streams round the boulders as round a cylinder, and leaves foam behind them
 export function current(x, z, o) {
@@ -33,9 +33,9 @@ export const GLSL_RINGS = /*glsl*/`
 // slope of the rings that spread from what broke the surface at q, and white water there (z)
 vec3 rings(vec2 q){vec3 s=vec3(0);
   for(int i=0;i<NRING;i++){if(Rk[i].w<.5)break;vec4 g=Rg[i];vec2 d=q-g.xy;float t=g.z,k=Rk[i].x;if(q.y>150.)d.y+=.6*t;float r=length(d)+1e-3,sz=g.w,reach=(k>2.5&&k<3.5?1.6:1.)*(1.2+1.5*t)*(.6+.5*sqrt(sz));if(r>reach+1.5||abs(level(q)-Rk[i].z)>.5)continue;
-    float L=.16+.22*sqrt(sz)+.05*t,ph=6.2832*(r-(.62+.35*sqrt(sz))*t)/L,front=(r-(.62+.35*sqrt(sz))*t)/(L*(1.6+.9*t));float a=exp(-front*front)*min(sz,3.)*.34*exp(-t*.42)/sqrt(.35+r)*smoothstep(0.,.25,t);if(k>2.5&&k<3.5)a*=.5;
+    float L=.16+.22*sqrt(sz)+.05*t,ph=6.2832*(r-(.62+.35*sqrt(sz))*t)/L,front=(r-(.62+.35*sqrt(sz))*t)/(L*(1.6+.9*t));float a=exp(-front*front)*min(sz,3.)*.34*exp(-t*.42)/sqrt(.35+r)*smoothstep(0.,.25,t)*(Rk[i].w*2.-1.);if(k>2.5&&k<3.5)a*=.5;
     s.xy+=d/r*a*cos(ph);
-    if(k>.5&&k!=3.){float R=sz*(k>3.5?.95:k>1.5?.75:.30)*(1.-exp(-t*2.6))*(1.+.10*t),life=k>3.5?.20:k>1.5?.42:.9;s.z+=smoothstep(R*1.15,R*.35,r+.25*R*sin(atan(d.y,d.x)*5.+Rk[i].y*9.))*exp(-t*life)*smoothstep(0.,.15,t)*(k>1.5?1.15:.75);}
+    if(k>.5&&k!=3.){float R=sz*(k>3.5?.95:k>1.5?.75:.30)*(1.-exp(-t*2.6))*(1.+.10*t),life=k>3.5?.20:k>1.5?.42:.9;s.z+=smoothstep(R*1.15,R*.35,r+.25*R*sin(atan(d.y,d.x)*5.+Rk[i].y*9.))*exp(-t*life)*smoothstep(0.,.15,t)*(k>1.5?1.15:.75)*(Rk[i].w*2.-1.);}
   }
   for(int i=0;i<NWAKE;i++){if(float(i)>=Y[9].z)break;vec4 w=Wk[i];if(w.z<=0.)continue;vec2 d=q-w.xy;float v=w.w,run=step(.05,v);vec2 dir=run>.5?-Wd[i].xy:vec2(0.,-1.);float U=max(v,.7*step(150.,w.y));if(U<.05)continue;float al=dot(d,dir),ac=dot(d,vec2(dir.y,-dir.x)),ab=abs(ac),len=w.z*9.;if(al<-w.z*1.6||al>len||ab>len*.5+w.z)continue;
     float arm=ab-w.z*.35-max(al,0.)*.34,k=6.2832/(.10+.34*w.z),e=exp(-sq(arm/(.10+.10*w.z+.05*max(al,0.))))*smoothstep(len,len*.2,al)*smoothstep(-w.z*1.4,-w.z*.2,al);
@@ -97,10 +97,10 @@ const V_NEAR = /*glsl*/`uniform vec4 nk;out vec3 P;out vec4 q;void main(){P=vec3
 const nearOnly = (fs, below) => fs.replace('void main(){', `void main(){if(MIRROR>.5||toView(P).z>=.27||distance(P,uC.xyz)<.078||P.y${below ? '<' : '>'}uC.y)discard;`);
 
 // ---- drops, spray and the breath of whales, thrown up by the events. 200 for each, all worked out from the time since it happened
-const PER = 200, V_DROP = /*glsl*/`out vec2 u;flat out vec4 c,f;
+const PER = 200, V_DROP = /*glsl*/`uniform vec4 Dg[NDROP],Dk[NDROP];out vec2 u;flat out vec4 c,f;
 void main(){
-  int i=gl_InstanceID/${PER},j=gl_InstanceID%${PER};vec4 g=Rg[i],r=Rk[i];gl_Position=vec4(2,2,2,1);u=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;c=f=vec4(0);
-  if(r.w<.5||r.x<.5)return;float t=g.z,k=r.x,sz=g.w;vec3 h=h31(float(gl_InstanceID)*1.37+r.y*977.+1.),h2=h31(float(gl_InstanceID)*2.11+r.y*477.+91.);vec3 b=vec3(g.x,r.z,g.y),P,v;float a,s;
+  int i=gl_InstanceID/${PER},j=gl_InstanceID%${PER};vec4 g=Dg[i],r=Dk[i];gl_Position=vec4(2,2,2,1);u=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;c=f=vec4(0);
+  if(r.w<.5||r.x<.5)return;float t=g.z,k=r.x,sz=g.w;vec3 h=h31(float(j)*1.37+r.y*977.+1.),h2=h31(float(j)*2.11+r.y*477.+91.);vec3 b=vec3(g.x,r.z,g.y),P,v;float a,s;
   if(k>2.5&&k<3.5){ // the breath of a whale: a tall soft cloud of fine drops, shot up in half a second, that drifts and thins out
     float st=h.x*.45,q=t-st;if(q<=0.||q>7.||j>130)return;float up=sz*(.06+1.02*h.y)*(1.-exp(-q*3.6)),w=sz*(.02+.26*h.y*sqrt(h.y))*(1.-exp(-q*2.6))+.05*q*sqrt(sz)*h.y;P=b+vec3((h.z-.5)*w,up-.05*q*q*.5,(h2.x-.5)*w)+wind(b)*(.25+1.1*h.y)*q;
     s=sz*(.022+.060*h2.y)*(.8+.50*q)*(.35+1.5*h.y);a=.19*smoothstep(0.,.12,q)*exp(-q*.75)*smoothstep(7.,5.,q);f=vec4(1,h2.x,0,0);
@@ -133,6 +133,6 @@ export function create(ctx) {
   S.push(skin(seq(222, 231.5, .125), rv, (x, z) => Math.min(z, lip(x) - .02))); S.push(skin(fineZ(seq(228.5, 246, .16), 241, 246, 3), fineX(rv, wide(243, 1) + .9), (x, z) => Math.max(z, lip(x) + .03))); S.push(skin(seq(246, 264, .25), rv)); S.push(skin(seq(264, 330, .6), rv)); S.push(skin(seq(330, 900, 3, 1.04), even(14)));
   const nk = { value: new Float32Array(4) }, disc = { p: [], I: [] }; /* whole up to the middle: he sees it there from 10 to 20 cm above and below */ for (let j = 0; j <= 19; j++) for (let i = 0; i <= 80; i++) { const r = j ? .062 * Math.pow(1.13, j - 1) : 0, a = i / 80 * 6.28318; disc.p.push(Math.sin(a) * r, 0, Math.cos(a) * r); if (j < 19 && i < 80) { const v = j * 81 + i; disc.I.push(v, v + 81, v + 1, v + 1, v + 81, v + 82); } }
   const near = [F_TOP, F_LOW].map((fs, i) => { const m = ctx.mat({ vs: V_NEAR, fs: nearOnly(fs, i).replace('NEARFADE', '{float a=smoothstep(.2,.27,toView(P).z);o*=(1.-a)/max(1.-a*o.a,1e-3);}'), blend: i ? 'solid' : 'mix', uniforms: { ...u, nk }, side: 'both' }); m.depthTest = m.depthWrite = false; const o = ctx.mesh(geo({ position: [disc.p, 3] }, disc.I, ctx.empty()), m, ORD.WATER + (i ? 2.4 : 1.9) /* the near one first, the far one fades in over it: together exactly one surface */); o.visible = false; objects.push(o); return o; });
-  const q = new InstancedBufferGeometry(); q.setIndex([0, 1, 2, 2, 1, 3]); q.instanceCount = NRING * PER; const dm = ctx.mat({ vs: V_DROP, fs: F_DROP, blend: 'mix', side: 'both' }), dr = ctx.mesh(q, dm, ORD.MIX + 4); objects.push(dr);
-  return { objects, jobs, update(dt, t, c) { const h = c[1] - ctx.water.W[11], low = h < .2; for (const s of S) if (s[2]) s[1].visible = low; near[0].visible = h > -.14 && h < .4; near[1].visible = h < .14 && h > -.4; if (Math.abs(h) < .4) current(c[0], c[2], nk.value); let any = false; const Rk = ctx.water.uniforms.Rk.value; for (let i = 0; i < NRING; i++) if (Rk[i * 4 + 3] > 0 && Rk[i * 4] > 0) any = true; dr.visible = any; } };
+  const q = new InstancedBufferGeometry(); q.setIndex([0, 1, 2, 2, 1, 3]); q.instanceCount = NDROP * PER; const dm = ctx.mat({ vs: V_DROP.replace(/NDROP/g, NDROP), fs: F_DROP, blend: 'mix', side: 'both', uniforms: ctx.water.drops.uniforms }), dr = ctx.mesh(q, dm, ORD.MIX + 4); objects.push(dr);
+  return { objects, jobs, update(dt, t, c) { const h = c[1] - ctx.water.W[11], low = h < .2; for (const s of S) if (s[2]) s[1].visible = low; near[0].visible = h > -.14 && h < .4; near[1].visible = h < .14 && h > -.4; if (Math.abs(h) < .4) current(c[0], c[2], nk.value); const n = ctx.water.drops.n; dr.visible = n > 0; q.instanceCount = Math.max(1, n) * PER; } };
 }
