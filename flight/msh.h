@@ -33,6 +33,9 @@ struct Msh {
   void at(float t) { // the shape t seconds after its beginning
     if (key.empty()) return; if (loop > 0) t -= loop * std::floor(t / loop); uint32_t k = 0; while (k + 2 < nk && t >= time[k + 1]) k++; uint32_t l = nk > 1 ? k + 1 : k; float u = nk > 1 ? clamp01((t - time[k]) / std::max(1e-6f, time[l] - time[k])) : 0;
     for (uint32_t i = 0; i < nv; i++) pos[i] = mix(key[(size_t)k * nv + i], key[(size_t)l * nv + i], u);
+    normals();
+  }
+  void normals() {
     std::fill(nrm.begin(), nrm.end(), V{0, 0, 0}); for (uint32_t i = 0; i < nt; i++) { uint32_t a = idx[i * 3], b = idx[i * 3 + 1], c = idx[i * 3 + 2]; V n = cross(pos[b] - pos[a], pos[c] - pos[a]); nrm[a] = nrm[a] + n; nrm[b] = nrm[b] + n; nrm[c] = nrm[c] + n; } for (V& n : nrm) n = norm(n);
   }
 };

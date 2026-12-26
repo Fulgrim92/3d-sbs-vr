@@ -38,7 +38,7 @@ print('lake km2',l1.sum()*4e-6,l2.sum()*4e-4,l3.sum()*.0144)
 A3,s3,_,gx,gy,w3=delit(c3,h3,120.,[(155,55),(160,45),(145,55)],120,.85); A3=snowfall(A3,s3,h3,gx,gy,rng,120)
 A2,s2,_,gx,gy,w2=delit(c2,h2,20.,suns,100,.6); A2=snowfall(A2,s2,h2,gx,gy,rng,20)
 A1,s1,_,gx,gy,w1=delit(c1,h1,2.,suns[:3],300,.5)
-H3=bed(h3,l3,120); H2=bed(h2,l2,20); H1=bed(h1,l1,2)
+H3=bed(h3,l3,120); H2=bed(h2,l2,20); dp=np.load(T+'depth2.npy'); l1=dp>0; H1=np.where(l1,LAKE-dp,np.maximum(h1,LAKE+.1)).astype('f4')
 # inside the fine region far1 takes the fine heights (also under water) and far1 its albedo tone from its own photo
 f5=np.memmap(O+'h05.f32','f4','r',shape=(H,W)); a=np.empty((H//4,W//4),'f4')
 for y in range(0,H,1000): a[y//4:y//4+250]=zoom2(np.array(f5[y:y+1000]),4)

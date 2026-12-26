@@ -97,7 +97,7 @@ ST, NAMES = [], []
 def put(name, pos, axes, when=None, shape=None):
     a = np.zeros((N, 14), 'f4'); a[:, 0] = 1 if when is None else when; a[:, 1] = tm if shape is None else shape; a[:, 2:11] = np.broadcast_to(axes, (N, 3, 3)).reshape(N, 9); a[:, 11:14] = pos; ST.append(a); NAMES.append(name)
 # the wearer: in heading space, the renderer draws him by himself
-rest = g3(trk - head, .5) * fly; put('me', eye, orient(rest * .8, np.clip(g3(slope, .6) + .19, -.5, .35) * .55 * fly, roll * .8), tm < 150.1)
+rest = g3(trk - head, .5) * fly; put('me', eye, orient(rest * .8, np.clip(g3(slope, .6) + .19, -.5, .35) * .55 * fly, roll * .8), tm < 150.1, np.interp(tm, [0, 10, 11.95, 15, 200], [0, 10, 12.75, 15, 200])) # he leaves the rock when the way does
 can = (tm - T1 >= 0); sw = np.clip(tm - T1 - 2, 0, 1); put('canopy_me', eye, orient(np.zeros(N), .03 * np.sin(tm * .9) * sw, .035 * np.sin(tm * .63 + 1) * sw), can & (tm < 150.1), tm - T1)
 # ---- the friends: the first jumps before him, the second after him; both close up and fly ahead of him left and right
 def ground(x, z): return near(x, z)

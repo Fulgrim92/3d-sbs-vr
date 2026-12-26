@@ -12,4 +12,4 @@ def lots(names, count, rad, lo, hi, okay, power=.5, slope=1.0, keep=.55):
         L.append(f'{names[rng.integers(len(names))]} {x:.3f} {y - .02:.3f} {z:.3f} {rng.random() * 6.2832:.2f} {rng.uniform(lo, hi):.2f}'); m += 1
     return m
 T = [f'tuft{i}' for i in range(4) if n(f'tuft{i}')]; Fl = [f'flower{i}' for i in range(4) if n(f'flower{i}')]; St = [f'stone{i}' for i in range(4) if n(f'stone{i}')]
-print('tufts', lots(T, 9000, 26, .6, 1.25, (0, 3), .75), 'flowers', lots(Fl, 900, 14, .8, 1.2, (0, 3), .7), 'stones', lots(St, 260, 24, .18, .75, (0, 1, 2, 3), .6, 1.3, 1.6), lots(St, 26, 40, .8, 1.5, (0, 1, 2, 3), .7, 1.3, 6)); open(O + '/scatter.txt', 'w').write('\n'.join(L) + '\n')
+print('tufts', lots(T, 26000, 24, .45, 1.1, (0, 3), .85), 'flowers', lots(Fl, 900, 14, .5, .8, (0, 3), .7), 'stones', lots(St, 260, 24, .18, .75, (0, 1, 2, 3), .6, 1.3, 1.6), lots(St, 26, 40, .8, 1.5, (0, 1, 2, 3), .7, 1.3, 6)); open(O + '/scatter.txt', 'w').write('\n'.join(L) + '\n')

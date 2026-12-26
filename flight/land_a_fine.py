@@ -26,7 +26,7 @@ def tile(k):
         yy=2+(j+.5)/5-.5; up=lambda a:nd.map_coordinates(a,np.meshgrid(yy,yy,indexing='ij'),order=1,mode='nearest').astype('f4'); m=up(m5); p=up(p5); wa=up(wa5); base5=np.stack([up(a5[...,i]) for i in range(3)],-1); gain=num/den[...,None]
         o=lc+gain; det=o-base5; lim=np.log(1.9); y=det@LUM; o=base5+det*(np.clip(y,-1.5,lim)/np.where(abs(y)<1e-4,1,y)*(abs(y)>=1e-4)+(abs(y)<1e-4))[...,None]*(1-.45*m[...,None])
         n1=noise(r5*5,q5*5,1000,1000,1.,4); n2=noise(r5*5,q5*5,1000,1000,2.5,5); w=np.maximum(ss(.02,.35,p),ss(.05,.5,wa))[...,None]; tx=(.16*n1+.14*n2)*(1-.6*wa); o=o*(1-w)+(base5+tx[...,None])*w
-        a=np.clip(np.exp(o)-.0025,.002,.75); y=a@LUM; a*=(np.minimum(y,.54)/np.maximum(y,1e-4))[...,None]; R.append(((x0,z0),np.round(srgb(a)*255).astype('u1')))
+        a=np.clip(np.exp(o)-.0025,.002,.75); y=a@LUM; a*=(np.minimum(y,.48)/np.maximum(y,1e-4))[...,None]; R.append(((x0,z0),np.round(srgb(a)*255).astype('u1')))
     return R
 if __name__=='__main__':
     b=blocks(); print(len(b),'blocks',len(b)*3e6/1e9,'GB')

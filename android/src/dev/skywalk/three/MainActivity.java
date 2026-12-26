@@ -11,13 +11,19 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** The first page: play the film, watch from the net, keep or add films, or let a computer draw. */
+/** The first page: choose a scene by its pictures, go on where it stopped, watch from the net, keep or add films, or let a computer draw. */
 public class MainActivity extends Activity implements View.OnClickListener, Runnable {
     private TextView note;
     private Films films;
     private ProgressBar bar;
+    private LinearLayout grid;
+    private final java.util.ArrayList<Card> cards = new java.util.ArrayList<>();
+    private String shown;
+    private float d;
+    private static final int ACROSS = 3; // scenes beside each other
     private boolean here, sure, net, wipe, linked;
     private String known;
     private static Fetch fetch, look; // goes on while a film is watched; look = only the list, once
@@ -25,43 +31,89 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        d = getResources().getDisplayMetrics().density;
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
-        v.setGravity(Gravity.CENTER);
-        v.setBackgroundColor(Color.BLACK);
-        v.setPadding(48, 16, 48, 16);
+        v.setPadding(px(20), px(12), px(20), px(20));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
         TextView t = new TextView(this);
         t.setText("Skywalk 3D");
-        t.setTextSize(28);
+        t.setTextSize(26);
         t.setTextColor(0xffffffff);
-        t.setGravity(Gravity.CENTER);
-        v.addView(t);
+        t.setPadding(px(5), 0, 0, 0);
+        top.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        button(top, 4, "Fit to my eyes", 15, 0xff1b2740, 0xffffffff);
+        button(top, 1, "Start", 19, 0xffffffff, 0xff0a1220);
+        v.addView(top);
         note = new TextView(this);
         note.setTextSize(14);
         note.setTextColor(0xffaebbd6);
-        note.setGravity(Gravity.CENTER);
-        note.setPadding(0, 12, 0, 20);
+        note.setPadding(px(5), px(2), 0, 0);
         v.addView(note);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
-        v.addView(bar, new LinearLayout.LayoutParams(600, 24));
-        LinearLayout b = new LinearLayout(this);
+        v.addView(bar, new LinearLayout.LayoutParams(-1, px(8)));
+        grid = new LinearLayout(this); // the scenes themselves
+        grid.setOrientation(LinearLayout.VERTICAL);
+        v.addView(grid);
+        LinearLayout b = new LinearLayout(this); // the rarer things stand below
         b.setGravity(Gravity.CENTER);
-        String[] n = { "Start", "Fit to my eyes", "Keep the films on the phone", "Free up space", "Add films", "Draw on a computer" };
-        int[] id = { 1, 4, 5, 6, 2, 3 };
-        for (int i = 0; i < n.length; i++) {
-            Button k = new Button(this);
-            k.setText(n[i]);
-            k.setAllCaps(false);
-            k.setTextSize(i == 0 ? 20 : 14);
-            k.setId(id[i]);
-            k.setOnClickListener(this);
-            if (i == 2) { v.addView(b); b = new LinearLayout(this); b.setGravity(Gravity.CENTER); } // the rarer things stand below
-            b.addView(k);
-        }
+        b.setPadding(0, px(18), 0, 0);
+        String[] n = { "Keep the films on the phone", "Free up space", "Add films", "Draw on a computer" };
+        int[] id = { 5, 6, 2, 3 };
+        for (int i = 0; i < n.length; i++) button(b, id[i], n[i], 13, 0xff1b2740, 0xffd5deee);
         v.addView(b);
-        setContentView(v);
-        ((Button) findViewById(1)).requestFocus();
+        ScrollView s = new ScrollView(this);
+        s.setBackgroundColor(Color.BLACK);
+        s.setVerticalScrollBarEnabled(false);
+        s.addView(v);
+        setContentView(s);
+        findViewById(1).requestFocus();
+    }
+
+    private int px(float dp) { return Math.round(dp * d); }
+
+    private void button(LinearLayout to, int id, String s, int size, int back, int ink) {
+        Button k = new Button(this);
+        k.setText(s); k.setAllCaps(false); k.setTextSize(size); k.setTextColor(ink); k.setId(id); k.setSingleLine(true); k.setMinWidth(0); k.setMinimumWidth(0);
+        android.graphics.drawable.StateListDrawable g = new android.graphics.drawable.StateListDrawable(); // round, with a rim while a controller points at it
+        for (int i = 0; i < 2; i++) {
+            android.graphics.drawable.GradientDrawable r = new android.graphics.drawable.GradientDrawable();
+            r.setColor(back); r.setCornerRadius(px(26)); if (i == 0) r.setStroke(px(3), 0xff5fb4ff);
+            g.addState(i == 0 ? new int[] { android.R.attr.state_focused } : new int[0], r);
+        }
+        k.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x60808080), g, null));
+        k.setPadding(px(size * 1.2f), px(size * .5f), px(size * 1.2f), px(size * .5f)); k.setStateListAnimator(null); k.setOnClickListener(this);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2); l.leftMargin = l.rightMargin = px(5);
+        to.addView(k, l);
+    }
+
+    /** the scenes as large buttons, three beside each other; built anew only when the list has changed */
+    private void show() {
+        int[] a = films.all(); StringBuilder is = new StringBuilder(); for (int k : a) is.append(k).append(films.title(k)).append(films.length(k)).append(';');
+        if (!is.toString().equals(shown)) {
+            shown = is.toString(); grid.removeAllViews(); cards.clear();
+            String[] head = { "Ocean", "Mountain", "Space" };
+            for (int q = 0; q < 3; q++) {
+                LinearLayout row = null; int n = 0;
+                for (int k : a) {
+                    if (Films.kind(k) != q) continue;
+                    if (n == 0) { TextView h = new TextView(this); h.setText(head[q]); h.setTextSize(17); h.setTextColor(0xffffffff); h.setPadding(px(5), px(q == 0 ? 6 : 16), 0, px(2)); grid.addView(h); }
+                    if (n++ % ACROSS == 0) { row = new LinearLayout(this); grid.addView(row); }
+                    Card c = new Card(this, k, films.title(k), films.length(k)); c.setOnClickListener(this); cards.add(c); row.addView(c, room());
+                }
+                for (; n % ACROSS != 0; n++) row.addView(new View(this), room());
+            }
+            new Thread(new Loader(cards.toArray(new Card[0]))).start();
+        }
+        for (Card c : cards) { c.setEnabled(films.has(c.scene)); c.move(here); }
+    }
+    private LinearLayout.LayoutParams room() { LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1); l.setMargins(px(5), px(5), px(5), px(5)); return l; }
+    private static class Loader implements Runnable {
+        private final Card[] c;
+        Loader(Card[] c) { this.c = c; }
+        @Override public void run() { for (Card k : c) k.load(); }
     }
 
     @Override
@@ -73,7 +125,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
         run();
     }
     @Override
-    protected void onPause() { super.onPause(); here = false; note.removeCallbacks(this); }
+    protected void onPause() { super.onPause(); here = false; note.removeCallbacks(this); for (Card c : cards) c.move(false); }
 
     private void look() { look = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); look.only = true; look.state = Fetch.LOOKS; new Thread(look).start(); }
 
@@ -85,7 +137,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
         if (net && look.state == Fetch.WAITS && !linked) { look.stop = true; look(); } // the Wi-Fi is back: not only at the next try
         linked = net;
         String now = fetch.state + " " + fetch.scene + " " + look.state + " " + net;
-        if (!now.equals(known)) { known = now; films = new Films(this, net); if (fetch.busy()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+        if (!now.equals(known)) { known = now; films = new Films(this, net); show(); if (fetch.busy()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
         int n = films.count(), miss = films.missing();
         String err = getSharedPreferences("film", 0).getString("error", ""), t;
         String mb = String.format(java.util.Locale.ROOT, "%.2f of %.2f GB", fetch.done / 1e9, fetch.total / 1e9);
@@ -97,17 +149,18 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
             case Fetch.REFUSED: t = "The films cannot be read: the GitHub repository must be public."; break;
             case Fetch.DONE: t = "All scenes are here."; break;
             default: t = n == 0 ? net ? look.state == Fetch.REFUSED ? "The films cannot be read: the GitHub repository must be public." : "Looking for the films \u2026" : "Connect the phone to Wi-Fi, then the films can be watched."
-                    : miss == 0 ? "All " + n + " scenes are on the phone." : net ? n + " scenes ready. They are loaded while you watch and take up only 0.3 GB on the phone." : n + " scenes are on the phone. With Wi-Fi there are more.";
+                    : miss == 0 || net ? "" : "With Wi-Fi there are more scenes.";
         }
         if (wipe) t = "Press again to remove the saved films from the phone. They can still be watched with Wi-Fi.";
-        else if (n > 0 && !fetch.busy()) t += "\nPress Start, then put the phone into the headset. Menu: look down and hold still until the small bar is full.";
+        else if (n > 0 && !fetch.busy()) t = "Touch a scene, then put the phone into the headset. For the menu, look down and hold still." + (t.isEmpty() ? "" : "\n" + t);
         if (!err.isEmpty()) t += "\nLast time: " + err;
         if (!t.contentEquals(note.getText())) note.setText(t);
-        bar.setVisibility(fetch.busy() ? View.VISIBLE : View.INVISIBLE);
+        bar.setVisibility(fetch.busy() ? View.VISIBLE : View.GONE);
         bar.setProgress(fetch.total > 0 ? (int) (fetch.done * 1000 / fetch.total) : 0);
         String w = fetch.busy() ? "Stop saving" : miss == 0 && n > 0 ? "Look for new films" : "Keep the films on the phone"; Button g = (Button) findViewById(5);
         if (!w.contentEquals(g.getText())) g.setText(w);
-        findViewById(1).setEnabled(n > 0);
+        Button go = (Button) findViewById(1); String at = getSharedPreferences("film", 0).getInt("at", 0) > 0 ? "Continue" : "Start"; if (!at.contentEquals(go.getText())) go.setText(at);
+        go.setEnabled(n > 0);
         findViewById(4).setEnabled(n > 0);
         long room = Films.space(this); findViewById(6).setVisibility(room > 0 && !fetch.busy() ? View.VISIBLE : View.GONE);
         note.postDelayed(this, 500);
@@ -130,7 +183,13 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     public void onClick(View v) {
         if (v.getId() != 6) wipe = false;
         if (v.getId() == 6) { if (wipe) { wipe = false; Films.clear(this); fetch = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); } else wipe = true; known = null; }
-        if ((v.getId() == 1 || v.getId() == 4) && !(net && films.missing() > 0 && dear())) { android.content.SharedPreferences.Editor e = getSharedPreferences("film", 0).edit().remove("error"); if (v.getId() == 4) e.remove("fitted"); e.apply(); startActivity(new Intent(this, FilmActivity.class).putExtra("net", net)); }
+        Card c = v instanceof Card ? (Card) v : null;
+        if ((c != null || v.getId() == 1 || v.getId() == 4) && !(net && films.missing() > 0 && dear())) {
+            android.content.SharedPreferences.Editor e = getSharedPreferences("film", 0).edit().remove("error");
+            if (v.getId() == 4) e.remove("fitted");
+            if (c != null) e.putInt("scene", c.scene).putInt("at", 0); // this one, from its beginning; the others follow
+            e.apply(); startActivity(new Intent(this, FilmActivity.class).putExtra("net", net));
+        }
         if (v.getId() == 5) fetch();
         if (v.getId() == 2) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
         if (v.getId() == 3) startActivity(new Intent(this, LinkActivity.class));

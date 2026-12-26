@@ -2,7 +2,7 @@
 from land_lib import *
 from scipy import ndimage as nd
 import mshio, collections
-B=np.load(T+'b.npz'); tri,typ,bid,art=B['tri'].astype('f8'),B['typ'],B['bid'],B['art']; c=np.load(T+'c.npy',mmap_mode='r'); lit=np.load(T+'lit.npy',mmap_mode='r'); strip=np.load(T+'strip.npy'); foot=np.load(T+'foot.npy',mmap_mode='r'); h=np.memmap(O+'h05.f32','f4','r',shape=(H,W)); SUNS=eval(open(T+'suns.txt').read())
+B=np.load(T+'b.npz'); tri,typ,bid,art=B['tri'].astype('f8'),B['typ'],B['bid'],B['art']; c=np.load(T+'c.npy',mmap_mode='r'); lit=np.load(T+'lit.npy',mmap_mode='r'); over=np.load(T+'over.npy',mmap_mode='r'); strip=np.load(T+'strip.npy'); foot=np.load(T+'foot.npy',mmap_mode='r'); h=np.memmap(O+'h05.f32','f4','r',shape=(H,W)); SUNS=eval(open(T+'suns.txt').read())
 LUM=np.array([.25,.65,.1]); n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]); ar=np.linalg.norm(n,axis=1)/2; k=(ar>1e-4)&(typ<2); tri,typ,bid,n,ar=tri[k],typ[k],bid[k],n[k],ar[k]; n/=2*ar[:,None]
 ord_=np.argsort(bid,kind='stable'); tri,typ,bid,n,ar=tri[ord_],typ[ord_],bid[ord_],n[ord_],ar[ord_]; st=np.r_[0,np.flatnonzero(np.diff(bid))+1,len(bid)]
 P=[];C=[];N=[];I=[]; nv=0; rng=np.random.default_rng(11); nwin=0; stats=collections.Counter()
@@ -15,6 +15,9 @@ RENDER=[(.62,.59,.52),(.66,.64,.60),(.60,.53,.40),(.55,.50,.42),(.63,.55,.36),(.
 for s,e in zip(st[:-1],st[1:]):
     t,ty,nn,a=tri[s:e],typ[s:e],n[s:e],ar[s:e]; b=bid[s]; cen=t.mean((0,1)); area=a[(ty==0)].sum(); w_=strip[int(np.clip((Z1-cen[2])/100,0,strip.shape[0]-1)),int(np.clip((cen[0]-X0)/100,0,strip.shape[1]-1))]
     az,el=np.radians(SUNS[w_]); sun=np.array([np.sin(az)*np.cos(el),np.sin(el),np.cos(az)*np.cos(el)]); near=corrdist(cen[0],cen[2])<1000; gnd0=float(smp(h,np.array([cen[0]]),np.array([cen[2]]))[0]); hgt=t[...,1].max()-gnd0
+    if (ty==0).any():  # houses that were unfinished when they were measured: lifted to the surface model
+        q_=t[ty==0].mean(1); d_=q_[:,1]-(smp(h,q_[:,0],q_[:,2])+smp(over,q_[:,0],q_[:,2])/100.); lo_,md_,hi_=np.percentile(d_,[15,50,85])
+        if -9<md_<-1.6 and hi_-lo_<4 and area>90: t=t.copy(); u_=t[...,1]>gnd0+1.8; t[...,1][u_]-=md_; hgt-=md_; stats['lifted']+=1
     # roofs: planes
     R=np.flatnonzero(ty==0); nr=np.where(nn[R][:,1:2]<0,-nn[R],nn[R]); key=np.c_[np.round(nr*8),np.round((nr*t[R][:,0]).sum(1)/ .6)]; _,inv=np.unique(key,axis=0,return_inverse=True); inv=inv.ravel(); planes=[]
     for q in range(inv.max()+1 if len(R) else 0):
@@ -24,9 +27,9 @@ for s,e in zip(st[:-1],st[1:]):
         if ok.sum()<=12: E=.10
         planes.append([j,m,cc/max(E,.08)**.85,f_*min(1,E),a[j].sum()])
     if planes:
-        W_=np.array([p[3]**2*p[4]+1e-3 for p in planes]); mean=(np.array([p[2] for p in planes])*W_[:,None]).sum(0)/W_.sum(); mean=np.maximum(mean,.02); my=mean@LUM
+        W_=np.array([p[3]**2*p[4]+1e-3 for p in planes]); mean=(np.array([p[2] for p in planes])*W_[:,None]).sum(0)/W_.sum(); mean=np.maximum(mean,.02); mean[1]=min(mean[1],1.03*max(mean[0],mean[2])); my=mean@LUM
         for j,m,cc,q,A in planes:
-            w=np.clip(q*1.3-.1,0,1)*min(1,A/6); col=cc*w+mean*(1-w); y=max(col@LUM,1e-3); col=col*np.clip(y,my*.55,my*1.8)/y; y=col@LUM; col=col*1.05*y**.4; y=max(col@LUM,1e-3); g_=np.clip(y,.028,.42)/y; emit(t[j],m,np.clip(col*g_,.01,.6),7 if y>.36 and area>300 else 0)
+            w=np.clip(q*1.3-.1,0,1)*min(1,A/6); col=cc*w+mean*(1-w); y=max(col@LUM,1e-3); col=col*np.clip(y,my*.55,my*1.8)/y; col[1]=min(col[1],1.04*max(col[0],col[2])); y=col@LUM; col=col*1.05*y**.4; y=max(col@LUM,1e-3); g_=np.clip(y,.028,.42)/y; emit(t[j],m,np.clip(col*g_,.01,.6),7 if y>.36 and area>300 else 0)
     # walls
     J=np.flatnonzero(ty==1)
     if not len(J): stats['no walls']+=1; continue

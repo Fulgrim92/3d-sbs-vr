@@ -26,6 +26,7 @@ for y0 in range(0,H,1000):
         if np.percentile(g[py,px],95)-np.percentile(g[py,px],5)>1.7 and gr<520: continue  # a bridge
         if eave-gr<1.6: eave=gr+1.8
         if rid-eave<.4: rid=eave+.05
+        rid=min(rid,eave+.55*min(u1-u0,v1-v0)*.5)
         if u1-u0<v1-v0: t+=np.pi/2; u0,u1,v0,v1=v0,v1,-u1,-u0
         P=lambda u,v,y:(X0+(cx+s[1].start+.5+u*np.cos(t)-v*np.sin(t))*.5,y,Z1-(cy+s[0].start+.5+u*np.sin(t)+v*np.cos(t))*.5); vm=(v0+v1)/2; e_=.6; lo=gr-1.5
         a_,b_,c_,d_=[P(u,v,eave) for u,v in ((u0-e_,v0-e_),(u1+e_,v0-e_),(u1+e_,v1+e_),(u0-e_,v1+e_))]; r0,r1=P(u0-e_,vm,rid),P(u1+e_,vm,rid)

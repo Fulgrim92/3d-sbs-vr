@@ -44,6 +44,7 @@ def work(y0,x0,n=1000,dbg=False):
     y=A@LUM; A=A*(1.05*np.power(np.maximum(y,1e-3),.4))[...,None]
     # spring-brown and dry grass towards early summer green
     y=A@LUM; rg=A[...,0]/A[...,1]; bg=A[...,2]/A[...,1]; dry=ss(.62,.9,rg)*(1-ss(.5,.68,bg)); alt=ss(1700,1100,h)*.35+.35; tgt=y[...,None]*np.array([.62,1.22,.32],'f4'); A=A+(tgt-A)*(dry*alt)[...,None]
+    grass=ss(.10,.32,(A[...,1]-np.maximum(A[...,0],A[...,2]))/(A@LUM+.01))*ss(1000,1500,h); gm,gg=nc(A,grass*(m<.5)*(~near),12); gm=np.where((gg>.01)[...,None],gm,np.array([.055,.088,.025],'f4')); want=np.array([.055,.085,.025],'f4'); f_=np.clip(want/np.maximum(gm,.004),.45,1.6)**.8; A=A*(1+(f_-1)*grass[...,None])
     # ground under trees and houses
     ok=((m<.6)&~dead&~nd.binary_dilation(pm,iterations=4)&~water).astype('f4'); la=np.log(np.maximum(A,.002)); gr=.12+ss(0,.25,(A[...,1]-np.maximum(A[...,0],A[...,2]))/(A@LUM+.01)); base=np.exp(pp(la,ok*np.where(nd.gaussian_filter(foot.astype('f4'),12)>.03,gr,1)))
     n1,n2,n3=noise(a,b,hh,ww,1.,1),noise(a,b,hh,ww,4.,2),noise(a,b,hh,ww,14.,3); tex=np.exp(.10*n1+.10*n2+.10*n3)
@@ -51,11 +52,13 @@ def work(y0,x0,n=1000,dbg=False):
     floor=(np.array([.026,.040,.014],'f4')*(1-t)+np.array([.043,.038,.019],'f4')*t)*np.exp(.22*n1+.12*n2)[...,None]
     paint=base*tex[...,None]*.88; paint=paint+(floor-paint)*(wf*.85)[...,None]
     P=nd.gaussian_filter(nd.binary_dilation(pm,iterations=1).astype('f4'),.8); P=np.maximum(P,wf*np.maximum(m,.55)); P=np.where(water,0,P); A=A+(paint-A)*P[...,None]
+    # nearly upright faces show rock, whatever hangs over them in the photo
+    st_=ss(1.7,3.,nd.gaussian_filter(sl,.8)); ye=np.clip((A@LUM)*1.5,.13,.30)[...,None]; rock=np.array([1.06,.995,.90],'f4')*ye*np.exp(.10*n1+.10*n2+.10*n3)[...,None]; gr_=ss(.0,.2,(A[...,1]-np.maximum(A[...,0],A[...,2]))/(A@LUM+.01)); A=A+(rock-A)*(st_*(.35+.55*gr_))[...,None]
     # the bed of the lake
     d=LAKE-h; X=X0+(np.arange(b,q)+.5)*.5; Z=Z1-(np.arange(a,p)+.5)*.5; delta=ss(850,1100,X)[None,:]*ss(1500,1300,Z)[:,None]
     st=np.exp(.07*n1+.05*n2+.09*n3)[...,None]; sand=np.array([.31,.285,.23],'f4')*delta[...,None]+np.array([.22,.215,.17],'f4')*(1-delta[...,None]); t1=ss(.8,6,d+n3*.5)[...,None]; t2=ss(5,28,d)[...,None]
     bed=sand*(1-t1)+np.array([.20,.24,.165],'f4')*t1; bed=bed*(1-t2)+np.array([.07,.13,.105],'f4')*t2; w_=nd.gaussian_filter(water.astype('f4'),1.)[...,None]; wet=ss(1.2,0,h-LAKE)*(1-w_[...,0])*ss(1.2,.4,sl); A=np.where(water[...,None],bed*st,A*(1-.25*wet[...,None]))
-    y=A@LUM; kn=np.where(y>.28,.28+.26*(1-np.exp(-(y-.28)/.26)),np.maximum(y,.008)); A*=(kn/np.maximum(y,1e-4))[...,None]; A=np.clip(A,.002,.75)
+    y=A@LUM; kn=np.where(y>.26,.26+.20*(1-np.exp(-(y-.26)/.20)),np.maximum(y,.008)); A*=(kn/np.maximum(y,1e-4))[...,None]; A=np.clip(A,.002,.75)
     # what it is
     y=A@LUM; sat=(A.max(-1)-A.min(-1))/(A.max(-1)+.01); sat=nd.gaussian_filter(sat,1.5); ex=nd.gaussian_filter((A[...,1]-np.maximum(A[...,0],A[...,2]))/(y+.01),1.5); grey=(ex<.13)&(sat<.52)|(ex<-.02)
     K=np.zeros(h.shape,'u1'); gf=grey.astype('f4'); ll=la@LUM; mu=nd.gaussian_filter(ll*gf,3)/np.maximum(nd.gaussian_filter(gf,3),.02); rough=nd.gaussian_filter(np.abs(ll-mu)*gf,4)/np.maximum(nd.gaussian_filter(gf,4),.02)
