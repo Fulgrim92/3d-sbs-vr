@@ -59,7 +59,7 @@ export function create(ctx) {
 
   // ---- octopuses of the vents: one crosses the lava, one lives on the whale's skull
   { const w = new Way([[3.6, 0, .6], [2.7, 0, 1.2], [2.4, 0, 2.2], [1.9, 0, 3.0], [1.75, 0, 3.9], [1.3, 0, 4.6], [1.6, 0, 5.4]], false, .05), run = keys([[16, 0], [22, .5], [30, 1.6], [34, 1.75], [42, 3.1], [46, 3.25], [56, 4.4], [70, 5.4]]), o6 = [0, 0, 0, 0, 0, 0], white = { dark: [.40, .33, .32], mid: [.70, .60, .57], pale: [.95, .90, .86] };
-    const a = octopus(ctx, objects, jobs, { size: 1.25, ground, when: [14, 86], ...white, at(t, o) { w.at(run(t)[0], o6); o[0] = o6[0]; o[2] = o6[2]; o[3] = o6[3]; o[4] = o6[5]; }, look(t, o) { o[0] = .75 + .1 * Math.sin(t * .4); o[1] = .25; o[2] = .15; o[3] = .15; o[4] = 1.0 + .1 * Math.sin(t * .7); o[5] = .15 + .15 * Math.sin(t * .31); } });
+    const a = octopus(ctx, objects, jobs, { size: 1.25, ground, ...white, at(t, o) { w.at(run(t)[0], o6); o[0] = o6[0]; o[2] = o6[2]; o[3] = o6[3]; o[4] = o6[5]; }, look(t, o) { o[0] = .75 + .1 * Math.sin(t * .4); o[1] = .25; o[2] = .15; o[3] = .15; o[4] = 1.0 + .1 * Math.sin(t * .7); o[5] = .15 + .15 * Math.sin(t * .31); } });
     const b = octopus(ctx, objects, jobs, { size: 1.0, ground: (x, z) => ground(x, z) + .02, dark: [.16, .05, .07], mid: [.42, .17, .20], pale: [.72, .50, .50], at(t, o) { o[0] = -3.15 + .05 * Math.sin(t * .1); o[2] = 2.35 + .2 * Math.sin(t * .05); o[3] = .9; o[4] = -.2 + .3 * Math.sin(t * .09); }, look(t, o) { o[0] = .45 + .2 * Math.sin(t * .23); o[1] = .5; o[2] = .5; o[3] = .2; o[4] = .9; o[5] = .2 + .1 * Math.sin(t * .4); } });
     tick.push((t, dt, cam) => { a.update(dt, t, cam); b.update(dt, t, cam); }); }
 

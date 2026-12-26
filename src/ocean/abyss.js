@@ -413,6 +413,8 @@ void main(){
   P=toWorld(c+v);N=qrot(iB,n);lite(P);gl_Position=proj(P);
 }`;
 const F_WORM = F_LITE + /*glsl*/`in vec3 P,N;in vec4 q;flat in vec4 t,u;
+// a glint smaller than a pixel would flash up for one picture and glow: from further off it is held down
+vec3 calm(vec3 c){float m=max(max(c.r,c.g),c.b),h=mix(2.,.55,smoothstep(.8,3.5,vA.w));return c*min(1.,h/max(m,1e-4));}
 void main(){
   vec3 V=nrm(eyeP()-P),n=nrm(N),k;int id=partId(q);float px=pix(vA.w),tl=.30,gl=.35,ao,rim=1.;vec3 e=vec3(0);
   if(id==0){ // chitin tube: white above, stained by rust and mats below, dark inside the mouth
@@ -431,9 +433,9 @@ void main(){
     k=mix(vec3(.050,.0006,.003),vec3(.62,.012,.012),smoothstep(.0,.62,w));k=mix(k,vec3(.88,.10,.06),smoothstep(.55,1.05,w)*(.25+.5*h));
     k*=(1.25-.65*f*f)*mix(vec3(1),t.rgb,.8)*mix(vec3(.62,.50,.60),vec3(1.15),fract(t.w*11.7));
     ao=mix(.10,1.,w*w)*smoothstep(-.12,.30,q.x+w*.2)*(.45+.55*u.y);tl=.70;gl=.12;rim=1.1;e=vec3(.018,.0005,.0008)*w;
-    o=vec4(lit(k,P,n,V,gl,tl,ao,rim,e),min(a*1.5,1.));return;
+    o=vec4(calm(lit(k,P,n,V,gl,tl,ao,rim,e)),min(a*1.5,1.));return;
   }else{k=mix(vec3(.30,.03,.025),vec3(.60,.30,.25),smoothstep(.20,.95,q.x));tl=.5;gl=.55;ao=.35+.55*q.x;}
-  o=vec4(lit(k,P,n,V,gl,tl,ao,rim,e),1);
+  o=vec4(calm(lit(k,P,n,V,gl,tl,ao,rim,e)),1);
 }`;
 function worm(k) { // k = detail
   const P = [], R = WORM.R, H = WORM.plume, hi = k > .8, mid = k > .4, rows = hi ? 12 : mid ? 6 : 2, na = hi ? 9 : mid ? 5 : 3;
@@ -615,6 +617,7 @@ const F_PLUME = F_LITE + `
 ` + /*glsl*/`in vec3 P,A0;in vec2 A1;flat in vec4 E,G,K;
 // speed of the eddies of size s (radius of the plume where they live)
 float rise(float s){return G.x*${PLUME.eddy.toFixed(2)}*pow(max((s-E.w)/SPREAD,.06),-.3333);}
+// (the clock wraps at 10: the water is also read at .3 and 2.3 times the height, and only 10 gives whole numbers for both)
 // two sizes of eddies take turns on the way up; most of the time one of them is enough
 float gF,gL;vec4 gA,gB;
 vec4 eddy(vec2 q,float y,float st){vec2 h=q*.27;
@@ -630,7 +633,7 @@ void main(){
   float A=dot(qd,qd)-sq(bd*wd),B=dot(q0,qd)-b0*bd*wd*wd,C=dot(q0,q0)-sq(b0*wd),h=B*B-A*C,T=abs(A)>1e-5?(-B+sqrt(max(h,0.)))/A:b0*2.;
   if(T<=0.||T>b0*7.)T=b0*7.;if(d.y<-.02)T=min(T,y/-d.y);if(T<1e-4)discard;
   float bm=max(b0+bd*T*.5,.004),l=log2(bm/.02),k=floor(l),s1=.02*exp2(k),s2=s1*2.,f1=.27/s1,f2=.27/s2;gF=smoothstep(.28,.72,l-k);
-  gA=vec4(f1,mod(rise(s1*1.4)*f1*uTime,5.)+k*.37+G.w,k*.31+G.w*3.,0);gB=vec4(f2,mod(rise(s2*1.4)*f2*uTime,5.)+(k+1.)*.37+G.w,k*.31+.31+G.w*3.,0);
+  gA=vec4(f1,mod(rise(s1*1.4)*f1*uTime,10.)+k*.37+G.w,k*.31+G.w*3.,0);gB=vec4(f2,mod(rise(s2*1.4)*f2*uTime,10.)+(k+1.)*.37+G.w,k*.31+.31+G.w*3.,0);
   float px=pix(vA.w);gL=max(log2(px*f1*64.+1e-5),0.);
   int M=clear>.5?3:int(mix(2.,Y.z,sat(bm/max(px,1e-5)*.034))+.5);float ds=T/float(M),a=0.,hit=-1.,s0=-.35,dil=K.w*mix(1.,.16,smoothstep(.6,6.,y))*smoothstep(0.,.05+E.w*.8,y);
   if(clear>.5){ // hot clear water: wisps that only bend and catch a little light
