@@ -31,6 +31,8 @@ float cloud(vec3 P,int fine,out float hint,out float up){
   vec3 q=place(P);hint=30.;up=1.;if(q.y<-3.){hint=-1.;return 0.;}if(q.y>75.)return 0.;
   vec3 m=P-vec3(13.,-6.,9.)*A.x;vec4 n=noi(m*.0085,0.);float a=A.x-arrival(q)+(n.r-.5)*2.4;if(a<=0.){hint=clamp(-a*16.,2.,30.);return 0.;}
   float run=sat((A.x-${T0})/7.),H=(9.+27.*run)*(1.-exp(-a*1.0))*exp(-a*.040)*smoothstep(1650.,1500.,P.z)*(.72+.85*n.g);
+  // towards the run it does not end at a wall: it sinks in a round, torn slope, which is never nearer to him than the wall was
+  if(A.x>116.&&q.x>-90.){float s=sat((-15.-q.x-30.*sat(noi(m*.028+vec3(.31,.7,.12),0.).g*1.5-.35))/36.);H*=mix(1.,sqrt(s*(2.-s)),smoothstep(116.,121.,A.x));}
   float y=q.y/max(H,.5);if(y>1.9){hint=max((q.y-1.9*H)*.6,2.);return 0.;}
   vec3 w=m+vec3(0,-a*1.6,0);vec4 b=noi(w*.021+n.rba*.10,0.);float lump=b.g*.62+n.r*.25;if(fine>0){vec4 c=noi(w*.062+b.rba*.09+vec3(0,-A.x*.012,0),0.);lump+=c.g*.30;if(fine>1)lump+=noi(w*.19+c.rba*.08,0.).g*.13;else lump+=.06;}else lump+=.21;
   up=sat(y/(lump*1.35));float s=lump*1.45-y*1.02-.12/(1.+a*2.);hint=2.;return smoothstep(0.,.13,s)*.42*exp(-a*.055)*exp(-max(A.x-128.,0.)*.13)*mix(1.,.45,sat(y));
