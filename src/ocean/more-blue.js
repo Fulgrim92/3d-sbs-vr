@@ -3,7 +3,7 @@
 //   0-40  a bloom of moon jellies on all sides;  8-36 an ocean sunfish tilted in the light on the left while butterflyfish pick at it
 //  26-46  a whale shark with pilot fish comes up from below on the right and passes under his feet
 //  42-68  gannets shoot down through the surface at the sardines, each at the tip of a white trail of bubbles; yellowfin tuna rush the ball
-//  70-94  two hundred devil rays pass below and beside him;  84-108 scalloped hammerheads by the score over his head, against the light;  94-110 orcas ahead on the right
+//  70-    two hundred devil rays pass below and beside him and stay in sight;  84-108 scalloped hammerheads by the score over his head, against the light;  94-110 orcas ahead on the right
 // Sources: sperm whales asleep upright near the surface: Miller et al. 2008; gannets dive at up to 24 m/s and swim down on their wings: Capuska et al. 2011, Chang et al. 2016;
 // sunfish cleaned by reef fish and hammerhead schools as film from Bali, the Galapagos and Cocos shows them; that all of them come within two minutes is the art of the show.
 import { ORD } from './core.js';
@@ -55,7 +55,7 @@ export function create(ctx) {
 
   // ---- devil rays in fever
   { const w = new Way([[-7, -13, -26], [-4, -8, -14], [-1.5, -4.6, -3], [.5, -3.2, 7], [1.5, -3.6, 17], [3, -3.0, 27], [8, -1, 38], [18, 2, 52]], false), n = 260;
-    add('mobula', { n, near: 4.5, off: 1.9, when: [58, 104], spec: { ease: .45 }, scale: [.75, 1.2], where: (i, t, o) => { const a = hash(i, 1) * TAU, r = Math.sqrt(hash(i, 2)), p = hash(i, 3) * 40; off(w, 1.28 * (t - 60) - 19 * hash(i, 4) + .5 * Math.sin(t * .2 + p) + 8, Math.cos(a) * r * 6.2 + .3 * Math.sin(t * .23 + p), Math.sin(a) * r * 1.9 + .2 * Math.sin(t * .31 + p), o); } }); }
+    add('mobula', { n, near: 4.5, off: 1.9, when: [58, 1e9], spec: { ease: .45 }, scale: [.75, 1.2], where: (i, t, o) => { const a = hash(i, 1) * TAU, r = Math.sqrt(hash(i, 2)), p = hash(i, 3) * 40; off(w, 1.28 * (t - 60) - 19 * hash(i, 4) + .5 * Math.sin(t * .2 + p) + 8, Math.cos(a) * r * 6.2 + .3 * Math.sin(t * .23 + p), Math.sin(a) * r * 1.9 + .2 * Math.sin(t * .31 + p), o); } }); }
 
   // ---- hammerheads against the light
   { const w = new Way([[14, 5, 44], [10, 6.0, 34], [5, 6.4, 25], [1, 6.0, 17], [-2.5, 5.6, 9], [-4, 5.2, 0], [-3, 4.8, -10], [2, 4.6, -22]], false);
