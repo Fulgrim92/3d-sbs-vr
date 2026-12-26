@@ -35,7 +35,7 @@ static bool loadLand() {
   for (int i = 0; i < 256; i++) LIN[i] = std::pow(i / 255.f, 2.2f); size_t n; auto add = [&](std::string nm, float x0, float z1, float st, int w, int h, std::string hf, std::string cf) { Raster r; r.name = nm; r.x0 = x0; r.z1 = z1; r.step = st; r.w = w; r.h = h; r.y = (const float*)mapFile(OUT + "/" + hf, n); if (!r.y || n < (size_t)w * h * 4) { fprintf(stderr, "no heights %s\n", hf.c_str()); r.y = nullptr; } const uint8_t* c = mapFile(OUT + "/" + cf, n); R.push_back(std::move(r)); if (c && n >= (size_t)w * h * 3) R.back().rgb.make(c, w, h); else fprintf(stderr, "no photo %s\n", cf.c_str()); };
   R.reserve(8); add("near", -1000, 6000, .5f, 8000, 14000, "h05.f32", "alb05.rgb"); FILE* f = fopen((OUT + "/far.txt").c_str(), "r"); char nm[64]; float a, b, s; int w, h; while (f && fscanf(f, "%63s %f %f %f %d %d", nm, &a, &b, &s, &w, &h) == 6) add(nm, a, b, s, w, h, std::string(nm) + ".f32", std::string(nm) + ".rgb"); if (f) fclose(f);
   kind05 = mapFile(OUT + "/kind05.u8", n); if (n < 112000000) kind05 = nullptr; fineAt.assign(2800, -1); size_t m; const uint8_t *ix = mapFile(OUT + "/fine.idx", n), *px = mapFile(OUT + "/fine.rgb", m); if (ix && px && n >= 4) { uint32_t c = *(uint32_t*)ix; const int32_t* q = (const int32_t*)(ix + 4); c = std::min<size_t>(c, std::min((n - 4) / 8, m / 3000000)); fine.resize(c); for (uint32_t k = 0; k < c; k++) { fine[k].ph.make(px + (size_t)k * 3000000, 1000, 1000, 3); int i = (q[k * 2] + 1000) / 100, j = (q[k * 2 + 1] + 1000) / 100; if (i >= 0 && j >= 0 && i < 40 && j < 70) fineAt[j * 40 + i] = k; } }
-  printf("land: %zu rasters, %zu fine photos\n", R.size(), fine.size()); return R[0].y; }
+  fprintf(stderr, "land: %zu rasters, %zu fine photos\n", R.size(), fine.size()); return R[0].y; }
 // ---- value noise
 static inline uint32_t hs(int x, int y, int z) { uint32_t h = x * 374761393u + y * 668265263u + z * 2147483647u * 3u + z * 1274126177u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 static float VT[33 * 33 * 33 + 4]; static const bool vtReady = [] { for (int k = 0; k < 33; k++) for (int j = 0; j < 33; j++) for (int i = 0; i < 33; i++) VT[(k * 33 + j) * 33 + i] = (hs(i & 31, j & 31, k & 31) & 0xffff) / 32767.5f - 1; return true; }();
@@ -61,4 +61,4 @@ static void meshLand(const std::vector<V>& way) {
 #pragma omp parallel for
       for (int b = 0; b < r.h; b++) for (int a = 0; a < r.w; a++) { float x = r.x0 + (a + .5f) * r.step, z = r.z1 - (b + .5f) * r.step, y = r.y[(size_t)b * r.w + a] - drop(x, z), m = std::min(std::min(x - ix0, ix1 - x), std::min(z - iz0, iz1 - z)); if (m > 0) y -= std::min(m, 200.f) * 1.5f; LV[o + (size_t)b * r.w + a] = {x, y, z}; }
       o += (size_t)r.w * r.h; ix0 = r.x0 + r.step; ix1 = r.x0 + (r.w - 1) * r.step; iz0 = r.z1 - (r.h - 1) * r.step; iz1 = r.z1 - r.step; }
-  printf("mesh: %.1f million corners\n", tot / 1e6); }
+  fprintf(stderr, "mesh: %.1f million corners\n", tot / 1e6); }
