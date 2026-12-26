@@ -13,7 +13,7 @@ import * as BK from './bake.js';
 import { createSound } from './sound.js';
 import * as SH from './shaders.js';
 import { open, rescue, fresh, fine, mark, SKIP } from './rescue.js';
-import { createSea, SCENES, NDIVE, PEAK } from './ocean/index.js';
+import { createSea, SCENES, NDIVE, PEAK, SEQ } from './ocean/index.js';
 
 const $ = (s) => document.querySelectorAll(s);
 const cv = $('#v')[0], FAR = window.Far, mob = !FAR && navigator.maxTouchPoints > 0; // FAR = this computer draws, a phone in the headset shows it (link/)
@@ -379,10 +379,10 @@ const T = new Float32Array([
   2300, 500, -1700, 0, 640, 2, .2, .02, 0, 0, 0, 520, 1.45,
   -3600, 1900, 3800, 2, 1050, 1, .6, .012, 0, 0, 0, 800, 1.7,
   420, 0, 60, 0, 40, 5.197, -0.129, .004, 1e5, 0, -0.129, 30, 1.6]);
-const DV = 2, SKY = DV + NDIVE + 6, NSTOP = SKY + 1, TOP = DV + PEAK, dry = (a) => new Array(NDIVE).fill(a); // DV = first dive, right after the ocean world; TOP = the mountain
-const diveOf = (i) => (i >= DV && i < DV + NDIVE ? i - DV : -1);
+const DV = 2, SKY = DV + NDIVE + 6, NSTOP = SKY + 1, TOP = DV + SEQ.indexOf(PEAK), dry = (a) => new Array(NDIVE).fill(a); // DV = first dive, right after the ocean world; TOP = the mountain
+const diveOf = (i) => (i >= DV && i < DV + NDIVE ? SEQ[i - DV] : -1);
 // movie pacing for the automatic tour: seconds per shot, and whether the move to the NEXT shot is a continuous glide (1) or a fade-through-black cut (0)
-const DW = new Float32Array([40, 46, ...SCENES.map((s) => s.len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
+const DW = new Float32Array([40, 46, ...SEQ.map((k) => SCENES[k].len), 40, 42, 50, 56, 50, 56, 60]), GL = [1, 0, ...dry(0), 0, 0, 1, 0, 0, 0, 0];
 let lid = 1, trT = 5, sf = 1, dol = 1, din = 1, tsc = 1; // din = how far out a shot in space begins
 const T0 = new Float32Array(20); // when each stop was reached: its orbit starts from there, so every shot is seen as it was composed
 const FLY = 1.7; // space is wide: every orbit runs this much faster than a comfortable walk round a model would
@@ -410,7 +410,7 @@ let hx = 0, hy = 0, hz = 0, hq = 1, qx0 = 0, qy0 = 0, qz0 = 0, qw0 = 1;
 const TXT = [
   'Above the Sky', 'From low orbit the galaxy stretches overhead: a band of two hundred billion suns, split by dark lanes of dust.',
   'Ocean World', 'A thin blue shell of air, drifting cloud decks, and on the night side the faint glow of cities.',
-  ...SCENES.flatMap((s) => [s.title, s.text]),
+  ...SEQ.flatMap((k) => [SCENES[k].title, SCENES[k].text]),
   'The Moon', 'Airless and ancient. Every crater is a record of an impact that the world next door has long since erased.',
   'The Star', 'Convection cells the size of continents boil across the surface while the corona streams into space.',
   'Ringed Giant', 'Storm bands wrap a world of gas. The rings cast their shadow across the cloud tops.',
@@ -506,7 +506,7 @@ function say(title, sci, text, ms) {
 function hideCap() { for (let i = 0; i < 2; i++) caps[i].classList.remove('on'); capOn = nameOn = false; }
 // between space and sea, and from one dive to the next, everything goes through the dark: pend = where to, fadeT = seconds to get there
 // ---- sound: which scene is heard, where its main animal is, how fast the viewer moves
-const snd = createSound(), SI = { age: 0, speed: 0, yaw: 0, vx: 0, vy: 0, vz: 1, near: 0 }, SID = ['reef', 'giants', 'midnight', 'vents', 'peak'], SPACE = Array.from({ length: 20 }, (_, i) => 'space' + i), STAR = [0, 0, 2, -1, 1], hp = new Float32Array(3), h0 = new Float32Array(3);
+const snd = createSound(), SI = { age: 0, speed: 0, yaw: 0, vx: 0, vy: 0, vz: 1, near: 0 }, SID = ['reef', 'giants', 'midnight', 'vents', 'peak', 'wave', 'ski', 'salmon'], SPACE = Array.from({ length: 20 }, (_, i) => 'space' + (i < DV ? i : i - NDIVE + 5)) /* the names count five dives, as in the first versions */, STAR = [0, 0, 2, -1, 1], hp = new Float32Array(3), h0 = new Float32Array(3);
 let mute = false; try { mute = !!localStorage.sky3dmute; } catch (e) {}
 const hear = () => snd.volume(mute ? 0 : 1);
 hear();

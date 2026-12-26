@@ -23,6 +23,7 @@ class Films {
     private final boolean[] in = new boolean[N];
     private final String[] out = new String[N];
     private final java.io.File[] got = new java.io.File[N]; // fetched by the app itself
+    boolean older; // the last list is from the time before the films that show everything around
     private final Context c;
     private final SharedPreferences p;
 
@@ -39,6 +40,7 @@ class Films {
             JSONArray a = s.startsWith("{") ? new JSONObject(s).getJSONArray("films") : new JSONArray(s);
             for (int k = 0; k < a.length(); k++) info[order[m++] = a.getJSONObject(k).getInt("stop")] = a.getJSONObject(k);
         } catch (Exception e) { }
+        older = !list.exists() || m == 0 || info[order[0]].optInt("view") != 360;
         for (int k = 0; k < N && m < N; k++) if (info[k] == null) order[m++] = k;
         java.io.File[] all = dir.listFiles(); // an older version will do until the new one is there
         if (all != null) for (java.io.File f : all) for (int k = 0; k < N; k++) if (got[k] == null && f.getName().endsWith(".mp4") && f.getName().startsWith(Fetch.start(k))) got[k] = f;

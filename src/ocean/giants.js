@@ -181,7 +181,7 @@ function lids(k) {
 const KNOB = [[1.55, -.05, 1, 0], [1.05, .10, .35, .25], [.68, .36, .1, .7], [.34, .52, .2, 1], [0, .56, 1, 1]], KNOB2 = [KNOB[0], KNOB[2], KNOB[4]], SHELL = [[1.05, -.2, 0, .5], [.92, .35, 0, .8], [.60, .74, .4, 1], [.42, .66, .5, .35], [0, .30, 1, .05]], SHELL2 = [SHELL[0], SHELL[2], SHELL[4]];
 const ARM = [[-.12, .02, -.22], [0, .20, -.33], [.10, .35, -.43], [.28, .39, -.50], [.50, .33, -.47], [.72, .20, -.42], [.88, .05, -.36], [1, -.22, -.30]]; // flipper: t, front edge, back edge (m) for the 14 m whale
 function whaleArm(k, rnd) {
-  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .115 : .070) * (.8 + .4 * rnd())]);
+  const f = curve(ARM), o = [], len = HUMP.arm * HUMP.L, bumps = []; for (let i = 0; i < 10; i++) bumps.push([.13 + .086 * i + (rnd() - .5) * .012, (i == 0 || i == 3 ? .150 : .100) * (.8 + .4 * rnd())]);
   const X = (t) => .42 + t * (len + .53), T = (t) => (X(t) - .95) / len; // the root starts well inside the body
   const lead = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); let z = o[0]; for (const [c, h] of bumps) z += h * g2(t - c, .027); q[1] = 0; q[2] = HZ(.31) + z; return q; };
   const trail = (t, q = []) => { q[0] = X(t); t = T(t); f(t, o); q[1] = 0; q[2] = HZ(.31) + o[1] + .014 * Math.sin(t * 43) * Math.sin(t * 17 + 1) * smooth(.15, .4, t) * (1 - smooth(.9, 1, t)); return q; };
@@ -274,7 +274,7 @@ ${RAKE}void main(){
       float u=(1.+an)*12.,i=floor(u),x=fract(u)-.5,e=.50+.07*h11(i+3.)-.02*i/12.,nv=dot(n,V),k=smoothstep(.0,-.05,an+.05+.34*smoothstep(.20,.36,s))*smoothstep(.012,.05,s)*smoothstep(e,e-.05,s);
       // seen edge-on or from afar the folds are finer than a pixel: let them go before they glitter
       k*=smoothstep(.06,.42,nv)*(1.-smoothstep(.12,.45,pix(D)*(calf>.5?22.:9.)/max(nv,.15)))*(1.-.65*ov);
-      float v=exp(-sq((.5-abs(x))/.13));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.35*abs(x)));gAO*=1.-.72*k*v;
+      float v=exp(-sq((.5-abs(x))/.17));n=nrm(n-T*sd*sign(x)*k*(1.1*v+.45*abs(x)));gAO*=1.-.80*k*v;
       white*=1.-.35*k*v;c=vec3(0);dark=mix(dark,dark*.8+vec3(.03,.02,.018),k*v);
       // mouth line, blowholes
       float m=smoothstep(.020+pix(D)*.3,.004,abs(an-.004))*smoothstep(.232,.218,s)*smoothstep(.004,.02,s);gAO*=1.-.8*m;white*=1.-m;dark*=1.-.6*m;
@@ -328,13 +328,13 @@ const DOLPH = {
 };
 function dolphin(k, P = []) {
   const L = DOLPH.L, z = (s) => (.5 - s) * L, K = (r) => [r[0], r[1] * L, r[2] * L, r[3] * L, r[4] || 2, r[5] ?? .5];
-  P.push(loft({ len: L, to: .985, seg: [n(60, k, 14), n(28, k, 8)], nose: .012, tail: .02, crowd: .22, id: 0, keys: [[0, .007, .001, -.013], [.02, .0125, .004, -.018], [.05, .0165, .007, -.023], [.068, .022, .013, -.028], [.080, .030, .029, -.034], [.105, .042, .048, -.046], [.15, .056, .064, -.062, 2.1],
+  P.push(loft({ len: L, to: .985, seg: [n(66, k, 14), n(30, k, 8)], nose: .012, tail: .02, crowd: .42, id: 0, keys: [[0, .007, .001, -.013], [.02, .0120, .004, -.018], [.045, .0150, .0065, -.022], [.060, .0185, .0085, -.025], [.067, .0225, .0135, -.028], [.074, .0275, .0255, -.0315], [.084, .0335, .0370, -.0365], [.105, .0435, .0495, -.0460], [.15, .056, .064, -.062, 2.1],
     [.22, .069, .076, -.077, 2.1], [.32, .079, .088, -.088, 2.1], [.42, .080, .092, -.090, 2], [.52, .071, .086, -.081, 2], [.62, .054, .069, -.063, 1.9], [.72, .036, .050, -.044, 1.7], [.82, .021, .033, -.028, 1.5], [.90, .0115, .021, -.017, 1.5], [.95, .008, .012, -.010, 1.8], [.985, .004, .004, -.004, 2]].map(K),
-    disp: (s, a) => { const y = Math.sin(a), l = s < .135 ? -.0045 * g2(y + .10 - s * .3, .09) * smooth(.006, .02, s) * (1 - smooth(.115, .135, s)) : 0; return l - .0035 * g2((s - .152) / .008, 1) * g2(y - .97, .10) + .004 * g2((s - .128) / .014, 1) * g2(y - .02, .20) * (Math.abs(Math.cos(a)) > .3 ? 1 : 0); } }));
+    disp: (s, a) => { const y = Math.sin(a), l = s < .135 ? -.0045 * g2(y + .10 - s * .3, .09) * smooth(.006, .02, s) * (1 - smooth(.115, .135, s)) : 0; return l - .0042 * g2((s - .0665) / .0045, 1) * smooth(-.45, .15, y) - .0032 * g2((s - .128) / .0085, 1) * g2(y - .06, .15) + .0030 * g2((s - .131) / .012, 1) * g2(y - .36, .13) - .0035 * g2((s - .152) / .008, 1) * g2(y - .97, .10) + .004 * g2((s - .128) / .014, 1) * g2(y - .02, .20) * (Math.abs(Math.cos(a)) > .3 ? 1 : 0); } }));
   P.push(fin({ id: 1, len: L, thick: .036, tip: .3, seg: [n(14, k, 4), n(7, k, 3)], flex: .12, lead: [[0, .070 * L, z(.405)], [0, .110 * L, z(.45)], [0, .147 * L, z(.495)], [0, .170 * L, z(.538)], [0, .176 * L, z(.572)]], trail: [[0, .062 * L, z(.565)], [0, .100 * L, z(.543)], [0, .135 * L, z(.543)], [0, .160 * L, z(.560)], [0, .1755 * L, z(.580)]] }));
   const fl = fin({ id: 2, len: L, thick: .026, tip: .25, seg: [n(16, k, 5), n(7, k, 3)], flex: 1, lead: [[0, 0, z(.915)], [.030 * L, 0, z(.931)], [.070 * L, 0, z(.955)], [.104 * L, 0, z(.982)], [.122 * L, 0, z(1.004)]], trail: [[0, 0, z(.982)], [.026 * L, 0, z(.992)], [.066 * L, 0, z(.990)], [.100 * L, 0, z(.997)], [.121 * L, 0, z(1.0075)]] }); P.push(fl, mirror(fl));
   const pc = fin({ id: 3, len: L, at: .245, thick: .026, tip: .3, seg: [n(14, k, 4), n(6, k, 3)], flex: 1, lead: [[.045 * L, 0, z(.205)], [.082 * L, 0, z(.225)], [.118 * L, 0, z(.258)], [.146 * L, 0, z(.300)], [.155 * L, 0, z(.325)]], trail: [[.045 * L, 0, z(.272)], [.080 * L, 0, z(.280)], [.113 * L, 0, z(.300)], [.142 * L, 0, z(.322)], [.1545 * L, 0, z(.331)]] }); P.push(pc, mirror(pc, 4));
-  if (k > .4) { const e = ball({ r: .0135, sub: k > .8 ? 2 : 1, id: 5, at: [.0475 * L, .004 * L, z(.128)], squash: [.6, .8, 1], s: .128 }); P.push(e, mirror(e)); }
+  if (k > .4) { const e = ball({ r: .0150, sub: k > .8 ? 2 : 1, id: 5, at: [.0468 * L, .004 * L, z(.128)], squash: [.75, .8, 1], s: .128 }); P.push(e, mirror(e)); }
   return P;
 }
 const DOLPH_V = /*glsl*/`out vec3 P,N,M;out vec4 q;flat out vec4 t;
@@ -346,25 +346,31 @@ void main(){
 }`;
 const DOLPH_F = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 void main(){
-  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,D=distance(P,uC.xyz),y=M.y/2.1,g=.80,tl=0.,px=pix(D);
+  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float s=q.x,D=distance(P,uC.xyz),y=M.y/2.1,g=.80,tl=0.,px=pix(D),sd=M.x>0.?1.:-1.;
   vec4 a=noid(M+t.w*3.,.8,D),b=noid(M+t.w*5.,6.,D);
-  vec3 cape=mix(vec3(.020,.024,.032),vec3(.050,.056,.068),a.r),tan1=mix(vec3(.44,.34,.17),vec3(.60,.49,.27),a.g),grey=mix(vec3(.20,.22,.24),vec3(.32,.34,.36),a.b),white=vec3(.74,.74,.70);
-  float w=.0025+px*.5,j=(a.r-.5)*.010+(b.r-.5)*.004;
+  vec3 cape=mix(vec3(.028,.032,.041),vec3(.066,.073,.087),a.r*.7+b.g*.3),tan1=mix(vec3(.43,.37,.25),vec3(.56,.49,.34),a.g),grey=mix(vec3(.19,.21,.235),vec3(.285,.305,.33),a.b),white=vec3(.72,.715,.685);
+  float w=.0030+px*.5,j=(a.r-.5)*.012+(b.r-.5)*.0055;
   if(id==0){
     // the hourglass of the common dolphin: a dark cape that dips to a point below the back fin, a tan panel in front, a grey one behind
     float dip=s<.50?mix(.026,-.026,pow(sat((s-.13)/.37),1.35)):mix(-.026,.092,pow(sat((s-.50)/.25),.80));if(s<.13)dip=mix(.003,.026,smoothstep(.055,.12,s));dip+=j;
     float bel=-.036-.022*smoothstep(.15,.42,s)+.040*smoothstep(.55,.86,s)+j*.8;
-    vec3 side=mix(tan1,grey,smoothstep(.475,.525,s+(y+.03)*.9+j*2.));
-    side=mix(side,grey*.55,smoothstep(.70,.88,s));c=mix(white,side,smoothstep(-w-.003,w+.003,y-bel));
-    c=mix(c,cape,smoothstep(-w,w,y-dip));
+    // all borders are brushed, not cut: the two panels run into each other under the fin, the belly fades upwards, the cape bleeds a little into the panel in front
+    vec3 side=mix(tan1,grey,smoothstep(.44,.555,s+(y+.03)*.9+j*2.2));side=mix(side,side*1.14+.02,smoothstep(.030,.0,abs(y-dip+.012))*smoothstep(.52,.44,s)*.6);
+    side=mix(side,grey*.55,smoothstep(.68,.90,s));c=mix(white,side,smoothstep(-.011-w,.013+w,y-bel));
+    float sf=w+.0035*smoothstep(.45,.7,s);c=mix(c,mix(side,cape,.45),smoothstep(-.016,.0,y-dip)*.30);c=mix(c,cape,smoothstep(-sf,sf,y-dip));
     // stripe from the jaw to the flipper, dark lips and beak tip, patch round the eye with a line to the beak
-    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,cape*1.2,(1.-smoothstep(.003,.0075+w,abs(y-st)))*smoothstep(.055,.075,s)*smoothstep(.255,.235,s)*.9);
-    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.7,1.-smoothstep(.010,.019,ey));c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.066,.075,s)*smoothstep(.13,.12,s));
-    float lip=1.-smoothstep(.0012,.0034,abs(y+.0062+.02*(s-.05)*step(s,.12)-.0012));c=mix(c,vec3(.02),max(lip*smoothstep(.125,.10,s),smoothstep(.022,.0,s)*.9));gAO=1.-.6*lip*smoothstep(.125,.11,s);
+    float st=-.016-.036*smoothstep(.09,.24,s);c=mix(c,mix(cape,grey,.35),(1.-smoothstep(.0015,.0085+w,abs(y-st)))*smoothstep(.060,.085,s)*smoothstep(.255,.235,s)*.78);
+    float ey=length(vec2(s-.128,(y-.004)*1.3));c=mix(c,cape*.75,1.-smoothstep(.0085,.020,ey+(b.r-.5)*.004));c=mix(c,grey*.55,smoothstep(.0022,.0,abs(ey-.0098))*.6);gAO*=1.-.45*smoothstep(.0098,.0070,ey);c=mix(c,cape*.8,(1.-smoothstep(.0015,.004+w*.5,abs(y-.006)))*smoothstep(.060,.068,s)*smoothstep(.13,.12,s));
+    float lip=1.-smoothstep(.0012,.0034,abs(y+.0062+.02*(s-.05)*step(s,.12)-.0012));c=mix(c,vec3(.02),max(lip*smoothstep(.125,.10,s),smoothstep(.026,.0,s)*.9));gAO*=1.-.6*lip*smoothstep(.125,.11,s);
     float bh=length(vec2(M.x*1.,(s-.152)*2.1*1.8));gAO*=smoothstep(.010,.024,bh+step(y,0.));
-  }else if(id==5){c=vec3(.006,.005,.006);g=1.3;}
-  else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
-  c*=.90+.2*b.g;n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.05);
+    // the crease where the melon meets the beak: a dark line over the snout that runs out below the eye
+    float cz=abs(s-.0668+.10*sq(max(-y,0.)*10.));gAO*=1.-.50*smoothstep(.0040+px*.4,.0006,cz)*smoothstep(-.010,.008,y);c=mix(c,cape,smoothstep(.009,.0,cz)*smoothstep(-.004,.010,y)*.55);
+  }else if(id==5){
+    // brown iris, a pupil like a lying half moon, the upper lid half over it, and the bright window of the surface mirrored in it
+    vec3 e=nrm((M-vec3(sd*.0983,.0084,.7812))*vec3(1.,1.25,1.));float r=length(vec2(e.y,e.z)),lid=smoothstep(.40,.52,e.y+.10*e.z)+smoothstep(-.55,-.66,e.y),pu=smoothstep(.50,.42,length(vec2(e.z*.80,(e.y+.10)*1.5)));
+    c=mix(vec3(.105,.060,.034)*(1.-.6*smoothstep(.55,.85,r)),vec3(.002,.0025,.004),pu);c=mix(c,cape*.8,min(lid,1.));g=mix(1.3,.7,min(lid,1.));gAO=.9;c+=vec3(.5,.7,.85)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.2,.95,.0)+V*.6)),0.),60.)*(1.-min(lid,1.))*.55;
+  }else{c=cape*1.15;tl=.05;if(id==1)c=mix(c,grey*.6,(1.-smoothstep(.0,.35,length(vec2(q.y-.5,q.w*5.-.32))))*.6);if(id>2)c=mix(c,grey*.5,.4);}
+  c*=.86+.28*b.g;if(id!=5)n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.07+(vec3(a.r,a.b,a.g)-.5)*.10);
   float ln=1.-smoothstep(.0,.010+px*3.,abs(noid(vec3(M.x*.2,M.y*2.,M.z*.35)+t.w*7.,1.3,D).b-.5));c=mix(c,c*.6+vec3(.10),ln*.22*smoothstep(.5,.7,a.g));
   float nv=1.-sat(dot(n,V));gRim=1.25;gCau=1.35;o=vec4(shade(c*t.rgb,P,n,V,g,tl,wUp*(.26*nv*nv*smoothstep(.0,.8,N.y))),1);
 }`;
@@ -496,10 +502,11 @@ const TURT = {
   drag: .16,      // 1/m while gliding (estimate)
   // stroke in five stages, shares of the cycle from the same paper: down 19.7 %, sweep back under the belly 19 %, recovery 19 %, up 28 %, second recovery 14 %.
   // phase, raised (rad), swept back, twist (+ = front edge down): 72 degrees while pressing down, 0 at the end of the sweep, -28 on the way up. Raising and sweeping angles are estimates
-  stroke: [[0, .72, -.12, 1.25], [.197, -.34, .30, 1.10], [.387, -.62, 1.12, .0], [.577, -.36, .78, -.49], [.857, .60, .06, -.49], [1, .72, -.12, 1.25]],
+  // Seen from the side the tip draws a slanted figure of eight: on the way up it crosses in front of its way down, some two thirds up
+  stroke: [[0, .74, .02, 1.25], [.10, .30, .12, 1.22], [.197, -.34, .32, 1.10], [.387, -.62, 1.12, .0], [.577, -.36, .74, -.49], [.76, .34, -.02, -.49], [.89, .70, -.16, -.20], [1, .74, .02, 1.25]],
   glide: [.02, .42, .12]
 };
-const shellX = (c) => .372 * (1 + .11 * c - .05 * (2 * c * c - 1)), SZ = -.085; // half width by cosine of the direction from the front; middle of the shell
+const shellX = (c) => .362 * (1 + .15 * c - .05 * (2 * c * c - 1)), SZ = -.085; // half width by cosine of the direction from the front; middle of the shell
 function turtleShell(k) {
   const nr = n(30, k, 10), c4 = [], T = n(20, k, 7);
   const p = sheet(nr, n(72, k, 24), true, (u, v, i) => {
@@ -530,48 +537,64 @@ void main(){
     float b=id==2?1.:smoothstep(.27,.49,p.z);hinge(p,n,vec3(0,.0,.34),vec3(0,1,0),G[2].x*b);hinge(p,n,vec3(0,.0,.34),vec3(1,0,0),-G[2].y*b);}
   P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);
 }`;
+// plates of the head as in Chelonia: distance behind the tip of the beak, distance round the head from its middle line (metres, one side; the pattern is mirrored)
+const HEADP = [[.040, .013], [.074, 0], [.070, .034], [.104, 0], [.108, .036], [.143, .019], [.140, .052], [.092, .070], [.110, .083], [.098, .104], [.128, .108], [.142, .082], [.168, 0], [.166, .038], [.164, .070], [.160, .104]];
 const TURT_F = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
-// cells for the scales of the skin: distance to the nearest edge, and a number per scale
-vec2 cells(vec2 u){vec2 c=floor(u),f=u-c;float a=9.,b=9.,k=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j));vec3 h=h31(dot(c+g,vec2(1.,57.)));float d=length(g+.5+(h.xy-.5)*.62-f);if(d<a){b=a;a=d;k=h.z;}else if(d<b)b=d;}return vec2(b-a,k);}
+const vec2 HP[16]=vec2[16](${HEADP.map((p) => `vec2(${p[0].toFixed(3)},${p[1].toFixed(3)})`).join(',')});
+// the scales of the skin: distance to the nearest edge, a number per scale
+vec2 cells(vec2 u){vec2 c=floor(u),f=u-c,m1,m2;float a=9.,b=9.,k=0.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=vec2(float(i),float(j));vec3 h=h31(dot(c+g,vec2(1.,57.)));vec2 r=g+.5+(h.xy-.5)*.55-f;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=h.z;}else if(d<b){b=d;m2=r;}}return vec2(dot(.5*(m1+m2),normalize(m2-m1+vec2(1e-5))),k);}
+vec2 plates(vec2 u){vec2 m1,m2;float a=9.,b=9.,k=0.,w=0.;for(int i=0;i<16;i++){vec2 r=HP[i]-u;float d=dot(r,r);if(d<a){b=a;m2=m1;a=d;m1=r;k=float(i);w=HP[i].y;}else if(d<b){b=d;m2=r;}}float e=dot(.5*(m1+m2),normalize(m2-m1+vec2(1e-6)));if(w>.005)e=min(e,u.y);return vec2(e,h11(k*3.7+1.));}
 void main(){
-  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),g=.55,tl=0.;vec4 a=noid(M+t.w,1.3,D),b=noid(M+t.w*3.,7.,D);
-  vec3 seam=vec3(.50,.40,.23),skin=vec3(.075,.062,.042);
+  vec3 V=nrm(eyeP()-P),n=nrm(N),c;int id=partId(q);float D=distance(P,uC.xyz),px=pix(D),g=.45,tl=0.;vec4 a=noid(M+t.w,1.3,D),b=noid(M+t.w*3.,7.,D),f=noid(M+t.w,28.,D);
+  vec3 cream=vec3(.52,.44,.29),skin=vec3(.075,.062,.042);
   if(id==0&&q.y>.5){
-    // the shell: five plates down the middle, four on each side, a rim of small ones; each plate has streaks fanning out from its growing corner
-    float x=abs(M.x),z=M.z,zi=(.27-z)/.150,f=fract(zi),vw=.128-.058*abs(f-.5)*2.,i=floor(zi),d,k,r=q.x;vec2 o1;
+    // the shell: five plates down the middle, four on each side, a rim of small ones. The seams waver a little. Each plate fans out in streaks from the corner it grew from and
+    // carries growth lines along its younger edges; the older, the more worn. Algae sit in patches and along the seams
+    vec2 wob=(b.rg-.5)*.012;float x=abs(M.x)+wob.x,z=M.z+wob.y,zi=(.27-z)/.150,fz=fract(zi),vw=.128-.058*abs(fz-.5)*2.,i=floor(zi),d,k,r=q.x;vec2 o1;
     float dr=(r-.865)*.40;
     if(zi<0.||zi>=5.){d=min(abs(zi<0.?zi:zi-5.)*.15,dr<0.?-dr:9.);vw=.0;i=zi<0.?0.:4.;}
-    if(r>.865){float an=atan(M.x,z-(-.085))*4.138;k=60.+floor(an);d=min(dr,abs(fract(an)-.5)<.5?min(fract(an),1.-fract(an))*.085:9.);o1=vec2(x,z)-vec2(0.,-.085);o1=vec2(o1.x,o1.y-.02);}
-    else if(x<vw){d=min(min(f,1.-f)*.150,(vw-x)*.85);k=i;o1=vec2(M.x,z-(.27-(i+.80)*.150));}
-    else{float y=zi+.5+(x-.12)*.55,e=fract(y);if(y<1.){e=.5;}if(y>5.){e=.5;}k=10.+floor(y)+(M.x>0.?20.:0.);d=min(min(min(e,1.-e)*.150,(x-vw)*.85),-dr);o1=vec2(x-.115,z-(.27-(floor(y)-.5+.66)*.150));}
-    vec3 h=h31(k*7.+t.w*50.);float l=length(o1);
-    vec3 dr3=vec3(o1/max(l,.004),l*.9)+(b.rgb-.5)*.30;vec4 s=noi(dr3*vec3(.30,.30,.9)+h,max(0.,log2(px*160.))),s2=noi(dr3*vec3(.85,.85,1.1)+h.yzx,max(0.,log2(px*360.)));
-    float st=mix(.45,smoothstep(.34,.66,s.r*.55+s2.r*.45+(h.z-.5)*.14),smoothstep(.0,.05,l));
-    c=mix(vec3(.045,.027,.015),mix(vec3(.27,.135,.040),vec3(.52,.32,.095),s2.b),st);c=mix(c,vec3(.085,.075,.030),a.g*.45);
-    float w=.0030+px*.7,e=1.-smoothstep(w*.5,w*1.6,d);c=mix(c,seam*.55,e*.75);gAO=1.-.35*(1.-smoothstep(.0,.014,d));
-    n=nrm(n+(vec3(s2.r,.5,s.b)-.5)*.14+(vec3(b.r,b.b,b.g)-.5)*.06);g=.72*(1.-e*.5);
-    // a little algae
-    c=mix(c,vec3(.10,.115,.045)*(.6+.8*b.g),smoothstep(.56,.72,a.r)*.5);
+    if(r>.865){float an=atan(M.x,z-(-.085))*4.138;k=60.+floor(an);d=min(dr,min(fract(an),1.-fract(an))*.085);o1=vec2(x,z)-vec2(0.,-.085);float ra=length(o1);o1=vec2((fract(an)-.15)*.09,dr);}
+    else if(x<vw){d=min(min(fz,1.-fz)*.150,(vw-x)*.85);k=i;o1=vec2(M.x,z-(.27-(i+.86)*.150));}
+    else{float y=zi+.5+(x-.12)*.55,e=fract(y);if(y<1.){e=.5;}if(y>5.){e=.5;}k=10.+floor(y)+(M.x>0.?20.:0.);d=min(min(min(e,1.-e)*.150,(x-vw)*.85),-dr);o1=vec2(x-.105,z-(.27-(floor(y)-.5+.74)*.150));}
+    vec3 h=h31(k*7.+t.w*50.);float l=length(o1),far1=smoothstep(.0006,.003,px);
+    vec3 dr3=vec3(o1/max(l,.004),l*.7)+(b.rgb-.5)*.22;vec4 s=noi(dr3*vec3(.22,.22,.6)+h,max(0.,log2(px*130.))),s2=noi(dr3*vec3(.62,.62,.9)+h.yzx,max(0.,log2(px*300.))),s3=noi(dr3*vec3(1.7,1.7,1.4)+h.zxy,max(0.,log2(px*800.)));
+    float st=s.r*.50+s2.r*.38+s3.g*.24-.06+(h.z-.5)*.10;st=mix(.40,st,smoothstep(.0,.05,l));
+    c=mix(vec3(.034,.019,.012),vec3(.125,.056,.024),smoothstep(.38,.49,st));c=mix(c,vec3(.215,.115,.040),smoothstep(.48,.60,st)*.85);c=mix(c,vec3(.36,.255,.10),smoothstep(.59,.70,st+.05*s3.r)*.7);
+    c=mix(c,vec3(.082,.070,.036),.12+.30*smoothstep(.4,.7,a.g));                                      // horn dulled by wear
+    float ring=sin(d*820.+(b.b-.5)*7.+h.x*6.),rk=smoothstep(.055,.008,d)*smoothstep(.0,.004,d)*(1.-smoothstep(.0007,.0022,px));c*=1.+.10*ring*rk;
+    float w=.0016+px*.6,e=1.-smoothstep(w*.6,w*2.2,d),lip=smoothstep(.013,.003,d);c=mix(c,vec3(.20,.155,.085),lip*.35*(.4+f.r));c=mix(c,vec3(.040,.034,.022),e*.70);gAO=1.-.28*smoothstep(.010,.0,d);
+    n=nrm(n+(vec3(s2.r,.5,s.b)-.5)*.16+(vec3(b.r,b.b,b.g)-.5)*.16+(f.rgb-.5)*.18+vec3(o1.x*sign(M.x),0.,o1.y)/max(l,.01)*ring*rk*.05);g=.34*(1.-e*.5);
+    // algae: a dull green felt, thicker towards the back and in the seams; a few pale barnacles
+    float al=smoothstep(.50,.72,a.r*.72+f.g*.22+.10*smoothstep(.0,-.4,M.z)+lip*.10);c=mix(c,mix(vec3(.040,.050,.022),vec3(.105,.112,.055),f.b),al*.55);g*=1.-.8*al;
+    for(int j=0;j<2;j++){vec3 hb=h31(float(j)*5.3+t.w*70.);vec2 bc=vec2(M.x,M.z)-vec2(hb.x*.46-.23,-.08+(hb.y-.5)*.62);float rb=length(bc),R=.006+.007*hb.z;if(rb<R*1.15){float m=smoothstep(R*1.1,R*.96,rb),hole=smoothstep(R*.30,R*.12,rb)*.6;c=mix(c,mix(vec3(.40,.38,.31)*(.66+.35*sq(sin(atan(bc.y,bc.x)*3.))),vec3(.05,.045,.04),hole),m*.9);n=nrm(n+vec3(bc.x,0.,bc.y)/R*.8*m*(1.-hole));gAO*=1.-.3*m*smoothstep(R*.8,R*1.1,rb);}}
   }else if(id==0){ // under side: ivory plates
-    float x=abs(M.x),z=M.z,d=min(min(x*1.2,abs(fract((z+.03*x)/.155)-.5)*.155),abs(x-.175-.02*sin(z*9.)));c=mix(vec3(.66,.58,.36),vec3(.78,.72,.52),a.g);c*=.86+.14*smoothstep(.0,.008+px,d);c*=.9+.2*b.g;g=.4;
-  }else if(id==2){ // eye: large and dark, a wet glint, heavy lids
-    vec3 e=nrm(vec3(abs(M.x)-.0455,M.y-.036,M.z-.597));float up=e.y,op=G2;float lid=max(smoothstep(.50*op-.02,.50*op+.08,up+.25*e.z),smoothstep(-.42*op+.02,-.42*op-.08,up+.25*e.z));
-    float r=length(e.yz-vec2(-.02,.18));c=mix(vec3(.003),vec3(.13,.092,.045),smoothstep(.36,.46,r));c=mix(c,skin*1.6,lid);g=mix(1.3,.4,lid);
-    c+=vec3(.6,.75,.8)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.2,.95,0)+V*.6)),0.),70.)*(1.-lid)*.9;gAO=1.-.3*lid;
+    float x=abs(M.x),z=M.z,d=min(min(x*1.2,abs(fract((z+.03*x)/.155)-.5)*.155),abs(x-.175-.02*sin(z*9.)));c=mix(vec3(.60,.52,.33),vec3(.74,.68,.50),a.g);c*=.80+.20*smoothstep(.0,.006+px,d);c*=.84+.32*b.g;c=mix(c,vec3(.34,.30,.20),smoothstep(.58,.75,f.r*.5+b.b*.5)*.4);g=.3;
+  }else if(id==2){ // eye: large and dark, a wet glint, heavy lids with a pale rim
+    vec3 e=nrm(vec3(abs(M.x)-.0455,M.y-.036,M.z-.597));float up=e.y+.25*e.z,op=G2,u1=.46*op,l1=-.46*op;float lid=max(smoothstep(u1-.02,u1+.08,up),smoothstep(l1+.02,l1-.08,up));
+    float r=length(e.yz-vec2(-.02,.18));c=mix(vec3(.003),vec3(.085,.055,.028),smoothstep(.40,.50,r));c=mix(c,vec3(.004),smoothstep(.62,.72,r)*.8);vec3 lc=mix(skin*1.3,cream*.8,smoothstep(.10,.0,min(abs(up-u1-.07),abs(up-l1+.07)))*.6);lc*=.75+.5*smoothstep(.3,.7,fract(up*7.));c=mix(c,lc,lid);g=mix(1.3,.4,lid);
+    c+=vec3(.6,.75,.8)*pow(max(dot(reflect(-V,nrm(N)),nrm(vec3(.2,.95,0)+V*.6)),0.),70.)*(1.-lid)*.9;gAO=1.-.4*lid;
   }else{
-    // skin: dark brown scales with pale seams, pale below
-    vec2 u;float un=smoothstep(.10,-.35,n.y),pale;
-    if(id==1){float s=q.x;u=vec2(s*15.,atan(M.x,M.y+.01)*(1.1+2.4*s));pale=smoothstep(-.005,-.035,M.y)+smoothstep(.42,.55,s)*.35;if(s>.46)u*=1.7;}
-    else{u=vec2(q.w*13.,q.y*4.6-.25*q.w)*(id<5?1.:.8);u.y+=q.y>.80?0.:0.;pale=0.;tl=.12*smoothstep(.2,1.,q.w);}
-    vec2 e=cells(u+t.w*20.);float w=.05+px*(id==1?26.:16.),k=1.-smoothstep(w,w+.10,e.x);vec3 sc=mix(vec3(.035,.026,.018),vec3(.17,.105,.045),e.y*.8+b.r*.3-.1);
-    c=mix(sc,seam*.85,k*.85);
-    if(id==1){float beak=smoothstep(.060,.030,q.x);c=mix(c,vec3(.34,.27,.15),beak);float m=1.-smoothstep(.02,.05,abs(q.y+.10+.9*max(q.x-.13,0.)));m*=smoothstep(.25,.21,q.x);gAO=1.-.6*m;c*=1.-.5*m;c=mix(c,vec3(.70,.62,.42)*(.8+.3*b.g),sat(pale)*(q.x<.45?.85:.45));}
-    else c=mix(c,vec3(.55,.47,.30),smoothstep(.25,-.45,NM)*.55);
-    n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.10);
+    // skin. Head: large plates, dark brown, each with a pale border that is widest on the cheeks. Flippers: a row of long scales on the front edge, a second one behind it, small ones over the rest
+    float pale=0.,ed,num,w,bl;vec3 sc;
+    if(id==1){float db=.67-M.z,wr=atan(abs(M.x),M.y-.002)*.052;vec2 u=vec2(db,wr)+(f.rg-.5)*.0035;vec2 e=plates(u),e2=cells(vec2(db*70.,wr*62.)+t.w*20.);
+      float nk=smoothstep(.166,.184,db+(b.r-.5)*.02),jaw=smoothstep(.108,.122,wr);nk=max(nk,jaw);ed=mix(e.x,e2.x*.013,nk);num=mix(e.y,e2.y,nk);w=mix(.0010+.0022*smoothstep(.055,.085,wr),.0016,nk);
+      bl=mix(.80,.26,smoothstep(.165,.22,db));pale=smoothstep(.006,-.034,M.y)*.9;
+      sc=mix(vec3(.040,.026,.016),vec3(.150,.085,.040),num*.7+(b.r-.5)*.8+.15);sc=mix(sc,vec3(.24,.150,.070),smoothstep(.55,.75,f.b)*.35);
+      sc=mix(sc,vec3(.125,.088,.045)*(.6+.8*b.g),smoothstep(.17,.26,db)*.75);}
+    else{float y=q.y,sp=q.w*(id<5?1.:.55);vec2 e;tl=.12*smoothstep(.2,1.,q.w);w=.05;
+      float r1=smoothstep(.155,.165,y),r2=smoothstep(.31,.32,y);
+      float x1=sp*13.+.25,x2=sp*15.+.4;vec2 a1=vec2(min(min(fract(x1),1.-fract(x1))*.045,(.16-y)*.13),h11(floor(x1)+t.w*9.)),a2=vec2(min(min(fract(x2),1.-fract(x2))*.040,min(y-.16,.315-y)*.13),h11(floor(x2)+31.));
+      vec2 e3=cells(vec2(sp*25.+y*2.5,y*7.5)+t.w*20.);e3.x*=.026;e=r1<.5?a1:r2<.5?a2:e3;ed=e.x;num=e.y;w=mix(.0011,.0007,r2);bl=mix(.60,.48,r2)*(1.-.35*smoothstep(.3,.7,b.g));
+      sc=mix(vec3(.022,.016,.014),vec3(.095,.054,.032),num*.55+(b.r-.5)*.9+.18);}
+    w=w+px*.45;float k1=1.-smoothstep(w*.5,w*2.3,ed+(f.r-.5)*.0012);c=mix(sc,cream*(.82+.3*b.b),k1*bl);c*=1.-.25*smoothstep(w*3.6,w*2.2,ed)*(1.-k1);
+    if(id==1){float beak=smoothstep(.058,.034,q.x);c=mix(c,mix(vec3(.36,.29,.16),vec3(.17,.125,.07),smoothstep(.35,.7,noid(M*vec3(1.,.25,1.),24.,D).r)),beak);float m=1.-smoothstep(.010,.034,abs(q.y+.10+.9*max(q.x-.13,0.)));m*=smoothstep(.25,.21,q.x);gAO=1.-.6*m;c*=1.-.6*m;c=mix(c,vec3(.66,.58,.40)*(.76+.4*b.g),sat(pale)*mix(.80,.42,smoothstep(.34,.46,q.x)));
+      float fold=sin(M.z*150.+b.r*6.)*smoothstep(.20,.26,.67-M.z);c*=1.+.16*fold;n=nrm(n+vec3(0,0,.22)*fold);} // the neck is soft and wrinkled
+    else c=mix(c,vec3(.50,.43,.28)*(.8+.35*b.g),smoothstep(.20,-.45,NM)*(.62-.36*smoothstep(.45,.95,q.w+(b.r-.5)*.5)));
+    n=nrm(n+(vec3(b.r,b.b,b.g)-.5)*.16+(f.rgb-.5)*.20);g=.38;
   }
   vec3 N1=nrm(N);float nv=1.-sat(dot(N1,V)),low=smoothstep(.25,-.5,N1.y);
   gCau=1.5;gRim=1.15;o=vec4(shade(c,P,n,V,g,tl,wUp*(.10*nv*nv*smoothstep(-.1,.8,N1.y))+c*wUp*(low*exp(-max(P.y,0.)*.3)*max(caustic(vec3(P.x,-P.y,P.z),.12)-.55,0.))),1);
-}`.replace('op=G2', 'op=t.r').replace('NM)*.55', 'dot(nrm(N),upv))*.55').replace('flat in vec4 t;', 'flat in vec4 t;flat in vec3 upv;');
+}`.replace('op=G2', 'op=t.r').replace('-.45,NM)', '-.45,dot(nrm(N),upv))').replace('flat in vec4 t;', 'flat in vec4 t;flat in vec3 upv;');
 // ---- module
 export function create(ctx) {
   const objects = [], jobs = [], focus = new Float32Array(3), parts = [], riders = [];
@@ -769,3 +792,4 @@ function turtle(ctx, objects, jobs, riders) {
   };
   run.start = start; return run;
 }
+export { HUMP, DOLPH, MANTA, TURT, Track, Rider, keepOff, clamp, ease, dolphin, DOLPH_V, DOLPH_F, mantaBody, mantaBits, MANTA_V, MANTA_F, turtleShell, turtleBits, TURT_V, TURT_F, whaleParts, WHALE_V, WHALE_F, RAKE, Breath }; // for the more-*.js modules

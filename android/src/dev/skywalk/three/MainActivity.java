@@ -89,14 +89,14 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
             case Fetch.FULL: t = String.format(java.util.Locale.ROOT, "Not enough free space on the phone: %.1f GB are needed.", (fetch.total - fetch.done) / 1e9 + .1); break;
             case Fetch.REFUSED: t = "The films cannot be read: the GitHub repository must be public."; break;
             case Fetch.DONE: t = "All scenes are here."; break;
-            default: t = n == 0 ? "Press \u201CGet the films\u201D once, best with Wi-Fi." : n + " scenes ready.";
+            default: t = n == 0 ? "Press \u201CGet the films\u201D once, best with Wi-Fi." : films.older ? "New films are waiting: every scene now goes all the way round you, and there are three new ones. The old films stay until then." : n + " scenes ready.";
         }
         if (n > 0 && !fetch.busy()) t += "\nPress Start, then put the phone into the headset. Menu: look down and hold still until the small bar is full.";
         if (!err.isEmpty()) t += "\nLast time: " + err;
         if (!t.contentEquals(note.getText())) note.setText(t);
         bar.setVisibility(fetch.busy() ? View.VISIBLE : View.INVISIBLE);
         bar.setProgress(fetch.total > 0 ? (int) (fetch.done * 1000 / fetch.total) : 0);
-        String w = fetch.busy() ? "Stop" : n == 0 ? "Get the films" : "Look for new films"; Button g = (Button) findViewById(5);
+        String w = fetch.busy() ? "Stop" : n == 0 ? "Get the films" : films.older ? "Get the new films" : "Look for new films"; Button g = (Button) findViewById(5);
         if (!w.contentEquals(g.getText())) g.setText(w);
         findViewById(1).setEnabled(n > 0);
         findViewById(4).setEnabled(n > 0);

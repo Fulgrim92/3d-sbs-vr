@@ -65,7 +65,8 @@ function anatomy(L, rows, k, { to = .86, seg = [34, 18], nose = .05, tail = .04,
     ridge(up, s0, s1, h, id, seg) { const H = curve(h), v = []; P.push(veil(L, { id, seg: [n(seg[0], k, 1), n(seg[1], k, 2)], thick: .007,
       base: (c, r) => { const s = s0 + (s1 - s0) * c; f(s, o); r[0] = up > 0 ? o[1] - .014 : o[2] + .014; r[1] = s; return r; },
       top: (c, r) => { const s = s0 + (s1 - s0) * c; f(s, o); H(c, v); r[0] = up > 0 ? o[1] + v[0] : o[2] - v[0]; r[1] = s + v[1]; return r; } })); },
-    tail(base, top, seg, flex = 1) { P.push(veil(L, { id: 1, flex, seg: [n(seg[0], k, 1), n(seg[1], k, 2)], thick: .009, base, top })); },
+    // the root of the tail fin grows out of the outline of the body: no step where the scales end
+    tail(base, top, seg, flex = 1) { const m = Math.max(...base.map((r) => Math.abs(r[0]))); base = base.map(([y, s]) => { const e = Math.abs(y) / m; s -= .022 * e; f(s, o); return [(y > 0 ? o[1] : -o[2]) * Math.sign(y) * e * .985, s]; }); P.push(veil(L, { id: 1, flex, seg: [n(seg[0], k, 1), n(seg[1], k, 2)], thick: .009, base, top })); },
     // paired fin lying back along the flank, then swung out by splay and turned by roll; at = [x, y, s] of its root
     pair(id, at, base, top, seg, splay, roll = 0, pitch = 0) { if (k < .15) return; // far away nobody sees them
       const p = place(veil(L, { id, at: at[2], flex: 1, seg: [n(seg[0], k, 1), n(seg[1], k, 2)], thick: .006, base: base.map((r) => [r[0], r[1] + .5]), top: top.map((r) => [r[0], r[1] + .5]) }), { rot: [pitch, -splay, roll], move: [at[0] * L, at[1] * L, (.5 - at[2]) * L] });
@@ -75,7 +76,7 @@ function anatomy(L, rows, k, { to = .86, seg = [34, 18], nose = .05, tail = .04,
 }
 const G = {}; // builders, k = detail
 G.clown = (k) => {
-  const a = anatomy(CLOWN.L, [[0, .014, .004, -.020], [.04, .044, .050, -.055], [.12, .078, .112, -.104], [.25, .098, .172, -.158], [.42, .094, .192, -.182], [.58, .072, .162, -.156], [.70, .046, .110, -.108], [.80, .027, .076, -.074], [.86, .014, .072, -.070]], k, { gill: .255, nose: .06 });
+  const a = anatomy(CLOWN.L, [[0, .022, .016, -.034], [.03, .046, .058, -.064], [.075, .064, .096, -.092], [.14, .083, .134, -.124], [.25, .098, .172, -.158], [.42, .094, .192, -.182], [.58, .072, .162, -.156], [.70, .046, .110, -.108], [.80, .027, .076, -.074], [.86, .014, .072, -.070]], k, { gill: .255, nose: .06 });
   a.ridge(1, .25, .80, [[0, .008, .01], [.08, .050, .02], [.25, .072, .03], [.45, .058, .03], [.56, .060, .03], [.75, .112, .06], [.92, .095, .08], [1, .02, .05]], 2, [4, 18]);
   a.ridge(-1, .57, .80, [[0, .01, .01], [.2, .07, .03], [.6, .098, .06], [.9, .075, .07], [1, .02, .04]], 5, [3, 10]);
   a.tail([[.066, .835], [0, .85], [-.066, .835]], [[.100, .90], [.128, .955], [.085, 1.0], [0, 1.012], [-.085, 1.0], [-.128, .955], [-.100, .90]], [5, 14]);
@@ -84,7 +85,7 @@ G.clown = (k) => {
   a.eye(.062, .040, .105, .030, .55); return a.geo();
 };
 G.tang = (k) => {
-  const a = anatomy(TANG.L, [[0, .012, -.012, -.040], [.04, .026, .030, -.066], [.12, .046, .118, -.118], [.26, .058, .190, -.178], [.42, .056, .206, -.194], [.57, .042, .172, -.166], [.70, .024, .098, -.098], [.79, .013, .044, -.044], [.86, .008, .044, -.044]], k, { gill: .22 });
+  const a = anatomy(TANG.L, [[0, .013, -.008, -.042], [.035, .027, .040, -.070], [.075, .037, .086, -.096], [.12, .046, .126, -.121], [.26, .058, .190, -.178], [.42, .056, .206, -.194], [.57, .042, .172, -.166], [.70, .024, .098, -.098], [.79, .013, .044, -.044], [.86, .008, .044, -.044]], k, { gill: .22 });
   a.ridge(1, .19, .775, [[0, .006, .01], [.06, .050, .03], [.3, .060, .035], [.8, .066, .05], [.95, .058, .065], [1, .012, .03]], 2, [3, 16]);
   a.ridge(-1, .42, .775, [[0, .006, .01], [.1, .040, .03], [.7, .060, .05], [.93, .055, .065], [1, .012, .03]], 5, [3, 11]);
   a.tail([[.040, .84], [0, .845], [-.040, .84]], [[.150, 1.005], [.10, .985], [.05, .968], [0, .962], [-.05, .968], [-.10, .985], [-.150, 1.005]], [5, 14]);
@@ -117,7 +118,7 @@ G.idol = (k) => {
   a.eye(.028, .044, .165, .020); return a.geo();
 };
 G.parrot = (k) => {
-  const a = anatomy(PARROT.L, [[0, .020, .012, -.024], [.035, .038, .040, -.050], [.10, .064, .086, -.088], [.20, .082, .128, -.126], [.33, .087, .148, -.148], [.47, .080, .146, -.148], [.61, .061, .120, -.122], [.73, .040, .086, -.088], [.81, .027, .070, -.070], [.87, .015, .070, -.070]], k, { gill: .235, seg: [40, 20], nose: .04 });
+  const a = anatomy(PARROT.L, [[0, .027, .018, -.032], [.025, .042, .048, -.056], [.06, .054, .073, -.077], [.10, .066, .094, -.094], [.20, .082, .128, -.126], [.33, .087, .148, -.148], [.47, .080, .146, -.148], [.61, .061, .120, -.122], [.73, .040, .086, -.088], [.81, .027, .070, -.070], [.87, .015, .070, -.070]], k, { gill: .235, seg: [40, 20], nose: .04 });
   a.ridge(1, .25, .80, [[0, .008, .01], [.05, .045, .025], [.4, .056, .03], [.85, .062, .045], [.96, .054, .05], [1, .015, .02]], 2, [3, 20]);
   a.ridge(-1, .52, .80, [[0, .008, .01], [.12, .042, .025], [.8, .054, .045], [.95, .048, .05], [1, .012, .02]], 5, [3, 12]);
   a.tail([[.064, .845], [0, .855], [-.064, .845]], [[.128, 1.005], [.08, .985], [.03, .975], [-.03, .975], [-.08, .985], [-.128, 1.005]], [5, 12]);
@@ -126,7 +127,7 @@ G.parrot = (k) => {
   a.eye(.058, .055, .125, .0165); return a.geo();
 };
 G.anthias = (k) => {
-  const a = anatomy(ANTHIAS.L, [[0, .013, .002, -.022], [.04, .034, .038, -.052], [.12, .054, .088, -.090], [.24, .063, .122, -.120], [.38, .058, .122, -.120], [.52, .043, .098, -.096], [.64, .027, .062, -.062], [.73, .017, .042, -.042], [.80, .009, .040, -.040]], k, { gill: .225, to: .80, seg: [28, 16] });
+  const a = anatomy(ANTHIAS.L, [[0, .017, .008, -.030], [.03, .034, .042, -.054], [.07, .046, .072, -.076], [.12, .055, .094, -.094], [.24, .063, .122, -.120], [.38, .058, .122, -.120], [.52, .043, .098, -.096], [.64, .027, .062, -.062], [.73, .017, .042, -.042], [.80, .009, .040, -.040]], k, { gill: .225, to: .80, seg: [28, 16] });
   a.ridge(1, .22, .70, [[0, .01, .0], [.07, .055, .015], [.13, .110, .03], [.19, .052, .03], [.5, .050, .03], [.8, .076, .06], [.95, .060, .08], [1, .012, .04]], 2, [3, 16]);
   a.ridge(-1, .48, .69, [[0, .01, .01], [.2, .058, .03], [.6, .078, .06], [.9, .055, .07], [1, .012, .03]], 5, [3, 8]);
   a.tail([[.038, .775], [0, .785], [-.038, .775]], [[.150, 1.0], [.092, .925], [.045, .885], [0, .872], [-.045, .885], [-.092, .925], [-.150, 1.0]], [5, 12]);
@@ -237,12 +238,12 @@ const FS_HEAD = /*glsl*/`in vec3 P,N,M;in vec4 q;flat in vec4 t;
 float D,px,gl=.55,tl=.10;vec3 em=vec3(0),n;
 float line(float d,float w){float a=px/LEN;return 1.-smoothstep(w,w+max(a,w*.5),abs(d));}
 float edge(float d,float w){return smoothstep(-max(w,px/LEN),max(w,px/LEN),d);}
-// overlapping scales in rows, f per length; tilts the normal, returns the shade of each plate
+// overlapping scales in offset rows: a net of rhombs, f per length, each with a slightly darker rear edge; tilts the normal, returns the shade of each plate
 float scales(vec2 u,float f,float bump){
-  u*=f;u.x+=.5*mod(floor(u.y),2.);vec2 k=fract(u)-.5;float a=px/LEN*f,s=(1.-smoothstep(.08,.45,a)),e=length(k+vec2(.22,0.))*1.5;
-  n=nrm(N+s*bump*(vec3(0.,k.y,-k.x)+(h11(dot(floor(u),vec2(1.,57.)))-.5)*.5));return 1.+s*(.24*smoothstep(.95,.4,e)-.12);}
+  u*=f*vec2(.8,.64);vec2 d=vec2(u.x+u.y,u.x-u.y),k=fract(d);float a=px/LEN*f,s=1.-smoothstep(.08,.45,a);
+  n=nrm(N+s*bump*(vec3(0.,k.x-k.y,1.-k.x-k.y)*.7+(h11(dot(floor(d),vec2(1.,57.)))-.5)*.3));return 1.+s*(.04-.15*smoothstep(.70,1.,max(k.x,k.y)));}
 // fin rays: fine spokes with thin skin between
-float rays(float f){float a=smoothstep(.18,.55,fwidth(q.y)*f*.16);return mix(.72+.36*pow(sat(.5+.5*sin(q.y*f)),1.5),.9,a);}
+float rays(float f){f*=2.;float a=smoothstep(.18,.55,fwidth(q.y)*f*.16);return mix(.84+.14*pow(sat(.5+.5*sin(q.y*f)),1.5),.9,a);}
 `;
 const FS_MAIN = /*glsl*/`
 void main(){
@@ -329,7 +330,7 @@ const SKIN = {
     vec3 e=vec3(0);if(t.x<.5){c=mix(vec3(1.,.42,.20),vec3(1.,.24,.015),smoothstep(-.09,.05,y));c=mix(c,vec3(1.,.55,.05),smoothstep(.5,.8,s)*.4);
       float l=line(y+.012+.42*(s-.10),.0055)*smoothstep(.10,.13,s)*(1.-smoothstep(.24,.27,s));c=mix(c,vec3(.55,.20,.95),l*.9);}
     else if(t.x<1.5){c=mix(vec3(.80,.10,.34),vec3(.50,.035,.42),smoothstep(-.05,.10,y));c=mix(c,vec3(1.,.40,.10),.55*smoothstep(.16,.05,s));}
-    else{c=mix(vec3(.45,.95,.85),vec3(.04,.55,.62),smoothstep(-.06,.09,y));gMir=.16;}
+    else{c=mix(vec3(.58,.72,.98),vec3(.10,.27,.86),smoothstep(-.06,.09,y));gMir=.16;}
     if(id==0){float k=scales(vec2(s,y),50.,.17);c*=k;if(t.x>.5&&t.x<1.5)c=mix(c,vec3(1.,.55,.12),sat(k-1.05)*2.2);gl=.68;tl=.15;}
     else{c*=rays(id==1?70.:110.);tl=.75;gl=.3;if(t.x<1.5){c=mix(c,vec3(.75,.25,.95),smoothstep(.80,.96,q.w)*.65);if(id==3&&t.x>.5)c=mix(c,vec3(.55,.02,.25),smoothstep(.55,.75,q.w));}else c=mix(c,vec3(.55,.85,.85),.35);}
     c*=t.y;c.g*=t.z;`,
@@ -817,3 +818,4 @@ function dusk(ctx) {
     sw.commit(cam); fit(sw); focus[0] = A[0]; focus[1] = A[1]; focus[2] = A[2];
   } };
 }
+export { SARDINE, CLOWN, TANG, BUTTER, IDOL, PARROT, ANTHIAS, SHARK, LANTERN, SAILFISH, anatomy, veil, coat, G, SKIN, Troop }; // for crowd.js and the more-*.js modules

@@ -10,7 +10,8 @@ class Glass {
     /** head = first line; the film comes either from the video chip or, in tests, from an ordinary picture */
     static String frag(boolean chip) {
         return (chip ? "#extension GL_OES_EGL_image_external:require\n" : "") + "precision highp float;varying vec2 n;uniform " + (chip ? "samplerExternalOES" : "sampler2D") + " v;uniform sampler2D p;uniform mat3 H;uniform mat4 M;"
-            + "uniform vec4 L,F,T,G;uniform vec2 B;" // B = the little bar: how full, how visible; // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, height of its middle (radians), dot shown; G = middle of the picture, height between the eyes, size, step of the fitting
+            + "uniform vec4 L,F,T,G;uniform vec2 B;uniform float A;" // A = 1: the film shows the whole sphere (film/FORMAT.md), 0: the front half; B = the little bar: how full, how visible; // L = eye spacing, half screen (slopes), lens strength; F = brightness of film, menu, caption, share of the waiting time; T = menu's direction, eyes swapped, height of its middle (radians), dot shown; G = middle of the picture, height between the eyes, size, step of the fitting
+            + "vec2 atlas(vec3 d){vec3 a=abs(d);vec2 p;if(a.y>=max(a.x,a.z)){p=d.xz/a.y;p*=(4.-abs(p))/3.;float w=.125*(1.-p.y*p.y)-p.y+1.;p=vec2(1504.+412.*p.x,d.y>0.?540.-268.*w:548.+268.*w);}else if(d.z>=a.x){p=d.xy/d.z;p*=(4.-abs(p))/3.;p=544.+vec2(540.,-540.)*p;}else if(a.z>=a.x){p=vec2(-d.x,d.y)/a.z;p*=(4.-abs(p))/3.;p=vec2(960.+256.*p.x,1624.-532.*p.y);}else{p=vec2(-d.z,d.y)/a.x;p*=(4.-abs(p))/3.;float x=354.+350.*(p.x+.134*(1.-p.x*p.x));p=vec2(d.x>0.?x:1920.-x,1624.-532.*p.y);}return p/vec2(1920.,2160.);}" // the same as film/atlas.glsl
             + "float ln(float a){return smoothstep(.0065,.0035,abs(a));}float in2(float a,float b,float c){return step(b,a)*step(a,c);}"
             + "vec4 lay(vec2 t,float a){vec4 c=texture2D(p,t);return c*a;}"
             + "void main(){"
@@ -19,8 +20,8 @@ class Glass {
             + "vec2 q=vec2((k.x-s*L.x)*L.y,(k.y-G.x-s*G.y)*L.z);float r=dot(q,q);q*=1.+L.w*r*(1.+.35*r);float R=length(q);q/=G.z;"
             + "if(R>1.25){gl_FragColor=vec4(0.,0.,0.,1.);return;}"
             + "vec3 d=H*normalize(vec3(q,1.));float x=atan(d.x,d.z),y=asin(clamp(d.y,-1.,1.));"
-            + "float o=abs(e-T.y);vec2 u=vec2((clamp(x/3.14159265+.5,.0006,.9994)+o)*.5,clamp(y/3.14159265+.5,.0006,.9994));"
-            + "vec3 c=texture2D(v,(M*vec4(u,0.,1.)).xy).rgb*smoothstep(1.565,1.46,abs(x))*F.x;"
+            + "float o=abs(e-T.y);vec2 u=A>.5?atlas(d):vec2(0.);if(A>.5)u=vec2((clamp(u.x,.0006,.9994)+o)*.5,1.-u.y);else u=vec2((clamp(x/3.14159265+.5,.0006,.9994)+o)*.5,clamp(y/3.14159265+.5,.0006,.9994));"
+            + "vec3 c=texture2D(v,(M*vec4(u,0.,1.)).xy).rgb*(A>.5?1.:smoothstep(1.565,1.46,abs(x)))*F.x;"
             // the patterns of the fitting; in the first two each eye sees its own half
             + "float f=G.w,one=f>.5&&f<2.5?1.-e:1.,up=f>.5?.66:0.;vec3 tint=e<.5?vec3(1.,.85,.25):vec3(.35,.75,1.);"
             + "if(f>.5&&f<4.5){c=vec3(0.);vec2 j=abs(q);"

@@ -32,6 +32,8 @@ import { RawShaderMaterial, GLSL3, CustomBlending, NoBlending, AddEquation, OneF
   Mesh, Points, BufferGeometry, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferAttribute, DynamicDrawUsage, Sphere } from 'three';
 import { GLSL_WATER, V_MASK, createWater } from './water.js';
 import { GLSL_AIR, createAir } from '../peak/air.js';
+import { GLSL_SURF, createSurf } from '../surf/sea.js';
+import { GLSL_COAST, createCoast } from '../salmon/light.js';
 import { GLSL_PART, GLSL_SWIM } from './mesh.js';
 
 // drawing order: solid things near to far, then the water behind them, then see-through things
@@ -63,7 +65,7 @@ vec4 projV(vec3 v){return vec4(v,1);}
 #else
 vec3 toView(vec3 p){vec3 e=p-uC.xyz;return vec3(dot(e,uR.xyz)-uR.w,dot(e,uU.xyz),dot(e,uF.xyz));}
 // world point to clip space, same picture as the rest of the app plus a real depth: near .05 m, far 400 m, 24 bit
-#if DIVE==4
+#if DIVE>=4
 vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.0000067-.4000013,v.z);} // near .2 m, far 60 km
 #else
 vec4 projV(vec3 v){return vec4(v.x/uU.w+v.z*uP.x,v.y/uF.w,v.z*1.00025003-.1000125,v.z);}
@@ -123,7 +125,7 @@ export function createCtx({ rr, U, tN, dive = 0, seed = 1, quality = 1, params }
     empty() { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 0); g.boundingSphere = bound; return g; },
     mat({ vs, fs, blend = 'solid', uniforms = {}, side, swarm = false, defs = '', cast }) {
       const mix = blend == 'mix', add = blend == 'add', see = mix || add;
-      const peak = dive == 4, MED = peak ? GLSL_AIR : GLSL_WATER, sw = swarm ? GLSL_SWARM : '', make = (c) => {
+      const peak = dive >= 4, MED = dive == 7 ? GLSL_COAST : dive == 5 ? GLSL_SURF : peak ? GLSL_AIR : GLSL_WATER, sw = swarm ? GLSL_SWARM : '', make = (c) => {
       const head = '#define DIVE ' + dive + '\n#define CAST ' + c + '\n#define SUNLIT ' + (dive < 2 || peak ? 1 : 0) + '\n' + defs + '\n' + GLSL_BASE, med = c ? MED.replace('uniform vec4 W[20];', '') : MED;
       return new RawShaderMaterial({
         glslVersion: GLSL3, uniforms: { U, tN, ...ctx.water.uniforms, ...uniforms },
@@ -138,7 +140,7 @@ export function createCtx({ rr, U, tN, dive = 0, seed = 1, quality = 1, params }
     mesh(geo, mat, order = ORD.SOLID, points = false) { const o = fix(new (points ? Points : Mesh)(geo, mat), order); if (mat.userData.cast) ctx.water.caster(o); return o; },
     swarm: (o) => new Swarm(ctx, o)
   };
-  ctx.water = (dive == 4 ? createAir : createWater)(ctx, params);
+  ctx.water = (dive == 7 ? createCoast : dive == 5 ? createSurf : dive >= 4 ? createAir : createWater)(ctx, params);
   ctx.surf = ctx.water.surf;
   return ctx;
 }

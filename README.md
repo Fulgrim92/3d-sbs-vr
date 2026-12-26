@@ -1,11 +1,17 @@
 # Skywalk 3D
 
-A stereo 3D film for a phone in a lens headset: space, oceans and mountains, drawn entirely by code and filmed ahead of time, so the phone only has to play video.
+A stereo 3D film for a phone in a lens headset: space, oceans and mountains, drawn entirely by code and filmed ahead of time, so the phone only has to play video. Seventeen scenes, twenty-two minutes, all of them all the way round: turn as far as you like, look straight up or down.
+
+| | |
+|---|---|
+| Ocean | *The Wave* (a ride through the barrel, then the dive), *Coral Garden*, *Giants of the Blue*, *The Midnight Zone*, *Black Smokers*, *The Salmon Run* |
+| Mountain | *Roof of the World*, *The Descent* (on skis from the summit to the frozen lake) |
+| Space | *Above the Sky*, *Ocean World*, *The Moon*, *The Star*, *Ringed Giant*, *Inside the Rings*, *Emission Nebula*, *Spiral Galaxy*, *The Real Sky* |
 
 ## Install
 
 1. On the phone, open [Skywalk3D-three.apk](../../raw/main/Skywalk3D-three.apk) and install it (Android 8 or newer; allow installing from the browser).
-2. Open the app and press **Get the films**, best with Wi-Fi. It goes on by itself after an interruption, and finished scenes can be watched while the rest is loading.
+2. Open the app and press **Get the films** (after an update: **Get the new films**), best with Wi-Fi. It goes on by itself after an interruption, and finished scenes can be watched while the rest is loading.
 3. Press **Start**, put the phone into the headset, look ahead and hold still.
 
 The app reads the films from this repository without signing in, so the repository has to be public.
@@ -18,7 +24,7 @@ The app reads the films from this repository without signing in, so the reposito
 |---|---|
 | `src/` | the scenes: three.js for the plumbing, own GLSL for everything seen; `ocean/`, `peak/`, `ski/`, `surf/`, `salmon/` |
 | `film/` | the film camera, packing, checks, `publish.py` and `push.sh` (cut the films into checked pieces and put them on a branch) |
-| `films/index.json` | the list the app reads: scenes, their order, and the pieces of each film with checksums |
+| `films/list-2.json` | the list the app reads: scenes, their order, and the pieces of each film with checksums (`films/index.json`: the same for the app up to v15) |
 | `android/` | the player |
 | branches `films-*` | the films themselves; they hold no code |
 
