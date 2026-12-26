@@ -172,7 +172,7 @@ void main(){vec3 p=position,n=normal;q=part;op=iC.y;int id=partId(part);M=p;floa
   else if(id==1){float a=part.y*1.98-.99,r=part.x;p=bag(r,a);vec3 u=bag(min(r+.02,1.),a)-bag(max(r-.02,0.),a),v=bag(r,a+.02)-bag(r,a-.02);n=nrm(cross(u,v)+vec3(0,-1e-6,0));M=p;s=.24;}
   else if(id<4){float k=smoothstep(.29,.21,s)*smoothstep(0.,1.,op);p.x*=1.+.55*k*smoothstep(.0,.07,s);hinge(p,n,vec3(0,.012,ZH-.01),vec3(1,0,0),-.46*k);}
   // the wave of the body grows towards the tail, which trails in loose loops
-  float b=smoothstep(.24,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.075*b+.07*b*b)*sin(ph);p.y+=LEN*(.11*b*b*sin(s*7.-iC.x*.6)-.05*b*b);p.z+=LEN*.10*b*b*b;n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
+  float b=smoothstep(.24,1.,s),ph=s*9.-iC.x;p.x+=LEN*(.075*b+.07*b*b)*sin(ph);p.y+=LEN*(.11*b*b*sin(s*7.-iC.x+1.)-.05*b*b);p.z+=LEN*.10*b*b*b;n=nrm(vec3(n.x,n.y,n.z+n.x*.9*b*cos(ph)));P=toWorld(p);N=qrot(iB,n);gl_Position=proj(P);}`,
     fs: /*glsl*/`in vec3 P,N,M;in vec4 q;in float op;void main(){int id=partId(q);vec3 V=nrm(eyeP()-P),n=nrm(N),c,e=vec3(0);bool in1=dot(n,V)<0.;n=facing(n,V);float D=distance(P,uC.xyz),g=.62,tl=0.,px=pix(D);vec4 a=noid(M,30.,D),b=noid(M*vec3(1.,1.,.35),9.,D);
     c=mix(vec3(.040,.034,.040),vec3(.092,.074,.076),a.r*.6+b.g*.4);gRim=1.3;
     if(id==0){float y=q.y;c=mix(c,vec3(.20,.18,.18),smoothstep(.93,.985,y)*step(.27,q.x)*.6); // the pale groove along the back, small pale knobs of the side line
