@@ -21,7 +21,7 @@ float vOf(float e){float q=degrees(e)/50.;const float p=.8,s=.5163978;return .5+
 const PW = 1280, PH = 640, QX = 896, QY = 448, LAY = 3, O0 = -460, OW = 620, Q0 = 735, QW = 1225;
 export const T0 = 113.2;
 const F_AIR = PANO + /*glsl*/`
-uniform sampler2D tG;uniform vec4 A; // A = time, avalanche 0/1, mist 0/1, -
+uniform sampler2D tG;uniform vec4 A; // A = time, how much of the avalanche 0..1, of the mist 0..1, -
 in vec2 uv;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;layout(location=3) out vec4 o3;
 // metres right of the middle of the run, height over the snow, z
 vec3 place(vec3 P){float v=(P.z-${Q0}.)/${QW}.;vec4 a=texture(tG,vec2(.5,v));float o=P.x-a.g;return vec3(o,P.y-(a.b-.47*P.z)-texture(tG,vec2((o-(${O0}.))/${OW}.,v)).r,P.z);}
@@ -57,13 +57,13 @@ void main(){
         float f,g,s=cloud(P+L_SUN*3.5,1,f,g)*6.+cloud(P+L_SUN*11.,0,f,g)*11.+cloud(P+L_SUN*27.,0,f,g)*20.;
         // light that has been scattered many times goes on deeper than the direct beam; hollows between the billows are open to less of the sky
         vec3 sun=sunAt(P)*valley(P)*(ph*(exp(-s*.75)+.24*exp(-s*.16))),amb=(ambient(vec3(0,1,0))*(.30+.70*up)+ambient(vec3(0,-1,0))*.35)*.3183*exp(-q*1.2);
-        float a=1.-exp(-q*ds);vec3 C=haze(vec3(.90,.93,.96)*(sun*.62+amb*.95),P);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;if(S[2].a<.02||S[1].a<.02)break;}
+        float a=1.-exp(-q*ds*A.y);vec3 C=haze(vec3(.90,.93,.96)*(sun*.62+amb*.95),P);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;if(S[2].a<.02||S[1].a<.02)break;}
       t+=ds;}
   }
   if(A.z>0.){
     float ph=.14+.22*pow(sat(c*.5+.5),3.)+.55*pow(sat(c),8.)+.7*pow(sat(c),40.),t=.8;const int N=15;
     for(int i=0;i<N;i++){if(t>=tg)break;float t1=min(.8*pow(230.,float(i+1)/float(N)),tg),ds=t1-t;t=mix(t,t1,j);vec3 P=E+d*t;float y=height(P);if(y<-1.5&&t>4.||y>70.)break;float q=mist(P);
-      if(q>1e-5){int L=t<14.?0:t<45.?1:2;vec3 C=haze(sunAt(P)*valley(P)*shadow(P)*ph+ambient(vec3(0,1,0))*.24,P);float a=1.-exp(-q*ds);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;}
+      if(q>1e-5){int L=t<14.?0:t<45.?1:2;vec3 C=haze(sunAt(P)*valley(P)*shadow(P)*ph+ambient(vec3(0,1,0))*.24,P);float a=1.-exp(-q*ds*A.z);S[L].rgb+=S[L].a*a*C;Z[L]+=S[L].a*a*t;S[L].a*=1.-a;}
       t=t1;}
   }
   for(int i=0;i<3;i++){float a=1.-S[i].a;Z[i]=a>.0005?Z[i]/max(dot(vec3(a),vec3(.3333)),1e-4):(i==0?10.:i==1?30.:120.);Z[i]=min(Z[i],max(tg*.90,.5));}
@@ -97,6 +97,7 @@ export function create(ctx) {
   const crack = ctx.mesh(ctx.empty(), ctx.mat({ vs: V_CRACK, fs: F_CRACK, side: 'both', uniforms: { uT } }), ORD.SOLID + 1);
   jobs.push(() => { const R = rng(12), p = [], n = [], q = [], I = [], m = 260; for (let i = 0; i <= m; i++) { const z = 1235 + 150 * i / m, o = -371 + 9 * vn(z * .06, 1, 2) + 3.5 * vn(z * .31, 4, 2) + 1.2 * (R() - .5) + 26 * sm(1262, 1235, z) + 26 * sm(1358, 1385, z), x = mid(z) + o, y = ground(x, z), h = 2.1 * sm(1235, 1250, z) * sm(1385, 1368, z); p.push(x, y - .3, z, x - .9, y + h, z); n.push(.95, -.2, .1, .95, -.2, .1); q.push(Math.abs(z - 1306), 0, 0, 0, Math.abs(z - 1306), 1, 0, 0); if (i < m) { const v = i * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); } } crack.geometry = geo({ position: [p, 3], normal: [n, 3], part: [q, 4] }, I, crack.geometry); });
   show.visible = false; let was = -1;
-  return { objects: [show, crack], jobs, update(dt, t, c) { const a = ctx.water.age, z = c[2]; uT.value = a; crack.visible = a > T0 - 1 && a < 134; A.value[0] = a; A.value[1] = a > T0 && a < 146 ? 1 : 0; A.value[2] = (z > 690 && z < 1235) || a > 131 ? 1 : 0; show.visible = !!T && A.value[1] + A.value[2] > 0;
+  return { objects: [show, crack], jobs, update(dt, t, c) { const a = ctx.water.age, z = c[2]; uT.value = a; crack.visible = a > T0 - 1 && a < 134; A.value[0] = a; A.value[1] = a > T0 ? 1 - sm(136, 148, a) : 0; A.value[2] = Math.max(sm(690, 720, z) * sm(1310, 1225, z), sm(131, 135, a)); // both come and go softly
+    show.visible = !!T && A.value[1] + A.value[2] > 0;
     if (!show.visible || globalThis.FILM && FILM.dry > 3 || was === a) return; was = a; E.set([c[0], c[1], c[2], t, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 3, 2 / PW, 2 / PH, 0, 0, 0, 0]); const R = A.value[1] ? T : T2; B.draw(P, R[0]); for (let i = 0; i < 4; i++) { v['t' + i].value = R[0].textures[i]; u['t' + i].value = R[1].textures[i]; } B.draw(M, R[1]); } };
 }

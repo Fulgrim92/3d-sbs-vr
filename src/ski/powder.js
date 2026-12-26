@@ -44,13 +44,13 @@ void main(){
   // a square of 150 m that goes with him; the streaks run with the wind
   life=2.6;float q=uTime/life+h.x,k=floor(q);age=(q-k)*life;h=h31(iS.x*17.3+k*3.7+1.);vec2 b2=vec2(150.),p2=h.xy*b2+vec2(W[10].x,W[10].y)*age*6.5;p2=G.xz+(fract((p2-G.xz)/b2)-.5)*b2;
   float hi=max(1.-smoothstep(330.,540.,p2.y),.7*smoothstep(1600.,1625.,p2.y));P=vec3(p2.x,land(p2)+.10,p2.y);r=.30+.35*h.z;st=5.;
-  al=hi*.20*smoothstep(0.,.7,age)*smoothstep(life,1.5,age)*smoothstep(.40,.62,noi(vec3(p2*.012-W[10].xy*uTime*.09,.8),0.).r)*smoothstep(75.,55.,length(p2-G.xz));ax=vec2(W[10].x,W[10].y)*6.;
+  al=hi*.20*smoothstep(0.,.7,age)*smoothstep(life,1.5,age)*smoothstep(.40,.62,noi(vec3(p2*.012-W[10].xy*uTime*.09,.8),0.).r)*smoothstep(75.,55.,length(p2-G.xz))*max(smoothstep(50.,45.,G.w),smoothstep(126.,130.,G.w));ax=vec2(W[10].x,W[10].y)*6.;
 #elif RIDGE==1
   // a gust runs along the crest; the veil starts at the crest, dives into the lee and thins out
   life=3.4+1.6*h.y;float q=uTime/life+h.x,k=floor(q);age=(q-k)*life;h=h31(iS.x*17.3+k*3.7+1.);vec3 w=vec3(W[10].x,0,W[10].y)*(5.+3.5*h.z);
   float gu=.35+.65*smoothstep(.35,.7,noi(vec3(iR.xz*.006-W[10].xy*uTime*.05,.4),0.).r);
   P=iR.xyz+vec3(0,.1+.3*h.y,2.*(h.x-.5)*2.)+w*age;float g=land(P.xz);P.y=mix(P.y,max(P.y-age*age*.35,g+.5),.85)+age*.25;r=.7+age*(.75+.5*h.y);st=2.6;
-  al=iR.w*gu*.17*smoothstep(0.,.35,age)*smoothstep(life,life*.35,age);if(abs(P.z-uC.z-60.)>230.||abs(P.x-uC.x)>140.)al=0.;ax=w.xz;
+  al=iR.w*gu*.17*smoothstep(0.,.35,age)*smoothstep(life,life*.35,age)*smoothstep(131.,125.,G.w)*max(smoothstep(54.5,51.,G.w),smoothstep(67.5,71.,G.w));if(abs(P.z-uC.z-60.)>230.||abs(P.x-uC.x)>140.)al=0.;ax=w.xz;
 #else
   float n=iS.y,t=G.w;life=5.2;float q=t/life-n,k=floor(q);age=(q-k)*life;float b=t-age;h=h31(iS.x*17.3+k*3.7+1.);vec3 h2=h31(iS.x*5.1+k*9.1+40.);
   vec4 a=way(b),v=way2(b);float T=a.w,out1=T>0.?-1.:1.,str=sat(abs(T)*1.15)*v.z;if(b<0.)str=0.;vec2 f=normalize(v.xy+vec2(0,.01)),sd1=vec2(f.y,-f.x);
@@ -58,7 +58,7 @@ void main(){
   float side=h.x<.82?out1:-out1,sp=length(v.xy);float on=step(.80,fract(h.x*7.13)),fo=f.y*0.+h2.z*1.0;vec3 u0=vec3(sd1*side*(1.2+4.6*h.y*str+5.*h.y*v.w)+f*sp*mix(.12+.34*h2.x,.88,on),1.).xzy;u0.y=.5+3.4*str*h.z*(.5+.5*h2.y)+v.w*4.;
   float e=(1.-exp(-2.3*age))/2.3;P=a.xyz+vec3(sd1.x*side*.25+f.x*fo,.05,sd1.y*side*.25+f.y*fo)+u0*e+vec3(W[10].x,.0,W[10].y)*1.5*max(age-.4,0.)*smoothstep(0.,2.5,age);
   P.y-=.16*max(age-.5,0.)*(1.+.5*h.z);float g=land(P.xz);r=.16+.62*e*(1.+1.3*str*h2.z)+.13*age;P.y=max(P.y,g+r*.45);life=mix(life,1.1,on);
-  al=(.06+.94*str)*v.z*smoothstep(0.,.08,age)*pow(max(1.-age/life,0.),1.3)*mix(1.,.42,smoothstep(.2,1.8,age))+v.w*.8*smoothstep(life,1.,age);r*=1.+.6*v.w;
+  al=(.06+.94*str)*v.z*smoothstep(0.,.08,age)*pow(max(1.-age/life,0.),1.3)*mix(1.,.42,smoothstep(.2,1.8,age))+v.w*.8*smoothstep(life,1.,age);r*=1.+.6*v.w;al*=smoothstep(142.,138.,t);
 #endif
   vec3 e0=P-eyeP();float D=length(e0);if(al<=.004||out0(e0,r*(st>1.?3.:1.3))){gl_Position=vec4(2,2,2,1);u=vec2(0);c=vec4(0);sd=am=vec3(0);l2=vec2(0);hy=0.;return;}
   #if RIDGE==2
@@ -136,7 +136,7 @@ const V_SHAFT = /*glsl*/`out vec3 P;out vec2 q;out float r;void main(){
 const F_SHAFT = /*glsl*/`uniform vec4 G;in vec3 P;in vec2 q;in float r;
 void main(){vec3 d=normalize(P-eyeP());float c=dot(d,L_SUN);vec3 s=vec3(dot(vec4(P,1),W[17]),dot(vec4(P,1),W[18]),dot(vec4(P,1),W[19]))*.5+.5;s.z-=.0007;
   float l=textureLod(tSf,s,0.),k=smoothstep(835.,900.,P.z)*smoothstep(1500.,1440.,P.z),h=P.y-land(P.xz),n=noi(vec3(P.x*.022,P.y*.03+uTime*.01,P.z*.022),0.).r;
-  l*=valley(P)*k*smoothstep(26.,6.,h)*(.35+1.3*n)*smoothstep(1.,.55,abs(q.x))*smoothstep(1.,.5,abs(q.y));
+  l*=valley(P)*k*smoothstep(26.,6.,h)*(.35+1.3*n)*smoothstep(1.,.55,abs(q.x))*smoothstep(1.,.5,abs(q.y))*smoothstep(72.,75.,G.w)*smoothstep(118.5,110.,G.w);
   o=vec4(sunAt(P)*l*(.0035+.030*pow(max(c,0.),10.))*sqrt(r)*.30,0);}`;
 
 export function createPowder(ctx, land, un) {
@@ -169,6 +169,6 @@ export function createPowder(ctx, land, un) {
   jobs.push(() => { // the crest of the rim on the right: the highest place within 100 m, every 2 m
     const R = []; for (let z = 20; z < 1560; z += 2) { let h = -1e9, x = 0; for (let o = 14; o < 100; o += .75) { const y = ground(mid(z) + o, z); if (y > h) { h = y; x = o; } } const lee = h - ground(mid(z) + x - 12, z); if (lee < 2.2) continue; for (let k = 0; k < 9; k++) R.push(mid(z) + x + 1, h, z, Math.min(1, (lee - 1.6) / 5)); }
     veil.geometry = quad(R.length / 4, { iR: new Float32Array(R) }, 4); });
-  const T = { puff: [8, 142], sluff: [17, 132], shaft: [72, 116], ice: [54.5, 67.5] };
-  return { objects, jobs, update(t) { const on = (a) => t > a[0] && t < a[1]; puff.visible = grain.visible = on(T.puff); sluff.visible = on(T.sluff); shaft.visible = on(T.shaft); veil.visible = t < 130 && !on(T.ice); drift.visible = (t < 50 || t > 126); dust.visible = !on(T.ice); } };
+  const T = { puff: [8, 142], sluff: [17, 132], shaft: [72, 118.5], ice: [54.5, 67.5] };
+  return { objects, jobs, update(t) { const on = (a) => t > a[0] && t < a[1]; puff.visible = grain.visible = on(T.puff); sluff.visible = on(T.sluff); shaft.visible = on(T.shaft); veil.visible = t < 131 && !on(T.ice); drift.visible = (t < 50 || t > 126); dust.visible = !on(T.ice); } };
 }
