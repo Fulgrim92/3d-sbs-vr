@@ -59,7 +59,10 @@ void main(){
   if(mist){float q=t/life;P=iA.xyz+vec3((h.x-.5)*2.5,.2+2.6*sqrt(q)*(.6+.8*h.y),-t*(.42+.3*h.z))+wind(iA.xyz)*t*.25;s=(.75+1.9*q)*(.7+.6*h.y);a=.115*iA.w*smoothstep(0.,.15,q)*sq(1.-q)*(1.4-.4*q);}
   else{v=vec3((h.x-.5)*1.6,iB.w<-.5?1.6+3.*h.y*h.y:.2*h.y,-(.5+1.6*h.z));P=iA.xyz+vec3((h.y-.5)*.5,0,0)+v*t-vec3(0,4.905*t*t,0);if(P.y<1.05)return;s=.006+.012*h.z*h.z;a=.8*iA.w;}
   float D=distance(P,eyeP());if(D<.4)return;float px=pix(D);if(s<px*.75){a*=sq(s/(px*.75));s=px*.75;}if(wetOf(P)>.5)return;
-  vec3 d=normalize(P-eyeP());float cs=dot(d,L_SUN),sh=shadow(P);vec3 L=ambient(vec3(0,1,0))*open(P)*.30+W[14].rgb*sh*(.06+.30*hgP(cs,.62))*(mist?1.:1.8);
+  vec3 d=normalize(P-eyeP());float cs=dot(d,L_SUN),sh=shadow(P);
+  // a puff is metres wide: its light is the mean of twelve places in it, so that it does not blink as a whole when its middle leaves the shade of a branch
+  if(mist){float k=smoothstep(88.2,91.,AGE)*smoothstep(128.9,126.,AGE);if(k>0.){float m=0.;for(int i=0;i<12;i++){float z=(float(i)+.5)/6.-1.,w=float(i)*2.39996,q=sqrt(1.-z*z);m+=shadow(P+vec3(cos(w)*q,z,sin(w)*q)*s*(.35+.4*fract(float(i)*.618)));}sh=mix(sh,m/12.,k);}}
+  vec3 L=ambient(vec3(0,1,0))*open(P)*.30+W[14].rgb*sh*(.06+.30*hgP(cs,.62))*(mist?1.:1.8);
   if(mist){float an=acos(clamp(-cs,-1.,1.))*57.2958;vec3 r=(an-vec3(42.2,41.4,40.6))/vec3(.75,.7,.8),r2=(an-vec3(50.6,51.8,53.2))/1.1;L+=W[14].rgb*sh*.20*(exp(-r*r)+.28*exp(-r2*r2)+.10*step(an,40.8)*vec3(1));}
   c=vec4(haze(L,P),a*smoothstep(.4,2.5,D));f=vec4(mist?1.:0.,h.x*7.+iB.z,h.z*6.28,0);vec3 X=normalize(vec3(d.z,1e-4,-d.x)),Y=cross(d,X);
   if(!mist){X=normalize(cross(v-vec3(0,9.81*t,0),d)+1e-4);Y=cross(d,X)*2.6;}gl_Position=proj(P+(X*u.x+Y*u.y)*s);
