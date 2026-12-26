@@ -25,6 +25,7 @@ import java.util.Locale;
 public class FilmActivity extends Activity implements SensorEventListener, TextToSpeech.OnInitListener, Runnable {
     private GLSurfaceView view;
     private Show show;
+    private Films films;
     private SensorManager sm;
     private final float[] q = new float[9], g = new float[3];
     private final Eye eye = new Eye();
@@ -46,7 +47,7 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
         if (Build.VERSION.SDK_INT >= 28) w.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(w);
         sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        show = new Show(this, new Films(this), getSharedPreferences("film", 0), screenMm());
+        show = new Show(this, films = new Films(this, getIntent().getBooleanExtra("net", false)), getSharedPreferences("film", 0), screenMm());
         view = new GLSurfaceView(this);
         view.setEGLContextClientVersion(2);
         view.setEGLConfigChooser(8, 8, 8, 0, 0, 0);
@@ -79,6 +80,7 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
     @Override
     protected void onDestroy() {
         if (voice != null) { try { voice.shutdown(); } catch (RuntimeException e) { } voice = null; }
+        films.close();
         super.onDestroy();
     }
 

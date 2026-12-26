@@ -48,7 +48,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private final float[] M = new float[16];
 
     private volatile boolean whole, fits; // the film shows the whole sphere; it is the one that the list means
-    private int prog, film, page, uH, uM, uL, uF, uT, uG, uB, uA;
+    private int prog, film, page, uH, uM, uL, uF, uT, uG, uB, uA, uW;
     private FloatBuffer tri;
     private SurfaceTexture tex;
     private Surface surface;
@@ -62,6 +62,10 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private float capFor;
     private boolean worn; // the phone sits in the headset and the head is still: the film may begin
     private float still, yaw0, pitch0;
+    private Stock stock; // the film comes from the net: how much of it is there; null = it lies on the phone
+    private boolean full; // enough of it is there
+    private float lack, calm; // seconds it has been waited for; brightness of the waiting picture
+    private boolean asked1; // the next film has been announced
     private int said, nameId = -1;
     private float nameT;
 
@@ -91,7 +95,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glGetProgramiv(prog, GLES20.GL_LINK_STATUS, ok, 0);
         if (ok[0] == 0) fail("graphics: " + GLES20.glGetProgramInfoLog(prog));
         GLES20.glUseProgram(prog);
-        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G"); uB = at("B"); uA = at("A");
+        uH = at("H"); uM = at("M"); uL = at("L"); uF = at("F"); uT = at("T"); uG = at("G"); uB = at("B"); uA = at("A"); uW = at("W");
         GLES20.glUniform1i(at("v"), 0);
         GLES20.glUniform1i(at("p"), 1);
         tri = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -137,7 +141,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
     private void load(int k, int ms) {
         drop();
         if (worn) { menuYaw -= eye.yaw; eye.centre(); } // the next scene begins wherever he is looking
-        cur = k; ready = over = broken = false; playing = false; first = true; gone = 0; want = -1; said = 0; nameId = -1; nameT = 0;
+        cur = k; ready = over = broken = false; playing = false; first = true; gone = 0; want = -1; said = 0; nameId = -1; nameT = 0; stock = null; full = asked1 = false; lack = 0;
         p.edit().putInt("scene", k).putInt("at", ms).apply();
         tex = new SurfaceTexture(film);
         surface = new Surface(tex);
@@ -148,23 +152,26 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         try {
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
             films.open(k, mp);
+            stock = films.stock(k);
+            if (ms > 0 && stock != null) stock.go(ms / 1000f);
             mp.setSurface(surface);
             mp.setVolume(0, 0);
             mp.prepareAsync();
         } catch (Exception e) { broken = true; films.lost(k); fail("Scene " + (k + 1) + " could not be opened (" + e.getMessage() + ")"); }
     }
     private void drop() {
+        films.rest();
         if (mp != null) { try { mp.release(); } catch (Exception e) { } mp = null; }
         if (surface != null) { surface.release(); surface = null; }
         if (tex != null) { tex.release(); tex = null; }
     }
     /** the app goes to the background; the drawing thread stands still */
     void rest() {
-        try { if (mp != null && ready) p.edit().putInt("scene", cur).putInt("at", over ? 0 : mp.getCurrentPosition()).apply(); } catch (Exception e) { }
+        try { if (mp != null && ready && !first) p.edit().putInt("scene", cur).putInt("at", over ? 0 : mp.getCurrentPosition()).apply(); } catch (Exception e) { }
         drop();
     }
     /** which kind of film this is, the film itself tells: 16:9 = the whole sphere (film/FORMAT.md), flatter = the front half, as in the first editions. The list may already be newer than the film */
-    @Override public void onPrepared(MediaPlayer m) { if (m != mp) return; int w = m.getVideoWidth(), h = m.getVideoHeight(); JSONObject o = films.info[cur]; boolean s = o != null && o.optInt("view") == 360; whole = w > 0 && h > 0 ? h * 16 >= w * 9 : s; fits = whole == s; ready = true; }
+    @Override public void onPrepared(MediaPlayer m) { if (m != mp) return; int w = m.getVideoWidth(), h = m.getVideoHeight(); JSONObject o = films.info[cur]; boolean s = o != null && o.optInt("view") == 360; whole = w > 0 && h > 0 ? h * 16 >= w * 9 : s; fits = whole == s; ready = true; int at = p.getInt("at", 0); if (stock != null && at > 0) stock.go(at / 1000f); }
     @Override public void onCompletion(MediaPlayer m) { if (m == mp) over = true; }
     @Override public boolean onError(MediaPlayer m, int w, int x) { if (m == mp) { fail("Scene " + (cur + 1) + " could not be played (" + w + ", " + x + ")"); broken = true; } return true; }
 
@@ -223,14 +230,15 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
             yaw0 = eye.yaw; pitch0 = eye.pitch;
             if (still > 2.5f) { worn = true; eye.centre(); }
         }
-        if (fit.step == 0 && worn && playing && light >= 1 && want < 0 && !p.getBoolean("fitted", false)) act(ALL);
+        if (fit.step == 0 && worn && (playing && light >= 1 || lack > .6f) && want < 0 && !p.getBoolean("fitted", false)) act(ALL);
+        load(dt);
         if (fit.turn(eye.yaw, eye.pitch, dt, glass)) step();
         if (fit.step == Fit.CHECK && fit.t > 40) act(KEEP);
-        boolean stop = hold || fit.busy();
+        boolean stop = hold || fit.busy() && light >= 1 || stock != null && !full; // during the fitting the film still comes up, then stands
         int ms = 0, len = 0;
         if (mp != null && ready && !broken && worn) try {
-            if (first) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; if (words) title(); else capFor = 0; } else capFor = 0; }
-            if (playing == stop && !over) { if (stop) mp.pause(); else mp.start(); playing = !stop; }
+            if (first && (stock == null || full)) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; if (words) title(); else capFor = 0; } else capFor = 0; }
+            if (!first && playing == stop && !over) { if (stop) mp.pause(); else mp.start(); playing = !stop; }
             ms = mp.getCurrentPosition(); len = mp.getDuration();
         } catch (IllegalStateException e) { broken = true; }
         if (broken && want < 0) { gone += dt; if (gone > 2) { int n = films.next(cur, 1); if (n >= 0 && n != cur) want = n; else { a.finish(); return; } } }
@@ -238,7 +246,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         // through the dark from scene to scene
         boolean dark = want >= 0 || !ready || broken || first;
         light = dark ? Math.max(0, light - dt / 1.1f) : Math.min(1, light + dt / 1.6f);
-        if (mp != null && ready && !broken) try { float v = mute || stop ? 0 : light * light; mp.setVolume(v, v); } catch (IllegalStateException e) { }
+        if (mp != null && ready && !broken) try { float v = mute || stop || fit.busy() ? 0 : light * light; mp.setVolume(v, v); } catch (IllegalStateException e) { }
         if (want >= 0 && light <= 0) { int k = want; load(k, 0); }
         if (tex != null && ready) try { tex.updateTexImage(); tex.getTransformMatrix(M); } catch (RuntimeException e) { }
 
@@ -254,8 +262,28 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         GLES20.glUniform4f(uT, menuYaw, swap ? 1 : 0, Glass.MIDST + lift, fit.busy() ? .85f : sheen);
         GLES20.glUniform4f(uG, glass.middle, glass.tilt, glass.zoom, fit.busy() ? fit.step : 0);
         GLES20.glUniform1f(uA, whole ? 1 : 0);
-        GLES20.glUniform2f(uB, arm > .12f && !menu ? Math.min(1, (arm - .12f) / .83f) : 0, Math.min(1, Math.max(0, arm - .12f) * 9));
+        GLES20.glUniform1f(uW, calm);
+        if (arm <= .12f && !menu && !fit.busy() && lack > .6f) GLES20.glUniform2f(uB, share, Math.min(1, (lack - .6f) * 2)); // the same little bar shows how the loading gets on
+        else GLES20.glUniform2f(uB, arm > .12f && !menu ? Math.min(1, (arm - .12f) / .83f) : 0, Math.min(1, Math.max(0, arm - .12f) * 9));
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
+    }
+
+    private float share;
+    /** a film from the net: is enough of it there? */
+    private void load(float dt) {
+        if (stock != null && !broken) {
+            float s = stock.share();
+            if (!full) { if (s >= 1) { full = true; share = 1; } else share = lack == 0 ? s : Math.max(share, s); }
+            else if (playing && !over && stock.low()) { full = false; share = 0; }
+            if (films.refused()) { broken = true; fail("The films cannot be loaded: the server does not give them"); }
+            if (full && playing && !asked1) { asked1 = true; films.then(films.next(cur, 1)); }
+        }
+        lack = stock != null && !full && !broken && want < 0 ? lack + dt : 0;
+        calm = Math.max(0, Math.min(1, calm + (lack > .6f && first ? dt / 1.2f : -dt / .8f)));
+        if (lack > .6f && worn && fit.step == 0) {
+            if (films.trouble()) say("No connection", "", "It goes on by itself", 1);
+            else if (first && lack < 9 && stock.secs() > 8) say("Loading", "", "Look down to fit the picture to your eyes", 1);
+        }
     }
 
     // ---- words

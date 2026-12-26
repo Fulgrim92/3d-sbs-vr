@@ -23,12 +23,15 @@ class Films {
     private final boolean[] in = new boolean[N];
     private final String[] out = new String[N];
     private final java.io.File[] got = new java.io.File[N]; // fetched by the app itself
-    boolean older; // the last list is from the time before the films that show everything around
+    private final boolean net; // what is not on the phone may come from the net while it is watched
+    private Flow flow;
+    private final Flow.Reel[] reel = new Flow.Reel[N];
+    private boolean dead; // the server does not give them
     private final Context c;
     private final SharedPreferences p;
 
-    Films(Context c) {
-        this.c = c;
+    Films(Context c, boolean net) {
+        this.c = c; this.net = net;
         p = c.getSharedPreferences("films", 0);
         int m = 0;
         java.io.File list = list(c), dir = dir(c);
@@ -40,7 +43,6 @@ class Films {
             JSONArray a = s.startsWith("{") ? new JSONObject(s).getJSONArray("films") : new JSONArray(s);
             for (int k = 0; k < a.length(); k++) info[order[m++] = a.getJSONObject(k).getInt("stop")] = a.getJSONObject(k);
         } catch (Exception e) { }
-        older = !list.exists() || m == 0 || info[order[0]].optInt("view") != 360;
         for (int k = 0; k < N && m < N; k++) if (info[k] == null) order[m++] = k;
         java.io.File[] all = dir.listFiles(); // an older version will do until the new one is there
         if (all != null) for (java.io.File f : all) for (int k = 0; k < N; k++) if (got[k] == null && f.getName().endsWith(".mp4") && f.getName().startsWith(Fetch.start(k))) got[k] = f;
@@ -54,8 +56,46 @@ class Films {
     static java.io.File dir(Context c) { java.io.File f = c.getExternalFilesDir("films"); return f != null ? f : new java.io.File(c.getFilesDir(), "films"); }
     static java.io.File list(Context c) { return new java.io.File(c.getFilesDir(), "index.json"); }
     private static String name(int k) { return "films/skywalk-" + (k < 9 ? "0" : "") + (k + 1) + ".mp4"; }
-    boolean has(int k) { return got[k] != null || in[k] || out[k] != null; }
+    boolean has(int k) { return here(k) || far(k); }
+    private boolean here(int k) { return got[k] != null || in[k] || out[k] != null; }
+    /** it can come from the net */
+    private boolean far(int k) { return net && !dead && info[k] != null && info[k].has("parts"); }
+    /** the newest edition lies on the phone */
+    private boolean kept(int k) { return got[k] != null && info[k] != null && info[k].has("v") && got[k].equals(Fetch.file(dir(c), info[k])); }
     int count() { int n = 0; for (int k = 0; k < N; k++) if (has(k)) n++; return n; }
+    /** scenes on the list that are not on the phone in their newest edition */
+    int missing() { int n = 0; for (int k = 0; k < N; k++) if (info[k] != null && info[k].has("parts") && !kept(k)) n++; return n; }
+    long bytes() { long s = 0; for (int k = 0; k < N; k++) if (info[k] != null) s += info[k].optLong("size"); return s; }
+    /** what the films that the app has fetched take up */
+    static long space(Context c) { long s = 0; java.io.File[] a = dir(c).listFiles(); if (a != null) for (java.io.File f : a) if (f.getName().startsWith("skywalk-")) s += f.length(); return s; }
+    static void clear(Context c) { java.io.File[] a = dir(c).listFiles(); if (a != null) for (java.io.File f : a) if (f.getName().startsWith("skywalk-")) f.delete(); }
+
+    // ---- from the net
+    private static class Source extends android.media.MediaDataSource {
+        private final Flow.Reel r;
+        Source(Flow.Reel r) { this.r = r; }
+        @Override public int readAt(long at, byte[] b, int off, int n) throws IOException { return r.read(at, b, off, n); }
+        @Override public long getSize() { return r.size; }
+        @Override public void close() { }
+    }
+    private Flow.Reel reel(int k) throws Exception {
+        if (flow == null) {
+            java.io.File d = c.getExternalCacheDir(); if (d == null) d = c.getCacheDir();
+            java.io.File f = new java.io.File(d, "flow.bin");
+            flow = new Flow(Fetch.HOME, f, (int) Math.max(40, Math.min(150, (d.getUsableSpace() + f.length() - 200000000L) / Flow.B)));
+        }
+        if (reel[k] == null) reel[k] = new Flow.Reel(flow, info[k]);
+        return reel[k];
+    }
+    /** how much of a film that is being fetched while it is watched is there; null = it lies on the phone */
+    Stock stock(int k) { return kept(k) || !far(k) ? null : reel[k]; }
+    /** this one comes next */
+    void then(int k) { try { if (flow != null && k >= 0) flow.then(kept(k) || !far(k) ? null : reel(k)); } catch (Exception e) { } }
+    boolean refused() { if (flow != null && flow.refused) dead = true; return dead; }
+    boolean trouble() { return flow != null && flow.trouble > 3; }
+    /** the player may be waiting for bytes; it is let go before it is closed */
+    void rest() { if (flow != null) flow.rest(); }
+    void close() { if (flow != null) flow.close(); flow = null; }
     String title(int k) { return info[k] == null ? "Scene " + (k + 1) : info[k].optString("title"); }
     /** the next scene with a film, going d = 1 or -1; -1 when there is none */
     int next(int k, int d) { int at = 0; while (at < N - 1 && order[at] != k) at++; for (int i = 1; i <= N; i++) { int n = order[((at + d * i) % N + N) % N]; if (has(n)) return n; } return -1; }
@@ -67,8 +107,9 @@ class Films {
         return -1;
     }
 
-    void open(int k, MediaPlayer m) throws IOException {
-        if (got[k] != null) try (java.io.FileInputStream f = new java.io.FileInputStream(got[k])) { m.setDataSource(f.getFD()); }
+    void open(int k, MediaPlayer m) throws Exception {
+        if (!kept(k) && far(k)) { Flow.Reel r = reel(k); flow.play(r); m.setDataSource(new Source(r)); }
+        else if (got[k] != null) try (java.io.FileInputStream f = new java.io.FileInputStream(got[k])) { m.setDataSource(f.getFD()); }
         else if (in[k]) try (AssetFileDescriptor f = c.getAssets().openFd(name(k))) { m.setDataSource(f.getFileDescriptor(), f.getStartOffset(), f.getLength()); }
         else m.setDataSource(c, Uri.parse(out[k]));
     }
