@@ -25,6 +25,7 @@ class Fetch implements Runnable {
     volatile long done, total; // bytes, of everything on the list
     volatile boolean stop;
     int pause = 3000; // before the first new try
+    boolean only; // only the list
 
     Fetch(String home, File dir, File list) { this.home = home; this.dir = dir; this.list = list; }
 
@@ -55,6 +56,7 @@ class Fetch implements Runnable {
         try (FileOutputStream o = new FileOutputStream(t)) { o.write(b); }
         if (!t.renameTo(list)) throw new IOException("list");
         dir.mkdirs();
+        if (only) { state = DONE; return; }
         long sum = 0, have = 0;
         for (int i = 0; i < a.length(); i++) { JSONObject f = a.getJSONObject(i); long s = f.optLong("size"); sum += s; File x = file(dir, f), p = part(x); have += x.exists() ? s : p.exists() ? Math.min(s, p.length()) : 0; }
         total = sum; done = have;
