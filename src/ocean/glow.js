@@ -574,7 +574,7 @@ export function create(ctx, only) {
   const dice = new Float64Array([ctx.seed * 7349 + ctx.dive * 131 + 5]), luck = () => (dice[0] = dice[0] * 16807 % 2147483647) / 2147483647; keep(T, dice);
 
   // ---- alarms. Looking at an animal for a moment startles it; its flash sets off neighbours one after another, like a rumour
-  const MAXB = 40, BP = new Float32Array(MAXB * 4), gaze = new Float32Array(MAXB), born = new Float32Array(MAXB).fill(-1e3), due = new Float32Array(MAXB).fill(1e9), rest = new Float32Array(MAXB), calm = new Float32Array(MAXB).fill(20), gap = new Float32Array(MAXB); let nB = 0, now = 0, lit = -1; keep(gaze, born, due, rest, calm); hold(() => { const a = lit; return () => { lit = a; }; });
+  const MAXB = 96, BP = new Float32Array(MAXB * 4), gaze = new Float32Array(MAXB), born = new Float32Array(MAXB).fill(-1e3), due = new Float32Array(MAXB).fill(1e9), rest = new Float32Array(MAXB), calm = new Float32Array(MAXB).fill(20), gap = new Float32Array(MAXB); let nB = 0, now = 0, lit = -1; keep(gaze, born, due, rest, calm); hold(() => { const a = lit; return () => { lit = a; }; });
   const beacon = (r, pause) => { BP[nB * 4 + 3] = r; rest[nB] = 3 + rnd() * 22; gap[nB] = pause; return nB++; };
   const fire = (i, spread) => { born[i] = now; rest[i] = now + gap[i] * (.8 + .6 * luck()); calm[i] = 16 + 34 * luck(); due[i] = 1e9; lit = i; if (spread) for (let j = 0; j < nB; j++) if (j != i && now > rest[j]) { const a = i * 4, b = j * 4, x = BP[a] - BP[b], y = BP[a + 1] - BP[b + 1], z = BP[a + 2] - BP[b + 2], d = Math.sqrt(x * x + y * y + z * z); if (d < 3.9 && luck() < .62) due[j] = Math.min(due[j], now + .5 + d / 1.6); } };
   function alarms(dt, cam) {
@@ -739,7 +739,8 @@ export function create(ctx, only) {
         m.avoidWorld(i, cam, .3, .8 + .1 * sc); m.u[i] = m.goal[i] = vel[i]; m.step(i, dt);
         fp[i] = (fp[i] + dt * TAU * (1.9 - .9 * go) / Math.sqrt(sc)) % TAU; const Lm = SQUID.L * sc;
         for (let e = 0; e < 4; e++) { herd.A[k + e] = A[k + e]; herd.Q[k + e] = m.Q[k + e]; } herd.A[k + 3] = Lm;
-        if (ctx.shy) { const X = A[k] - cam[0], Y = A[k + 1] - cam[1], Z = A[k + 2] - cam[2], d = Math.sqrt(X * X + Y * Y + Z * Z) + 1e-4; if (d < 1.1) { const g = (.62 + .48 * (d / 1.1) * (d / 1.1)) / d - 1; herd.A[k] += X * g; herd.A[k + 1] += Y * g; herd.A[k + 2] += Z * g; } } // the group parts round the viewer herd.C[k] = c * (.25 + .75 * go); herd.C[k + 1] = fp[i]; herd.C[k + 2] = a; herd.X[k] = herd.A[k]; herd.X[k + 1] = herd.A[k + 1]; herd.X[k + 2] = herd.A[k + 2]; herd.X[k + 3] = Lm * 1.7;
+        if (ctx.shy) { const X = A[k] - cam[0], Y = A[k + 1] - cam[1], Z = A[k + 2] - cam[2], d = Math.sqrt(X * X + Y * Y + Z * Z) + 1e-4; if (d < 1.1) { const g = (.62 + .48 * (d / 1.1) * (d / 1.1)) / d - 1; herd.A[k] += X * g; herd.A[k + 1] += Y * g; herd.A[k + 2] += Z * g; } } // the group parts round the viewer
+        herd.C[k] = c * (.25 + .75 * go); herd.C[k + 1] = fp[i]; herd.C[k + 2] = a; herd.X[k] = herd.A[k]; herd.X[k + 1] = herd.A[k + 1]; herd.X[k + 2] = herd.A[k + 2]; herd.X[k + 3] = Lm * 1.7;
         const b4 = id[i] * 4; BP[b4] = A[k]; BP[b4 + 1] = A[k + 1]; BP[b4 + 2] = A[k + 2];
       }
       focus[0] = A[0]; focus[1] = A[1]; focus[2] = A[2]; herd.commit(cam);
@@ -786,7 +787,7 @@ export function create(ctx, only) {
     start,
     update(dt, time, cam) {
       time = now = clock += dt; moved = true; alarms(dt, cam);
-      if (deep) { for (const c of CUES) if (clock >= c[0] && clock - dt < c[0]) fire(cue[c[1]], true); w.W[35] = w.p.power * (1 - .55 * sm(12, 24, clock)); } // the lamp steps back when the living lights take over
+      if (deep) { for (const c of CUES) if (clock >= c[0] && clock - dt < c[0])  fire(cue[c[1]], true); w.W[35] = w.p.power * (1 - .55 * sm(12, 24, clock)); } // the lamp steps back when the living lights take over
       for (let i = 0; i < ups.length; i++) ups[i](dt, time, cam);
       // whoever flashed last lights up the water around it
       if (deep) { if (lit >= 0) { const a = now - born[lit], g = a < 6 ? Math.min(a * 4, 1) * Math.exp(-a * .6) : 0; w.light(2, BP[lit * 4], BP[lit * 4 + 1], BP[lit * 4 + 2], 1.0, .05 * g, .50 * g, 1.5 * g); } }
