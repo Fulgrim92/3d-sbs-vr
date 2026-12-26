@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -24,6 +25,7 @@ class Flow implements Runnable {
         private final String[] url; private final long[] from; private final int[] slot; // where each block lies, -1 not there, -2 on its way
         private volatile int head; // the block that was read last
         private volatile boolean shut;
+        private int no; // refusals in a row
 
         Reel(Flow flow, JSONObject f) throws Exception {
             w = flow;
@@ -41,7 +43,7 @@ class Flow implements Runnable {
             int k = (int) (at / B), in = (int) (at % B), m = (int) Math.min(Math.min(len, B - in), size - at);
             synchronized (w) {
                 if (k != 0 || n < 4) { if (k != head) { head = k; w.notifyAll(); } } // the table at the beginning is read now and then, whatever is being shown
-                while (slot[k] < 0) { if (shut || w.closed) throw new IOException("closed"); if (w.refused) throw new IOException("refused"); w.wait0(1000); }
+                while (slot[k] < 0) { if (shut || w.closed) throw new IOException("closed"); if (w.refused || w.full) throw new IOException("refused"); w.wait0(1000); }
                 if (shut || w.closed) throw new IOException("closed");
                 w.file.seek((long) slot[k] * B + in); w.file.readFully(b, off, m);
             }
@@ -73,7 +75,8 @@ class Flow implements Runnable {
     private final Reel[] who; private final int[] what; // which block of which film lies in a slot
     private Reel now, next;
     private volatile boolean closed;
-    volatile boolean refused; // the server will not give it: not public, or too much was asked for
+    volatile boolean refused; // the server will not give the film that is wanted now: not public, or not there
+    volatile boolean full; // no room on the phone
     volatile int trouble; // tries in a row that failed
     private long got, busyNs, since; private int busy; private float fast; // speed, measured while anything is being fetched
 
@@ -129,22 +132,29 @@ class Flow implements Runnable {
             Reel r; int k, s;
             synchronized (this) {
                 Object[] j;
-                while ((j = closed || refused ? null : pick()) == null) { if (closed) return; try { wait(1000); } catch (InterruptedException e) { return; } }
+                while ((j = closed || refused || full ? null : pick()) == null) { if (closed) return; try { wait(1000); } catch (InterruptedException e) { return; } }
                 r = (Reel) j[0]; k = (Integer) j[1]; s = (Integer) j[2]; who[s] = r; what[s] = k; r.slot[k] = -2;
                 if (busy++ == 0) since = System.nanoTime();
             }
             boolean ok = false; int n = (int) Math.min(B, r.size - (long) k * B);
-            try { fetch(r, k, buf, n); ok = true; } catch (Fetch.Refused e) { refused = true; } catch (Exception e) { }
+            boolean no = false, left = false, room = true;
+            try { fetch(r, k, buf, n); ok = true; } catch (Fetch.Refused e) { no = true; } catch (Exception e) { }
+            // written without holding the others up: the drawing thread asks for the state at every picture, and a slot that is on its way is touched by nobody else
+            if (ok) try { ByteBuffer w = ByteBuffer.wrap(buf, 0, n); for (long at = (long) s * B; w.hasRemaining(); ) at += file.getChannel().write(w, at); } catch (IOException e) { ok = room = false; }
             int bad;
             synchronized (this) {
                 if (closed) return;
                 long t = System.nanoTime(); busyNs += t - since; since = t; busy--;
-                if (ok) try { file.seek((long) s * B); file.write(buf, 0, n); } catch (IOException e) { ok = false; }
-                if (ok) { r.slot[k] = s; trouble = 0; got += n; } else { r.slot[k] = -1; who[s] = null; trouble++; }
+                if (ok) { r.slot[k] = s; r.no = trouble = 0; got += n; }
+                else {
+                    r.slot[k] = -1; who[s] = null; left = r.shut; // given up because the film was left: no trouble at all
+                    if (!room) full = true;
+                    else if (!left) { trouble++; if (!no) r.no = 0; else if (++r.no > 2) { if (r == now) refused = true; else if (r == next) next = null; } }
+                }
                 if (busyNs > 700000000L && got > 3L * B) { float v = got * 1e9f / busyNs; fast = fast == 0 ? v : fast * .7f + v * .3f; got = 0; busyNs = 0; }
                 bad = trouble; notifyAll();
             }
-            if (!ok && !refused) try { Thread.sleep(Math.min(8000, 400L << Math.min(5, bad))); } catch (InterruptedException e) { return; }
+            if (!ok && !left && !refused) try { Thread.sleep(Math.min(8000, 400L << Math.min(5, bad))); } catch (InterruptedException e) { return; }
         }
     }
 

@@ -153,7 +153,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
             mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build());
             films.open(k, mp);
             stock = films.stock(k);
-            if (ms > 0 && stock != null) stock.go(ms / 1000f);
+            if (stock != null) stock.go(ms / 1000f); // it may have been seen to its end before
             mp.setSurface(surface);
             mp.setVolume(0, 0);
             mp.prepareAsync();
@@ -171,7 +171,9 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         drop();
     }
     /** which kind of film this is, the film itself tells: 16:9 = the whole sphere (film/FORMAT.md), flatter = the front half, as in the first editions. The list may already be newer than the film */
-    @Override public void onPrepared(MediaPlayer m) { if (m != mp) return; int w = m.getVideoWidth(), h = m.getVideoHeight(); JSONObject o = films.info[cur]; boolean s = o != null && o.optInt("view") == 360; whole = w > 0 && h > 0 ? h * 16 >= w * 9 : s; fits = whole == s; ready = true; int at = p.getInt("at", 0); if (stock != null && at > 0) stock.go(at / 1000f); }
+    @Override public void onPrepared(MediaPlayer m) { if (m != mp) return; int w = m.getVideoWidth(), h = m.getVideoHeight(); JSONObject o = films.info[cur]; boolean s = o != null && o.optInt("view") == 360; whole = w > 0 && h > 0 ? h * 16 >= w * 9 : s; fits = whole == s; int at = p.getInt("at", 0);
+        try { if (at > m.getDuration() - 5000) { at = 0; if (stock != null) stock.go(0); } if (at > 0) m.seekTo(at); } catch (IllegalStateException e) { } // now, not at the start: so the player itself asks for the right place
+        ready = true; }
     @Override public void onCompletion(MediaPlayer m) { if (m == mp) over = true; }
     @Override public boolean onError(MediaPlayer m, int w, int x) { if (m == mp) { fail("Scene " + (cur + 1) + " could not be played (" + w + ", " + x + ")"); broken = true; } return true; }
 
@@ -237,7 +239,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
         boolean stop = hold || fit.busy() && light >= 1 || stock != null && !full; // during the fitting the film still comes up, then stands
         int ms = 0, len = 0;
         if (mp != null && ready && !broken && worn) try {
-            if (first && (stock == null || full)) { first = false; int to = p.getInt("at", 0); len = mp.getDuration(); if (to > 0 && to < len - 5000) mp.seekTo(to); mp.start(); playing = true; if (told != cur) { told = cur; if (words) title(); else capFor = 0; } else capFor = 0; }
+            if (first && (stock == null || full)) { first = false; mp.start(); playing = true; if (told != cur) { told = cur; if (words) title(); else capFor = 0; } else capFor = 0; }
             if (!first && playing == stop && !over) { if (stop) mp.pause(); else mp.start(); playing = !stop; }
             ms = mp.getCurrentPosition(); len = mp.getDuration();
         } catch (IllegalStateException e) { broken = true; }
@@ -275,7 +277,7 @@ class Show implements GLSurfaceView.Renderer, MediaPlayer.OnPreparedListener, Me
             float s = stock.share();
             if (!full) { if (s >= 1) { full = true; share = 1; } else share = lack == 0 ? s : Math.max(share, s); }
             else if (playing && !over && stock.low()) { full = false; share = 0; }
-            if (films.refused()) { broken = true; fail("The films cannot be loaded: the server does not give them"); }
+            String no = films.why(); if (no != null) { broken = true; fail(no); }
             if (full && playing && !asked1) { asked1 = true; films.then(films.next(cur, 1)); }
         }
         lack = stock != null && !full && !broken && want < 0 ? lack + dt : 0;

@@ -18,7 +18,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     private TextView note;
     private Films films;
     private ProgressBar bar;
-    private boolean here, sure, net, wipe;
+    private boolean here, sure, net, wipe, linked;
     private String known;
     private static Fetch fetch, look; // goes on while a film is watched; look = only the list, once
 
@@ -68,18 +68,22 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     protected void onResume() {
         super.onResume();
         if (fetch == null) fetch = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this));
-        if (look == null || look.state == Fetch.STOPPED || look.state == Fetch.REFUSED) { look = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); look.only = true; look.state = Fetch.LOOKS; new Thread(look).start(); }
+        if (look == null || look.state == Fetch.STOPPED || look.state == Fetch.REFUSED) look();
         here = true; known = null; sure = wipe = false;
         run();
     }
     @Override
     protected void onPause() { super.onPause(); here = false; note.removeCallbacks(this); }
 
+    private void look() { look = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); look.only = true; look.state = Fetch.LOOKS; new Thread(look).start(); }
+
     /** twice a second: how far the films are */
     @Override
     public void run() {
         if (!here) return;
         android.net.NetworkInfo w0 = manager() == null ? null : manager().getActiveNetworkInfo(); net = w0 != null && w0.isConnected();
+        if (net && look.state == Fetch.WAITS && !linked) { look.stop = true; look(); } // the Wi-Fi is back: not only at the next try
+        linked = net;
         String now = fetch.state + " " + fetch.scene + " " + look.state + " " + net;
         if (!now.equals(known)) { known = now; films = new Films(this, net); if (fetch.busy()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
         int n = films.count(), miss = films.missing();
@@ -136,6 +140,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d);
         if (r != RESULT_OK || d == null) return;
+        if (films == null) films = new Films(this, net);
         ClipData c = d.getClipData();
         if (c != null) for (int i = 0; i < c.getItemCount(); i++) films.add(c.getItemAt(i).getUri());
         else if (d.getData() != null) films.add(d.getData());

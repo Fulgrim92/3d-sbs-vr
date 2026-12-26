@@ -82,7 +82,7 @@ class Films {
         if (flow == null) {
             java.io.File d = c.getExternalCacheDir(); if (d == null) d = c.getCacheDir();
             java.io.File f = new java.io.File(d, "flow.bin");
-            flow = new Flow(Fetch.HOME, f, (int) Math.max(40, Math.min(150, (d.getUsableSpace() + f.length() - 200000000L) / Flow.B)));
+            flow = new Flow(Fetch.HOME, f, (int) Math.max(24, Math.min(150, (d.getUsableSpace() + f.length() - 200000000L) / Flow.B)));
         }
         if (reel[k] == null) reel[k] = new Flow.Reel(flow, info[k]);
         return reel[k];
@@ -91,7 +91,8 @@ class Films {
     Stock stock(int k) { return kept(k) || !far(k) ? null : reel[k]; }
     /** this one comes next */
     void then(int k) { try { if (flow != null && k >= 0) flow.then(kept(k) || !far(k) ? null : reel(k)); } catch (Exception e) { } }
-    boolean refused() { if (flow != null && flow.refused) dead = true; return dead; }
+    /** why nothing can come from the net any more; null = all is well */
+    String why() { if (flow != null && (flow.refused || flow.full)) dead = true; return !dead ? null : flow != null && flow.full ? "There is not enough free space on the phone to load the films" : "The films cannot be loaded: the server does not give them"; }
     boolean trouble() { return flow != null && flow.trouble > 3; }
     /** the player may be waiting for bytes; it is let go before it is closed */
     void rest() { if (flow != null) flow.rest(); }
