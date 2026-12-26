@@ -30,7 +30,7 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
     private final float[] q = new float[9], g = new float[3];
     private final Eye eye = new Eye();
     private boolean flip, know;
-    private long seen;
+    private long seen, touched;
     private TextToSpeech voice;
     private boolean talks;
     private volatile String word = "";
@@ -47,7 +47,7 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
         if (Build.VERSION.SDK_INT >= 28) w.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         getWindow().setAttributes(w);
         sm = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        show = new Show(this, films = new Films(this, getIntent().getBooleanExtra("net", false)), getSharedPreferences("film", 0), screenMm());
+        show = new Show(this, films = new Films(this, getIntent().getBooleanExtra("net", false)), getSharedPreferences("film", 0), screenMm(), getIntent().getBooleanExtra("hall", false));
         view = new GLSurfaceView(this);
         view.setEGLContextClientVersion(2);
         view.setEGLConfigChooser(8, 8, 8, 0, 0, 0);
@@ -80,6 +80,7 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
     @Override
     protected void onDestroy() {
         if (voice != null) { try { voice.shutdown(); } catch (RuntimeException e) { } voice = null; }
+        show.close();
         films.close();
         super.onDestroy();
     }
@@ -120,6 +121,10 @@ public class FilmActivity extends Activity implements SensorEventListener, TextT
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (show.hall) { // one touch may happen while the phone is put into the headset; two in a row are meant: back to the first page
+            if (e.getAction() == MotionEvent.ACTION_UP) { if (e.getEventTime() - touched < 450) finish(); touched = e.getEventTime(); }
+            return true;
+        }
         if (e.getAction() == MotionEvent.ACTION_UP) { int w = view.getWidth(); show.ask(e.getX() < w * .25f ? Show.BACK : e.getX() > w * .75f ? Show.NEXT : Show.HOLD); }
         return true;
     }

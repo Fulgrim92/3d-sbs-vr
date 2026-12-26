@@ -11,12 +11,14 @@ A stereo 3D film for a phone in a lens headset: space, oceans and mountains, dra
 ## Install
 
 1. On the phone, open [Skywalk3D-three.apk](../../raw/main/Skywalk3D-three.apk) and install it (Android 8 or newer; allow installing from the browser).
-2. Open the app with Wi-Fi switched on and touch a scene, or press **Start** to begin or go on where you stopped. Put the phone into the headset, look ahead and hold still. The films are loaded while you watch and take up about 0.3 GB; what has been seen makes room for what comes next. The app measures the connection and begins when the film can run through; the first wait is used to fit the picture to your eyes.
+2. Open the app with Wi-Fi switched on and put the phone into the headset. Look ahead and hold still: all scenes hang on a round wall about you. Look at one until the ring is full, and it begins. The films are loaded while you watch and take up about 0.3 GB; what has been seen makes room for what comes next. The app measures the connection and begins when the film can run through; the first wait is used to fit the picture to your eyes.
 3. Without Wi-Fi: **Keep the films on the phone** saves all of them beforehand, **Free up space** removes them again.
 
 The app reads the films from this repository without signing in, so the repository has to be public.
 
-**Menu:** look down and hold still until the small bar is full, then rest your eyes on a sign. **Fit to my eyes** adjusts the picture with head movements only.
+**Settings:** touch the screen twice while the wall is shown, or go back. There the scenes can also be started by touching them.
+
+**Menu in a film:** look down and hold still until the small bar is full, then rest your eyes on a sign. The first one leads back to the wall of all scenes. **Fit to my eyes** adjusts the picture with head movements only.
 
 ## What is where
 
@@ -26,7 +28,7 @@ The app reads the films from this repository without signing in, so the reposito
 | `film/` | the film camera, packing, checks, `publish.py` and `push.sh` (cut the films into checked pieces and put them on a branch) |
 | `films/list-2.json` | the list the app reads: scenes, their order, and the pieces of each film with checksums (`films/index.json`: the same for the app up to v15) |
 | `flight/` | *The Flight*: its own ray tracer in C++ (`fly.cpp`, needs Embree 4), the way through the air (`path.py`), and the tools that make land, trees, animals and people; formats in `FLIGHT.md` |
-| `android/` | the player; pictures on the buttons come from `film/previews.py`; `Flow.java` loads the films while they are watched |
+| `android/` | the player; `Hall.java` and `Wall.java`: the round wall of scenes; its pictures come from `film/previews.py`; `Flow.java` loads the films while they are watched |
 | branches `films-*` | the films themselves; they hold no code |
 
 Build: `npm ci && node build.mjs` (page), `python3 film/build.py DIR` (film camera), `cd android && VC=n KS=your.keystore ./build.sh` (app; needs the Android SDK and your own signing key).

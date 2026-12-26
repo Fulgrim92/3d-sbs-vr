@@ -14,7 +14,7 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** The first page: choose a scene by its pictures, go on where it stopped, watch from the net, keep or add films, or let a computer draw. */
+/** Opens the hall in the headset by itself (FilmActivity). Behind it lies this page: choose a scene by its pictures, go on where it stopped, watch from the net, keep or add films, or let a computer draw. */
 public class MainActivity extends Activity implements View.OnClickListener, Runnable {
     private TextView note;
     private Films films;
@@ -25,12 +25,15 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
     private float d;
     private static final int ACROSS = 3; // scenes beside each other
     private boolean here, sure, net, wipe, linked;
+    private boolean auto; // the app was just opened: on into the hall as soon as there are films
+    private int waited;
     private String known;
     private static Fetch fetch, look; // goes on while a film is watched; look = only the list, once
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        auto = state == null;
         d = getResources().getDisplayMetrics().density;
         LinearLayout v = new LinearLayout(this);
         v.setOrientation(LinearLayout.VERTICAL);
@@ -121,11 +124,23 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
         super.onResume();
         if (fetch == null) fetch = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this));
         if (look == null || look.state == Fetch.STOPPED || look.state == Fetch.REFUSED) look();
-        here = true; known = null; sure = wipe = false;
+        here = true; known = null; sure = wipe = false; waited = 0;
         run();
     }
     @Override
     protected void onPause() { super.onPause(); here = false; note.removeCallbacks(this); for (Card c : cards) c.move(false); }
+
+    /** the app's icon was touched again */
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); auto = true; }
+
+    /** into the hall, where the scenes are chosen by looking; the newest list gets a few seconds to arrive */
+    private void enter() {
+        if (!auto || look.state == Fetch.LOOKS && ++waited < 6) return;
+        boolean dear = net && films.missing() > 0 && manager().isActiveNetworkMetered(); // mobile data only after a press
+        if ((dear ? new Films(this, false) : films).count() == 0) { if (dear) auto = false; return; }
+        auto = false; startActivity(new Intent(this, FilmActivity.class).putExtra("net", net && !dear).putExtra("hall", true));
+    }
 
     private void look() { look = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); look.only = true; look.state = Fetch.LOOKS; new Thread(look).start(); }
 
@@ -152,18 +167,19 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
                     : miss == 0 || net ? "" : "With Wi-Fi there are more scenes.";
         }
         if (wipe) t = "Press again to remove the saved films from the phone. They can still be watched with Wi-Fi.";
-        else if (n > 0 && !fetch.busy()) t = "Touch a scene, then put the phone into the headset. For the menu, look down and hold still." + (t.isEmpty() ? "" : "\n" + t);
+        else if (n > 0 && !fetch.busy()) t = "Start, then put the phone into the headset and choose a scene by looking at it. Or touch one here." + (t.isEmpty() ? "" : "\n" + t);
         if (!err.isEmpty()) t += "\nLast time: " + err;
         if (!t.contentEquals(note.getText())) note.setText(t);
         bar.setVisibility(fetch.busy() ? View.VISIBLE : View.GONE);
         bar.setProgress(fetch.total > 0 ? (int) (fetch.done * 1000 / fetch.total) : 0);
         String w = fetch.busy() ? "Stop saving" : miss == 0 && n > 0 ? "Look for new films" : "Keep the films on the phone"; Button g = (Button) findViewById(5);
         if (!w.contentEquals(g.getText())) g.setText(w);
-        Button go = (Button) findViewById(1); String at = getSharedPreferences("film", 0).getInt("at", 0) > 0 ? "Continue" : "Start"; if (!at.contentEquals(go.getText())) go.setText(at);
+        Button go = (Button) findViewById(1);
         go.setEnabled(n > 0);
         findViewById(4).setEnabled(n > 0);
         long room = Films.space(this); findViewById(6).setVisibility(room > 0 && !fetch.busy() ? View.VISIBLE : View.GONE);
         note.postDelayed(this, 500);
+        enter();
     }
 
     private android.net.ConnectivityManager manager() { return (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); }
@@ -181,6 +197,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
 
     @Override
     public void onClick(View v) {
+        auto = false;
         if (v.getId() != 6) wipe = false;
         if (v.getId() == 6) { if (wipe) { wipe = false; Films.clear(this); fetch = new Fetch(Fetch.HOME, Films.dir(this), Films.list(this)); } else wipe = true; known = null; }
         Card c = v instanceof Card ? (Card) v : null;
@@ -188,7 +205,7 @@ public class MainActivity extends Activity implements View.OnClickListener, Runn
             android.content.SharedPreferences.Editor e = getSharedPreferences("film", 0).edit().remove("error");
             if (v.getId() == 4) e.remove("fitted");
             if (c != null) e.putInt("scene", c.scene).putInt("at", 0); // this one, from its beginning; the others follow
-            e.apply(); startActivity(new Intent(this, FilmActivity.class).putExtra("net", net));
+            e.apply(); startActivity(new Intent(this, FilmActivity.class).putExtra("net", net).putExtra("hall", c == null));
         }
         if (v.getId() == 5) fetch();
         if (v.getId() == 2) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
