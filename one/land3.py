@@ -8,7 +8,7 @@ if k>=1: k=int(k); z=np.asarray(z[:h*k,:w*k]).reshape(h,k,w,k); land=(np.nan_to_
 else: z=nd.zoom(np.nan_to_num(np.asarray(z),nan=sea),1/k,order=1)[:h,:w]; land=(z>sea+.8).astype('f4')
 gy,gx=np.gradient(z,st); e,b=np.radians(el),np.radians(az); q=np.sqrt(1+gx**2+gy**2); lit=(-gx*np.sin(b)*np.cos(e)+gy*np.cos(b)*np.cos(e)+np.sin(e))/q
 L=nd.binary_opening(land>.5,iterations=2); lab,m=nd.label(L); sz=nd.sum(L,lab,range(1,m+1)); L=np.isin(lab,1+np.where(sz>60)[0]); shore=nd.distance_transform_edt(~L)*st-nd.distance_transform_edt(L)*st
-if n=='kauai': cl=(a[...,2]>.13)&(a[...,0]>.13)&L; cl|=((a[...,3]<.13)&L&(shore<-1500))
+if n.startswith('kauai'): cl=(a[...,2]>.13)&(a[...,0]>.13)&L; cl|=((a[...,3]<.13)&L&(shore<-1500))
 else: cl=np.zeros_like(L)
 cl=nd.binary_dilation(nd.binary_opening(cl,iterations=2),iterations=7)&L
 c=a[...,:3]*(np.sin(e)/np.maximum(lit,.33))[...,None]**.75; ok=(L&~cl).astype('f4'); f=np.zeros_like(c); 
