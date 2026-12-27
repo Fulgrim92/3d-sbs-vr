@@ -108,7 +108,10 @@ fd=np.where(ice,np.sqrt((x+27888)**2+(z-2627)**2+(alt-50)**2),1e9); fg=up(1/(1+(
 vd=np.where(ice,np.sqrt((x+37402)**2+(z-11600)**2+(alt-1600)**2),1e9); vg=up(w[:,13]*np.where(vd<1e8,1/(1+(vd/2600)**1.6),0)); mix+=noise(24,80)*(vg*.15)*slow(.55,.35,1.2,2); mix+=noise(150,800)*(vg*.055)*slow(.23,.1,1,2)
 for s in np.arange(eru+3,F(128),2.1): 
     g=float(np.interp(s,t[::R//10],vg[::R//10])); n=int(4*R); q=np.arange(n)/R; b=noise(35,300,n)*np.exp(-q*1.5)*sm(0,.03,q); put(b,s+rng.uniform(-.7,.7),0,g*rng.uniform(.10,.30),.7)
-for s in (F(103),F(109.5),F(115),F(121)): n=int(4*R); q=np.arange(n)/R; cr=noise(200,2500,n)*(np.exp(-q*7)*(rng.random(n)>.2))+noise(40,200,n)*np.exp(-q*1.1); put(cr,s,rng.uniform(-.5,.5),.07,.8)
+for b0 in (102.17,106.52,113.04,121.74,126.09,128.26,134.78,136.96,139.13,141.30,147.83,152.17,154.35,156.52,158.70,160.87): # thunder after every bolt (the same dice as bolt() in shade.h); the way of the sound is shortened to a third, so that eye and ear still belong together
+    k=min(len(vd)-1,int(b0*30)); s=b0+vd[k]/340*.33; g7=.10*min(1.,2600/vd[k])
+    if g7<.02: continue
+    n=int(4*R); q=np.arange(n)/R; cr=noise(200,2500,n)*(np.exp(-q*7)*(rng.random(n)>.2))+noise(40,200,n)*np.exp(-q*1.1); put(cr,s,rng.uniform(-.4,.4),g7,.8)
 def gull(): 
     n=int(rng.uniform(.28,.5)*R); q=np.linspace(0,1,n); f=(900+650*np.sin(np.pi*q**.6))*rng.uniform(.9,1.15); p=np.cumsum(f)/R*TAU; return sum(np.sin(p*k)*a for k,a in ((1,.6),(2,1),(3,.55),(4,.3)))*np.sin(np.pi*q)**.7*.5
 say('volcano')
