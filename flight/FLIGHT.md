@@ -20,3 +20,4 @@ The heading of the film never turns: front = `F = (-.10, 0, -.995)` (south, a to
   (smooth across shared corners: double the corners where an edge shall be sharp).
 - Materials: 0 matt, 1 leaf or needle (light shines through), 2 bark, 3 cloth (light shines through a little), 4 lacquer or plastic with a highlight, 5 visor/dark glass (mirrors the sky), 6 feather or fur, 7 metal, 8 lines and cords.
 - `./view FILE out.ppm [yaw pitch dist seconds w h]` draws such a file (turn, height angle, distance in units of its size), lit by the film's sun. `mshio.py` reads and writes both kinds.
+- `men_open.py OUT`: how the friends' parachutes open (`mateN_open.anm`, 4 s from 90.2 s on); run after `men_make.py mates hang` and before `path.py`.
