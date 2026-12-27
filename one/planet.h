@@ -2,7 +2,7 @@
 #pragma once
 #include "sky.h"
 #include "land.h"
-static V EYE; static float ALT, CU, CW, EXPO = 1, AURORA = 0, ERUPT = 0, CLOUDY = 1, MIST = 0, RAIN = 0; static V CX, CY, CZ, SUNC; static const Place* P0 = nullptr; static bool NEARP = false; static V PX, PY, PZ; // C axes and the place's own axes, seen from the centre of the Earth
+static V EYE; static float ALT, CU, CW, EXPO = 1, AURORA = 0, ERUPT = 0, CLOUDY = 1, MIST = 0, RAIN = 0; static V CX, CY, CZ, SUNC; static const Place* P0 = nullptr; static bool NEARP = false; static float NEARD = 1; static V PX, PY, PZ; // C axes and the place's own axes, seen from the centre of the Earth
 static Tex GLOBE, NIGHT, CLOUDT, BLUE;
 static inline V toE(V a) { return CX * a.x + CY * a.y + CZ * a.z; }
 static V llE(float lat, float lon) { lat *= PI / 180; lon *= PI / 180; return {std::cos(lat) * std::cos(lon), std::cos(lat) * std::sin(lon), std::sin(lat)}; }
