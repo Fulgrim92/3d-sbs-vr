@@ -5,7 +5,7 @@ A stereo 3D film for a phone in a lens headset: space, oceans and mountains, dra
 | | |
 |---|---|
 | Ocean | *The Wave* (a ride through the barrel, then the dive), *Coral Garden*, *Giants of the Blue*, *The Midnight Zone*, *Black Smokers*, *The Salmon Run* |
-| Mountain | *Roof of the World*, *The Descent* (on skis from the summit to the frozen lake), *The Flight* (in a wingsuit from the Hinterrugg down to Lake Walen; the land is real. So far its first 14 seconds; the whole film is being drawn) |
+| Mountain | *Roof of the World*, *The Descent* (on skis from the summit to the frozen lake), *The Flight* (in a wingsuit from the Hinterrugg down to Lake Walen; the land is real, drawn from the Swiss land survey: © swisstopo) |
 | Space | *Above the Sky*, *Ocean World*, *The Moon*, *The Star*, *Ringed Giant*, *Inside the Rings*, *Emission Nebula*, *Spiral Galaxy*, *The Real Sky* |
 
 ## Install
