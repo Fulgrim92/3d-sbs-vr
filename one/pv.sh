@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/584410812072/scratchpad/one; ./one_pv -m 0 9120 2 640 360 2>pv.log | ffmpeg -v error -y -f rawvideo -pix_fmt rgb24 -s 640x360 -r 15 -i - -c:v libx264 -crf 21 -preset fast -pix_fmt yuv420p pv.mp4 && ls -la pv.mp4
