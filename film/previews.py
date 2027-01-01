@@ -1,4 +1,4 @@
-# The pictures on the buttons of the app's first page: python3 film/previews.py FOLDER_WITH_FILMS -> android/pre/STOP-0..2.jpg
+# The pictures on the buttons of the app's first page: python3 film/previews.py FOLDER_WITH_FILMS [STOP...] -> android/pre/STOP-0..2.jpg
 import json,os,sys
 H=os.path.dirname(os.path.abspath(__file__)); sys.path.pop(0) # film/queue.py must not stand in for Python's own
 from concurrent.futures import ThreadPoolExecutor
@@ -12,5 +12,5 @@ W={18:[(126,0,6,85),(286,25,2,85),(46,40,0,80)],0:[(32,0,2,85),(14,0,6,80),(4,0,
 F={f['stop']:f for f in json.load(open(H+'/films.json'))}; O=H+'/../android/pre/'; os.makedirs(O,exist_ok=True)
 def one(a):
     k,i,(t,y,p,f)=a; P=look.load(f"{sys.argv[1]}/skywalk-{F[k]['src']+1:02d}.mp4@{t}"); im=Image.fromarray(look.view(P,y,p,f,1280,720)[0].clip(0,255).astype('u1')).resize((640,360),Image.LANCZOS); im.save(f'{O}{k}-{i}.jpg',quality=84,optimize=True,progressive=False)
-with ThreadPoolExecutor(4) as ex: list(ex.map(one,[(k,i,w) for k in W for i,w in enumerate(W[k])]))
+with ThreadPoolExecutor(4) as ex: list(ex.map(one,[(k,i,w) for k in W if len(sys.argv)<3 or str(k) in sys.argv[2:] for i,w in enumerate(W[k])]))
 print('done')
